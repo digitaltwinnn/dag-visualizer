@@ -543,7 +543,9 @@ not through `_tweenTo`, which would compose `dollyBack` and `railsLean` in a sec
 
 Target host is Vercel; any Node host works. The trends backend needs `CRON_SECRET` and the Upstash
 Redis tokens as env vars; the AI notes add `GATE_API_KEY` (the Constellation Gate, free model) and
-optionally `GATE_MODEL` — the rest of the app needs none.
+optionally `GATE_MODEL`; the page views (`/api/views`, one Digital Evidence record per view) add
+`DED_API_KEY`, `DED_ORG_ID`, `DED_TENANT_ID` and `DED_SIGNING_KEY`, Production scope only so a
+preview never writes — the rest of the app needs none.
 
 Enabled now, on the **Pro plan** (upgraded 2026-09-06 for the trends cron): a clean `next build` with
 the route caching above; **security headers** in `next.config.mjs` (a moderate CSP — inline
