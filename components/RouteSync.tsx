@@ -13,6 +13,7 @@ import {
   titleNameFor,
   viewTitle,
 } from "@/components/views";
+import { sendPageView } from "@/components/viewBeacon";
 
 // The URL↔state bridge (2026-09-04, extended for the doc overlay): the four 3D views AND the
 // two doc pages are real routes (/hypergraph, /geography, /snapshots, /trends, /about, /design) so
@@ -47,6 +48,8 @@ export default function RouteSync() {
     // `/blocks` and `/data-blocks` are the Snapshots view in a register: the register seeds with the mode.
     const register = registerForPath(location.pathname);
     if (register && register !== useStore.getState().ledgerRegister) switchLedgerRegister(register);
+    // The first load is a view opened (`viewBeacon.ts`); every later one is sent where it publishes.
+    sendPageView(location.pathname);
   }, [setMode]);
 
   useEffect(() => {
@@ -83,10 +86,13 @@ export default function RouteSync() {
         // page view but has no sessions, so "how many visitors ever leave /" was unanswerable.
         // A no-op off Vercel, like the pageview itself.
         track("view-switch", { to: path });
+        sendPageView(path);
       }
     });
 
     const onPop = () => {
+      // A back/forward step is always a URL change, so always a view opened.
+      sendPageView(location.pathname);
       const doc = docForPath(location.pathname);
       // A back/forward step onto a view URL is as real a landing as a click — the fallback
       // must follow it or a later routeless entry publishes a stale path.
