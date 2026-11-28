@@ -56,6 +56,7 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(e instanceof Error ? e.name + ": " + e.message : e);
+  // The error's NAME only: fetch quotes a bad header value — the API key — in its message.
+  console.error("failed:", e instanceof Error ? e.name : "error", (e as { status?: unknown })?.status ?? "");
   process.exit(1);
 });

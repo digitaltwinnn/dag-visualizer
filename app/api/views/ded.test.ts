@@ -77,9 +77,22 @@ describe("submitView", () => {
   it("retries a timeout twice, waiting 2 s then 8 s, and then gives up", async () => {
     const sleep = vi.fn(async () => {});
     const submit = vi.fn(async (): Promise<never> => { throw new Error("timeout"); });
-    expect(await submitView(R, CFG, submit, sleep)).toBe(`failed ${ID}: timeout (attempt 3)`);
+    expect(await submitView(R, CFG, submit, sleep)).toBe(`failed ${ID}: Error (attempt 3)`);
     expect(submit).toHaveBeenCalledTimes(3);
     expect(sleep.mock.calls).toEqual([[2000], [8000]]);
+  });
+  it("never logs an error's message — fetch quotes a bad header value, the API key, in it", async () => {
+    const leak = new TypeError(`Headers.append: "${CFG.apiKey}-secret-api-key\n" is an invalid header value.`);
+    const submit = vi.fn(async (): Promise<never> => { throw leak; });
+    const line = await submitView(R, { ...CFG, apiKey: `${CFG.apiKey}-secret-api-key\n` }, submit, noSleep);
+    expect(line).not.toContain("secret-api-key");
+    expect(line).toBe(`failed ${ID}: TypeError (attempt 3)`);
+  });
+  it("names a network failure by its error code, and a timeout as a timeout", async () => {
+    const net = new TypeError("fetch failed", { cause: { code: "ECONNRESET" } });
+    expect(await submitView(R, CFG, vi.fn(async (): Promise<never> => { throw net; }), noSleep)).toBe(`failed ${ID}: TypeError ECONNRESET (attempt 3)`);
+    const abort = new DOMException("This operation was aborted", "AbortError");
+    expect(await submitView(R, CFG, vi.fn(async (): Promise<never> => { throw abort; }), noSleep)).toBe(`failed ${ID}: timeout (attempt 3)`);
   });
   it("lands on a retry, resending the SAME signed submission", async () => {
     const seen: FingerprintSubmission[][] = [];

@@ -72,8 +72,30 @@ export function isTransient(e: unknown): boolean {
 
 const defaultSleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
 
+/** Why a submit failed, in words safe to log: a DED status, else the error's NAME and, for a network
+ *  failure, its code (`ECONNRESET`) — NEVER its message: `fetch` quotes a bad header value, the API
+ *  key, in its message (final review, 2026-11-28). An abort is the client's own timeout. */
+function reasonOf(e: unknown): string {
+  if (e instanceof DedApiError) return String(e.status);
+  if (!(e instanceof Error)) return "error";
+  if (e.name === "AbortError" || e.name === "TimeoutError") return "timeout";
+  const code = (e.cause as { code?: unknown } | undefined)?.code;
+  return typeof code === "string" && /^[A-Z0-9_]{1,40}$/.test(code) ? `${e.name} ${code}` : e.name;
+}
+
+/** The backstop: a key that reached a line anyway (a DED error echoing it) is redacted. */
+function scrub(line: string, cfg: DedConfig): string {
+  let out = line;
+  for (const secret of [cfg.apiKey, cfg.signingKey]) if (secret) out = out.split(secret).join("[redacted]");
+  return out;
+}
+
 /** Submit one view, retrying a transient failure; resolves to ONE log line and never rejects. */
 export async function submitView(r: PageViewRecord, cfg: DedConfig, submit?: Submit, sleep: (ms: number) => Promise<void> = defaultSleep): Promise<string> {
+  return scrub(await trySubmit(r, cfg, submit, sleep), cfg);
+}
+
+async function trySubmit(r: PageViewRecord, cfg: DedConfig, submit: Submit | undefined, sleep: (ms: number) => Promise<void>): Promise<string> {
   let sub: FingerprintSubmission;
   try {
     sub = await buildSubmission(r, cfg);
@@ -90,8 +112,7 @@ export async function submitView(r: PageViewRecord, cfg: DedConfig, submit?: Sub
       return `rejected ${r.id}: ${res?.errors?.join("; ") || "no result"}${tag}`;
     } catch (e) {
       if (i + 1 >= attempts || !isTransient(e)) {
-        const why = e instanceof DedApiError ? String(e.status) : e instanceof Error ? e.message : "error";
-        return `failed ${r.id}: ${why}${tag}`;
+        return `failed ${r.id}: ${reasonOf(e)}${tag}`;
       }
       await sleep(RETRY_WAITS_MS[i]);
     }
