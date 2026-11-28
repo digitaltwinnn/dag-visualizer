@@ -4,7 +4,7 @@
 
 **Goal:** Every view a visitor opens on production writes one signed fingerprint to Digital Evidence under the app's own organisation.
 
-**Architecture:** The browser beacons `{ path, id }` to `POST /api/views` on every view `RouteSync` publishes, capped at 100 per session. The route (production only) validates, answers 204, and in `after()` stamps the time, builds and signs the fingerprint with the DED SDK and submits it. No store, no queue, no retry.
+**Architecture:** The browser beacons `{ path, id }` to `POST /api/views` on every view `RouteSync` publishes, capped at 100 per session. The route (production only) validates, answers 204, and in `after()` stamps the time, builds and signs the fingerprint with the DED SDK and submits it, retrying a transient failure twice. No store, no queue.
 
 **Tech Stack:** Next 16 route handler + `after()` from `next/server`, `@constellation-network/digital-evidence-sdk@0.3.2` (`generateFingerprint`, `DedClient` from `/network`), vitest.
 
@@ -18,14 +18,15 @@
 - DED base URL `https://de-api.constellationnetwork.io` (the SDK appends `/v1/fingerprints`); `DedClient` `timeout: 10_000`.
 - Env vars (Production scope, already set): `DED_API_KEY`, `DED_ORG_ID`, `DED_TENANT_ID`, `DED_SIGNING_KEY`. Never logged, never committed.
 - `documentId` = `view:<path>`; tags `{ kind: "page-view", path }`; `documentContent` = the record's JSON `{"path","at","id"}` in that key order (the SDK hashes it into `documentRef`).
-- No rate limit of our own (user: DED caps), no retries, no Upstash.
+- No rate limit of our own (user: DED caps), no Upstash.
+- Retry (user, 2026-11-28): `RETRY_WAITS_MS = [2000, 8000]` — 3 attempts; transient only (a thrown non-`DedApiError`, or a `DedApiError` with status ≥ 500 or 429); the same submission object every attempt.
 - Rule 4: every value export of a new `src/data/*.ts` module is referenced by its sibling test.
 - Commit trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Review Focus
 
 1. **A path with a trailing slash, a query or an unknown route** (`/geography/`, `/x`) — rejected by the route (400), never submitted with a made-up documentId. Pinned in Task 1's `parsePageView` tests.
-2. **DED answers 200 with `accepted: false`, or throws (401/402/timeout)** — logged as one line naming the outcome and the event id, never thrown out of `after()`, never retried. Pinned in Task 3's `submitView` tests.
+2. **DED answers 200 with `accepted: false`, or throws (401/402/timeout/503)** — logged as one line naming the outcome and the event id, never thrown out of `after()`; only the timeout and the 503 are retried, with the same signed submission. Pinned in Task 3's `submitView` tests.
 3. **Production with a variable missing** — no submit, one `console.warn` naming WHICH variable (never its value). Pinned in Task 3's `dedConfig` test and Task 4's route test.
 4. **`sessionStorage` throws** (storage disabled) — the beacon sends nothing rather than sending uncapped. Pinned in Task 1's `nextCount` contract; `sendPageView` catches and returns.
 5. **An oversized or non-JSON body** — 400 without parsing more than 1 KB. Pinned in Task 4's route tests.
@@ -154,7 +155,9 @@ git commit -m "Page views: a beacon per view opened, 100 a session"
   - `dedConfig(env: NodeJS.ProcessEnv): { ok: true; cfg: DedConfig } | { ok: false; missing: string[] }` — `missing` lists the absent variable NAMES.
   - `buildSubmission(r: PageViewRecord, cfg: DedConfig): Promise<FingerprintSubmission>` — `generateFingerprint({ orgId, tenantId, eventId: r.id, documentId: \`view:${r.path}\`, documentContent: recordJson(r), timestamp: new Date(r.at), includeMetadata: true, tags: { kind: "page-view", path: r.path } }, cfg.signingKey)`.
   - `type Submit = (s: FingerprintSubmission[]) => Promise<FingerprintSubmissionResult[]>`
-  - `submitView(r: PageViewRecord, cfg: DedConfig, submit?: Submit): Promise<string>` — default `submit` is `new DedClient({ baseUrl: "https://de-api.constellationnetwork.io", apiKey, timeout: 10_000 }).fingerprints.submit`; resolves to ONE log line and never rejects: `"accepted <eventId> <hash>"`, `"rejected <eventId>: <errors joined>"`, `"failed <eventId>: <status or message>"` (a `DedApiError` gives its `status`).
+  - `RETRY_WAITS_MS: readonly number[] = [2000, 8000]`
+  - `isTransient(e: unknown): boolean` — true for a thrown non-`DedApiError`, or a `DedApiError` with `status >= 500 || status === 429`.
+  - `submitView(r: PageViewRecord, cfg: DedConfig, submit?: Submit, sleep?: (ms: number) => Promise<void>): Promise<string>` — builds the submission ONCE, then tries `submit([sub])` up to `RETRY_WAITS_MS.length + 1` times, sleeping `RETRY_WAITS_MS[i]` before retry i+1, only while the error `isTransient`. Default `submit` is `new DedClient({ baseUrl: "https://de-api.constellationnetwork.io", apiKey, timeout: 10_000 }).fingerprints.submit`; default `sleep` a `setTimeout` promise. Resolves to ONE log line and never rejects: `"accepted <eventId> <hash>"`, `"rejected <eventId>: <errors joined>"`, `"failed <eventId>: <status or message>"` (a `DedApiError` gives its `status`); after a retry the line ends ` (attempt N)`.
 
 - [ ] **Step 1: Install the SDK**
 
@@ -167,7 +170,7 @@ Use a key from the SDK's own `generateKeyPair()` inside the test (never the real
 - `viewsWritable`: true only for `{ VERCEL_ENV: "production" }`; false for `"preview"`, `"development"`, `{}`.
 - `dedConfig`: all four set → `ok: true` with the values; `DED_TENANT_ID` and `DED_SIGNING_KEY` absent → `{ ok: false, missing: ["DED_TENANT_ID", "DED_SIGNING_KEY"] }`; an empty string counts as missing.
 - `buildSubmission`: `validateSubmission(sub)` (SDK) does not throw; `sub.attestation.content` has `eventId === r.id`, `documentId === "view:/geography"`, `timestamp === r.at`, `orgId`/`tenantId` from cfg; `documentRef === hashDocument(recordJson(r))` (SDK); `sub.metadata?.tags` equals `{ kind: "page-view", path: "/geography" }`; the proof's `id` is the test key's public key id (`getPublicKeyId`).
-- `submitView` with a fake `submit`: `[{accepted:true,eventId,hash:"ab",errors:[]}]` → `"accepted <id> ab"`; `[{accepted:false,…,errors:["duplicate"]}]` → `"rejected <id>: duplicate"`; a fake that throws `new DedApiError("x", 402)` → `"failed <id>: 402"`; a fake that throws `new Error("timeout")` → `"failed <id>: timeout"`. None reject.
+- `submitView` with a fake `submit`: `[{accepted:true,eventId,hash:"ab",errors:[]}]` → `"accepted <id> ab"`; `[{accepted:false,…,errors:["duplicate"]}]` → `"rejected <id>: duplicate"`; a fake that throws `new DedApiError("x", 402)` → `"failed <id>: 402"` after ONE call; a fake that always throws `new Error("timeout")` → `"failed <id>: timeout (attempt 3)"` after 3 calls, with the fake `sleep` called with 2000 then 8000; a fake that throws `new DedApiError("x", 503)` once then accepts → `"accepted <id> ab (attempt 2)"`, and both calls received the SAME submission object (`toBe`); `isTransient` true for `new Error("x")`, 500, 503, 429 and false for 400, 401, 402. None reject.
 
 - [ ] **Step 3: Run them to verify they fail**
 
@@ -176,7 +179,7 @@ Expected: FAIL — module `./ded` not found.
 
 - [ ] **Step 4: Implement `app/api/views/ded.ts`**
 
-Header comment: production-only, what a record holds and does not, why no retry. Never put `apiKey` or `signingKey` into a returned string or a thrown message.
+Header comment: production-only, what a record holds and does not, what is retried and why the same submission is resent. Never put `apiKey` or `signingKey` into a returned string or a thrown message.
 
 - [ ] **Step 5: Run tests and typecheck**
 
@@ -231,7 +234,7 @@ With the dev server: a view switch's `POST /api/views` answers 204 (not producti
 
 - [ ] **Step 6: Write the docs**
 
-`app/api/CLAUDE.md`: `/api/views` — POST only, production-only writes (`VERCEL_ENV`), one DED fingerprint per view, the record's fields and that nothing about the visitor is one, the 100-a-session cap living in the browser, no retry/store, the four env vars. Root `CLAUDE.md` Deploying: "the page views add `DED_API_KEY`, `DED_ORG_ID`, `DED_TENANT_ID` and `DED_SIGNING_KEY` (Production only — previews never write)".
+`app/api/CLAUDE.md`: `/api/views` — POST only, production-only writes (`VERCEL_ENV`), one DED fingerprint per view, the record's fields and that nothing about the visitor is one, the 100-a-session cap living in the browser, the transient-only retry (no store or queue), the four env vars. Root `CLAUDE.md` Deploying: "the page views add `DED_API_KEY`, `DED_ORG_ID`, `DED_TENANT_ID` and `DED_SIGNING_KEY` (Production only — previews never write)".
 
 - [ ] **Step 7: Commit**
 

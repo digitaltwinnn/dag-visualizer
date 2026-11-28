@@ -16,7 +16,7 @@ day); our records ride inside snapshots that happen anyway and raise the batch c
 ## Goals, non-goals, anti-goals
 
 - **Goal:** one record per view opened, landing within seconds of the view.
-- **Non-goals:** retries, a stored copy of each view, an Upstash queue, a rate limit of our own
+- **Non-goals:** a durable queue, a stored copy of each view, an Upstash queue, a rate limit of our own
   (user: "DED will already have a cap, no need to build one extra in our app"), any UI.
 - **Anti-goals:** anything about the visitor in a record (it is permanent and public); a preview or
   local build writing records; any change to how the app ranks or colours DED's organisations — our
@@ -26,8 +26,9 @@ day); our records ride inside snapshots that happen anyway and raise the batch c
 
 1. **Straight through (chosen).** The browser beacons each view to our own route; the route answers
    at once and submits to DED in `after()`. Fewest parts, records land in seconds so "last seen"
-   stays current. A DED failure loses that view's record (logged, not retried) — acceptable for a
-   visibility goal.
+   stays current. A transient failure is retried inside the same `after()` call (user, 2026-11-28:
+   "there could just be some network / API outage"); an outage longer than the retries loses that
+   view's record, logged — acceptable for a visibility goal.
 2. Queue in Upstash, submit on the quarter-hourly cron. Loses nothing in a DED outage, but records
    land up to 15 minutes late and it is one more job. Not needed for visibility.
 3. Build records from Vercel Analytics counts. Dropped: the records would be made from a total,
@@ -74,7 +75,10 @@ The DED submission (from DED's docs, `sign-and-submit-data` + its signing refere
 - **Route `POST /api/views`:** writes only on PRODUCTION (`VERCEL_ENV === "production"`; preview
   and local answer 204 and write nothing — the `notesWritable()` precedent). Validates the body
   (path in the allow-list, a UUIDv4 id), answers 204, then in
-  `after()` builds, signs and submits. The record builder is pure and tested; the route gets a test
+  `after()` builds, signs and submits. **Retry (user, 2026-11-28):** up to 3 attempts, waiting 2 s then
+  8 s, only on a transient failure — a network error or timeout, a 5xx, a 429. A 400/401/402 or an
+  `accepted: false` is final. Every attempt sends the SAME signed submission (same `eventId`), so a
+  retry after a lost reply cannot make a second record. The record builder is pure and tested; the route gets a test
   for the production gate and the validation.
 - **Environment, Production scope only:** `DED_API_KEY`, `DED_ORG_ID`, `DED_TENANT_ID`,
   `DED_SIGNING_KEY` (a secp256k1 private key, hex). Never committed, never in a preview.
