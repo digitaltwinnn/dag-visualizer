@@ -47,7 +47,9 @@ sends nothing.
 ## The record
 
 A view is `{ path, at, id }`: the path from a fixed allow-list of the app's routes, the ISO time,
-and a fresh UUIDv4. Nothing about the visitor.
+and a fresh UUIDv4. Nothing about the visitor. The browser sends `{ path, id }`; the SERVER stamps
+`at` when the beacon arrives (planning call, 2026-11-28: a visitor's wrong clock can then neither
+mis-date a record nor get it rejected by a skew window).
 
 The DED submission (from DED's docs, `sign-and-submit-data` + its signing reference):
 
@@ -71,7 +73,7 @@ The DED submission (from DED's docs, `sign-and-submit-data` + its signing refere
   payload are a pure module with a colocated test (rule 4).
 - **Route `POST /api/views`:** writes only on PRODUCTION (`VERCEL_ENV === "production"`; preview
   and local answer 204 and write nothing — the `notesWritable()` precedent). Validates the body
-  (path in the allow-list, a UUIDv4 id, a time within a few minutes of now), answers 204, then in
+  (path in the allow-list, a UUIDv4 id), answers 204, then in
   `after()` builds, signs and submits. The record builder is pure and tested; the route gets a test
   for the production gate and the validation.
 - **Environment, Production scope only:** `DED_API_KEY`, `DED_ORG_ID`, `DED_TENANT_ID`,
@@ -83,8 +85,12 @@ The DED submission (from DED's docs, `sign-and-submit-data` + its signing refere
 - **Cost per record.** DED bills submissions against credits; the docs give no per-fingerprint
   credit cost for an API key (x402's pay-as-you-go price is $0.02 per fingerprint). The user's plan
   decides what 100 views a session costs.
-- **The signing key.** Whether DED needs the signer's public key registered to the organisation, or
-  accepts any key the API key submits with. Settled by the first real submission.
+- **The signing key — SETTLED 2026-11-28.** DED: "Each submitter needs a SECP256K1 keypair. The SDK
+  can generate one" — no registration. One was generated with the SDK's `generateKeyPair()`; the
+  private key is in Vercel as `DED_SIGNING_KEY` (Production) and in `~/.config/ded/signing-key`
+  (mode 600, the local copy the first hand-sent record signs with). Public key
+  `0425517c…385d60d`, address `DAG44D1gPrHvoBoYkaBqi8XMgRJtNaVJ7rb2FrxA`. All four variables are
+  set, Production scope only. The organisation id is `e9d5ffbf-c6f3-44cc-a58f-599baa4765ad`.
 - **First submission is a deliberate step.** One real record sent by hand (a script, on the user's
   go), then looked up at `GET /v1/fingerprints/{hash}` and on the DED explorer, before the route
   goes to production.
