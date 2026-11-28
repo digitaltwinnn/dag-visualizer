@@ -251,6 +251,16 @@ export const DOC_TITLES = Object.fromEntries(
   (Object.keys(DOC_PAGES) as DocPage[]).map((k) => [k, DOC_PAGES[k].title]),
 ) as Record<DocPage, string>;
 
+/** Every path a view beacon may name (`components/viewBeacon.ts`, checked by `/api/views`): the
+ *  root, each routed view (the placeholder included), each register page and each doc page —
+ *  derived from the registries above, never a second list. */
+export const PAGE_VIEW_PATHS: readonly string[] = [
+  "/",
+  ...ROUTED_VIEWS.map((v) => `/${v.slug}`),
+  ...REGISTER_PAGE_LIST.map((p) => `/${p.slug}`),
+  ...Object.values(DOC_PATHS),
+];
+
 /** The doc page a pathname names, or null — derived from the registry, never a second list. */
 export function docForPath(pathname: string): DocPage | null {
   const seg = pathname.replace(/^\/+|\/+$/g, "");

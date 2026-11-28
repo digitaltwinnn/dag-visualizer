@@ -17,6 +17,7 @@
     "knip": "knip"
   },
   "dependencies": {
+    "@constellation-network/digital-evidence-sdk": "^0.3.2",
     "@upstash/redis": "^1.38.4",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",

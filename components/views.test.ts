@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLOCKS_PAGE, REGISTER_NAMES, registerLine, REGISTER_PAGE_LIST, REGISTER_PAGES, modeForPath, pathFor, pathForMode, registerForPath, titleNameFor } from "./views";
+import { BLOCKS_PAGE, PAGE_VIEW_PATHS, REGISTER_NAMES, registerLine, REGISTER_PAGE_LIST, REGISTER_PAGES, modeForPath, pathFor, pathForMode, registerForPath, titleNameFor } from "./views";
 
 describe("the Snapshots view's register URLs", () => {
   it("publishes /blocks and /data-blocks for the ledger in those registers, and /snapshots otherwise", () => {
@@ -57,6 +57,21 @@ describe("the Snapshots view's register URLs", () => {
       expect(registerLine("snapshots", s)).toMatch(/anchored into/);
       expect(registerLine("blocks", s)).toMatch(/accepted into/);
       expect(registerLine("data", s)).toMatch(/carried in/);
+    }
+  });
+});
+
+describe("PAGE_VIEW_PATHS — the paths a view beacon may name", () => {
+  it("lists every routed view, register page and doc page, and the root", () => {
+    for (const p of ["/", "/geography", "/hypergraph", "/snapshots", "/trends", "/blocks", "/data-blocks", "/about", "/soon"]) {
+      expect(PAGE_VIEW_PATHS).toContain(p);
+    }
+  });
+  it("has no duplicates and no trailing slashes", () => {
+    expect(new Set(PAGE_VIEW_PATHS).size).toBe(PAGE_VIEW_PATHS.length);
+    for (const p of PAGE_VIEW_PATHS) {
+      expect(p.startsWith("/")).toBe(true);
+      if (p !== "/") expect(p.endsWith("/")).toBe(false);
     }
   });
 });
