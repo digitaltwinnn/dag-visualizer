@@ -5,6 +5,8 @@
 // This family alone uses PF commands, on the WRITE token (the read-only token refuses them;
 // nothing reads this family on that token). Native PFADD is used, not `submitters/sketch.ts`,
 // because beacons arrive concurrently and a GET/SET sketch would lose adds.
+// With deserialization off the client does not shape replies: HGETALL comes back as the raw flat
+// array [field, value, ...] (and [] for a missing key), so `recordOfPairs` builds the record.
 import { Redis } from "@upstash/redis";
 
 export interface ViewsStore {
@@ -20,6 +22,18 @@ export interface ViewsStore {
   /** INCR, then EXPIRE when ttlS is given; the new value. */
   incr(key: string, ttlS?: number): Promise<number>;
   rpush(key: string, value: string): Promise<void>;
+}
+
+/** A raw HGETALL reply (flat pairs, or an already-built object) as a record; null when empty or absent. */
+export function recordOfPairs(raw: unknown): Record<string, string> | null {
+  let out: Record<string, string>;
+  if (Array.isArray(raw)) {
+    out = {};
+    for (let i = 0; i + 1 < raw.length; i += 2) out[String(raw[i])] = String(raw[i + 1]);
+  } else if (raw && typeof raw === "object") {
+    out = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, String(v)]));
+  } else return null;
+  return Object.keys(out).length ? out : null;
 }
 
 function client(): Redis {
@@ -51,7 +65,7 @@ function wrap(r: Redis): ViewsStore {
       await r.hset(key, map);
     },
     async hgetall(key) {
-      return ((await r.hgetall(key)) as Record<string, string> | null) ?? null;
+      return recordOfPairs(await r.hgetall(key));
     },
     async claim(key, ttlS) {
       return (await r.set(key, "1", { nx: true, ex: ttlS })) === "OK";
