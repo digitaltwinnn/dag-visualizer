@@ -549,6 +549,23 @@
 .sheet-cards .rail-ladder > [data-tier="box"] .ig-panel.sig-left::before { opacity: 1; }
 .sheet-cards .rail-ladder > [data-tier="box"] .ig-panel.sig-left:not(.subject-paired)::before { --edge-hue: var(--filter-accent, var(--primary)); }
 
+/* A SHEET'S CARDS ARE CHEAP TO MOVE (user, 2026-11-29: "check for overall smoothness of the card
+   rung animations … must be super smooth"). Measured on a phone viewport at 4× CPU: opening a card
+   cost a ~100ms first frame and the height ease ran near 30fps, most of it LAYOUT paid in forced
+   reads (the Engine's per-frame canvas read, the top bar's face) that each relaid the whole page.
+   Two things only a sheet can afford:
+   - CONTAINMENT. The card list and each rung are their own layout roots, so a card easing its
+     height relays its own pile, never the document around the sheet. `layout style` only — no
+     `paint`, which would clip the box's lift and the corner patches that hang past a rung.
+     Containing blocks move with it, which is safe here: nothing in a sheet card is `fixed`
+     (RailThread's are, and it never draws below the desktop tier).
+   - NO SECOND BLUR. The sheet already blurs the scene (`backdrop-filter`, RailDock), and a card's
+     own blur inside it samples only the sheet's flat fill: no visible change, a backdrop pass per
+     card per frame while the pile moves. */
+.sheet-cards,
+.sheet-cards .rail-ladder > [data-tier] { contain: layout style; }
+.sheet-cards :is(.ig-panel, .rail-entry),
+.sheet-cards .rail-entry::after { backdrop-filter: none; }
 /* ── The facts-rail SLAB (`.rail-ladder`, card-redesign variant A, 2026-08-08) ────────────────
    The right rail already IS a stack — coarsest→finest, distance-dimmed, single-open accordion —
    but `--rail-gap` between every rung broke it into floating slivers, so the ancestry read as a

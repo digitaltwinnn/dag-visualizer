@@ -61,14 +61,17 @@ export function RailShade({ children }: { children: ReactNode }) {
  * opts in IS the tier (convention 7's allow-list), with no breakpoint to keep in sync.
  */
 export function useSceneYield(opts?: { flight?: boolean }): boolean {
-  const dragging = useStore((s) => s.sceneDragging);
-  const flying = useStore((s) => s.cameraFlying);
+  const flight = !!opts?.flight;
   // ONLY WHILE THE SCENE IS ON SCREEN (user, 2026-10-25: on the phone's raw page a row click left
   // "the bottom section transparent for the duration of the (scene) animation"). The dim exists
   // so the view underneath can be seen moving; under the raw layer the scene has receded behind
   // the pane, and the dock — which stays on the raw page — was fading for nothing.
-  const sceneShown = useStore((s) => s.section === "scene");
-  return sceneShown && (dragging || (!!opts?.flight && flying));
+  // ⚠️ ONE SELECTOR, THE ANSWER (2026-11-29, the smoothness pass): subscribing to the three inputs
+  // separately re-rendered every caller whenever any of them moved — the top bar, the band and the
+  // register switch re-rendered on every commit's camera flight although none of them opts into
+  // `flight`, measured as a third of a card tap's render on a phone. The selector returns the
+  // boolean itself, so a caller re-renders only when its answer changes.
+  return useStore((s) => s.section === "scene" && (s.sceneDragging || (flight && s.cameraFlying)));
 }
 
 /** THE PHONE'S CLEARED STAGE (see `html[data-scene-deep]` in globals.css): raises the attribute
