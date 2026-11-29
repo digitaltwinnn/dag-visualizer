@@ -95,7 +95,14 @@ export function organisationChart(w: SubmittersWindow, totalHue: string): { line
     points: w.buckets.map((_, i) => (measured(i) ? (pointsOf.get(t.id)?.[i] ?? 0) : null)),
   }));
   const shares: ShareRow[] = named.map((t, k) => ({ key: t.id, label: stack[k]!.label, hue: stack[k]!.hue!, updates: t.updates, share: grand > 0 ? t.updates / grand : 0 }));
-  if (others.length) {
+  // ONE "OTHER" IS NAMED (user, 2026-11-29, option 2 of `submitters-card`): folding a single
+  // organisation into "Other (1)" hides a name the band has room for.
+  if (others.length === 1) {
+    const t = others[0]!;
+    const band = { key: t.id, label: submitterLabel(t.id, w.names), hue: submitterHudCss(t.id, w.palette), points: w.buckets.map((_, i) => (measured(i) ? (pointsOf.get(t.id)?.[i] ?? 0) : null)) };
+    stack.push(band);
+    shares.push({ key: t.id, label: band.label, hue: band.hue, updates: t.updates, share: grand > 0 ? t.updates / grand : 0 });
+  } else if (others.length) {
     const label = `Other (${others.length})`;
     const hue = "var(--muted-foreground)";
     stack.push({ key: "other", label, hue, points: sum(others.map((t) => t.id)) });
@@ -137,4 +144,34 @@ export function countLead(w: Pick<SubmittersWindow, "distinct">, estimate: boole
   // read as two hedges stacked); each alone keeps its one word.
   if (floor && estimate) return { before: "about ", after: " or more" };
   return { before: floor ? "at least " : estimate ? "about " : "", after: "" };
+}
+
+/** THE CHART FITTED TO WHAT IS MEASURED (user, 2026-11-29, option 2 of `submitters-card`: a 30-day
+ *  axis over two measured days drew a sliver at its right edge). The window cut to the buckets from
+ *  its first measured one to its last, every per-bucket array cut alike; `from` is the first kept
+ *  bucket when the span reached before it (the card says "Measured since" that day), else null. A
+ *  window with nothing measured is returned whole (the plot's own "not measured yet"). */
+export function measuredCrop(w: SubmittersWindow): { window: SubmittersWindow; from: number | null } {
+  const first = w.distinct.findIndex((v) => v != null);
+  if (first < 0) return { window: w, from: null };
+  let last = w.distinct.length - 1;
+  while (last > first && w.distinct[last] == null) last--;
+  if (first === 0 && last === w.distinct.length - 1) return { window: w, from: null };
+  const cut = <T,>(xs: readonly T[]) => xs.slice(first, last + 1);
+  return {
+    window: { ...w, buckets: cut(w.buckets), distinct: cut(w.distinct), series: w.series.map((x) => ({ ...x, points: cut(x.points) })) },
+    from: first > 0 ? w.buckets[first]! : null,
+  };
+}
+
+/** The span's batches: its organisations' sums (`totals`). Devices carry no sum: null. */
+export function spanTotal(w: SubmittersWindow): number | null {
+  return w.kind === "organisation" ? w.totals.reduce((n, t) => n + t.updates, 0) : null;
+}
+
+/** The busiest bucket's submitters (Dor's devices in its busiest hour or day), null with none measured. */
+export function peakDistinct(w: SubmittersWindow): number | null {
+  let best: number | null = null;
+  for (const v of w.distinct) if (v != null && (best == null || v > best)) best = v;
+  return best;
 }

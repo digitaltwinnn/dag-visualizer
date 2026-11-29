@@ -1,7 +1,8 @@
+import { submitterHudCss } from "@/src/palette/submitterHue";
 import { describe, it, expect } from "vitest";
 import { DED_ID, DOR_ID, SUBMITTERS } from "@/src/data/submitters";
 import type { SubmittersWindow } from "@/app/api/submitters/assemble";
-import { submittersCardState, submittersScope, querySpan, organisationChart, spanCount, anyMeasured, countLead, noSubmitterLine, countWords, BAND_MAX } from "@/components/inspector/trendSubmitters";
+import { submittersCardState, submittersScope, querySpan, organisationChart, spanCount, anyMeasured, countLead, measuredCrop, spanTotal, peakDistinct, noSubmitterLine, countWords, BAND_MAX } from "@/components/inspector/trendSubmitters";
 
 const USDC = "DAG0S16WDgdAvh8VvroR6MWLdjmHYdzAF5S181xh";
 const carries = (id: string) => Object.hasOwn(SUBMITTERS, id);
@@ -142,7 +143,7 @@ describe("organisationChart — the range's total, partitioned by organisation (
     expect(chart.shares[0]!.share).toBeCloseTo(9 / total);
     expect(chart.shares[BAND_MAX]!.updates).toBe(4 + 3 + 2); // f6, g7, h8 over the range
   });
-  it("an organisation outside the palette never takes a band, however busy in the range", () => {
+  it("an organisation outside the palette never takes a hue, however busy — one alone is named, in the neutral (2026-11-29)", () => {
     const busy = win({
       series: [{ id: "zz", points: [5, 5, 5] }, { id: "a1", points: [1, 1, 1] }],
       distinct: [2, 2, 2],
@@ -150,7 +151,8 @@ describe("organisationChart — the range's total, partitioned by organisation (
       palette: ["a1"],
     });
     const c = organisationChart(busy, "x");
-    expect(c.stack.map((b) => b.label)).toEqual(["Org a1", "Other (1)"]);
+    expect(c.stack.map((b) => b.label)).toEqual(["Org a1", "Org zz"]);
+    expect(c.stack[1]!.hue).toBe(submitterHudCss("zz", ["a1"]));
   });
   it("a measured range nobody sent in is a chart at 0, with no bands", () => {
     const quiet = organisationChart(win({}), "x");
@@ -204,5 +206,28 @@ describe("countLead — a 24-hour count over missing hours is a floor, said in t
       holes: [{ from: 5 * H, to: 6 * H }],
     });
     expect(countLead(holed, false)).toEqual({ before: "at least ", after: "" });
+  });
+});
+
+describe("measuredCrop, spanTotal, peakDistinct — option 2's figures and its fitted chart", () => {
+  it("cuts every per-bucket array to the measured buckets and names where it starts", () => {
+    const w = win({ buckets: [0, H, 2 * H, 3 * H], distinct: [null, 2, 3, null], series: [{ id: "a1", points: [null, 1, 2, null] }] });
+    const c = measuredCrop(w);
+    expect(c.window.buckets).toEqual([H, 2 * H]);
+    expect(c.window.distinct).toEqual([2, 3]);
+    expect(c.window.series[0]!.points).toEqual([1, 2]);
+    expect(c.from).toBe(H);
+  });
+  it("a span measured throughout, or not at all, is returned whole", () => {
+    const whole = win({ distinct: [1, 2, 3] });
+    expect(measuredCrop(whole)).toEqual({ window: whole, from: null });
+    const none = win({ distinct: [null, null, null] });
+    expect(measuredCrop(none).window).toBe(none);
+  });
+  it("the span's batches are its organisations' sums; devices have none; the peak is the busiest bucket", () => {
+    expect(spanTotal(win({ totals: [{ id: "a", updates: 5 }, { id: "b", updates: 2 }] }))).toBe(7);
+    expect(spanTotal(win({ kind: "device", totals: [] }))).toBeNull();
+    expect(peakDistinct(win({ distinct: [null, 4, 9] }))).toBe(9);
+    expect(peakDistinct(win({ distinct: [null, null, null] }))).toBeNull();
   });
 });

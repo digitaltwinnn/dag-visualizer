@@ -5,8 +5,10 @@ import { SUBMITTERS_ICON } from "@/components/icons";
 import CardHead, { RailPane } from "@/components/CardHead";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import TrendChart from "@/components/docs/TrendChart";
-import { CARD_TABLE, Fact, FactGroup, Lead, SubmitterTable, TABLE_ROW } from "@/components/inspector/parts";
-import { anyMeasured, noSubmitterLine, spanCount, organisationChart, querySpan, submittersCardState, submittersScope } from "@/components/inspector/trendSubmitters";
+import { CARD_TABLE, Lead, SubmitterTable } from "@/components/inspector/parts";
+import { anyMeasured, measuredCrop, noSubmitterLine, peakDistinct, spanCount, spanTotal, organisationChart, querySpan, submittersCardState, submittersScope } from "@/components/inspector/trendSubmitters";
+import Sparkline from "@/components/Sparkline";
+import { bucketStamp } from "@/src/util/localTime";
 import { SELECTED_ROW, selectionHue } from "@/components/selection";
 import useSubmitters from "@/components/useSubmitters";
 import { subjectPairing, useHoverRelease } from "@/components/useSubjectPairing";
@@ -37,6 +39,8 @@ import type { SubmittersWindow } from "@/app/api/submitters/assemble";
 // reaching before measuring began draws a gap and says "Not measured before <date>" under it.
 
 const WHO = "Data submitters card";
+/** A network's block under All: the table row's padding, no band (the blocks are divided). */
+const BLOCK_ROW = "px-2.5 py-2";
 const DAY_MS = 86_400_000;
 const NETS = Object.keys(SUBMITTERS);
 const carriesData = (id: string) => Object.hasOwn(SUBMITTERS, id);
@@ -73,7 +77,9 @@ export default function TrendSubmittersPane({ collapsed, onToggle }: { collapsed
         title={
           <span className="inline-flex items-center gap-2 min-w-0 max-w-full">
             <SUBMITTERS_ICON aria-hidden className="size-4 flex-none" style={{ color: shown?.hue ?? "var(--primary)" }} />
-            <span className="truncate">{shown?.name ?? (net ? net : "All networks")}</span>
+            {/* "Who sent data" (option 2 of `submitters-card`, user 2026-11-29): the network is the
+                Metagraph card's and the deck's; this card says what it answers. */}
+            <span className="truncate">Who sent data</span>
           </span>
         }
         titleKey={`${net ?? "all"}|${spanKey}`}
@@ -92,30 +98,55 @@ export default function TrendSubmittersPane({ collapsed, onToggle }: { collapsed
   );
 }
 
-/** One network's organisations or devices over the span. */
+/** THE ANSWER FIRST (option 2 of `submitters-card`, user 2026-11-29): two figures, then the chart
+ *  fitted to the buckets actually measured (`measuredCrop` — a 30-day axis over two measured days drew a
+ *  sliver), "Measured since" its first day where the span reached before it, then every organisation. */
 function WindowBody({ org, data, error, hue }: { org: boolean; data: SubmittersWindow | null; error: boolean; hue: string }) {
-  const chart = useMemo(() => (data && data.kind === "organisation" ? organisationChart(data, hue) : null), [data, hue]);
+  const crop = useMemo(() => (data ? measuredCrop(data) : null), [data]);
+  const w = crop?.window ?? null;
+  const chart = useMemo(() => (w && w.kind === "organisation" ? organisationChart(w, hue) : null), [w, hue]);
   // Dor's counts are HyperLogLog estimates (R19): the line and its figure say "about".
-  const deviceLines = useMemo(() => (data && data.kind === "device" ? [{ label: "Devices (about)", points: data.distinct, hue }] : null), [data, hue]);
+  const deviceLines = useMemo(() => (w && w.kind === "device" ? [{ label: "Devices (about)", points: w.distinct, hue }] : null), [w, hue]);
   const note = data ? (anyMeasured(data) ? undefined : "not measured yet") : error ? "read failed" : "acquiring…";
+  const step = data ? (data.stepMs >= DAY_MS ? "day" : "hour") : "hour";
+  const peak = data ? peakDistinct(data) : null;
+  const total = data ? spanTotal(data) : null;
   return (
     <>
+      {data && data.rangeDistinct != null && (
+        <FigureTiles
+          tiles={
+            org
+              ? [
+                  { figure: total != null ? total.toLocaleString() : "—", word: "batches" },
+                  { figure: data.rangeDistinct.toLocaleString(), of: data.seenTotal.toLocaleString(), word: "organisations active" },
+                ]
+              : [
+                  { figure: `about ${data.rangeDistinct.toLocaleString()}`, word: "devices checked in" },
+                  { figure: peak != null ? `about ${peak.toLocaleString()}` : "—", word: `in the busiest ${step}` },
+                ]
+          }
+        />
+      )}
       <TrendChart
         name={org ? "Batches" : "Devices (about)"}
         unit={data ? perStep(data.stepMs) : undefined}
+        // The figures above are the card's reading; the chart is the picture, named and nothing more.
+        nameOnly
         lines={chart?.lines ?? deviceLines ?? []}
         stack={chart?.stack}
-        // The share table below is the bands' key (each row its band's hue and name).
+        // The table below is the bands' key (each row its band's hue and name).
         legend={false}
-        buckets={data?.buckets ?? []}
+        buckets={w?.buckets ?? []}
         stepMs={data?.stepMs}
         note={note}
         syncId="trend-submitters"
         touchBrush={false}
         lineWidth={1.25}
         plotHeight={96}
-        className="mt-1"
+        className="mt-2"
       />
+      {data && crop?.from != null && <p className="m-0 mt-1 text-label text-muted-foreground">Measured since {bucketStamp(crop.from, DAY_MS)}</p>}
       {data && chart && chart.shares.length > 0 && (
         <div className="mt-2 mb-2">
           {/* EACH ORGANISATION'S BATCHES OVER THE RANGE — the chart's own partition, so a row is a
@@ -123,45 +154,74 @@ function WindowBody({ org, data, error, hue }: { org: boolean; data: SubmittersW
           <SubmitterTable rows={chart.shares} figure="Batches" />
         </div>
       )}
-      {data && data.rangeDistinct != null && (
-        <FactGroup>
-          {org ? (
-            <Fact label="Organisations">
-              <span className="tabular-nums">{`${data.rangeDistinct.toLocaleString()} active of ${data.seenTotal.toLocaleString()} seen`}</span>
-            </Fact>
-          ) : (
-            // One sentence — the devices are counted, never named, so there is nothing to label; an
-            // estimate, so it says "about" (R19).
-            <p className="text-label text-foreground-dim tabular-nums">{`${spanCount(data, data.rangeDistinct, "device")} checked in`}</p>
-          )}
-        </FactGroup>
-      )}
+      {/* Devices are counted, never named (R19): no table, and the card says so once. */}
+      {data && !org && anyMeasured(data) && <p className="m-0 mt-2 text-label text-muted-foreground">Devices are counted, never named.</p>}
     </>
   );
 }
 
-/** UNDER ALL: one row per network that names its submitters, its count over the span, the row
- *  bringing its plane forward. Under a filter the stack holds one plane, so a focus could name a
- *  chart that is not there (`noteDayActions`' rule) — the rows are then plain rows. */
+/** Two figures side by side, each over its word — the card's answer before its chart. */
+function FigureTiles({ tiles }: { tiles: { figure: string; of?: string; word: string }[] }) {
+  return (
+    <div className="mt-1 grid grid-cols-2 rounded-md border border-border">
+      {tiles.map((t, i) => (
+        <div key={t.word} className={cn("min-w-0 px-2.5 py-1.5", i > 0 && "border-l border-border")}>
+          <div className="truncate text-title font-semibold tabular-nums text-foreground">
+            {t.figure}
+            {t.of && <span className="text-body font-normal text-muted-foreground"> of {t.of}</span>}
+          </div>
+          <div className="truncate text-label text-muted-foreground">{t.word}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** UNDER ALL, A BLOCK PER NETWORK (option All A of `submitters-option2`, user 2026-11-29): the
+ *  networks cannot be summed — Digital Evidence counts batches, Dor check-ins — so each that names its
+ *  submitters states its own: its headline count, its total in its own unit, a thin line over the
+ *  measured buckets. A block brings that network's plane forward (the Moment card's rows' builder,
+ *  through the one executor); under a filter the stack holds one plane, so the blocks are plain. The
+ *  networks that name none are one line. */
 function NetworkRows({ q, filter }: { q: { fromMs: number; toMs: number } | null; filter: string }) {
   const focus = useStore((s) => s.trendFocus);
   const hoverFilter = useStore((s) => s.hoverFilter);
   const setHover = useHoverRelease(hoverFilter, NETS, useStore((s) => s.setHoverFilter));
   return (
     <>
-      <div className={cn(CARD_TABLE, "mt-1")}>
+      {/* Divided, not banded (user, 2026-11-29: "banded does not look nice … because it has charts"):
+          a block holds a chart, and a band behind every other chart reads as a fill of its own. */}
+      <div className={cn(CARD_TABLE, "mt-1 divide-y divide-border")}>
         {NETS.map((id) => (
           <NetworkRow key={id} id={id} q={q} on={focus === id} interactive={filter === "all"} pair={subjectPairing(hoverFilter, id, setHover, displayNetwork(id)?.hue ?? "var(--primary)")} />
         ))}
       </div>
+      <MeasuredSince q={q} />
+      <p className="m-0 mt-2 text-label text-muted-foreground">The other networks&apos; data names no submitter this app reads.</p>
     </>
   );
+}
+
+/** "Measured since <day>", once under the blocks: the earliest day any listed network's span starts
+ *  measured, when the span reached before it (the same reads the blocks make — `useSubmitters` shares
+ *  them). */
+function MeasuredSince({ q }: { q: { fromMs: number; toMs: number } | null }) {
+  const reads = NETS.map((id) => useSubmitters(q ? { net: id, ...q } : null, WHO).data); // eslint-disable-line react-hooks/rules-of-hooks -- NETS is a module constant
+  const froms = reads.map((d) => (d ? measuredCrop(d).from : null)).filter((x): x is number => x != null);
+  if (!froms.length) return null;
+  return <p className="m-0 mt-1 text-label text-muted-foreground">Measured since {bucketStamp(Math.min(...froms), DAY_MS)}</p>;
 }
 
 function NetworkRow({ id, q, on, interactive, pair }: { id: string; q: { fromMs: number; toMs: number } | null; on: boolean; interactive: boolean; pair: ReturnType<typeof subjectPairing> }) {
   const { data, error } = useSubmitters(q ? { net: id, ...q } : null, WHO);
   const net = displayNetwork(id);
   const hue = net?.hue ?? "var(--primary)";
+  const crop = useMemo(() => (data ? measuredCrop(data) : null), [data]);
+  const line = useMemo(() => {
+    const w = crop?.window;
+    if (!w || !anyMeasured(w)) return null;
+    return w.kind === "organisation" ? organisationChart(w, hue).lines[0]!.points : w.distinct;
+  }, [crop, hue]);
   const count = data?.rangeDistinct;
   const figure =
     count != null
@@ -171,20 +231,30 @@ function NetworkRow({ id, q, on, interactive, pair }: { id: string; q: { fromMs:
         : error
           ? "read failed"
           : "…";
-  // A count over a window not wholly measured is a floor, said in the figure (`spanCount`, R23). A row
-  // with no count already reads "not measured".
+  // Its total in its own unit: an organisation network's batches; Dor's busiest bucket (devices carry no sum).
+  const total = data ? spanTotal(data) : null;
+  const peak = data && total == null ? peakDistinct(data) : null;
+  const unitLine = total != null ? `${total.toLocaleString()} batches` : peak != null ? `about ${peak.toLocaleString()} at peak` : null;
+  // The name with its total in its own unit beside it, then the count on its own line: name and count
+  // side by side truncated both ("Digital Evi…"). "Measured since" is said once, under the list.
   const body = (
     <span className="flex flex-col w-full">
       <span className="flex items-baseline justify-between gap-2 w-full">
         <span className="min-w-0 inline-flex items-center gap-1.5">
           <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full flex-none" style={{ background: hue }} />
-          <span className="min-w-0 truncate text-foreground">{net?.name ?? id}</span>
+          <span className="min-w-0 truncate font-semibold text-foreground">{net?.name ?? id}</span>
         </span>
-        <span className={cn("flex-none tabular-nums", count != null ? "font-semibold text-foreground" : "text-muted-foreground")}>{figure}</span>
+        {count != null && unitLine && <span className="flex-none text-label text-muted-foreground tabular-nums">{unitLine}</span>}
       </span>
+      <span className={cn("truncate tabular-nums", count != null ? "text-foreground" : "text-muted-foreground")}>{figure}</span>
+      {line && (
+        <span className="mt-1 block h-8 w-full">
+          <Sparkline data={line} color={hue} stretch height={32} />
+        </span>
+      )}
     </span>
   );
-  if (!interactive) return <div className={TABLE_ROW}>{body}</div>;
+  if (!interactive) return <div className={BLOCK_ROW}>{body}</div>;
   return (
     <button
       type="button"
@@ -192,8 +262,8 @@ function NetworkRow({ id, q, on, interactive, pair }: { id: string; q: { fromMs:
       // The plane focus through the ONE executor (rule 2) — the Moment card's rows' own builder.
       onClick={() => applyClickActions(trendPlaneActions(id, useStore.getState().trendFocus))}
       className={cn(
-        "nb-row block w-full cursor-pointer text-left bg-transparent border-0",
-        TABLE_ROW,
+        "nb-row block w-full cursor-pointer text-left bg-transparent border-x-0 border-t-0",
+        BLOCK_ROW,
         "hover:bg-wash-hover focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)] focus-visible:outline-offset-[-2px]",
         on && SELECTED_ROW,
         pair.paired && pair.className,
