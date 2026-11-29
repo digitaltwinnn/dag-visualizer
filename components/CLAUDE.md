@@ -2055,15 +2055,15 @@ faint hairline. The mark follows the data: COUNTS by category (snapshots anchore
 network, a data block's updates by kind, a country's nodes by provider, a provider's by network) draw
 `UnitMarks`; READINGS (the Moment's "At that moment", its hand-built header retired) a bar against the
 largest; RECORDS (a block's transfers, a global snapshot's blocks) their own field columns. The
-multi-cut `ScheduleTable` (the Metagraph card's layer / status / depth) keeps its axis column, which
-already names each cut. **A FOLD IS MARKED ON ITS LABEL, never by a glyph beside the figure** (`foldLabel`,
-user 2026-10-03, two rounds): a chevron in the row's flow pushed that row's figure left of every row
-without one ("numbers should be on the right side and aligned … a structural solution for the >
-space being taken sometimes"), and hung in the card's padding it "touches the edge, there is simply
-no place there for a control". The label that opens a fold wears the dotted underline (the pager
-scope word's affordance), solid and full ink when open — it takes no space, so every figure in a
-card shares one right edge: the dossier's total over its cuts, the global snapshot's rows under
-their total. ⚠️ A row with a `-mx-N` hover wash must be `w-[calc(100%+2N)]`, never `w-full`: at 100% the
+multi-cut `ScheduleTable` (the Metagraph card's composition / status / depth) is one small table per cut, its
+name above its own frame (2026-11-29). **A FOLD'S CHEVRON LEADS ITS NAME, never sits beside the figure** (user, 2026-11-29, option 1 of
+`fold-sections`, after 2026-10-03's two rounds): a chevron in the row's flow beside the total pushed
+that row's figure left of every row without one ("numbers should be on the right side and aligned"),
+and hung in the card's padding it "touches the edge, there is simply no place there for a control".
+From 2026-10-03 the label wore a dotted underline instead, which did not say "this opens, and what
+is below belongs to it"; now the chevron stands before the name (right closed, down open) and what
+it opens hangs indented under the name (`ScheduleGroup`), so every figure in a card still shares one
+right edge. ⚠️ A row with a `-mx-N` hover wash must be `w-[calc(100%+2N)]`, never `w-full`: at 100% the
 negative margin only shifts the box, and its figures stop 2N short of the edge. The node card is a record and carries one mark only: the archive REACH
 bar, the share of its chain's ordinals it still serves (`archiveReach`, `components/useArchive.ts`).
 

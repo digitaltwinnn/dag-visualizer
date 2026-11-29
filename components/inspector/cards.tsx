@@ -23,12 +23,12 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { SonarRing, NodeStars } from "@/components/state/StateAtoms";
 import { NODE_ICON, SNAPSHOT_ICON, COUNTRY_ICON, PROVIDER_ICON, COMPOSITION_ICON, KIND_MARK_CLASS } from "@/components/icons";
-import { ExternalLink } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import { useMinHold } from "@/components/useMinHold";
 import { useArchive, archiveFactState, archiveReach, archiveSchedule, archiveSummary, fmtSnapCount, fmtReach, useChainSpan } from "@/components/useArchive";
 import { useNodeNames, nodeName } from "@/components/useNodeNames";
 import { POLL } from "@/src/engine/config";
-import { cap, Desc, foldLabel, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, SubmitterTable, nameWidth, type SchedulePart } from "./parts";
+import { cap, Desc, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, SubmitterTable, nameWidth, type SchedulePart } from "./parts";
 import { statusItems } from "@/src/data/nodeStatus";
 import { compositionGroups, compositionRows, parseCompositionKey } from "@/src/data/composition";
 import { pickNetId } from "@/src/engine/domain/pickActions";
@@ -446,14 +446,14 @@ function UnlistedMemberFacts({ id, last }: { id: string; last: boolean }) {
   );
 }
 
-// EACH SCHEDULE GROUP DISCLOSES (user, 2026-09-10: "add a dropdown chevron to each
-// breakdown") — the one Collapsible + .disclose-panel recipe, the caption row as the
-// trigger. The chevron stays ALWAYS visible (not the explorer's hover-reveal: a folded
-// group's caption is otherwise indistinguishable from a plain label, and the chevron was
-// asked for as the affordance), rotating on the shared 150ms clock.
-// CLOSED by default (user, round 21) — the captions are the card's index and a breakdown
-// is opened on demand; state is local and plain — folding commits nothing, so the store
-// owns none of it — and survives pager steps, since the group's identity does.
+// EACH SCHEDULE GROUP DISCLOSES (user, 2026-09-10: "add a dropdown chevron to each breakdown") —
+// the one Collapsible + .disclose-panel recipe, the header row as the trigger. State is local and
+// plain — folding commits nothing, so the store owns none of it — and survives pager steps.
+// THE CHEVRON STANDS BEFORE THE NAME (user, 2026-11-29, option 1 of `fold-sections`: the dotted
+// underline it wore since 2026-10-03 did not say "this opens, and what is below belongs to it"). A
+// chevron beside the total pushed the figure off its column, and hung in the right padding it touched
+// the card's edge (the two October rounds), so it leads the name: right when closed, down when open,
+// and what it opens sits indented under the name, a chevron's width in, so it hangs off the header.
 function ScheduleGroup({
   label,
   value,
@@ -462,9 +462,8 @@ function ScheduleGroup({
 }: {
   label: string;
   /** A FACT-REGISTER header (user, 2026-09-26: "make the 'online nodes' element the one used for
-   *  the breakdown"): the label in the Fact row's body type with this value right-aligned — the
-   *  total the schedules below partition IS the disclosure, so the reader opens the number to
-   *  see what it is made of. Without it the header is the quiet eyebrow-style caption. */
+   *  the breakdown"): the label with this value right-aligned — the total the schedules below
+   *  partition IS the disclosure, so the reader opens the number to see what it is made of. */
   value?: ReactNode;
   children: ReactNode;
   defaultOpen?: boolean;
@@ -472,25 +471,19 @@ function ScheduleGroup({
   const [open, setOpen] = useState(defaultOpen);
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      {/* No default focus ring and no text selection (user, round 22: clicking drew "an
-          ugly white selection border … separate to the chevron" — the double-click text
-          selection, which can never include the chevron): the row is one CONTROL, so it
-          selects nothing, and focus shows only for the keyboard in CopyButton's own
-          focus-visible recipe. */}
-      <CollapsibleTrigger className="group mt-2 flex w-full items-center gap-1 touch:min-h-10 cursor-pointer select-none outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)]">
-        {/* A SECTION LABEL in both forms (the card skeleton, 2026-10-02): caps and muted, the
-            total it heads on the right — the breakdown slot's one heading recipe. */}
-        {/* THE LABEL IS THE FOLD'S MARK (`foldLabel`, user 2026-10-03): a dotted underline, no
-            chevron — beside the total a chevron pushed "17" off the 3 / 14 / 17 column it heads,
-            and hung in the gutter it touched the card's edge. */}
-        <span className={cn("text-label tracking-caps uppercase", open ? "text-foreground" : "text-muted-foreground group-hover:text-foreground", foldLabel(open))}>{label}</span>
+      {/* No default focus ring and no text selection (user, round 22): the row is one CONTROL, so it
+          selects nothing, and focus shows only for the keyboard in CopyButton's own recipe. */}
+      <CollapsibleTrigger className="group mt-2 flex w-full items-center gap-1.5 touch:min-h-10 cursor-pointer select-none outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)]">
+        <ChevronRight
+          aria-hidden
+          className={cn("size-3.5 flex-none transition-transform duration-150 motion-reduce:transition-none", open ? "rotate-90 text-foreground" : "text-muted-foreground group-hover:text-foreground")}
+        />
+        <span className={cn("text-label tracking-caps uppercase", open ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")}>{label}</span>
         {value !== undefined && <span className="ml-auto min-w-0 text-body text-foreground tabular-nums text-right">{value}</span>}
       </CollapsibleTrigger>
       <CollapsibleContent className="disclose-panel">
-        {/* No indent (user, 2026-10-03: "the label has room to move to the left"). The 8px nested
-            the rows under a chevron that is gone — the fold is marked on its label now — and it
-            was exactly the room the cut's name needed to stand clear of its first value. */}
-        <div className="mt-1">{children}</div>
+        {/* Under the name: the chevron's 14px and the 6px gap. */}
+        <div className="mt-1 pl-5">{children}</div>
       </CollapsibleContent>
     </Collapsible>
   );
