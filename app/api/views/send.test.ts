@@ -50,6 +50,19 @@ describe("runSend", () => {
     expect(JSON.parse(log[0]!)).toEqual({ ...r.record, slot: SLOT, hash: "h1" });
   });
 
+  it("an rpush failure after acceptance still answers sent and warns the accepted line, never the message", async () => {
+    const store = await seeded();
+    vi.spyOn(store, "rpush").mockRejectedValue(new Error("down token=abc"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const r = await runSend({ store, env: ENV, nowMs: NOW, submit: okSubmit(), sleep: noSleep });
+    expect(r.state).toBe("sent");
+    const said = warn.mock.calls.flat().join(" ");
+    expect(said).toContain(`accepted ${slotEventId(SLOT)} h1`);
+    expect(said).toContain("Error");
+    expect(said).not.toContain("token=abc");
+    warn.mockRestore();
+  });
+
   it("claims the slot for 7 days and counts the month for 40", async () => {
     const store = await seeded();
     const claim = vi.spyOn(store, "claim");

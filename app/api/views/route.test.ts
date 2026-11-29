@@ -9,7 +9,7 @@ vi.mock("./store", () => ({ viewsStore: () => ({}) }));
 import { POST } from "./route";
 
 const ID = "3f1c2a8e-5b7d-4c9e-8a1f-2b3c4d5e6f70";
-const post = (body: string) => POST(new Request("http://x/api/views", { method: "POST", body, headers: { "content-type": "application/json" } }));
+const post = (body: string) => POST(new Request("http://x/api/views", { method: "POST", body, headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.7", "user-agent": "test-agent" } }));
 const VALID = JSON.stringify({ path: "/geography", id: ID });
 
 function env(vercelEnv: string, secret = "cron-secret") {
@@ -38,6 +38,9 @@ describe("POST /api/views", () => {
     expect(countView).toHaveBeenCalledTimes(1);
     const a = countView.mock.calls[0];
     expect(a[1]).toBeInstanceOf(Headers);
+    expect((a[1] as Headers).get("x-forwarded-for")).toBe("203.0.113.7");
+    expect((a[1] as Headers).get("user-agent")).toBe("test-agent");
+    expect(a[3]).toBe("cron-secret");
     expect(typeof a[2]).toBe("number");
   });
 

@@ -27,8 +27,8 @@ it by its own `Cache-Control`. Never `dynamic = "force-dynamic"` for that: in Ne
 `fetchCache = 'force-no-store'`, which bypasses every `unstable_cache` the route leans on. A test
 calling such a handler mocks `connection` (`app/api/live/routes.test.ts`): it throws outside a
 request scope. ⚠️ **Every store key embeds the fixed `mainnet` segment** — one constant, `STORE_NS`
-in `app/api/trends/keys.ts`, which the notes keys import; the store is shared with production and
-holds years of history under it, and both `keys.test.ts` files pin the strings.
+in `app/api/trends/keys.ts`, which the notes, submitters and views keys import; the store is shared with production and
+holds years of history under it, and the four `keys.test.ts` files (trends, notes, submitters, views) pin the strings.
 
 - **`/api/metagraphs`** lists the directory, fetches each cluster's info server-side, geolocates IPs,
   computes identity hues, and returns `{ metagraphs, geo }`. **On failure it answers an honest 503** —
@@ -245,7 +245,8 @@ holds years of history under it, and both `keys.test.ts` files pin the strings.
   answers 204, and in `after()` writes ONE MULTI: a PFADD of the visitor and an INCR of the day's
   views, both with a 3-day TTL. It needs `CRON_SECRET`, which doubles as the HMAC secret for the visitor
   id (absent, the route warns by NAME and answers 204). A store failure is logged by error name only
-  and the route still answers 204. **Nothing about a visitor is sent** — counts only.
+  and the route still answers 204. **Nothing about a visitor is sent** — counts only. `uniques` is a HyperLogLog estimate (about 0.81% standard
+  error), and rotating `CRON_SECRET` mid-day splits that day's uniques.
   The family is `views:mainnet:` (`keys.ts`, outside `t:`): `uv:<day>` (HyperLogLog), `pv:<day>`,
   `days` (hash of `uniques,views` per day), `records` (list of sent records), `month:<YYYY-MM>`
   (counter, 40-day TTL) and `sent:<slot>` (the slot claim, 7-day TTL). ⚠️ The store uses PF commands on

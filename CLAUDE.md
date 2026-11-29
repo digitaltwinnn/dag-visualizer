@@ -578,8 +578,8 @@ misread (its derivation subtracted them), and production's History was wrong unt
 shipped. Order: deploy the code that READS the new fields (and tolerates their absence), then run
 the backfill; or keep the new fields invisible to the deployed reader. For the same reason every
 key keeps its fixed `mainnet` segment (`t:mainnet:…`, `geo:mainnet:…`, `stake:mainnet:…`,
-`ai:mainnet:…`): it is one constant, `STORE_NS` in `app/api/trends/keys.ts`, and both families'
-`keys.test.ts` pin the strings — a changed segment orphans years of history.
+`ai:mainnet:…`, `sub:mainnet:…`, `views:mainnet:…`): it is one constant, `STORE_NS` in `app/api/trends/keys.ts`, and the
+four families' `keys.test.ts` files pin the strings — a changed segment orphans years of history.
 
 ⚠️ Web Vitals do NOT capture the WebGL frame rate — use the engine's stats.js for that (dev-only, or in
 prod via `?stats`, so it never shows for real users).

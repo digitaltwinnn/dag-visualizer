@@ -75,7 +75,12 @@ export async function runSend(deps: {
   // `accepted <eventId> <hash>[ (attempt N)]` — the hash is the third token, the suffix dropped.
   const accepted = /^accepted \S+ (\S+)/.exec(line);
   if (accepted) {
-    await store.rpush(RECORDS_KEY, JSON.stringify({ ...record, slot, hash: accepted[1] }));
+    try {
+      await store.rpush(RECORDS_KEY, JSON.stringify({ ...record, slot, hash: accepted[1] }));
+    } catch (e) {
+      // DED accepted it: the line is the only trace left, so it goes to the log (error NAME only).
+      console.warn(`[visitors] records write failed: ${e instanceof Error ? e.name : "unknown"} — ${line}`);
+    }
     return { state: "sent", slot, line, record };
   }
   return { state: /^rejected /.test(line) ? "rejected" : "failed", slot, line, record };
