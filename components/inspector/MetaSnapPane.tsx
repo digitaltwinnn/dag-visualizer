@@ -13,7 +13,7 @@ import { PinnedMark } from "@/components/state/StateAtoms";
 import CardHead, { RailPane } from "@/components/CardHead";
 import { DEEP_GIVE_UP_MS } from "@/components/RawSnapshotBridge";
 import { subjectPairing } from "@/components/useSubjectPairing";
-import { CopyButton, Door, Empty, Fact, FactGroup, Foot, FootRow, LayerWho, Lead } from "@/components/inspector/parts";
+import { CopyButton, Door, Empty, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, Lead } from "@/components/inspector/parts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CABINET_BODY, CABINET_LIST, CABINET_TRIGGER } from "@/components/cabinetTabs";
 import { ArrowUpRight } from "lucide-react";
@@ -413,9 +413,9 @@ export default function MetaSnapPane({
                   like `stateProof` does: descriptor first, polled buffer behind it. The em-dash
                   survives for the one case that is genuinely unknown — a snapshot stepped to
                   after it aged out of the retained buffer — where stating the gap is the point. */}
-              {hash && <FootRow label="Hash" value={midHash(hash, 23)} copy={hash} copyName="hash" />}
+              {hash && <FootRow label="Hash" value={midHash(hash, FOOT_HASH)} copy={hash} copyName="hash" />}
               {parent && (
-                <FootRow label="Previous" value={midHash(parent, 18)} copy={parent} copyName="previous hash" />
+                <FootRow label="Previous" value={midHash(parent, FOOT_HASH)} copy={parent} copyName="previous hash" />
               )}
               {/* (The state's proof moved into the State tab, under the record it vouches for —
                   user, 2026-11-19.) */}

@@ -41,7 +41,10 @@ export function BreakdownRows({ rows, denom, focusId, head = { name: "Network", 
   // No record, no table (user, 2026-11-29: "If no snapshots anchored, remove the table section
   // entirely") — the lead already says nothing anchored; one record is a fact line.
   if (rows.length === 0) return null;
-  if (rows.length === 1) return <RecordLine name={rows[0]!.label} hue={rows[0]!.hue ?? "var(--core)"} figure={rows[0]!.n} />;
+  if (rows.length === 1) {
+    const r = rows[0]!;
+    return <RecordLine name={r.label} hue={r.hue ?? "var(--core)"} figure={r.n} tone={!r.hue ? "muted" : r.id === focusId ? "selected" : "plain"} />;
+  }
   return (
     <div className={cn(CARD_TABLE, CONTENT_EASE)} style={figWidth(rows.map((r) => r.n))}>
       <TableHead name={head.name} figure={head.figure} />

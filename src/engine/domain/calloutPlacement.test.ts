@@ -189,15 +189,15 @@ describe("calloutPhoneName — the phone label is the subject's name beside its 
   const name = (x: number, y = 300, w = NW) => calloutPhoneName(x, y, 0, W, TOP, BOTTOM, w);
 
   it("sits to the right of the ring where the right has room", () => {
-    expect(name(195)).toEqual({ show: true, flip: false });
-    expect(name(W - AIR - CALLOUT_NAME_GAP - NW)).toEqual({ show: true, flip: false });
+    expect(name(195)).toMatchObject({ show: true, flip: false });
+    expect(name(W - AIR - CALLOUT_NAME_GAP - NW)).toMatchObject({ show: true, flip: false });
   });
   it("flips to the left near the right edge", () => {
-    expect(name(W - AIR - CALLOUT_NAME_GAP - NW + 1)).toEqual({ show: true, flip: true });
+    expect(name(W - AIR - CALLOUT_NAME_GAP - NW + 1)).toMatchObject({ show: true, flip: true });
   });
-  it("a name too long for either side stays on the roomier one", () => {
-    expect(name(150, 300, 400)).toEqual({ show: true, flip: false });
-    expect(name(240, 300, 400)).toEqual({ show: true, flip: true });
+  it("a name too long for either side stays on the roomier one, and may take only that side's room", () => {
+    expect(name(150, 300, 400)).toEqual({ show: true, flip: false, room: W - AIR - (150 + CALLOUT_NAME_GAP) });
+    expect(name(240, 300, 400)).toEqual({ show: true, flip: true, room: 240 - CALLOUT_NAME_GAP - AIR });
   });
   it("hides when the subject is under the bar, under the sheet or outside the band", () => {
     expect(name(195, TOP - 1).show).toBe(false);

@@ -348,12 +348,9 @@ export default function SceneCallout() {
   // says rather than a bare clock glyph). The card keeps the BUTTON (follow toggle); this is
   // read-only.
   const now = useNowTick(1000);
-  // ON A PHONE, ONE COMPACT LABEL STRAIGHT ABOVE ITS SUBJECT (user, 2026-10-04 — reversing
-  // 2026-08-18's phone decline: "it should fit, can also shorten the line … perhaps add an x").
-  // The placement is CalloutSync's (`calloutPhonePlacement`); here the phone variant shows one label
-  // rather than Snapshots' pair (its lead back since 2026-11-09, below), and carries an × that hides
-  // the label until the subject changes. `breakpointOf` is the one home for the tier (through
-  // `useBreakpoint`), so both owners answer the same call.
+  // ON A PHONE, THE SUBJECT'S NAME BESIDE ITS RING (user, 2026-11-29): `CalloutMark`'s phone branch,
+  // placed by CalloutSync (`calloutPhoneName`) — no panel, so no × there. `breakpointOf` is the one
+  // home for the tier (through `useBreakpoint`), so both owners answer the same call.
   const bp = useBreakpoint();
   const phone = bp === "phone";
   // THE × CLOSES A LABEL FOR ITS VIEW AND SUBJECT (user, 2026-10-04: "add an x … always? … if you
@@ -811,7 +808,7 @@ function CalloutMark({ m, id, multi, phone, onDismiss }: { m: Model; id: "callou
         // and no leader across the scene. A casing in the ground's colour keeps it legible over lit
         // geometry on both grounds; `data-flip` (CalloutSync, `calloutPhoneName`) moves it to the
         // ring's left near the right edge.
-        <span className={cn("co-name absolute whitespace-nowrap truncate max-w-[60vw] text-body font-semibold text-foreground [text-shadow:0_0_2px_var(--background),0_0_6px_var(--background),0_0_12px_var(--background)]", m.titleMono && "font-mono")}>
+        <span className={cn("co-name absolute whitespace-nowrap truncate max-w-[var(--co-name-max,60vw)] text-body font-semibold text-foreground [text-shadow:0_0_2px_var(--background),0_0_6px_var(--background),0_0_12px_var(--background)]", m.titleMono && "font-mono")}>
           {m.title}
         </span>
       ) : (

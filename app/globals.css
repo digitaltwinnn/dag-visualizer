@@ -504,7 +504,7 @@
 @keyframes co-fade { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   #callout .co-draw { animation: none; stroke-dashoffset: 0; }
-  #callout .co-tip, #callout .co-multi, #callout .co-name { animation: none; opacity: 1; }
+  #callout .co-tip, #callout .co-multi, #callout .co-name, #callout[data-phone] .co-tip { animation: none; opacity: 1; }
 }
 #callout[data-flip] .edge-spine {
   border-left-color: transparent;

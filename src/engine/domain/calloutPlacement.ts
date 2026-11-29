@@ -167,7 +167,8 @@ const PHONE_AIR = 8;
  * Whether the phone's name label shows for an anchor at `(x, y)`, and on which side: shown while the
  * anchor is inside the band and between the bar (`top`) and the dock or open sheet (`bottom`); `flip`
  * puts the name on the ring's left when the right cannot hold `nameW` with `PHONE_AIR` to spare and
- * the left has more room. A name too long for either side truncates on the roomier one.
+ * the left has more room; `room` is the width it may take there, so a name too long for either side
+ * truncates on the roomier one.
  */
 export function calloutPhoneName(
   x: number,
@@ -177,9 +178,11 @@ export function calloutPhoneName(
   top: number,
   bottom: number,
   nameW: number,
-): { show: boolean; flip: boolean } {
-  if (!(bandR > bandL) || x < bandL || x > bandR || y < top || y > bottom) return { show: false, flip: false };
+): { show: boolean; flip: boolean; room: number } {
+  if (!(bandR > bandL) || x < bandL || x > bandR || y < top || y > bottom) return { show: false, flip: false, room: 0 };
   const right = bandR - PHONE_AIR - (x + CALLOUT_NAME_GAP);
   const left = x - CALLOUT_NAME_GAP - (bandL + PHONE_AIR);
-  return { show: true, flip: right < nameW && left > right };
+  const flip = right < nameW && left > right;
+  // The width the name may take on its side: a longer one truncates there (`--co-name-max`).
+  return { show: true, flip, room: Math.max(0, flip ? left : right) };
 }

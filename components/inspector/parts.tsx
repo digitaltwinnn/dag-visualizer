@@ -374,6 +374,9 @@ export function CopyButton({ value, subject, always = false, className }: { valu
 // bookkeeping numbers (height · subHeight, block counts) pass `mono={false}`. `copy` is the
 // FULL untruncated value — when present the row carries the shared CopyButton (revealed on the
 // row's own hover/focus via the `group/copy` scope).
+/** The one length a foot's hash, id or digest is cut to (`midHash`), whatever its label. */
+export const FOOT_HASH = 21;
+
 export function FootRow({
   label,
   value,
@@ -402,8 +405,10 @@ export function FootRow({
     // same rhythm as the hash rows beside it.
     <div className="group/copy flex items-center gap-2.5 min-h-6">
       <span className="inline-flex items-baseline min-w-0 flex-1 font-mono text-label">
-        <span className="shrink-0 font-sans text-muted-foreground">{label}</span>
-        <span aria-hidden className="shrink-0">&nbsp;&nbsp;</span>
+        {/* A LABEL COLUMN (user, 2026-11-29: "why are the hash sizes (hash, previous) not having the
+            same (shortened) length?"): the values start at one edge, so the callers cut every hash
+            to one length (`FOOT_HASH`) instead of trading label characters for hash characters. */}
+        <span className="shrink-0 min-w-[4.5rem] pr-2.5 font-sans text-muted-foreground">{label}</span>
         <span className={cn("min-w-0 truncate text-foreground-dim tabular-nums", !mono && "font-sans")}>{value}</span>
       </span>
       {/* The control takes its own 24px column: always present, so there is nothing to overlay and
@@ -678,19 +683,30 @@ export const CARD_TABLE = "flex flex-col overflow-hidden rounded-md border borde
  *  table around a single row is a table for nothing, and its bar is always full. So a cut with one
  *  row draws the fact rows' own line: the record's dot and name as the label, its figure on the
  *  right. Its section label drops the total, which this line now states (the callers' rule). */
-export function RecordLine({ name, hue, figure, className }: { name: ReactNode; hue?: string | null; figure: ReactNode; className?: string }) {
+export function RecordLine({ name, hue, figure, tone = "plain", className }: {
+  name: ReactNode;
+  hue?: string | null;
+  figure: ReactNode;
+  /** The row's own state, as the table row wore it: `selected` the committed network (its name in
+   *  its hue, semibold), `muted` the unlisted set (italic, muted). */
+  tone?: "plain" | "selected" | "muted";
+  className?: string;
+}) {
   return (
-    <Fact
-      className={cn("py-1", className)}
-      label={
-        <span className="inline-flex items-center gap-1.5">
-          {hue && <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full flex-none" style={{ background: hue }} />}
+    // The fact row's grammar (label left, figure right) — but the NAME is data, so it takes the table
+    // rows' full ink and truncates rather than pushing the figure off the card.
+    <div className={cn("flex items-baseline justify-between gap-2.5 py-1 text-body", className)}>
+      <span className="min-w-0 inline-flex items-center gap-1.5">
+        {hue && <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full flex-none" style={{ background: hue }} />}
+        <span
+          className={cn("min-w-0 truncate", tone === "muted" ? "italic text-muted-foreground" : tone === "selected" ? "font-semibold" : "text-foreground")}
+          style={tone === "selected" && hue ? { color: hue } : undefined}
+        >
           {name}
         </span>
-      }
-    >
-      {figure}
-    </Fact>
+      </span>
+      <span className="flex-none tabular-nums font-semibold text-foreground">{figure}</span>
+    </div>
   );
 }
 

@@ -25,7 +25,7 @@ import { useMinHold } from "@/components/useMinHold";
 import { useArchive, archiveFactState, archiveReach, archiveSchedule, archiveSummary, fmtSnapCount, fmtReach, useChainSpan } from "@/components/useArchive";
 import { useNodeNames, nodeName } from "@/components/useNodeNames";
 import { POLL } from "@/src/engine/config";
-import { cap, Desc, foldLabel, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, SubmitterTable, CARD_TABLE, type SchedulePart } from "./parts";
+import { cap, Desc, foldLabel, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, SubmitterTable, CARD_TABLE, type SchedulePart } from "./parts";
 import { statusItems } from "@/src/data/nodeStatus";
 import { compositionGroups, compositionRows, nodeCompositionLabel, parseCompositionKey } from "@/src/data/composition";
 import { netKeyOf, pickNetId } from "@/src/engine/domain/pickActions";
@@ -347,9 +347,9 @@ export function SnapshotCard({ data: d }: { data: GlobalSnapshot }) {
             hashes attached to the label", then "the hash label still has extra room"): the
             value fills its own row toward its label, so a short label buys a longer value —
             head and tail both surviving. Budgets measured at the desktop rail width. */}
-        <FootRow label="Hash" value={midHash(d.hash, 23)} copy={d.hash} copyName="hash" />
+        <FootRow label="Hash" value={midHash(d.hash, FOOT_HASH)} copy={d.hash} copyName="hash" />
         {d.lastSnapshotHash && (
-          <FootRow label="Previous" value={midHash(d.lastSnapshotHash, 18)} copy={d.lastSnapshotHash} copyName="previous hash" />
+          <FootRow label="Previous" value={midHash(d.lastSnapshotHash, FOOT_HASH)} copy={d.lastSnapshotHash} copyName="previous hash" />
         )}
       </Foot>
     </div>
@@ -756,7 +756,7 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
           {/* The snapshot cards' fill rule (user, 2026-08-14 — "the value takes up most of the
               space and sits against the label"): midHash at per-label budgets, so each address
               fills its own row toward its label. */}
-          <FootRow label="ID" value={midHash(footId, 25)} copy={footId} copyName="network id" />
+          <FootRow label="ID" value={midHash(footId, FOOT_HASH)} copy={footId} copyName="network id" />
           {chainSpan?.owner && (
             <FootRow
               label="Owner"
@@ -1060,7 +1060,7 @@ function GeoLiveNode({ p }: { p: PickOf<"l0" | "l1" | "metanode"> }) {
           its own. Truncated display, full hash on hover. */}
       {p.node?.id && (
         <Foot>
-          <FootRow label="Node ID" value={midHash(p.node.id, 20)} copy={p.node.id} copyName="node id" />
+          <FootRow label="Node ID" value={midHash(p.node.id, FOOT_HASH)} copy={p.node.id} copyName="node id" />
         </Foot>
       )}
     </>

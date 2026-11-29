@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import CardHead, { RailPane } from "@/components/CardHead";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import { KIND_MARK_CLASS, REGISTER_ICONS } from "@/components/icons";
-import { CARD_TABLE, CUT_ROW, Door, RecordLine, Fact, FactGroup, Foot, FootRow, IdentityDot, LayerWho, Lead, QualifierChip, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, UnitMarks, countable, figWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, CUT_ROW, Door, RecordLine, Fact, FactGroup, Foot, FOOT_HASH, FootRow, IdentityDot, LayerWho, Lead, QualifierChip, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, UnitMarks, countable, figWidth } from "@/components/inspector/parts";
 import { tickerOf } from "@/components/explorer/nodeRow";
 import { openSnapshotRecord } from "@/components/trendDoors";
 import { useFeedRead } from "@/components/useFeedRead";
@@ -218,7 +218,7 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
           </div>
           <Foot>
             <FootRow label="Snapshot" value={snap.ordinal.toLocaleString()} />
-            {b && <FootRow label="Digest" value={midHash(b.digest, 18)} copy={b.digest} copyName="digest" />}
+            {b && <FootRow label="Digest" value={midHash(b.digest, FOOT_HASH)} copy={b.digest} copyName="digest" />}
           </Foot>
         </div>
       )}

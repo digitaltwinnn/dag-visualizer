@@ -549,9 +549,8 @@ export default function Inspector() {
     id === nextStep?.id ? nextStep.step : id === rootId ? (rootGhost ?? undefined) : id === "block" ? (blockGhost ?? undefined) : id === "dataBlock" ? (dataBlockGhost ?? undefined) : id === "context" ? (contextGhost ?? undefined) : undefined;
   const stepIds = [nextStep?.id, blockGhost ? "block" : null, dataBlockGhost ? "dataBlock" : null, contextGhost ? "context" : null].filter((x): x is string => !!x);
   // An entry's stretched toggle OPENS `id` (single-open folds the rest). The box's − FOLDS it, and
-  // that may leave no box open: the − exists only where `RailFold` puts it (the AI card, every card
-  // on the phone — user, 2026-11-03), and folding is the reader's own choice, an override like any
-  // other that the next selection moment clears.
+  // that may leave no box open: every card wears the − (`RailFold`, user 2026-11-29), and folding is
+  // the reader's own choice, an override like any other that the next selection moment clears.
   const toggleCollapse = (id: string) =>
     effCollapsed(id)
       // The one open-a-card routine (railOpen.ts). A non-ladder card (the snapshot slots) folds nothing.

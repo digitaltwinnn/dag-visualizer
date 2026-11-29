@@ -93,7 +93,7 @@ function GlobalMark({ wide }: { wide: boolean }) {
       style={wide ? undefined : { gridArea: "g" }}
       className="flex h-full max-h-8 items-center gap-1.5 rounded-md border border-dashed border-border px-2.5 text-body max-[700px]:text-label text-muted-foreground leading-none whitespace-nowrap select-none"
     >
-      <GLOBAL_ICON aria-hidden className="size-3.5 flex-none" />
+      <GLOBAL_ICON aria-hidden className="size-3.5 flex-none max-[399px]:hidden" />
       Global snapshot
     </span>
   );
@@ -197,7 +197,8 @@ export default function RegisterSwitch() {
         role="group"
         aria-label="Register"
         style={{ height: registerSwitchH(wide), ...(wide ? {} : { gridTemplateAreas: '"d a1 s" ". . v" "b a2 g"', gridTemplateRows: "1fr 16px 1fr" }) }}
-        className={cn(wide ? "flex items-center gap-1.5" : "grid grid-cols-[auto_auto_auto] items-center gap-x-1.5", "px-1.5 py-1", FRAME)}
+        // Folded, the two name columns may shrink (a 360px phone): each chip then truncates its name.
+        className={cn(wide ? "flex items-center gap-1.5" : "grid grid-cols-[minmax(0,auto)_auto_minmax(0,auto)] items-center gap-x-1.5 max-w-[calc(100vw-24px)]", "px-1.5 py-1", FRAME)}
       >
         {FLOW_ORDER.filter((r) => registers.includes(r)).map((r) => {
           const Icon = REGISTER_ICONS[r];
@@ -209,18 +210,22 @@ export default function RegisterSwitch() {
               onClick={() => switchLedgerRegister(r)}
               style={wide ? undefined : { gridArea: FOLD_AREA[r] }}
               className={cn(
-                "group flex h-full max-h-8 items-center gap-1.5 rounded-md px-2.5 cursor-pointer border border-transparent",
+                "group flex min-w-0 h-full max-h-8 items-center gap-1.5 rounded-md px-2.5 max-[700px]:px-1.5 cursor-pointer border border-transparent",
                 "text-body max-[700px]:text-label font-semibold leading-none whitespace-nowrap",
                 "bg-transparent text-muted-foreground hover:text-foreground hover:bg-wash-soft",
                 "aria-pressed:bg-[var(--sel-bg)] aria-pressed:text-primary-ink aria-pressed:hover:bg-[var(--sel-bg)] aria-pressed:border-[color-mix(in_oklch,var(--primary)_45%,transparent)]",
                 "focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)] focus-visible:outline-offset-[-2px]",
               )}
             >
-              <Icon aria-hidden className="size-3.5 flex-none group-aria-pressed:text-primary" />
-              <span>{REGISTER_NAMES[r]}</span>
-              {register === r && (
-                <StateMark following={following} na={paused} bare={phone} className="ml-1 max-[700px]:ml-0 font-normal leading-none" />
-              )}
+              {/* Under 400px wide the glyphs go so every name stays whole (user, 2026-11-19: on the phone
+                  names "may wrap, never shortened"; measured 2026-11-29 at 360px). */}
+              <Icon aria-hidden className="size-3.5 flex-none group-aria-pressed:text-primary max-[399px]:hidden" />
+              <span className="min-w-0 truncate">{REGISTER_NAMES[r]}</span>
+              {/* THE STATE MARK'S ROOM IS HELD ON EVERY CHIP (review, 2026-11-29): the chips are sized by
+                  their content, so a mark on the lit chip alone shifted the others at every press. The
+                  mark is the bare dot (its word for a screen reader), and the unlit chips keep its room
+                  empty. */}
+              <StateMark following={following} na={paused} bare className={cn("font-normal leading-none flex-none", register !== r && "invisible")} />
               {register === r && <span className="sr-only">, {spoken(r)}</span>}
             </button>
           );

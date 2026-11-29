@@ -306,6 +306,9 @@ export class CalloutSync {
       if (p.flip) el.dataset.flip = "";
       else delete el.dataset.flip;
     }
+    // The room on its side: a longer name truncates there rather than running off the screen.
+    const room = `${Math.round(p.room)}px`;
+    if (el.style.getPropertyValue("--co-name-max") !== room) el.style.setProperty("--co-name-max", room);
     this._placedEl = el;
     this._placedX = x;
     this._placedY = y;

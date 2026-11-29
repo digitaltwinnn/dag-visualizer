@@ -306,7 +306,7 @@ export default function TrendInstantPane({
                           // width the row grammar assumes (label left, value right, one line).
                           "nb-row block w-full cursor-pointer text-left bg-transparent border-0",
                           TABLE_ROW,
-                          "hover:bg-wash-hover focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)]",
+                          "hover:bg-wash-hover focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)] focus-visible:outline-offset-[-2px]",
                           on && SELECTED_ROW,
                           pair.paired && pair.className,
                         )}

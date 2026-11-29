@@ -29,7 +29,7 @@ import CardHead, { RailPane } from "@/components/CardHead";
 import FollowControl from "@/components/FollowControl";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import { BLOCK_ICON, KIND_MARK_CLASS } from "@/components/icons";
-import { CARD_TABLE, Door, Empty, Fact, FactGroup, Foot, FootRow, Lead, QualifierChip, SectionLabel, TABLE_FIG, TABLE_ROW } from "@/components/inspector/parts";
+import { CARD_TABLE, Door, Empty, Fact, FactGroup, Foot, FOOT_HASH, FootRow, Lead, QualifierChip, SectionLabel, TABLE_FIG, TABLE_ROW } from "@/components/inspector/parts";
 
 /** A transfer row's three columns: from, to, the amount on the card's right edge. */
 const TRANSFER_ROW = "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-baseline gap-x-3";
@@ -179,7 +179,7 @@ export default function BlockPane({ onClose, collapsed, onToggle }: { onClose: (
             </Door>
           </div>
           <Foot>
-            <FootRow label="Hash" value={midHash(sel.hash, 23)} copy={sel.hash} copyName="hash" />
+            <FootRow label="Hash" value={midHash(sel.hash, FOOT_HASH)} copy={sel.hash} copyName="hash" />
             {read?.parents.map((p, i) => (
               <FootRow key={p.hash} label={read.parents.length > 1 ? `Parent ${i + 1}` : "Parent"} value={midHash(p.hash, 18)} copy={p.hash} copyName={`parent hash ${i + 1}`} />
             ))}
