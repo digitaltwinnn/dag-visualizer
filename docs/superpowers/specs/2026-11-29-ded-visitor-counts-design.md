@@ -48,8 +48,8 @@ every organisation that day — a record lands on chain a day late, which is DED
   function; the HLL keeps registers, not keys. A store failure is logged and the beacon still
   answers 204.
 - **Key family `views:${STORE_NS}:`** — outside `t:` (a rebuild wipes that) like `sub:`/`geo:`:
-  `uv:<day>` (HLL), `pv:<day>` (counter), `totals` (hash: visitor-days, views — folded in once per
-  CLOSED day), `records` (the records sent, keep-forever), `month:<YYYY-MM>` (fingerprints sent).
+  `uv:<day>` (HLL), `pv:<day>` (counter), `days` (hash: one `uniques,views` field per day, the
+  totals' source — rewritten idempotently by every run, so a missed run loses nothing), `records` (the records sent, keep-forever), `month:<YYYY-MM>` (fingerprints sent).
   Pinned by a `keys.test.ts`, like the other families.
 - **`GET /api/views/send` — a Vercel cron at `0 */2 * * *`**, `CRON_SECRET` auth, production
   only, fail-closed like the samplers. Each run builds ONE record:
@@ -58,7 +58,8 @@ every organisation that day — a record lands on chain a day late, which is DED
   `documentId` `visitors:<day>`, tags `kind: visitors`, `day`, `uniques`, `views`.
   `eventId` is a fixed UUID derived from the 2-hour slot, so a retry or a double cron fire cannot
   make a second record. It sends even when there were no visitors ("0" is measured, and keeps the
-  organisation active). The first run after midnight also closes yesterday into `totals`.
+  organisation active). Every run first folds yesterday's and today's figures into `days` (before the config check,
+  so a missing key never lets a day's 3-day keys expire unfolded).
   The record sent is appended to `records`.
 - **Budget guard:** the run refuses once `month:<YYYY-MM>` reaches 450 — a ceiling on spend if a
   schedule is ever misconfigured, not a traffic limit.
