@@ -4,7 +4,7 @@ import type { CohortSel } from "./domain/focusLadder";
 import type { Mode } from "@/src/store/store";
 import { breakpointOf } from "@/src/data/breakpoint";
 import type { ChromeBounds } from "./ChromeBounds";
-import { calloutHangs, calloutPhonePlacement, calloutPlacement, CALLOUT_OFF_X, CALLOUT_OFF_Y, CALLOUT_LEG_INSET } from "./domain/calloutPlacement";
+import { calloutHangs, calloutPhoneName, calloutPlacement, CALLOUT_OFF_X, CALLOUT_OFF_Y, CALLOUT_LEG_INSET } from "./domain/calloutPlacement";
 import { R as GEO_R, LAND_H, latLonToVec3 } from "./domain/geoLayout";
 import { ledgerLens } from "@/src/data/ledgerStory";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
@@ -114,14 +114,11 @@ export class CalloutSync {
   // component independently declines to render the same cases from store state, so `data-on` is
   // belt on top of braces, never the only gate.
   //
-  // ON A PHONE THE LABEL STANDS STRAIGHT ABOVE ITS SUBJECT (user, 2026-10-04 — reversing
-  // 2026-08-18's "drop the callout when in mobile mode": "it should fit, can also shorten the line").
-  // The old ruling's reason still governs: a label's value is CO-LOCATION, and the diagonal
-  // standoff could only point sideways at nothing under 700px. Vertically it can't: the panel is
-  // centred over the anchor and nudged inward at an edge, on a short leader that runs straight
-  // into the subject (`calloutPhonePlacement`, tested), inside the canvas the open sheet leaves.
-  // `breakpointOf` is the ONE home for the tier (the component reads the same call through
-  // `useBreakpoint`), so the two owners cannot drift apart at the boundary.
+  // ON A PHONE THE LABEL IS THE SUBJECT'S NAME BESIDE ITS RING (user, 2026-11-29 — design 4 of
+  // `phone-callout`): no panel and no leader, so it covers a word of the scene, not a block; the name
+  // flips to the ring's left near the right edge (`calloutPhoneName`, tested). `breakpointOf` is the
+  // ONE home for the tier (the component reads the same call through `useBreakpoint`), so the two
+  // owners cannot drift apart at the boundary.
   private _syncCallout(): void {
     // ONE LABEL (user, 2026-11-08: "Two callouts is too much in the snapshot view"): the second
     // anchor the Snapshots pair carried from 2026-10-03, `callout-2` on the global's bar, is retired;
@@ -171,17 +168,15 @@ export class CalloutSync {
       // The global snapshot's label HANGS below its bar where the strip has room (design A,
       // 2026-10-03: standing up from the floor it covered the ribbons); every other subject stands.
       this._placeCallout(el, v, this.h.mode === "ledger" && this._subject === "global", phone);
-    // The multi-leader on a phone fans from the VERTICAL leader's panel end (user, 2026-10-08: a
-    // hybrid node "should be multiple" spheres there too) — `_placePhone`'s own length, not the
-    // diagonal standoff's corner.
+    // The multi-leader fans from the panel's corner, so a phone (no panel) draws none.
     // A glide the label is hidden through (the commit's flight began a frame after the change) ends,
     // and the label draws in fresh where it reappears.
     if (!on && this._glideAt >= 0) {
       this._glideAt = -1;
       this._replayEntrance(el);
     }
-    if (on) this._syncCalloutMulti(el, this._placedX, this._placedY, this._placedRect, this._placedFlip, this._placedDrop, phone ? this._ppLen : 0);
-    else this._syncCalloutMulti(el, 0, 0, null, false, false, 0);
+    if (on && !phone) this._syncCalloutMulti(el, this._placedX, this._placedY, this._placedRect, this._placedFlip, this._placedDrop);
+    else this._syncCalloutMulti(el, 0, 0, null, false, false);
     // Guard on the ELEMENT's own attribute, not a cached flag: React mounts the wrapper fresh
     // (data-on="0") whenever the label returns from absence, so a field would go stale exactly then.
     const flag = on ? "1" : "0";
@@ -285,64 +280,43 @@ export class CalloutSync {
     return true;
   }
 
-  /** The phone's placement: straight above (or below) the anchor, centred and clamped into the
-   *  band, between the command bar and the open sheet. The panel's size is measured — its content
-   *  varies by subject — and re-read on the bounds clock, not per frame. */
   /** The panel's size, re-read on the bounds clock rather than per frame (its content varies by
-   *  subject). Shared by the phone placement and the desktop fit test since 2026-10-18. */
+   *  subject). Shared by the desktop fit test and, for the name it shows instead, the phone. */
   private _measurePanel(el: HTMLElement): void {
     if (this._ppEl !== el || this._ppIn-- <= 0) {
-      const panel = el.querySelector<HTMLElement>(".co-panel");
+      const panel = el.querySelector<HTMLElement>(".co-panel, .co-name");
       this._ppEl = el;
       this._ppIn = 30;
       this._ppW = panel ? panel.offsetWidth : 0;
-      this._ppH = panel ? panel.offsetHeight : 0;
     }
   }
+  /** The phone's placement: the anchor where the subject is and the name beside it, between the
+   *  command bar and the dock or open sheet. */
   private _placePhone(el: HTMLElement, x: number, y: number, r: DOMRect, bandL: number, bandR: number): boolean {
     this._measurePanel(el);
     if (!this._ppW) return false;
     const bottom = this._phoneBottom() - this.st.sceneCoverB;
-    const p = calloutPhonePlacement(x, y, bandL, bandR, Math.max(r.top, this._freeTop()), bottom, this._ppW, this._ppH);
+    const p = calloutPhoneName(x, y, bandL, bandR, Math.max(r.top, this._freeTop()), bottom, this._ppW);
     if (!p.show) return false;
     el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
     if (el.dataset.phone == null) el.dataset.phone = "";
-    if (el.dataset.flip != null) delete el.dataset.flip;
     if (el.dataset.hang != null) delete el.dataset.hang;
-    if ((el.dataset.drop != null) !== p.drop) {
-      if (p.drop) el.dataset.drop = "";
-      else delete el.dataset.drop;
-    }
-    const left = `${Math.round(p.left)}px`;
-    if (el.style.getPropertyValue("--co-left") !== left) el.style.setProperty("--co-left", left);
-    // THE LEADER RUNS TO THE FREE STRIP (user, 2026-10-07): its length varies with where the
-    // subject sits, so the panel's distance rides `--co-phone-len` and the leader's panel end is
-    // written here, on the three lines SceneCallout draws (mask ink, casing, dashes) — the
-    // multi-leader's own discipline: position never renders React.
-    const len = Math.round(p.leader);
-    if (len !== this._ppLen || el !== this._ppLenEl) {
-      this._ppLen = len;
-      this._ppLenEl = el;
-      el.style.setProperty("--co-phone-len", `${len}px`);
-      const end = String(-(len - CALLOUT_LEG_INSET));
-      for (const line of el.querySelectorAll<SVGLineElement>(".co-leader line")) {
-        line.setAttribute(line.classList.contains("co-draw") ? "y1" : "y2", end);
-      }
+    if (el.dataset.drop != null) delete el.dataset.drop;
+    if ((el.dataset.flip != null) !== p.flip) {
+      if (p.flip) el.dataset.flip = "";
+      else delete el.dataset.flip;
     }
     this._placedEl = el;
     this._placedX = x;
     this._placedY = y;
     this._placedRect = r;
-    this._placedFlip = false;
-    this._placedDrop = p.drop;
+    this._placedFlip = p.flip;
+    this._placedDrop = false;
     return true;
   }
   private _ppEl: HTMLElement | null = null;
-  private _ppLen = -1;
-  private _ppLenEl: HTMLElement | null = null;
   private _ppIn = 0;
   private _ppW = 0;
-  private _ppH = 0;
 
   // The free canvas, from the one reading the Engine's framing shift shares (`ChromeBounds`).
   // Where it ENDS: the bottom band's top edge less a little air, or the viewport's where no band is
@@ -384,7 +358,7 @@ export class CalloutSync {
   private _mlegHost: HTMLElement | null = null;
   private _mlegs: { g: SVGGElement; line: SVGLineElement; ring: SVGCircleElement }[] = [];
   private _mlegShown = 0;
-  private _syncCalloutMulti(el: HTMLElement, ax: number, ay: number, r: DOMRect | null, flip: boolean, drop: boolean, phoneLen: number): void {
+  private _syncCalloutMulti(el: HTMLElement, ax: number, ay: number, r: DOMRect | null, flip: boolean, drop: boolean): void {
     const want = r != null && this.h.mode === "hyper" && this._calloutNodeAnchor;
     if (!want && this._mlegShown === 0 && this._mlegHost === el) return;
     if (this._mlegHost !== el) {
@@ -396,10 +370,9 @@ export class CalloutSync {
     }
     const legs = this._mlegs;
     if (legs.length === 0) return;
-    // The panel end of the leader: the diagonal standoff's corner, or — on a phone (`phoneLen` > 0,
-    // the vertical leader's written length) — straight above or below the anchor.
-    const cx = phoneLen > 0 ? 0 : flip ? -CALLOUT_OFF_X : CALLOUT_OFF_X;
-    const cy = phoneLen > 0 ? (drop ? phoneLen - CALLOUT_LEG_INSET : -(phoneLen - CALLOUT_LEG_INSET)) : drop ? CALLOUT_OFF_Y - CALLOUT_LEG_INSET : -(CALLOUT_OFF_Y - CALLOUT_LEG_INSET);
+    // The panel end of the leader: the diagonal standoff's corner.
+    const cx = flip ? -CALLOUT_OFF_X : CALLOUT_OFF_X;
+    const cy = drop ? CALLOUT_OFF_Y - CALLOUT_LEG_INSET : -(CALLOUT_OFF_Y - CALLOUT_LEG_INSET);
     let n = 0;
     if (want && r) {
       const count = this.h.globe.selectedNodeHyperAnchors(this._calloutSibs);

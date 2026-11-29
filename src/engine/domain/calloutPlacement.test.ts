@@ -10,11 +10,10 @@ import {
   CALLOUT_HANG_K,
   CALLOUT_HANG_REACH_X,
   CALLOUT_HANG_REACH_Y,
-  CALLOUT_PHONE_K,
+  CALLOUT_NAME_GAP,
   calloutHangs,
   calloutPlacement,
-  calloutPhonePlacement,
-  CALLOUT_PHONE_MAX_K,
+  calloutPhoneName,
 } from "./calloutPlacement";
 
 // The band the three supported tiers actually present, so the cases below read as real geometry
@@ -183,44 +182,28 @@ describe("calloutHangs — the second Snapshots label, below-left of its bar", (
   });
 });
 
-describe("calloutPhonePlacement — the label in the free strip above or below its subject", () => {
-  // A phone has no room for the diagonal standoff, so the label stands straight over (or under) its
-  // subject on a vertical leader (user, 2026-10-04). It used to stand a SHORT fixed distance away,
-  // which put it on the scene itself; it now goes out to the free strip at the nearer edge — under
-  // the command bar, or above the dock / open sheet — and the leader runs as long as it has to
-  // (user, 2026-10-07: "the scene usually has some space at the top and bottom where it fits better").
-  const W = 390, TOP = 64, BOTTOM = 500, PW = 180, PH = 56, AIR = 8;
-  const rise = Math.round(CALLOUT_OFF_Y * CALLOUT_PHONE_K);
-  const place = (x: number, y: number) => calloutPhonePlacement(x, y, 0, W, TOP, BOTTOM, PW, PH);
+describe("calloutPhoneName — the phone label is the subject's name beside its ring", () => {
+  // A panel over the scene repeated the open card and covered the subject's surroundings (user,
+  // 2026-11-29); the name alone sits beside the ring, to the right unless the right cannot hold it.
+  const W = 390, TOP = 64, BOTTOM = 500, NW = 80, AIR = 8;
+  const name = (x: number, y = 300, w = NW) => calloutPhoneName(x, y, 0, W, TOP, BOTTOM, w);
 
-  // BELOW FIRST (user, 2026-11-09): the top strip holds the controls, so the label drops wherever
-  // the bottom strip has room, even when the top one is nearer.
-  it("drops the panel toward the dock whenever the bottom strip has room, even when the top is nearer", () => {
-    expect(place(195, 200)).toMatchObject({ show: true, drop: true, leader: rise * CALLOUT_PHONE_MAX_K });
-    const p = place(195, 350);
-    expect(p).toMatchObject({ show: true, drop: true, leader: BOTTOM - AIR - PH - 350 });
+  it("sits to the right of the ring where the right has room", () => {
+    expect(name(195)).toEqual({ show: true, flip: false });
+    expect(name(W - AIR - CALLOUT_NAME_GAP - NW)).toEqual({ show: true, flip: false });
   });
-  it("stands the panel just under the command bar only when the bottom strip has no room", () => {
-    const y = BOTTOM - AIR - PH - rise + 1;
-    expect(place(195, y)).toEqual({ show: true, drop: false, left: -PW / 2, leader: Math.min(y - (TOP + AIR + PH), rise * CALLOUT_PHONE_MAX_K) });
+  it("flips to the left near the right edge", () => {
+    expect(name(W - AIR - CALLOUT_NAME_GAP - NW + 1)).toEqual({ show: true, flip: true });
   });
-  it("…but never further than twice the old standoff — the label stays attached", () => {
-    const p = calloutPhonePlacement(195, 300, 0, W, TOP, 900, PW, PH);
-    expect(p.leader).toBe(rise * CALLOUT_PHONE_MAX_K);
+  it("a name too long for either side stays on the roomier one", () => {
+    expect(name(150, 300, 400)).toEqual({ show: true, flip: false });
+    expect(name(240, 300, 400)).toEqual({ show: true, flip: true });
   });
-  it("nudges the panel inside the band near a side edge, keeping 8px of air", () => {
-    expect(place(20, 200).left).toBe(8 - 20);
-    expect(place(380, 200).left).toBe(W - 8 - PW - 380);
-  });
-  it("never runs a leader shorter than the old standoff — a subject in the top strip drops", () => {
-    const y = TOP + AIR + PH + rise - 1;
-    expect(place(195, y)).toMatchObject({ show: true, drop: true });
-    expect(place(195, y).leader).toBeGreaterThanOrEqual(rise);
-  });
-  it("hides when neither strip has room, or the subject is under the sheet", () => {
-    expect(calloutPhonePlacement(195, 150, 0, W, TOP, 200, PW, PH).show).toBe(false);
-    expect(place(195, BOTTOM + 10).show).toBe(false);
-    expect(place(-5, 300).show).toBe(false);
+  it("hides when the subject is under the bar, under the sheet or outside the band", () => {
+    expect(name(195, TOP - 1).show).toBe(false);
+    expect(name(195, BOTTOM + 1).show).toBe(false);
+    expect(name(-5).show).toBe(false);
+    expect(calloutPhoneName(195, 300, 200, 200, TOP, BOTTOM, NW).show).toBe(false);
   });
 });
 

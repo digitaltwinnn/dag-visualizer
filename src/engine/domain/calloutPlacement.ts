@@ -7,7 +7,7 @@
 // Engine as the two reach thresholds derived from them, with a comment asking the next reader to
 // "change all four together". They are one concern, so they get one home — and the stylesheet reads
 // them too: SceneCallout writes the standoff and both factors onto each callout as CSS variables
-// (`--co-off-x/y`, `--co-hang-k`, `--co-phone-k`), so `app/globals.css` states no copy of them.
+// (`--co-off-x/y`, `--co-hang-k`, `--co-name-gap`), so `app/globals.css` states no copy of them.
 //
 // ⚠️ THE FREE BAND IS NOT THE VIEWPORT. Below 1100px the rails become sheets that OVERLAY the
 // canvas rather than sitting beside it (see `RailDock`), and the canvas stays viewport-sized
@@ -151,60 +151,35 @@ export function calloutHangs(x: number, y: number, bandL: number, bandR: number,
 
 // ---- the phone label ------------------------------------------------------------------------
 //
-// A PHONE STANDS THE LABEL STRAIGHT ABOVE ITS SUBJECT (user, 2026-10-04 — reversing 2026-08-18's
-// "drop the callout when in mobile mode": "it should fit, can also shorten the line … add an x").
-// The diagonal standoff cannot fit: a ~200px panel beside its anchor leaves the label only near the
-// screen's edges. Above the anchor it always fits horizontally — centred, nudged inward at an edge —
-// and the leader runs vertically into the subject, so it still says WHERE, which is what the old
-// ruling was protecting. Same factor family as the hanging label: one number shortens the leader.
+// ON A PHONE THE LABEL IS THE SUBJECT'S NAME BESIDE ITS RING (user, 2026-11-29, design 4 of
+// `phone-callout`: "the callouts on phone take space on the scene and do they really add a lot of
+// value?"). A panel over the scene repeated the open card's head word for word and covered the land
+// round the subject; the name alone, set where a map sets a place name, says which thing the card is
+// about and covers a word, not a block. No panel, no leader: the ring is the point and the name sits
+// to its right, or to its left where the right has no room. (2026-10-04 to 2026-11-29 a panel stood
+// in the free strip above or below the subject on a vertical leader.)
 
-/** The phone leader's SHORTEST length, as a share of the standing standoff's height (read as
- *  `--co-phone-k`); the label goes further out, to the free strip, wherever it can. */
-export const CALLOUT_PHONE_K = 0.4;
-/** The phone leader's LONGEST length, as a multiple of its shortest. */
-export const CALLOUT_PHONE_MAX_K = 2;
+/** The gap from the ring's centre to the name's near edge (read as `--co-name-gap`). */
+export const CALLOUT_NAME_GAP = 10;
 const PHONE_AIR = 8;
 
 /**
- * Where the phone label stands for an anchor at `(x, y)`: out in the FREE STRIP at the nearer edge
- * (user, 2026-10-07 — "the scene usually has some space at the top and bottom where it would fit
- * better"): just under the command bar (`top`), or just above the dock / open sheet (`bottom`),
- * with the vertical `leader` running from the subject to the panel — never shorter than the old
- * fixed standoff, so a subject already in a strip has its label on the other side. `left` is the
- * panel's left edge relative to the anchor (centred, then clamped into the band with `PHONE_AIR`
- * to spare); `drop` puts it below. The panel's measured size comes in, because its content (and so
- * its width) varies by subject.
+ * Whether the phone's name label shows for an anchor at `(x, y)`, and on which side: shown while the
+ * anchor is inside the band and between the bar (`top`) and the dock or open sheet (`bottom`); `flip`
+ * puts the name on the ring's left when the right cannot hold `nameW` with `PHONE_AIR` to spare and
+ * the left has more room. A name too long for either side truncates on the roomier one.
  */
-export function calloutPhonePlacement(
+export function calloutPhoneName(
   x: number,
   y: number,
   bandL: number,
   bandR: number,
   top: number,
   bottom: number,
-  panelW: number,
-  panelH: number,
-): { show: boolean; drop: boolean; left: number; leader: number } {
-  const hidden = { show: false, drop: false, left: 0, leader: 0 };
-  if (!(bandR > bandL) || x < bandL || x > bandR || y < top || y > bottom) return hidden;
-  const rise = Math.round(CALLOUT_OFF_Y * CALLOUT_PHONE_K);
-  const up = y - (top + PHONE_AIR + panelH); // subject → the panel's bottom edge, under the bar
-  const down = bottom - PHONE_AIR - panelH - y; // subject → the panel's top edge, above the dock
-  const fitsUp = up >= rise;
-  const fitsDown = down >= rise;
-  if (!fitsUp && !fitsDown) return hidden;
-  // BELOW FIRST (user, 2026-11-09: the Transaction block's label "sits at the top but does not
-  // appear to consider that has the new view-control also, position on the bottom like most other
-  // callouts?"): the top strip holds the command bar and, in Snapshots, the register switch, so a
-  // label there crowds the controls; the label drops whenever the bottom strip has room, and stands
-  // under the bar only when it does not. (It took the NEARER strip until then.)
-  const drop = fitsDown;
-  const lo = bandL + PHONE_AIR - x;
-  const hi = bandR - PHONE_AIR - panelW - x;
-  const left = Math.max(lo, Math.min(hi, -panelW / 2));
-  // …but not ALL the way (user, same day: "now it's too long"): a label at the screen's edge on a
-  // 200px line stopped reading as attached. The leader stops at `CALLOUT_PHONE_MAX_K` × the old
-  // standoff, so the label moves OUT TOWARD the strip and stays near enough to read as its subject's.
-  const cap = rise * CALLOUT_PHONE_MAX_K;
-  return { show: true, drop, left, leader: Math.min(drop ? down : up, cap) };
+  nameW: number,
+): { show: boolean; flip: boolean } {
+  if (!(bandR > bandL) || x < bandL || x > bandR || y < top || y > bottom) return { show: false, flip: false };
+  const right = bandR - PHONE_AIR - (x + CALLOUT_NAME_GAP);
+  const left = x - CALLOUT_NAME_GAP - (bandL + PHONE_AIR);
+  return { show: true, flip: right < nameW && left > right };
 }

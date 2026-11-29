@@ -68,7 +68,7 @@ import { useNowTick } from "@/components/useNowTick";
 import { useMinHold } from "@/components/useMinHold";
 import { useBreakpoint } from "@/components/useBreakpoint";
 import { relativeAge } from "@/src/util/relativeAge";
-import { CALLOUT_OFF_X, CALLOUT_OFF_Y, CALLOUT_LEG_INSET, CALLOUT_PHONE_K, CALLOUT_HANG_K, CALLOUT_W, CALLOUT_H } from "@/src/engine/domain/calloutPlacement";
+import { CALLOUT_OFF_X, CALLOUT_OFF_Y, CALLOUT_LEG_INSET, CALLOUT_NAME_GAP, CALLOUT_HANG_K, CALLOUT_W, CALLOUT_H } from "@/src/engine/domain/calloutPlacement";
 import type { GeoInfo } from "@/src/data/types";
 import LiveDot from "@/components/LiveDot";
 import { PinnedMark, Resolving } from "@/components/state/StateAtoms";
@@ -746,7 +746,7 @@ const CALLOUT_VARS = {
   "--co-off-x": `${CALLOUT_OFF_X}px`,
   "--co-off-y": `${CALLOUT_OFF_Y}px`,
   "--co-hang-k": String(CALLOUT_HANG_K),
-  "--co-phone-k": String(CALLOUT_PHONE_K),
+  "--co-name-gap": `${CALLOUT_NAME_GAP}px`,
   "--co-w": `${CALLOUT_W}px`,
   "--co-h": `${CALLOUT_H}px`,
 } as CSSProperties;
@@ -754,12 +754,10 @@ const CALLOUT_VARS = {
 /** The callout: the 0-size anchor wrapper CalloutSync positions, its ring, leader and panel.
  *  `id` is the marker the engine queries; `multi` mounts the hyper node's extra legs. */
 function CalloutMark({ m, id, multi, phone, onDismiss }: { m: Model; id: "callout"; multi?: boolean; phone?: boolean; onDismiss?: (key: string) => void }) {
-  // The leader's two ends in the anchor's frame. On a PHONE it runs STRAIGHT UP into the panel
-  // standing over the subject (`calloutPhonePlacement`), drawn as its own vertical line — scaling
-  // the diagonal flat also flattened the draw-on mask to nothing, so the leader never showed.
-  const sx = phone ? 0 : 6;
-  const ex = phone ? 0 : CALLOUT_OFF_X;
-  const ey = phone ? -(Math.round(CALLOUT_OFF_Y * CALLOUT_PHONE_K) - CALLOUT_LEG_INSET) : -(CALLOUT_OFF_Y - CALLOUT_LEG_INSET);
+  // The leader's two ends in the anchor's frame (the diagonal standoff; a phone draws no leader).
+  const sx = 6;
+  const ex = CALLOUT_OFF_X;
+  const ey = -(CALLOUT_OFF_Y - CALLOUT_LEG_INSET);
   // One mask per mark: an SVG `url(#…)` resolves to the FIRST element with that id in the
   // document, so two marks sharing one id would both be revealed by the first one's draw.
   const maskId = `${id}-draw-mask`;
@@ -807,11 +805,20 @@ function CalloutMark({ m, id, multi, phone, onDismiss }: { m: Model; id: "callou
           undoes transforms INSIDE the SVG's own coordinate system; a CSS transform on the <svg>
           element scales the finished picture, strokes and dashes with it — so the hanging
           callout's line was drawn at 0.55 of the weight and dash of every other leader. */}
+      {phone ? (
+        // THE PHONE'S LABEL IS THE NAME (user, 2026-11-29, design 4 of `phone-callout`): the subject's
+        // name beside its ring, the way the globe names a country — no panel to repeat the open card
+        // and no leader across the scene. A casing in the ground's colour keeps it legible over lit
+        // geometry on both grounds; `data-flip` (CalloutSync, `calloutPhoneName`) moves it to the
+        // ring's left near the right edge.
+        <span className={cn("co-name absolute whitespace-nowrap truncate max-w-[60vw] text-body font-semibold text-foreground [text-shadow:0_0_2px_var(--background),0_0_6px_var(--background),0_0_12px_var(--background)]", m.titleMono && "font-mono")}>
+          {m.title}
+        </span>
+      ) : (
+        <>
       <svg className="co-leader absolute left-0 top-0 overflow-visible" width="1" height="1" aria-hidden>
         <g className="co-scale">
-          {/* The phone leader runs to the free strip at whatever length the sync writes, so its
-              mask region spans the screen's height rather than the standoff's. */}
-          <mask id={maskId} maskUnits="userSpaceOnUse" x={-20} y={phone ? -2000 : -CALLOUT_OFF_Y - 40} width={CALLOUT_OFF_X + 60} height={phone ? 2040 : CALLOUT_OFF_Y + 60}>
+          <mask id={maskId} maskUnits="userSpaceOnUse" x={-20} y={-CALLOUT_OFF_Y - 40} width={CALLOUT_OFF_X + 60} height={CALLOUT_OFF_Y + 60}>
             <line
               className="co-draw"
               x1={ex}
@@ -871,6 +878,8 @@ function CalloutMark({ m, id, multi, phone, onDismiss }: { m: Model; id: "callou
       {/* Position lives in globals.css (`.co-panel` + the data-flip/data-drop mirrors the
           Engine toggles near viewport edges) — inline left/bottom would beat the flip rules. */}
       <CalloutPanel m={m} className="co-panel absolute" onDismiss={onDismiss ? () => onDismiss(m.key) : undefined} />
+        </>
+      )}
     </div>
   );
 }
