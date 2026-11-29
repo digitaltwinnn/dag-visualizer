@@ -29,7 +29,7 @@ import { useFeedRead } from "@/components/useFeedRead";
  *  anchored breakdown and the Data blocks register's section of the Global snapshot card (its data
  *  updates by network — user, 2026-11-07: "work on the global snapshot body also"). `focusId` is the row the chamber resolves against: highlighted in place
  *  by a faint identity-hue wash, its name in the hue. Unlisted (no hue) wears the CORE tone. */
-export function BreakdownRows({ rows, denom, focusId, head = { name: "Network", figure: "#" } }: {
+export function BreakdownRows({ rows, denom, focusId, head = { name: "Network", figure: "" } }: {
   rows: readonly { id: string; label: string; hue: string | null; n: number }[];
   denom: number;
   focusId: string | null;
@@ -38,6 +38,9 @@ export function BreakdownRows({ rows, denom, focusId, head = { name: "Network", 
 }) {
   const pct = (n: number) => (denom > 0 ? (n / denom) * 100 : 0);
   const units = countable(denom);
+  // No record, no table (user, 2026-11-29: "If no snapshots anchored, remove the table section
+  // entirely") — the lead already says nothing anchored; one record is a fact line.
+  if (rows.length === 0) return null;
   if (rows.length === 1) return <RecordLine name={rows[0]!.label} hue={rows[0]!.hue ?? "var(--core)"} figure={rows[0]!.n} />;
   return (
     <div className={cn(CARD_TABLE, CONTENT_EASE)} style={figWidth(rows.map((r) => r.n))}>

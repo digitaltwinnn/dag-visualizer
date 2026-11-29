@@ -1200,8 +1200,14 @@ blocks** (`REGISTER_NAMES`, `components/views.ts` — user: "Since they all conv
 control 'snapshots' should be 'metagraph snapshots'"; the VIEW stays "Snapshots"; "Blocks" in code and
 below is the Transaction blocks register). The explorer's title is the ACTIVE REGISTER's name, the
 switch's own (`REGISTER_NAMES`; user, 2026-11-19: "Explorer should show the label of the active
-switch" — the D6 carry ruling had kept the view's axis word "Snapshots" in every register). The register
-switch is LAYERED since 2026-11-19 (user: "show that container concept in the view switcher itself";
+switch" — the D6 carry ruling had kept the view's axis word "Snapshots" in every register). **The
+register switch is the FLOW since 2026-11-29** (user: "3 flow", `RegisterSwitch.tsx`'s header): one line
+of what flows where — Data blocks → Metagraph snapshots → Global snapshot ← Transaction blocks — the
+Global snapshot a dashed, unpressable stop, drawn arrows between; 40px tall from 1500px wide, folded
+below that and on the phone into two rows (78px), the Metagraph snapshots' own ↓ into Global between
+them (`useFlowWide`, the one read the motion hint shares). The layered face it replaced is described
+next, for its history: the register
+switch was LAYERED from 2026-11-19 (user: "show that container concept in the view switcher itself";
 design round options A → A4 → A4·1, then readings option 2 — `RegisterSwitch.tsx`'s header): the tiles
 stand as the protocol stacks them — Transaction blocks a tall tile down to the base (the DAG's blocks go
 straight into the global snapshot), Data blocks on the Metagraph snapshots bar, a fixed, unpressable

@@ -121,7 +121,6 @@ export function DataAnchored({ ordinal }: { ordinal: number }) {
       <Lead>{lead}</Lead>
       {updates != null && updates > 0 && (
         <>
-
           <BreakdownRows rows={rows} denom={updates} focusId={metagraphById(focus)?.id ?? null} />
         </>
       )}

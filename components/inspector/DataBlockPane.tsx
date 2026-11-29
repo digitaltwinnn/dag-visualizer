@@ -133,7 +133,7 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
                 <RecordLine name={b.kinds[0]!.kind} hue={hue} figure={b.kinds[0]!.count.toLocaleString()} />
               ) : (
                 <div className={CARD_TABLE} style={figWidth(b.kinds.map((k) => k.count.toLocaleString()))}>
-                  <TableHead name="Kind" figure="#" />
+                  <TableHead name="Kind" figure="" />
                   {b.kinds.map((k) => (
                     <div key={k.kind} className={cn(CUT_ROW, TABLE_ROW)}>
                       <span className="min-w-0 truncate text-foreground">{k.kind}</span>
@@ -165,7 +165,7 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
                 })()
               ) : (
               <div className={CARD_TABLE} style={figWidth(b.submitters.map((x) => x.updates.toLocaleString()))}>
-                <TableHead name="Name" figure="#" />
+                <TableHead name="Name" figure="" />
                 {(() => {
                   const palette = who?.palette ?? NO_IDS;
                   const names = who?.names ?? {};

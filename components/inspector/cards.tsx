@@ -1181,7 +1181,7 @@ export function CountryCard({ cc }: { cc: string }) {
       {/* The cut is named by the table's column row (option A, 2026-11-09), so the label says "Nodes". */}
       {/* One provider is a fact line that states the count itself (`RecordLine`), so the label drops it. */}
       <SectionLabel label="Nodes" total={parts.length > 1 ? rows.length : undefined} className="mb-0.5" />
-      <ScheduleTable parts={parts} head={{ name: "Provider", figure: "#" }} />
+      <ScheduleTable parts={parts} head={{ name: "Provider", figure: "" }} />
     </>
   );
 }
@@ -1319,7 +1319,7 @@ export function ProviderCard({ sel }: { sel: CohortSel }) {
         the country card's cut by provider. */}
     <Separator className="mb-2" />
     <SectionLabel label="Nodes" total={parts.length > 1 ? members.length : undefined} className="mb-0.5" />
-    {parts.length > 0 && <ScheduleTable parts={parts} head={{ name: "Network", figure: "#" }} />}
+    {parts.length > 0 && <ScheduleTable parts={parts} head={{ name: "Network", figure: "" }} />}
     <Separator className="my-2" />
     <FactGroup>
       {/* ASN — the provider's REFERENCE, in the slot the city vacated when it moved to the head

@@ -716,7 +716,8 @@ export function RecordLine({ name, hue, figure, className }: { name: ReactNode; 
 }
 
 /** The caps column row over a `CUT_ROW` table: the name column's noun, the mark column's (usually
- *  none), the figure column's unit — `#` for a count. Sits inside the element that sets `figWidth`. */
+ *  none), the figure column's unit — empty for a plain count (user, 2026-11-29: the `#` was "distracting
+ *  and adds no value"). Sits inside the element that sets `figWidth`. */
 export function TableHead({ name, mark, figure, className, style }: { name: ReactNode; mark?: ReactNode; figure: ReactNode; className?: string; style?: CSSProperties }) {
   return (
     <div aria-hidden style={style} className={cn(CUT_ROW, "px-2.5 pt-1.5 pb-1 border-b border-border tracking-caps uppercase text-muted-foreground [font-size:calc(var(--text-label)*0.86)]", className)}>
@@ -768,6 +769,7 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
   const units = countable(total);
   // ONE CUT is the card table (option A, 2026-11-09): its column row, then a row per part on the
   // hairline. The multi-cut form keeps its axis column, which already names each cut.
+  if (axis == null && parts.length === 0) return null; // no record, no table
   if (axis == null && parts.length === 1)
     return <RecordLine className={className} name={parts[0]!.label} hue={parts[0]!.color} figure={parts[0]!.count} />;
   if (axis == null)
@@ -815,6 +817,7 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
  *  "Other" band): its dot in the hue its band or palette gives it, its name, a bar of its share and
  *  its batch COUNT — a number, never a percentage; the bar already draws the share. */
 export function SubmitterTable({ rows, figure }: { rows: readonly { key: string; label: string; hue: string; updates: number; share: number }[]; figure: ReactNode }) {
+  if (rows.length === 0) return null; // no record, no table
   if (rows.length === 1) return <RecordLine name={rows[0]!.label} hue={rows[0]!.hue} figure={rows[0]!.updates.toLocaleString()} />;
   return (
     <div className={CARD_TABLE} style={figWidth(rows.map((r) => r.updates.toLocaleString()))}>
