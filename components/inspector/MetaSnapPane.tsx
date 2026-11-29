@@ -726,7 +726,8 @@ function PayloadSection({
       )}
       {/* The shape rows ease in as the read lands (the no-pop arrival ease) — keyed, so they
           play once and never on a re-render. */}
-      {rows.map((r) => <LaneFigure key={r.name} row={"count" in r ? { name: r.name, value: r.count.toLocaleString() } : r} />)}
+      {/* The figures stand only once the lane is read (review: "Not decompressed yet." above a count). */}
+      {read && rows.map((r) => <LaneFigure key={r.name} row={"count" in r ? { name: r.name, value: r.count.toLocaleString() } : r} />)}
       {read && proof && (
         <div className={cn("flex items-center justify-between gap-2.5", CONTENT_EASE)}>
           <span className="min-w-0 truncate text-label text-muted-foreground">{STATE_PROOF_LABEL}</span>

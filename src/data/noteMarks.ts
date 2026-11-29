@@ -25,10 +25,12 @@ const RISE = /^(?:rose|grew|climbed|increased|up|gained)$/i;
 /** A MEASURED CHANGE: a verb of direction with its figure ("fell 12%", "up 85%", "rose 3x"). The
  *  verb alone ("held steady", "fell back") is no measure, so it stays plain. */
 const CHANGE = String.raw`\b(?:rose|fell|grew|climbed|dropped|increased|decreased|declined|slipped|gained|lost|up|down)\s+(?:by\s+)?\d[\d,.]*\s?(?:%|x\b|times\b)`;
+const MONTH = String.raw`(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?`;
 /** A FIGURE: a number with its own unit sign ("43%", "7,553", "2.4K", "13x"). Not a clock time
- *  ("17:52"), not a digit inside a word ("cL1"), and not the span's own number ("the last 7 days" —
- *  the chip already states the span). */
-const FIGURE = String.raw`(?<![\p{L}\p{N}.:,])(?<!\b(?:last|past)\s)\d(?:[\d,]*\d)?(?:\.\d+)?(?:\s?%|x\b|[KMB]\b)?(?![\p{L}\p{N}:])`;
+ *  ("17:52"), not a digit inside a word ("cL1"), not the span's own number ("the last 7 days" — the chip
+ *  already states the span), and no part of a date (review): a day after a month name ("May 20"), a
+ *  year ("2025"), a hyphenated date ("2025-05-20"). */
+const FIGURE = String.raw`(?<![\p{L}\p{N}.:,\-])(?<!\b(?:last|past)\s)(?<!\b${MONTH}\s)(?!(?:19|20)\d\d(?![\d,]))\d(?:[\d,]*\d)?(?:\.\d+)?(?:\s?%|x\b|[KMB]\b)?(?![\p{L}\p{N}:\-])`;
 
 function subjectRe(subjects: readonly NoteNamed[]): string | null {
   const names = [...new Set(subjects.map((s) => s.name).filter((n) => n.trim()))].sort((a, b) => b.length - a.length).map(escaped);
@@ -39,6 +41,7 @@ function subjectRe(subjects: readonly NoteNamed[]): string | null {
  *  the subjects the writer stored, a measured change, and every other figure. */
 export function markNote(text: string, subjects: readonly NoteNamed[] = []): NoteMark[] {
   const subj = subjectRe(subjects);
+  const exact = new Set(subjects.map((x) => x.name));
   const re = new RegExp([subj && `(?<subject>${subj})`, `(?<change>${CHANGE})`, `(?<figure>${FIGURE})`].filter(Boolean).join("|"), "giu");
   const out: NoteMark[] = [];
   for (const seg of noteSegments(text)) {
@@ -50,7 +53,10 @@ export function markNote(text: string, subjects: readonly NoteNamed[] = []): Not
     for (const m of seg.text.matchAll(re)) {
       if (m.index > at) out.push({ text: seg.text.slice(at, m.index), kind: null });
       const g = m.groups!;
-      if (g.subject) out.push({ text: m[0], kind: "subject" });
+      // A subject in the case the writer stored it, never another (review: the pattern runs
+      // case-insensitive for the change verbs, and "hetzner" is no provider's name).
+      if (g.subject && exact.has(m[0])) out.push({ text: m[0], kind: "subject" });
+      else if (g.subject) out.push({ text: m[0], kind: null });
       else if (g.change) out.push({ text: m[0], kind: "change", dir: RISE.test(m[0].split(/\s/)[0]!) ? "rise" : "fall" });
       else out.push({ text: m[0], kind: "figure" });
       at = m.index + m[0].length;
@@ -85,6 +91,19 @@ export function takeMarks(marks: readonly NoteMark[], n: number): NoteMark[] {
     if (left <= 0) break;
     out.push(m.text.length <= left ? m : { ...m, text: m.text.slice(0, left) });
     left -= m.text.length;
+  }
+  return out;
+}
+
+/** The marks after the first `n` characters — the untyped rest of a note writing itself in, which
+ *  stands invisibly in the same weights as the final text so no line re-wraps as it types (review). */
+export function dropMarks(marks: readonly NoteMark[], n: number): NoteMark[] {
+  const out: NoteMark[] = [];
+  let skip = n;
+  for (const m of marks) {
+    if (skip >= m.text.length) { skip -= m.text.length; continue; }
+    out.push(skip > 0 ? { ...m, text: m.text.slice(skip) } : m);
+    skip = 0;
   }
   return out;
 }

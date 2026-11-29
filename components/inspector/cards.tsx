@@ -247,7 +247,7 @@ export function SnapshotCard({ data: d }: { data: GlobalSnapshot }) {
   const inBlocks = useStore((s) => readsBlockWindow(registerOf(s.mode, s.ledgerRegister)));
   const inData = useStore((s) => REGISTER_MEASURES[s.ledgerRegister].dataOnly);
   const register: GlobalTab = inBlocks ? "transactions" : inData ? "data" : "snapshots";
-  const blockCount = useTickBlockCount(d.ordinal);
+  const blockCount = useTickBlockCount(d.ordinal, d.blocks);
   const dataCount = dataBlocksIn(exact?.rows);
   const live = useStore((s) => s.live);
   const lastGoodAt = useStore((s) => s.lastGoodAt);
@@ -305,7 +305,7 @@ export function SnapshotCard({ data: d }: { data: GlobalSnapshot }) {
         {/* The open tab's panel (`CARD_TAB_PANEL`): the card's own facts below stand outside it. */}
         <div className={CARD_TAB_PANEL}>
           <TabsContent value="snapshots"><AnchoredTags ordinal={d.ordinal} anchored={anchored} /></TabsContent>
-          <TabsContent value="transactions"><BlocksAnchored ordinal={d.ordinal} /></TabsContent>
+          <TabsContent value="transactions"><BlocksAnchored ordinal={d.ordinal} globalBlocks={d.blocks} /></TabsContent>
           <TabsContent value="data"><DataAnchored ordinal={d.ordinal} /></TabsContent>
         </div>
       </Tabs>

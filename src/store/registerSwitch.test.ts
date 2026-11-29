@@ -53,6 +53,13 @@ describe("switchLedgerRegister", () => {
     useStore.getState().setMetaSnap({ ...metaSnap, metaId: "ded" } as MetaSnapSel);
     switchLedgerRegister("blocks");
     expect(useStore.getState().metaSnap).toBeNull();
+    // …but a register about EVERY anchored snapshot keeps it, the layer missing or not (review):
+    // UP runs no dL1, and Data blocks still draws its snapshots.
+    switchLedgerRegister("snapshots");
+    useStore.setState({ filter: "up", metaList: [{ id: "up", layers: ["l0", "cl1"] }] as never });
+    useStore.getState().setMetaSnap({ ...metaSnap, metaId: "up" } as MetaSnapSel);
+    switchLedgerRegister("data");
+    expect(useStore.getState().metaSnap).not.toBeNull();
     useStore.setState({ filter: "all", metaList: [] });
   });
   it("entering Data blocks keeps the held snapshot, a dataless one included — the register is about every anchored snapshot (2026-11-29)", () => {

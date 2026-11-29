@@ -6,7 +6,7 @@ import CardHead, { RailPane } from "@/components/CardHead";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import TrendChart from "@/components/docs/TrendChart";
 import { CARD_TABLE, Lead, SubmitterTable } from "@/components/inspector/parts";
-import { anyMeasured, measuredCrop, noSubmitterLine, peakDistinct, spanCount, spanTotal, organisationChart, querySpan, submittersCardState, submittersScope } from "@/components/inspector/trendSubmitters";
+import { anyMeasured, countLead, measuredCrop, noSubmitterLine, peakDistinct, spanCount, spanTotal, organisationChart, querySpan, submittersCardState, submittersScope } from "@/components/inspector/trendSubmitters";
 import Sparkline from "@/components/Sparkline";
 import { bucketStamp } from "@/src/util/localTime";
 import { SELECTED_ROW, selectionHue } from "@/components/selection";
@@ -44,6 +44,9 @@ const BLOCK_ROW = "px-2.5 py-2";
 const DAY_MS = 86_400_000;
 const NETS = Object.keys(SUBMITTERS);
 const carriesData = (id: string) => Object.hasOwn(SUBMITTERS, id);
+/** WHEN MEASURING BEGAN, as precisely as it began (review): the day alone when it began at a UTC day's
+ *  start, else the bucket's own stamp (an hour), so "since Nov 28" never claims a day measured whole. */
+const sinceStamp = (ms: number, stepMs: number) => bucketStamp(ms, ms % DAY_MS === 0 ? DAY_MS : stepMs);
 /** The unit word the chart's head carries, at the window's own tier. */
 const perStep = (stepMs: number) => (stepMs >= DAY_MS ? " per day" : " per hour");
 
@@ -119,10 +122,13 @@ function WindowBody({ org, data, error, hue }: { org: boolean; data: SubmittersW
             org
               ? [
                   { figure: total != null ? total.toLocaleString() : "—", word: "batches" },
+                  // "6 of 6": the organisations SEEN bound it, so no floor word (an unmeasured hour's
+                  // organisations would not be among those seen either).
                   { figure: data.rangeDistinct.toLocaleString(), of: data.seenTotal.toLocaleString(), word: "organisations active" },
                 ]
               : [
-                  { figure: `about ${data.rangeDistinct.toLocaleString()}`, word: "devices checked in" },
+                  // A partly measured span is a floor, said in the figure (`countLead`, R23): "about N or more".
+                  { figure: `${countLead(data, true).before}${data.rangeDistinct.toLocaleString()}${countLead(data, true).after}`, word: "devices checked in" },
                   { figure: peak != null ? `about ${peak.toLocaleString()}` : "—", word: `in the busiest ${step}` },
                 ]
           }
@@ -146,7 +152,7 @@ function WindowBody({ org, data, error, hue }: { org: boolean; data: SubmittersW
         plotHeight={96}
         className="mt-2"
       />
-      {data && crop?.from != null && <p className="m-0 mt-1 text-label text-muted-foreground">Measured since {bucketStamp(crop.from, DAY_MS)}</p>}
+      {data && crop?.from != null && <p className="m-0 mt-1 text-label text-muted-foreground">Measured since {sinceStamp(crop.from, data.stepMs)}</p>}
       {data && chart && chart.shares.length > 0 && (
         <div className="mt-2 mb-2">
           {/* EACH ORGANISATION'S BATCHES OVER THE RANGE — the chart's own partition, so a row is a
@@ -205,9 +211,13 @@ function NetworkRows({ q, filter }: { q: { fromMs: number; toMs: number } | null
  *  them). */
 function MeasuredSince({ q }: { q: { fromMs: number; toMs: number } | null }) {
   const reads = NETS.map((id) => useSubmitters(q ? { net: id, ...q } : null, WHO).data); // eslint-disable-line react-hooks/rules-of-hooks -- NETS is a module constant
-  const froms = reads.map((d) => (d ? measuredCrop(d).from : null)).filter((x): x is number => x != null);
+  const froms = reads.flatMap((d) => {
+    const from = d ? measuredCrop(d).from : null;
+    return from != null ? [{ from, step: d!.stepMs }] : [];
+  });
   if (!froms.length) return null;
-  return <p className="m-0 mt-1 text-label text-muted-foreground">Measured since {bucketStamp(Math.min(...froms), DAY_MS)}</p>;
+  const first = froms.reduce((a, b) => (b.from < a.from ? b : a));
+  return <p className="m-0 mt-1 text-label text-muted-foreground">Measured since {sinceStamp(first.from, first.step)}</p>;
 }
 
 function NetworkRow({ id, q, on, interactive, pair }: { id: string; q: { fromMs: number; toMs: number } | null; on: boolean; interactive: boolean; pair: ReturnType<typeof subjectPairing> }) {

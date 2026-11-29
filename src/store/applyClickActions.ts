@@ -192,15 +192,16 @@ export function switchLedgerRegister(to: LedgerRegister): void {
   if (st.ledgerRegister === to) return;
   // Whether the held metagraph snapshot is a subject the register entered draws (`REGISTER_SUBJECTS`):
   // judged against the exact read and the block window the store and the window singleton hold.
-  // A register the filtered network makes NO subject for (`registerHasSubject`: DED runs no cL1, so
-  // Transaction blocks has nothing under it) holds no snapshot either — its window is never read, so
+  // A register whose subjects come from a layer the filtered network does not run (`registerHasSubject`:
+  // DED runs no cL1, so Transaction blocks has nothing under it) holds no snapshot either — but never
+  // one whose subjects are every anchored snapshot (`REGISTER_SUBJECTS` "all": Data blocks; review) — its window is never read, so
   // the snapshot test would answer "unknown" and keep the one the previous register's follow seated,
   // and the scene labelled it (user, 2026-11-29: "clicking the transaction blocks button shows a
   // metagraph anchor").
   const ms = st.metaSnap;
   const isSubject = !ms
     ? undefined
-    : !registerHasSubject(to, st.filter, st.metaList)
+    : REGISTER_SUBJECTS[to] !== "all" && !registerHasSubject(to, st.filter, st.metaList)
       ? false
       : snapshotIsSubject(REGISTER_SUBJECTS[to], ms, st.snapshotExact[ms.globalOrdinal]?.rows.find((r) => r.metaId === ms.metaId && r.ordinal === ms.ordinal), tickBlockSnaps(getBlockWindow(), ms.globalOrdinal));
   const actions = registerSwitchActions(to, { block: st.block, metaSnap: st.metaSnap, dataBlock: st.dataBlock }, isSubject);

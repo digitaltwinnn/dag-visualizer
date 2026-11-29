@@ -77,7 +77,9 @@ export default function TypedNote({ text, waited, always, slow, paragraphs, shap
                 <NoteText text={part} marks={marks} />
               ) : (
                 <>
-                  <span aria-hidden><NoteText text={part} upto={upto} marks={marks} /><span className="invisible">{part.slice(upto)}</span></span>
+                  {/* The rest stands invisibly IN ITS FINAL WEIGHTS (review): a plain tail beside bold
+                      typed figures re-wrapped the line each time a figure arrived. */}
+                  <span aria-hidden><NoteText text={part} upto={upto} marks={marks} /><span className="invisible">{marks ? <NoteText text={part} from={upto} marks={marks} /> : part.slice(upto)}</span></span>
                   <span className="sr-only">{part}</span>
                 </>
               )}

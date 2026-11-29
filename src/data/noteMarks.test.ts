@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { markNote, paragraphMark, takeMarks } from "@/src/data/noteMarks";
+import { dropMarks, markNote, paragraphMark, takeMarks } from "@/src/data/noteMarks";
 import type { NoteNamed } from "@/src/data/noteTypes";
 
 const SUBJECTS: NoteNamed[] = [
@@ -30,6 +30,10 @@ describe("markNote — the figures, subjects and change stand out; the words are
     expect(shape("over the last 7 days")).toEqual([]);
     expect(shape("Over the last 8 minutes to 17:52 UTC, the cL1 blocks")).toEqual([]);
   });
+  it("leaves dates alone and matches a subject only in its stored case (review)", () => {
+    expect(shape("since May 20, 2025 and on 2025-05-20 there were 12 nodes")).toEqual(["figure:12"]);
+    expect(shape("germany fell 12%")).toEqual(["change:fell 12%:fall"]);
+  });
   it("network names keep their own mark (noteNames), never a subject's", () => {
     expect(shape("Dor Technologies carried 215 data blocks.", [])).toEqual(["net:Dor Technologies", "figure:215"]);
   });
@@ -59,5 +63,14 @@ describe("takeMarks — a note writing itself in", () => {
     const m = takeMarks(markNote("Germany fell 12%.", SUBJECTS), 10);
     expect(m.map((x) => x.text).join("")).toBe("Germany fe");
     expect(m.at(-1)!.kind).toBe("change");
+  });
+});
+
+describe("dropMarks — the untyped rest, in its final weights", () => {
+  it("is what takeMarks leaves, a mark cut mid-word keeping its kind", () => {
+    const all = markNote("Germany fell 12% to 23.", SUBJECTS);
+    const head = takeMarks(all, 10), tail = dropMarks(all, 10);
+    expect(head.map((m) => m.text).join("") + tail.map((m) => m.text).join("")).toBe("Germany fell 12% to 23.");
+    expect(tail[0]).toMatchObject({ text: "ll 12%", kind: "change" });
   });
 });

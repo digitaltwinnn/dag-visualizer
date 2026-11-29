@@ -210,12 +210,12 @@ describe("countLead — a 24-hour count over missing hours is a floor, said in t
 });
 
 describe("measuredCrop, spanTotal, peakDistinct — option 2's figures and its fitted chart", () => {
-  it("cuts every per-bucket array to the measured buckets and names where it starts", () => {
+  it("cuts every per-bucket array at the first measured bucket and names it; an unmeasured end stays, a gap (review)", () => {
     const w = win({ buckets: [0, H, 2 * H, 3 * H], distinct: [null, 2, 3, null], series: [{ id: "a1", points: [null, 1, 2, null] }] });
     const c = measuredCrop(w);
-    expect(c.window.buckets).toEqual([H, 2 * H]);
-    expect(c.window.distinct).toEqual([2, 3]);
-    expect(c.window.series[0]!.points).toEqual([1, 2]);
+    expect(c.window.buckets).toEqual([H, 2 * H, 3 * H]);
+    expect(c.window.distinct).toEqual([2, 3, null]);
+    expect(c.window.series[0]!.points).toEqual([1, 2, null]);
     expect(c.from).toBe(H);
   });
   it("a span measured throughout, or not at all, is returned whole", () => {

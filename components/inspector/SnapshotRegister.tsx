@@ -9,7 +9,7 @@ import { metagraphById } from "@/src/data/network";
 import { dataUpdatesOf } from "@/src/data/ledgerMeasure";
 import { blockReadOf } from "@/src/data/blockReads";
 import { getBlockWindow, onBlockWindow } from "@/src/data/pastWindow";
-import { tickBlockCount } from "@/src/data/blockWindow";
+import { anchoredBlocks } from "@/src/data/blockWindow";
 import { UNLISTED_ID } from "@/src/data/unlisted";
 import { identityHudCss } from "@/src/palette/identity";
 import { shortBlockHash } from "@/src/util/format";
@@ -51,11 +51,11 @@ function tickBlockRows(t: BlockTick | null, ordinal: number): { chain: string; h
   return rows;
 }
 
-/** How many blocks the tick accepted, for its tab: null while the window does not hold the tick. */
-export function useTickBlockCount(ordinal: number): number | null {
-  useFeedRead(["api-blocks"], "useTickBlockCount");
-  const w = useSyncExternalStore(onBlockWindow, getBlockWindow, () => null);
-  return tickBlockCount(w, ordinal);
+/** How many blocks the tick accepted, for its tab: from the snapshot itself (`anchoredBlocks`). */
+export function useTickBlockCount(ordinal: number, globalBlocks: readonly string[] | undefined): number | null {
+  const rows = useStore((s) => s.snapshotExact[ordinal]?.rows);
+  const c = anchoredBlocks(globalBlocks, rows);
+  return c ? c.dag + c.token : null;
 }
 
 /** How many data blocks the tick carried, for its tab: null until its exact read lands. */
@@ -71,25 +71,27 @@ const plural = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n ==
 /** WHERE THE BLOCKS CAME FROM (user, 2026-11-29: "mention also from how many metagraph snapshots, like
  *  the Snapshots tab does"): the DAG's own blocks ride the global snapshot directly, a token chain's
  *  arrive inside its metagraph snapshots, so the sentence counts those snapshots. */
-function acceptedLead(rows: readonly { chain: string; ordinal: number }[]): string {
-  const dag = rows.filter((b) => b.chain === "dag").length;
-  const token = rows.length - dag;
-  const snaps = new Set(rows.filter((b) => b.chain !== "dag").map((b) => `${b.chain}:${b.ordinal}`)).size;
-  if (token === 0) return `Accepted ${plural(dag, "block")} from the DAG`;
-  if (dag === 0) return `Accepted ${plural(token, "block")} from ${plural(snaps, "metagraph snapshot")}`;
-  return `Accepted ${plural(rows.length, "block")}: ${dag.toLocaleString()} from the DAG, ${token.toLocaleString()} from ${plural(snaps, "metagraph snapshot")}`;
+function acceptedLead(c: { dag: number; token: number; snaps: number }): string {
+  if (c.token === 0) return `Accepted ${plural(c.dag, "block")} from the DAG`;
+  if (c.dag === 0) return `Accepted ${plural(c.token, "block")} from ${plural(c.snaps, "metagraph snapshot")}`;
+  return `Accepted ${plural(c.dag + c.token, "block")}: ${c.dag.toLocaleString()} from the DAG, ${c.token.toLocaleString()} from ${plural(c.snaps, "metagraph snapshot")}`;
 }
 
 /** Transaction blocks: the tick's blocks, one reading per row. */
-export function BlocksAnchored({ ordinal }: { ordinal: number }) {
+export function BlocksAnchored({ ordinal, globalBlocks }: { ordinal: number; globalBlocks: readonly string[] | undefined }) {
   useFeedRead(["api-blocks"], "BlocksAnchored");
+  useFeedRead(["exact"], "BlocksAnchored");
   const w = useSyncExternalStore(onBlockWindow, getBlockWindow, () => null);
   const reads = useStore((s) => s.blockReads);
   const block = useStore((s) => s.block);
+  const exactRows = useStore((s) => s.snapshotExact[ordinal]?.rows);
+  // THE COUNT IS THE SNAPSHOT'S (`anchoredBlocks`); the rows are the window's reads of those blocks,
+  // listed only when the window holds them all (under a network's filter it holds that network's alone).
+  const counts = anchoredBlocks(globalBlocks, exactRows);
+  const known = counts ? counts.dag + counts.token : null;
   const t = w?.blockTick(ordinal) ?? null;
-  const rows = tickBlockRows(t, ordinal);
-  const known = tickBlockCount(w, ordinal);
-  const lensTicker = w?.chain != null && w.chain !== "dag" ? tickerOf(w.chain) : null;
+  const held = tickBlockRows(t, ordinal);
+  const rows = known != null && held.length === known ? held : [];
   const total = rows.length;
   const figures = rows.map((b) => {
     const read = blockReadOf(reads, b);
@@ -97,9 +99,7 @@ export function BlocksAnchored({ ordinal }: { ordinal: number }) {
   });
   return (
     <div className="mt-1">
-      {/* A tick the window covers but does not list carried none (`tickBlockCount`); under a
-          network's filter the window is that network's blocks, so the sentence names it. */}
-      <Lead>{known == null ? "Blocks not read for this snapshot" : total === 0 ? `No ${lensTicker ? `${lensTicker} ` : ""}block in this snapshot` : acceptedLead(rows)}</Lead>
+      <Lead>{counts == null ? "Blocks not read for this snapshot" : known === 0 ? "No block in this snapshot" : acceptedLead(counts)}</Lead>
       {total > 0 && (
         <>
 

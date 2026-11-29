@@ -147,20 +147,19 @@ export function countLead(w: Pick<SubmittersWindow, "distinct">, estimate: boole
 }
 
 /** THE CHART FITTED TO WHAT IS MEASURED (user, 2026-11-29, option 2 of `submitters-card`: a 30-day
- *  axis over two measured days drew a sliver at its right edge). The window cut to the buckets from
- *  its first measured one to its last, every per-bucket array cut alike; `from` is the first kept
- *  bucket when the span reached before it (the card says "Measured since" that day), else null. A
- *  window with nothing measured is returned whole (the plot's own "not measured yet"). */
+ *  axis over two measured days drew a sliver at its right edge). The window cut to start at its first
+ *  measured bucket, every per-bucket array cut alike; `from` is that bucket when the span reached before
+ *  it (the card says "Measured since"), else null. ONLY THE FRONT IS CUT (review): an unmeasured
+ *  stretch at the end — a stalled sampler, the hour still being read — stays on the axis as a gap, so
+ *  the chart never looks current when it is not (rule 10). Nothing measured: returned whole (the plot's
+ *  own "not measured yet"). */
 export function measuredCrop(w: SubmittersWindow): { window: SubmittersWindow; from: number | null } {
   const first = w.distinct.findIndex((v) => v != null);
-  if (first < 0) return { window: w, from: null };
-  let last = w.distinct.length - 1;
-  while (last > first && w.distinct[last] == null) last--;
-  if (first === 0 && last === w.distinct.length - 1) return { window: w, from: null };
-  const cut = <T,>(xs: readonly T[]) => xs.slice(first, last + 1);
+  if (first <= 0) return { window: w, from: null };
+  const cut = <T,>(xs: readonly T[]) => xs.slice(first);
   return {
     window: { ...w, buckets: cut(w.buckets), distinct: cut(w.distinct), series: w.series.map((x) => ({ ...x, points: cut(x.points) })) },
-    from: first > 0 ? w.buckets[first]! : null,
+    from: w.buckets[first]!,
   };
 }
 
