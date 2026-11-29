@@ -38,6 +38,34 @@ import { CONTENT_EASE } from "@/components/RollSwap";
 // tick the window does not hold, or whose exact read has not landed, says so in the lead and lists
 // nothing.
 
+type BlockTick = NonNullable<ReturnType<NonNullable<ReturnType<typeof getBlockWindow>>["blockTick"]>>;
+
+/** The tick's blocks, the DAG's first, then each chain's newest snapshot first. */
+function tickBlockRows(t: BlockTick | null, ordinal: number): { chain: string; hash: string; ordinal: number }[] {
+  const rows: { chain: string; hash: string; ordinal: number }[] = [];
+  for (const hash of t?.blocks ?? []) rows.push({ chain: "dag", hash, ordinal });
+  for (const [chain, snaps] of Object.entries(t?.metaSnaps ?? {})) {
+    for (const r of [...snaps].sort((a, b) => b.ordinal - a.ordinal)) for (const hash of r.blocks ?? []) rows.push({ chain, hash, ordinal: r.ordinal });
+  }
+  return rows;
+}
+
+/** How many blocks the tick accepted, for its tab: null while the window does not hold the tick. */
+export function useTickBlockCount(ordinal: number): number | null {
+  useFeedRead(["api-blocks"], "useTickBlockCount");
+  const w = useSyncExternalStore(onBlockWindow, getBlockWindow, () => null);
+  const t = w?.blockTick(ordinal) ?? null;
+  return t ? tickBlockRows(t, ordinal).length : null;
+}
+
+/** How many data blocks the tick carried, for its tab: null until its exact read lands. */
+export function dataBlocksIn(rows: readonly { dataBlocks?: number; dataTxCount?: number }[] | undefined): number | null {
+  if (!rows) return null;
+  let n = 0;
+  for (const r of rows) if (carriesData(r)) n += r.dataBlocks!;
+  return n;
+}
+
 /** Transaction blocks: the tick's blocks, one reading per row. */
 export function BlocksAnchored({ ordinal }: { ordinal: number }) {
   useFeedRead(["api-blocks"], "BlocksAnchored");
@@ -45,11 +73,7 @@ export function BlocksAnchored({ ordinal }: { ordinal: number }) {
   const reads = useStore((s) => s.blockReads);
   const block = useStore((s) => s.block);
   const t = w?.blockTick(ordinal) ?? null;
-  const rows: { chain: string; hash: string; ordinal: number }[] = [];
-  for (const hash of t?.blocks ?? []) rows.push({ chain: "dag", hash, ordinal });
-  for (const [chain, snaps] of Object.entries(t?.metaSnaps ?? {})) {
-    for (const r of [...snaps].sort((a, b) => b.ordinal - a.ordinal)) for (const hash of r.blocks ?? []) rows.push({ chain, hash, ordinal: r.ordinal });
-  }
+  const rows = tickBlockRows(t, ordinal);
   const total = rows.length;
   const figures = rows.map((b) => {
     const read = blockReadOf(reads, b);

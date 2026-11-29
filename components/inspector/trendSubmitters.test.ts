@@ -197,15 +197,15 @@ describe("countLead — a 24-hour count over missing hours is a floor, said in t
     measured: { from: 0, to: k * H },
   });
   it("all 24 measured: the bare count, or 'about' for an estimate", () => {
-    expect(countLead(day(24), false)).toBe("");
-    expect(countLead(day(24), true)).toBe("about ");
+    expect(countLead(day(24), false)).toEqual({ before: "", after: "" });
+    expect(countLead(day(24), true)).toEqual({ before: "about ", after: "" });
   });
   it("some measured: the count is a floor, 'at least'", () => {
-    expect(countLead(day(23), false)).toBe("at least ");
-    expect(countLead(day(1), true)).toBe("at least about ");
+    expect(countLead(day(23), false)).toEqual({ before: "at least ", after: "" });
+    expect(countLead(day(1), true)).toEqual({ before: "about ", after: " or more" }); // never "at least about"
   });
   it("none measured: no floor word — that state already reads as not measured", () => {
-    expect(countLead(day(0), false)).toBe("");
+    expect(countLead(day(0), false)).toEqual({ before: "", after: "" });
   });
   it("an hour in a hole is not measured, wherever it falls", () => {
     const holed = win({
@@ -214,6 +214,6 @@ describe("countLead — a 24-hour count over missing hours is a floor, said in t
       measured: { from: 0, to: 24 * H },
       holes: [{ from: 5 * H, to: 6 * H }],
     });
-    expect(countLead(holed, false)).toBe("at least ");
+    expect(countLead(holed, false)).toEqual({ before: "at least ", after: "" });
   });
 });

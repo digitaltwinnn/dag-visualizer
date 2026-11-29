@@ -11,7 +11,10 @@ import { relativeAge } from "@/src/util/relativeAge";
 import type { GlobalSnapshot, MetaCfg, PickDescriptor } from "@/src/data/types";
 import { metaSnapDeepKey } from "@/src/data/types";
 import AnchoredTags from "./AnchoredTags";
-import { BlocksAnchored, DataAnchored } from "./SnapshotRegister";
+import { BlocksAnchored, DataAnchored, dataBlocksIn, useTickBlockCount } from "./SnapshotRegister";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER } from "@/components/cabinetTabs";
+import CountTabLabel from "@/components/CountTabLabel";
 import { REGISTER_MEASURES } from "@/src/data/ledgerMeasure";
 import { readsBlockWindow, registerOf } from "@/src/engine/domain/viewPolicy";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
@@ -222,6 +225,14 @@ export function GeoLiveAside() {
   return <StatusMark state={node.node?.state} />;
 }
 
+/** The Global snapshot card's tabs, one per register, in the switcher's own order of what flows in. */
+type GlobalTab = "snapshots" | "transactions" | "data";
+const GLOBAL_TABS: { id: GlobalTab; name: string }[] = [
+  { id: "snapshots", name: "Snapshots" },
+  { id: "transactions", name: "Transactions" },
+  { id: "data", name: "Data blocks" },
+];
+
 // A clicked Global L0 snapshot: what it anchored and what it settled (fees/size/rewards). Its
 // place in the DAG (the Layers mark + ordinal + live/age) is the card HEAD now (SnapshotTitle/SnapshotAside).
 export function SnapshotCard({ data: d }: { data: GlobalSnapshot }) {
@@ -236,10 +247,16 @@ export function SnapshotCard({ data: d }: { data: GlobalSnapshot }) {
   const missed = useStore((s) => s.exactMiss[d.ordinal] != null);
   const inBlocks = useStore((s) => readsBlockWindow(registerOf(s.mode, s.ledgerRegister)));
   const inData = useStore((s) => REGISTER_MEASURES[s.ledgerRegister].dataOnly);
+  const register: GlobalTab = inBlocks ? "transactions" : inData ? "data" : "snapshots";
+  const blockCount = useTickBlockCount(d.ordinal);
+  const dataCount = dataBlocksIn(exact?.rows);
   const live = useStore((s) => s.live);
   const lastGoodAt = useStore((s) => s.lastGoodAt);
   const awaitingExact = exact == null && !missed;
   const anchored = typeof d.metagraphSnapshotCount === "number" ? d.metagraphSnapshotCount : null;
+  // The exact read's count first: a past tick seated from the block window carries a polled count of
+  // 0 that means "not polled", and the breakdown under the tab reads the exact one too.
+  const anchoredCount = exact?.anchored ?? anchored;
   // Hold the ACQUIRING fee atom for one calm cycle even if the exact read lands sooner, then fade
   // it out (concern #8) — so a fast resolve doesn't blink the twinkling node-stars away.
   const feeHold = useMinHold(awaitingExact);
@@ -273,10 +290,23 @@ export function SnapshotCard({ data: d }: { data: GlobalSnapshot }) {
   // Hover pairing (synced 3D glow) lives on the OUTER pane (Inspector.CardPane), not here.
   return (
     <div>
-      {/* THE REGISTER'S SECTION (user, 2026-11-07): the tick's blocks by chain in Transaction blocks,
-          its data blocks by network in Data blocks, else the anchored breakdown (exact share
-          breakdown, or "reading…" until it lands). */}
-      {inBlocks ? <BlocksAnchored ordinal={d.ordinal} /> : inData ? <DataAnchored ordinal={d.ordinal} /> : <AnchoredTags ordinal={d.ordinal} anchored={anchored} />}
+      {/* EVERY REGISTER'S SECTION, AS TABS (user, 2026-11-29: "what about always showing both?" —
+          the Metagraph snapshot card's counted tabs): the anchored breakdown, the tick's blocks, its
+          data blocks by network, each tab with its count, the card OPEN ON THE SWITCHER'S REGISTER
+          (keyed by it, so a register switch re-opens its own tab). It showed the register's section
+          alone from 2026-11-07. */}
+      <Tabs key={register} defaultValue={register} className="gap-0">
+        <TabsList variant="line" className={CABINET_LIST} aria-label="What this global snapshot carried">
+          {GLOBAL_TABS.map((t) => (
+            <TabsTrigger key={t.id} value={t.id} className={cn(CABINET_TRIGGER, CABINET_COUNT_TAB)}>
+              <CountTabLabel count={t.id === "snapshots" ? anchoredCount : t.id === "transactions" ? blockCount : dataCount} name={t.name} />
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="snapshots"><AnchoredTags ordinal={d.ordinal} anchored={anchored} /></TabsContent>
+        <TabsContent value="transactions"><BlocksAnchored ordinal={d.ordinal} /></TabsContent>
+        <TabsContent value="data"><DataAnchored ordinal={d.ordinal} /></TabsContent>
+      </Tabs>
 
       {/* Settlement — the exact fee + measured size + rewards (each an independent fact). While the
           exact read is still in flight (ACQUIRING), the fee row shows twinkling node-stars so the
@@ -527,12 +557,13 @@ function ActiveSubmitters({ id }: { id: string }) {
   const rows = useMemo(() => (data && org && count != null ? activeSubmitterRows(data) : []), [data, org, count]);
   // A count over hours not all measured is a FLOOR, and says so in the figure, "at least 6" (R23);
   // Dor's is a HyperLogLog estimate (R19), "about N".
-  const lead = data ? countLead(data, data.estimate) : "";
+  const lead = data ? countLead(data, data.estimate) : { before: "", after: "" };
   // The words in the body face, the figure in the mono one — "at least" set in mono read spaced out.
   const figure = (n: number) => (
     <>
-      {lead && <span className="text-muted-foreground">{lead}</span>}
+      {lead.before && <span className="text-muted-foreground">{lead.before}</span>}
       <b className="font-mono font-bold">{n.toLocaleString()}</b>
+      {lead.after && <span className="text-muted-foreground">{lead.after}</span>}
     </>
   );
   if (!data && error) return null; // a failed read says nothing

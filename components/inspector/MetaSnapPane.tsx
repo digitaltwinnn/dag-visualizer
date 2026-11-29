@@ -15,7 +15,8 @@ import { DEEP_GIVE_UP_MS } from "@/components/RawSnapshotBridge";
 import { subjectPairing } from "@/components/useSubjectPairing";
 import { CARD_TABLE, CopyButton, CUT_ROW, Door, Empty, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, Lead, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth } from "@/components/inspector/parts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CABINET_BODY, CABINET_LIST, CABINET_TRIGGER } from "@/components/cabinetTabs";
+import { CABINET_BODY, CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER } from "@/components/cabinetTabs";
+import CountTabLabel from "@/components/CountTabLabel";
 import { ArrowUpRight } from "lucide-react";
 import { useSnapRecord } from "@/components/useArchive";
 import { Separator } from "@/components/ui/separator";
@@ -579,17 +580,10 @@ function PayloadBlock({
           two stacked caps headers, which read as eyebrows with nothing under them until a read. */}
       <Tabs defaultValue="state" className="gap-0">
         <TabsList variant="line" className={CABINET_LIST} aria-label="Which part of the snapshot's payload to read">
-          {/* EQUAL COLUMNS, THE COUNT OVER THE NAME (user, 2026-11-29: the three caps tabs "don't fit
-              the card" — 391px of tabs in a 282px card). Each tab takes an equal share of the row and
-              stacks its figure over its name in plain case, so "Transactions" fits a third of the card
-              whatever the counts grow to. An unknown count holds its line invisibly, so the names stay
-              level (never a 0 it did not see — rule 10). */}
+          {/* Equal columns, the count over the name (`CABINET_COUNT_TAB`, user 2026-11-29). */}
           {tabs.map((t) => (
-            <TabsTrigger key={t} value={t} className={cn(CABINET_TRIGGER, "h-auto min-w-0 flex-1 basis-0 flex-col gap-0 pb-1.5 text-label normal-case tracking-normal")}>
-              <span className={cn("tabular-nums font-semibold", count[t] == null && "invisible")} aria-hidden={count[t] == null || undefined}>
-                {count[t] != null ? count[t]!.toLocaleString() : "0"}
-              </span>
-              <span className="max-w-full truncate">{PAYLOAD_LANES[t].name}</span>
+            <TabsTrigger key={t} value={t} className={cn(CABINET_TRIGGER, CABINET_COUNT_TAB)}>
+              <CountTabLabel count={count[t]} name={PAYLOAD_LANES[t].name} />
             </TabsTrigger>
           ))}
         </TabsList>

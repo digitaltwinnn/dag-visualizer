@@ -137,13 +137,17 @@ export function measuredFloor(w: SubmittersWindow, stamp: (ms: number) => string
 /** THE WORDS BEFORE A 24-HOUR COUNT (ruling R23, rule 10): a count over the last 24 hours counts only
  *  the hours measured, so when some are not — the newest hour before the run passes it, the first day
  *  after deploy, a hole — it is a floor and says so in the figure, "at least 6" (user, 2026-11-29: the
- *  line under the count was an implementation detail). An estimate reads "about". No floor word when
+ *  line under the count was an implementation detail). An estimate reads "about", and an estimate
+ *  that is a floor "about N or more". No floor word when
  *  every hour is measured, nor when none is (that state already reads as not measured). An hour is
  *  measured exactly where the window's `distinct` holds a value: the read side sets it from its one
  *  rule (`assemble.bucketMeasured` — inside the span, in no hole). */
-export function countLead(w: Pick<SubmittersWindow, "distinct">, estimate: boolean): string {
+export function countLead(w: Pick<SubmittersWindow, "distinct">, estimate: boolean): { before: string; after: string } {
   const n = w.distinct.length;
   const k = w.distinct.filter((v) => v != null).length;
   const floor = k > 0 && k < n;
-  return `${floor ? "at least " : ""}${estimate ? "about " : ""}`;
+  // AN ESTIMATE THAT IS ALSO A FLOOR is "about N or more" (user, 2026-11-29: "at least about 3,069"
+  // read as two hedges stacked); each alone keeps its one word.
+  if (floor && estimate) return { before: "about ", after: " or more" };
+  return { before: floor ? "at least " : estimate ? "about " : "", after: "" };
 }

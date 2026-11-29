@@ -56,3 +56,9 @@ export const CABINET_TRIGGER = [
 
 /** The body under the row. No box: the baseline hairline above it is the only division. */
 export const CABINET_BODY = "";
+
+/** A CARD'S COUNTED TAB, added to `CABINET_TRIGGER` (user, 2026-11-29: the three caps tabs "don't fit
+ *  the card" — 391px of tabs in a 282px card). Each tab takes an equal share of the row and stacks its
+ *  figure over its name in plain case, so "Transactions" fits a third of a rail card whatever the
+ *  counts grow to. `CountTabLabel` (components/CountTabLabel.tsx) is its content. */
+export const CABINET_COUNT_TAB = "h-auto min-w-0 flex-1 basis-0 flex-col gap-0 pb-1.5 text-label normal-case tracking-normal";

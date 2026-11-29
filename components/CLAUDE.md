@@ -1465,7 +1465,7 @@ non-bumping `advanceDataBlock`, as Transaction blocks rides its newest block, so
 is the register's seat (`REGISTER_SEAT`, `src/store/mode.ts`, the one home of which subject a register's
 live follow seats; the card under the note is the global snapshot's, `REGISTER_REST`); a reader's step to another block holds, and a release re-seats on the
 next beat, the live block's own rule.
-**The Global snapshot CARD's body opens with the register's section too** (user: "work on the global snapshot body also"):
+**The Global snapshot CARD's body holds every register's section as COUNTED TABS** (user, 2026-11-29: "what about always showing both?" — Snapshots · Transactions · Data blocks, each with its count, the Metagraph snapshot card's shape, `CABINET_COUNT_TAB`; the card opens on the switcher's register and a register switch re-opens its tab; it showed the register's section alone from 2026-11-07, user: "work on the global snapshot body also"):
 `inspector/SnapshotRegister.tsx` (the design round's picks, data 1 / transaction 1) —
 `BlocksAnchored` in Transaction blocks: "Accepted N blocks" and THE BLOCKS THEMSELVES as rows
 (the explorer's block row: ticker in its hue, short hash, amount moved — a dash until the read
