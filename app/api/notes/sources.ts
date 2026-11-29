@@ -13,7 +13,7 @@ import { BLOCKS_WHOLE, DATA_WHOLE } from "./prompts";
 import { currentIdOf, isTracked } from "@/src/net/lineage";
 import { rangeNotableCap } from "@/src/data/notableDays";
 import { trendFacts, trendSilent, type TrendFactsInput } from "@/src/data/noteFactsTrend";
-import type { Fact, NotableDay, NoteChange, NoteView, NoteLead } from "@/src/data/noteTypes";
+import type { Fact, NotableDay, NoteChange, NoteView, NoteLead, NoteNamed } from "@/src/data/noteTypes";
 import { leadingTrim, pickRangeTier, type TrendsWindowData } from "@/src/data/trendWindow";
 import { measuredTx } from "@/src/data/trendSeries";
 import { METAGRAPHS } from "@/src/engine/config";
@@ -594,10 +594,15 @@ export function noteSupported(view: NoteView, subject: string, span: NoteSpan): 
   return VIEW_SOURCES[view]?.accepts(subject, span) ?? false;
 }
 
+/** The geo builder's countries and providers (`noteMarks.ts`); every other view names none. */
+const subjectsOf = (built: object): NoteNamed[] => ("subjects" in built && Array.isArray(built.subjects) ? (built.subjects as NoteNamed[]) : []);
+
 export interface NoteFacts {
   facts: Fact[];
   /** Every name the gate strips and scopes by. */
   names: string[];
+  /** The countries and providers among those names, by kind (geo only), for the card's marks. */
+  subjects?: NoteNamed[];
   /** "<name> is: <blurb>" lines, shown to the model beside the facts (never as facts). */
   blurbs: string[];
   days: NotableDay[];
@@ -649,6 +654,7 @@ export async function factsFor(
       ...(rangeOf(span) ? [fact("Span start", r.spanFrom, "date"), fact("Span end", r.spanTo - 1, "date")] : []),
     ],
     names: built.names,
+    ...(subjectsOf(built).length ? { subjects: subjectsOf(built) } : {}),
     blurbs: built.blurbs ?? [],
     days: built.days ?? [],
     changes: built.changes ?? [],

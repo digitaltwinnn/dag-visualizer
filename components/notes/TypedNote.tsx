@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
-
+import { Fragment, useEffect, useLayoutEffect, useState } from "react";
+import { TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { noteParagraphs } from "@/src/data/noteParagraphs";
+import { paragraphMark, type ParagraphMark } from "@/src/data/noteMarks";
+import type { NoteNamed } from "@/src/data/noteTypes";
+import { identityHudCss } from "@/src/palette/identity";
+import { COUNTRY_ICON, PROVIDER_ICON } from "@/components/icons";
 import NoteText from "./NoteText";
 import { typedLength } from "./typedNote";
 
@@ -14,7 +19,7 @@ import { typedLength } from "./typedNote";
 /** Notes already written in: folding a card and opening it again shows the note, it does not retype it. */
 const TYPED = new Set<string>();
 
-export default function TypedNote({ text, waited, always, slow, paragraphs, className }: {
+export default function TypedNote({ text, waited, always, slow, paragraphs, shape, className }: {
   text: string;
   waited?: boolean;
   /** Types whatever came before: the Briefing's words are a performance, not a note arriving, and
@@ -26,6 +31,11 @@ export default function TypedNote({ text, waited, always, slow, paragraphs, clas
    *  wrapper's ink, each further one its own paragraph a step dimmer. The AI card's; the Briefing's
    *  caption is one line and stays one paragraph. */
   paragraphs?: boolean;
+  /** THE NOTE'S SHAPE (user, 2026-11-29, options 2 + 3 of `gate-note-shape`): with `paragraphs`, the
+   *  figures, subjects and change stand out of the words (`NoteText marks`) and each paragraph wears
+   *  a mark in a narrow gutter for what it is about (`paragraphMark`) — the headline the view's own
+   *  icon, a change its direction, else the country, provider or network it names. */
+  shape?: { subjects: readonly NoteNamed[]; lead: LucideIcon };
   className?: string;
 }) {
   const [shown, setShown] = useState<number | null>(null);
@@ -60,17 +70,25 @@ export default function TypedNote({ text, waited, always, slow, paragraphs, clas
         {parts.map((part, i) => {
           const upto = shown == null ? null : Math.max(0, Math.min(part.length, shown - before));
           before += part.length + 1;
-          return (
-            <p key={i} className={i === 0 ? "m-0" : "m-0 mt-2 text-foreground-dim"}>
+          const marks = shape ? { subjects: shape.subjects } : undefined;
+          const words = (
+            <p className={cn("m-0", i > 0 && "text-foreground-dim", !shape && i > 0 && "mt-2")}>
               {upto == null ? (
-                <NoteText text={part} />
+                <NoteText text={part} marks={marks} />
               ) : (
                 <>
-                  <span aria-hidden><NoteText text={part} upto={upto} /><span className="invisible">{part.slice(upto)}</span></span>
+                  <span aria-hidden><NoteText text={part} upto={upto} marks={marks} /><span className="invisible">{part.slice(upto)}</span></span>
                   <span className="sr-only">{part}</span>
                 </>
               )}
             </p>
+          );
+          if (!shape) return <Fragment key={i}>{words}</Fragment>;
+          return (
+            <div key={i} className={cn("grid grid-cols-[1rem_minmax(0,1fr)] gap-x-2", i > 0 && "mt-2")}>
+              <ParagraphGlyph mark={paragraphMark(part, i, shape.subjects)} lead={shape.lead} />
+              {words}
+            </div>
           );
         })}
       </div>
@@ -85,4 +103,28 @@ export default function TypedNote({ text, waited, always, slow, paragraphs, clas
       <span className="sr-only">{text}</span>
     </p>
   );
+}
+
+/** A paragraph's mark, centred on its first line. A change wears its direction in the accent (a
+ *  change, never a verdict: fewer nodes and lower fees are not alike); a network its identity dot;
+ *  a plain paragraph a small muted dot, so every paragraph carries a mark and the rhythm holds. */
+function ParagraphGlyph({ mark, lead: Lead }: { mark: ParagraphMark; lead: LucideIcon }) {
+  const box = "flex h-[1lh] items-center justify-center";
+  const icon = "size-3.5 flex-none";
+  switch (mark.kind) {
+    case "lead":
+      return <span className={box} aria-hidden><Lead className={cn(icon, "text-muted-foreground")} /></span>;
+    case "rise":
+      return <span className={box} aria-hidden><TrendingUp className={cn(icon, "text-primary")} /></span>;
+    case "fall":
+      return <span className={box} aria-hidden><TrendingDown className={cn(icon, "text-primary")} /></span>;
+    case "country":
+      return <span className={box} aria-hidden><COUNTRY_ICON className={cn(icon, "text-muted-foreground")} /></span>;
+    case "provider":
+      return <span className={box} aria-hidden><PROVIDER_ICON className={cn(icon, "text-muted-foreground")} /></span>;
+    case "net":
+      return <span className={box} aria-hidden><span className="size-2 rounded-full" style={{ background: identityHudCss(mark.id) }} /></span>;
+    default:
+      return <span className={box} aria-hidden><span className="size-1 rounded-full bg-muted-foreground" /></span>;
+  }
 }

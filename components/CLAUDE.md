@@ -1064,7 +1064,15 @@ is the chips' ring alone. The note's place shows "reading…" while the note is 
 being written is the cache's business); `none` renders
 nothing (no note to have), and `unavailable` renders "no note right now", muted, with no door (user,
 2026-10-30: the Gate refused a brushed range's write and the note was simply missing for the 15
-minutes `FAIL_TTL_S` remembers it; a card with no lead and no reason read as broken). **A note's network names wear their colour** (user, 2026-10-31; `src/data/noteNames.ts`, `NoteText`): code finds them against the catalog after the note is written, whole words, full names, tickers of three letters or more and two hand-picked short forms, never "333 DAG" the amount; the text ink (`IDENT_INK`), same weight, no link. **A note writes itself in** (user, 2026-10-31: "appear letter by letter as if it's written by the
+minutes `FAIL_TTL_S` remembers it; a card with no lead and no reason read as broken). **A note's network names wear their colour** (user, 2026-10-31; `src/data/noteNames.ts`, `NoteText`): code finds them against the catalog after the note is written, whole words, full names, tickers of three letters or more and two hand-picked short forms, never "333 DAG" the amount; the text ink (`IDENT_INK`), same weight, no link. **The AI card's note has a SHAPE** (user, 2026-11-29: a headline, then a paragraph per sentence —
+`noteParagraphs` — and then options 2 + 3 of `gate-note-shape`, "combine 2 and 3"): the figures and a
+measured change ("fell 12%") bold in full ink, the countries and providers the note names in full ink,
+and each paragraph a mark in a narrow gutter for what it is about — the headline the view's icon, a
+change its direction in the accent (a change, never a verdict), else the country, provider or network
+it names, else a small dot (`src/data/noteMarks.ts`, `TypedNote shape`). Code finds all of it after the
+note is written; the words are the model's. Which names are countries and providers only the writer
+knows, so it stores them with the note (`NoteRecord.subjects`, `namedIn`); a note written before that
+marks its figures alone. **A note writes itself in** (user, 2026-10-31: "appear letter by letter as if it's written by the
 AI", the AI card and the cards' notes alike; `TypedNote`, `typedNote.ts`): at most 2.4s, only for a note the
 reader watched arrive, never for one already held and never under reduced motion. The full text
 holds the height invisibly, so the card grows once, and a screen reader gets it whole. **A head with

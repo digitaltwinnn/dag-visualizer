@@ -114,8 +114,16 @@ export interface NoteChange {
   find?: NoteChangeFind;
 }
 
+/** A COUNTRY OR PROVIDER A NOTE NAMES (user, 2026-11-29: the note's subjects in full ink, its
+ *  paragraphs marked by what they are about). Only the writer knows which words those are — the
+ *  facts handed it the names — so it stores the ones the text uses; the client never guesses. */
+export interface NoteNamed {
+  name: string;
+  kind: "country" | "provider";
+}
+
 export type NoteResponse =
-  | { state: "ok"; text: string; writtenAt: number; spanFrom: number; spanTo: number; days: NoteDay[]; changes?: NoteChange[]; line?: string }
+  | { state: "ok"; text: string; writtenAt: number; spanFrom: number; spanTo: number; days: NoteDay[]; changes?: NoteChange[]; line?: string; subjects?: NoteNamed[] }
   | { state: "pending" }
   | { state: "none" }
   | { state: "unavailable" }

@@ -272,7 +272,10 @@ describe("the notes card's own behaviour", () => {
     // REVEALED IN PLACE (user, 2026-11-02): the rest of the line stands invisible beside what is
     // written, so a centred line never re-centres on each letter and no line wraps differently.
     expect(typed).toMatch(/<NoteText text=\{text\} upto=\{shown\} \/>\s*<span className="invisible">\{text\.slice\(shown\)\}<\/span>/);
-    expect(typed).not.toMatch(/\bgrid\b/);
+    // The reveal is INLINE — never a stacked overlay of the full text under the typed run. (The
+    // shaped note's paragraphs sit in a two-column grid for their gutter marks, 2026-11-29; that grid
+    // holds a mark beside words, it stacks nothing.)
+    expect(typed).not.toMatch(/row-start-1|col-start-1|grid-area|\[grid-template-areas/);
     expect(typed).toMatch(/<span className="sr-only">\{text\}<\/span>/);
     expect(card).toMatch(/<TypedNote text=\{res\.text\} waited=\{waited\}/);
     expect(read("components/notes/SubjectNote.tsx")).toMatch(/<TypedNote text=\{text!?\} waited=\{waited\}/);
@@ -398,7 +401,11 @@ describe("network names in a note", () => {
     expect(read("components/notes/NoteRows.tsx")).toMatch(/<NoteText text=\{day\.caption\} \/>/);
     const text = read("components/notes/NoteText.tsx");
     expect(text).toMatch(/className="\[--ident-l:var\(--ident-note-l\)\]"/);
-    expect(text).not.toMatch(/dangerouslySetInnerHTML|font-|<a\b|onClick/);
+    expect(text).not.toMatch(/dangerouslySetInnerHTML|<a\b|onClick/);
+    // A NAME is colour only, same weight (it is not a link). The shaped note's figures, change and
+    // subjects take weight (user, 2026-11-29), never a network name.
+    const name = text.slice(text.indexOf("function Name("));
+    expect(name).not.toMatch(/font-/);
   });
 });
 

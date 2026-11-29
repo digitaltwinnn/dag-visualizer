@@ -2,7 +2,7 @@ import { factsBlock, moveOf, withChangeFacts } from "@/src/data/noteFacts";
 import { checkNote } from "@/src/data/noteHonesty";
 import { namesSubject } from "@/src/data/noteChanges";
 import { LINE_MAX } from "@/src/engine/domain/briefing";
-import type { Fact, NoteChange, NoteDay, NoteResponse, NoteView } from "@/src/data/noteTypes";
+import type { Fact, NoteChange, NoteDay, NoteNamed, NoteResponse, NoteView } from "@/src/data/noteTypes";
 import { GateError, type gateChat, type GateErrorKind } from "./gate";
 import { failKeyOf, isBriefingNote, lockKeyOf, noteKeyOf, statsKeyOf, timingOf, type NoteSpan } from "./keys";
 import { buildMessages, parseAnswer, spanWords } from "./prompts";
@@ -52,6 +52,9 @@ export interface NoteRecord {
   changes?: NoteChange[];
   /** The Briefing's one line, on the four notes it reads (`isBriefingNote`). */
   line?: string;
+  /** The countries and providers the text names, by kind (`noteMarks.ts`). Absent on a note written
+   *  before 2026-11-29 or naming none: the card then marks the figures alone. */
+  subjects?: NoteNamed[];
   /** Hyper `all` only: the networks with nodes when the digest was written (the warmer compares). */
   setKey?: string;
   /** The network's held count this note was warmed under (`planPass`); absent on a visitor's write. */
@@ -143,8 +146,20 @@ function parseRecord(raw: string | null): NoteRecord | null {
   }
 }
 
+/** The subjects a note's text names, whole words, each once. */
+export function namedIn(text: string, subjects: readonly NoteNamed[]): NoteNamed[] {
+  const seen = new Set<string>();
+  return subjects.filter((s) => {
+    if (seen.has(s.name)) return false;
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${s.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u");
+    if (!re.test(text)) return false;
+    seen.add(s.name);
+    return true;
+  });
+}
+
 function okOf(r: NoteRecord): NoteResponse {
-  return { state: "ok", text: r.text, writtenAt: r.writtenAt, spanFrom: r.spanFrom, spanTo: r.spanTo, days: r.days, ...(r.changes?.length ? { changes: r.changes } : {}), ...(r.line ? { line: r.line } : {}) };
+  return { state: "ok", text: r.text, writtenAt: r.writtenAt, spanFrom: r.spanFrom, spanTo: r.spanTo, days: r.days, ...(r.changes?.length ? { changes: r.changes } : {}), ...(r.line ? { line: r.line } : {}), ...(r.subjects?.length ? { subjects: r.subjects } : {}) };
 }
 
 function warn(req: NoteRequest, kind: string): void {
@@ -437,7 +452,8 @@ export async function generateNote(
       return UNAVAILABLE;
     }
 
-    // 8. Stored, counted.
+    // 8. Stored, counted. With the countries and providers the kept text names (`noteMarks.ts`).
+    const named = namedIn(written.text, input.subjects ?? []);
     const record: NoteRecord = {
       text: written.text,
       writtenAt: now,
@@ -446,6 +462,7 @@ export async function generateNote(
       days: written.days,
       ...(written.changes.length ? { changes: written.changes } : {}),
       ...(written.line ? { line: written.line } : {}),
+      ...(named.length ? { subjects: named } : {}),
       ...(input.setKey != null ? { setKey: input.setKey } : {}),
       ...(opts.driftKey != null ? { driftKey: opts.driftKey } : {}),
     };

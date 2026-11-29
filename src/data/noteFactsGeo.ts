@@ -1,6 +1,6 @@
 import { fact, median } from "@/src/data/noteFacts";
 import { WEEK_WORDS, countChange, pickChanges, siteMoves, siteOfChange } from "@/src/data/noteChanges";
-import type { Fact, FactPair, NoteChange, NoteChangeSubject } from "@/src/data/noteTypes";
+import type { Fact, FactPair, NoteChange, NoteChangeSubject, NoteNamed } from "@/src/data/noteTypes";
 import { utcDayKey } from "@/src/util/localTime";
 
 // GEOGRAPHY'S FACTS BUILDER — what the Geography note's model is shown.
@@ -296,7 +296,7 @@ export function fleetCountries(input: Pick<GeoFactsInput, "geoDays" | "ccDays">)
  *  ("Hetzner Online", never the stored "Hetzner Online GmbH"). The note's label and the gate's subject
  *  are built from it, and the gate attributes a nameless sentence's ratios by matching fact labels,
  *  so it must be the labels' own spelling. A network scope's name is the catalog's (`sources.ts`). */
-export function geoFacts(input: GeoFactsInput): { facts: Fact[]; names: string[]; subjectName?: string; changes?: NoteChange[] } | null {
+export function geoFacts(input: GeoFactsInput): { facts: Fact[]; names: string[]; subjects?: NoteNamed[]; subjectName?: string; changes?: NoteChange[] } | null {
   const { subject, providerNames, countryNames, names: catalog } = input;
   const nameOf = (id: string) => catalog[id] ?? id;
   const countryOf = (cc: string) => countryNames[cc] ?? cc;
@@ -553,6 +553,11 @@ export function geoFacts(input: GeoFactsInput): { facts: Fact[]; names: string[]
     return [...p.names, ...stems, ...first];
   });
   const names = [...new Set([...Object.values(catalog), ...mentionedCountries, ...providerForms])];
+  // Which of those names are countries and which providers, for the card to mark (`noteMarks.ts`).
+  const subjects: NoteNamed[] = [
+    ...[...mentionedCountries].map((name) => ({ name, kind: "country" as const })),
+    ...[...new Set(providerForms)].map((name) => ({ name, kind: "provider" as const })),
+  ];
 
   // THE CARD'S ROWS, on a view note (`noteChanges.ts`), read as the facts read them: the fleet's
   // from its one reading, a network's from its own measured days. Only the fleet's providers can name a city: nothing stores a network's by place.
@@ -597,6 +602,7 @@ export function geoFacts(input: GeoFactsInput): { facts: Fact[]; names: string[]
   return {
     facts,
     names,
+    subjects,
     ...(subjectName != null ? { subjectName } : {}),
     ...(changes.length ? { changes } : {}),
   };

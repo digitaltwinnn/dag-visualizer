@@ -4,7 +4,7 @@ import { checkNote } from "@/src/data/noteHonesty";
 import type { NotableDay } from "@/src/data/noteTypes";
 import type { TrendsWindowData } from "@/src/data/trendWindow";
 import { LINE_MAX } from "@/src/engine/domain/briefing";
-import { FAIL_TTL_S, generateNote, LOCK_TTL_S, NOTE_STATS, type NoteRecord } from "./generate";
+import { FAIL_TTL_S, generateNote, LOCK_TTL_S, namedIn, NOTE_STATS, type NoteRecord } from "./generate";
 import { GateError, type GateMessage } from "./gate";
 import { KIND_TIMING, lockKeyOf, noteKeyOf, statsKeyOf } from "./keys";
 import { PROMPTS } from "./prompts";
@@ -818,5 +818,19 @@ describe("the style slips are asked for once more, never edited", () => {
     const d = deps({ facts: async () => structuredClone(RISE), answers: ["NOTE: The hypergraph anchored 1,200 snapshots a day, and blocks were up 12%.", CLEAN] });
     await generateNote(REQ, d, "read");
     expect(second(d)).toContain('as "<what> rose 12% to <current figure>"');
+  });
+});
+
+describe("namedIn — the countries and providers a note's text names, stored for the card's marks", () => {
+  const subjects = [
+    { name: "Germany", kind: "country" as const },
+    { name: "Hetzner Online", kind: "provider" as const },
+    { name: "Hetzner", kind: "provider" as const },
+    { name: "France", kind: "country" as const },
+    { name: "Germany", kind: "country" as const },
+  ];
+  it("keeps the names the text uses, whole words, each once", () => {
+    expect(namedIn("Germany fell 12%, and Hetzner Online hosts 59%.", subjects).map((s) => s.name)).toEqual(["Germany", "Hetzner Online", "Hetzner"]);
+    expect(namedIn("Frances and Germanys", subjects)).toEqual([]);
   });
 });
