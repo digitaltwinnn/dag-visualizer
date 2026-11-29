@@ -537,6 +537,21 @@
 .sheet-cards .rail-entry::before,
 .sheet-cards .sig-right::after { opacity: 0; filter: none; }
 
+/* WHICH CARD IS OPEN, IN A SHEET (user, 2026-11-29, design 4 of `rail-open-card`: "especially on
+   phone it's sometimes a bit hard to distinguish the open card from the collapsed card"). On the
+   desktop the RailThread's dots say which rung is the box; a sheet draws no thread, so the box was
+   told apart by its corners and its − × alone, every eyebrow the same accent and the nearest entry
+   at 88% luminance. In a sheet the accent now means OPEN: a collapsed entry's eyebrow takes the
+   muted ink and its title the dim one, and the box lights its own left edge — the thread's job,
+   carried by the card where there is no thread. The one resting edge in the app, and only here:
+   the rule above keeps every other sheet edge dark, and this outranks it by specificity, not by
+   order. The edge is the card's signal pseudo (`.sig-left::before`, the one edge-line recipe) in the
+   rail's accent; a hover pairing keeps its own hue, and a live pulse still darkens it (`!important`). */
+.sheet-cards .rail-ladder > [data-tier="entry"] [data-eyebrow] { color: var(--muted-foreground); }
+.sheet-cards .rail-ladder > [data-tier="entry"] h3 { color: var(--foreground-dim); }
+.sheet-cards .rail-ladder > [data-tier="box"] .ig-panel.sig-left::before { opacity: 1; }
+.sheet-cards .rail-ladder > [data-tier="box"] .ig-panel.sig-left:not(.subject-paired)::before { --edge-hue: var(--filter-accent, var(--primary)); }
+
 /* ── The facts-rail SLAB (`.rail-ladder`, card-redesign variant A, 2026-08-08) ────────────────
    The right rail already IS a stack — coarsest→finest, distance-dimmed, single-open accordion —
    but `--rail-gap` between every rung broke it into floating slivers, so the ancestry read as a
