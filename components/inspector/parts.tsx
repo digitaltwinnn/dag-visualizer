@@ -316,36 +316,15 @@ export function FactGroup({ children, className }: { children: ReactNode; classN
   return <div className={cn("flex flex-col gap-1", className)}>{children}</div>;
 }
 
-// The FOOT tier — always last in a card, and now a BASE PLATE rather than a run of rows behind a
-// hairline (user, 2026-08-10: "the visual difference … is not very clear; I think it's only the
-// font — can you do a bit more?"). It wasn't only the font (the rows already dropped to
-// micro/label, `foreground-dim` and mono), but the LABEL had gone uppercase + caps-tracked, which
-// in this aesthetic reads as a heading — so the label got louder as the value got quieter and the
-// tier netted out flat, on the same ground, behind the same hairline every other resting division
-// uses. A hairline says "division"; it can't say "different tier".
-//
-// So the foot changes GROUND. It full-bleeds by the card's own padding to the panel's bottom edge,
-// picking the inner radius back up (`--radius` minus the 1px border), and sits on `--panel-plate`
-// — see that token for why the fill is a neutral white LIFT and not the dark scrim this shipped as
-// for an afternoon. The plate replaces the `Separator` outright: a rule on top of a ground change
-// is redundant noise. (A `--wash-faint` tray was tried and rejected — that family is the
-// accent/selection lane, so it read as SELECTED, backwards for look-up data. Pushing contrast
-// alone was tried too and read as disabled.)
-//
-// The bottom bleed is a var so the PAGED box still reaches its own bottom edge: RailPager reserves
-// a 36px strip on the panel and overrides `--foot-bleed` to the same number, so the plank and its
-// hairline (siblings of the panel, painted after it) ride ON the plate instead of below it.
+// The FOOT tier — always last in a card: the reference values (hash, previous, id, owner, digest).
+// PLAIN SINCE 2026-11-29 (user, option 1 of the quiet-card round: "do 1"): it stood on a full-bleed
+// `--panel-plate` band with caps monospace labels (2026-08-10, when the card's other tiers were too
+// alike to tell apart). Now the tables are framed and banded and the leads say the counts, so the
+// plate was the card's last extra ground and its caps-mono labels the last extra voice: the foot is
+// one hairline, then plain muted labels beside the monospace values.
 export function Foot({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div
-      className={cn(
-        "mt-3 flex flex-col gap-1",
-        "-mx-[var(--card-pad)] px-[var(--card-pad)]",
-        "-mb-[var(--foot-bleed,var(--card-pad))] pb-[var(--foot-bleed,var(--card-pad))] pt-[11px]",
-        "rounded-b-[calc(var(--radius)-1px)] bg-[var(--panel-plate)]",
-        className,
-      )}
-    >
+    <div className={cn("mt-3 pt-2 border-t border-border flex flex-col gap-1", className)}>
       {children}
     </div>
   );
@@ -410,9 +389,9 @@ export function FootRow({
    *  hash characters, and "Copy previous" says too little to a screen reader. */
   copyName?: string;
 }) {
-  // ONE REGISTER (C1, user 2026-10-02, `docs/superpowers/design/2026-10-02-heading-pin-foot`):
-  // the label is a caps PREFIX inside the mono value line — still uppercase, still muted — rather
-  // than a sans column beside it, so the foot has one voice. The copy control is ALWAYS PRESENT at
+  // ONE LINE (C1, user 2026-10-02, `docs/superpowers/design/2026-10-02-heading-pin-foot`): the label
+  // is a PREFIX inside the value line rather than a column beside it — a plain muted word since
+  // 2026-11-29 (it was caps mono, the foot's own voice; see `Foot`). The copy control is ALWAYS PRESENT at
   // low ink (no hidden control), lit on the row's hover, in a column of its own: the hover-only
   // overlay it replaces (with its fade mask) covered the hash's last characters once the glyph
   // stopped disappearing, and the tail is the part that identifies a hash. The labels are short
@@ -423,7 +402,7 @@ export function FootRow({
     // same rhythm as the hash rows beside it.
     <div className="group/copy flex items-center gap-2.5 min-h-6">
       <span className="inline-flex items-baseline min-w-0 flex-1 font-mono text-label">
-        <span className="shrink-0 tracking-caps uppercase text-muted-foreground">{label}</span>
+        <span className="shrink-0 font-sans text-muted-foreground">{label}</span>
         <span aria-hidden className="shrink-0">&nbsp;&nbsp;</span>
         <span className={cn("min-w-0 truncate text-foreground-dim tabular-nums", !mono && "font-sans")}>{value}</span>
       </span>

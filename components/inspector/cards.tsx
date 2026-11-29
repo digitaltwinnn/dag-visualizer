@@ -756,7 +756,7 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
           {/* The snapshot cards' fill rule (user, 2026-08-14 — "the value takes up most of the
               space and sits against the label"): midHash at per-label budgets, so each address
               fills its own row toward its label. */}
-          <FootRow label="Id" value={midHash(footId, 25)} copy={footId} copyName="network id" />
+          <FootRow label="ID" value={midHash(footId, 25)} copy={footId} copyName="network id" />
           {chainSpan?.owner && (
             <FootRow
               label="Owner"
@@ -1060,7 +1060,7 @@ function GeoLiveNode({ p }: { p: PickOf<"l0" | "l1" | "metanode"> }) {
           its own. Truncated display, full hash on hover. */}
       {p.node?.id && (
         <Foot>
-          <FootRow label="Node id" value={midHash(p.node.id, 20)} copy={p.node.id} copyName="node id" />
+          <FootRow label="Node ID" value={midHash(p.node.id, 20)} copy={p.node.id} copyName="node id" />
         </Foot>
       )}
     </>
