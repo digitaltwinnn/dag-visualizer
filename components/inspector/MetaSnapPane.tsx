@@ -13,7 +13,7 @@ import { PinnedMark } from "@/components/state/StateAtoms";
 import CardHead, { RailPane } from "@/components/CardHead";
 import { DEEP_GIVE_UP_MS } from "@/components/RawSnapshotBridge";
 import { subjectPairing } from "@/components/useSubjectPairing";
-import { CARD_TABLE, CopyButton, CUT_ROW, Door, Empty, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, QualifierChip, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, CopyButton, CUT_ROW, Door, Empty, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, Lead, QualifierChip, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth } from "@/components/inspector/parts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CABINET_BODY, CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER } from "@/components/cabinetTabs";
 import CountTabLabel from "@/components/CountTabLabel";
@@ -556,9 +556,7 @@ function PayloadBlock({
         // + proofs), the heartbeat of a quiet network. It leads the payload block so the two
         // `none` sections below become confirmation rather than a puzzle; "idle" is the app's
         // existing word for a tick that moves nothing (CLAUDE.md, the height counter).
-        <p className={cn("mb-2 text-label text-muted-foreground", CONTENT_EASE)}>
-          An idle snapshot: it anchored only its envelope and proofs.
-        </p>
+        <Lead className={CONTENT_EASE}>An idle snapshot: it anchored only its envelope and proofs</Lead>
       )}
       {/* STATE AND DATA ARE TABS (user, 2026-10-02, on the card skeleton: "have state & data as
           tabs instead?") — the cabinet recipe the raw pane's own State / Data / Signers wear, so
@@ -649,7 +647,9 @@ function TransactionsSection({ blocks, read, missed, moved, transfers, chain }: 
   const figures = rows ? rows.map((b) => compactDag(b.amount)) : [];
   return (
     <div className="flex flex-col gap-1">
-      <p className={cn("m-0 mb-1 text-label text-muted-foreground", CONTENT_EASE)}>{lead}</p>
+      {/* THE TAB'S LEAD IS THE CARD'S LEAD (user, 2026-11-29: the sentence under the tabs read much
+          smaller than the Global snapshot card's) — one role, one component, at the reading size. */}
+      <Lead lines={3} className={cn("mb-1", CONTENT_EASE)}>{lead}</Lead>
       {missed && !read && (blocks ?? 0) > 0 && <p className="m-0 text-label text-muted-foreground italic">The blocks could not be read just now.</p>}
       {rows && (
         <div className={cn(CARD_TABLE, CONTENT_EASE)} style={{ ...figWidth(figures), ...nameWidth(rows.map((b) => shortBlockHash(b.hash))) }}>
@@ -702,7 +702,7 @@ function PayloadSection({
           when this snapshot can be read, and a sentence pointing at an absent door is a dead end. */}
       {!read && !pending && <p className="m-0 text-label text-muted-foreground">Not decompressed yet.</p>}
       {pending && <p className="m-0 text-label text-muted-foreground italic">{pending}</p>}
-      {read && lead && <p className={cn("m-0 mb-1 text-label text-muted-foreground", CONTENT_EASE)}>{lead}</p>}
+      {read && lead && <Lead lines={3} className={cn("mb-1", CONTENT_EASE)}>{lead}</Lead>}
       {read && rows.length === 0 && !signers && !proof && !lead && (
         // MEASURED empty — the deep read landed and this section carries nothing. A reading,
         // not a state, so it takes the section rows' own register; the italic-muted treatment

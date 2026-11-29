@@ -47,12 +47,12 @@ export function payloadTabs(layers: readonly string[] | null | undefined): Paylo
  *  the blocks once the snapshot's exact read counts them, the transfers and what they moved once the
  *  blocks are read (`moved` already in the chain's own unit). */
 export function transactionsLead(blocks: number | null | undefined, read: { transfers: number; moved: string } | null): string {
-  if (blocks == null) return "The transfers this snapshot accepted, from its currency layer (cL1).";
-  if (blocks === 0) return "This snapshot accepted no transaction blocks.";
+  if (blocks == null) return "The transfers this snapshot accepted, from its currency layer (cL1)";
+  if (blocks === 0) return "This snapshot accepted no transaction blocks";
   const b = `${blocks.toLocaleString("en-US")} ${read ? "block" : "transaction block"}${blocks === 1 ? "" : "s"}`;
-  if (!read) return `This snapshot accepted ${b}.`;
+  if (!read) return `This snapshot accepted ${b}`;
   const t = `${read.transfers.toLocaleString("en-US")} transfer${read.transfers === 1 ? "" : "s"}`;
-  return `This snapshot accepted ${t} in ${b}, moving ${read.moved}.`;
+  return `This snapshot accepted ${t} in ${b}, moving ${read.moved}`;
 }
 
 /** WHAT EACH LANE IS, ONE SENTENCE AT ITS TOP (user, 2026-11-19: "explain to me in more simple terms,
@@ -60,18 +60,18 @@ export function transactionsLead(blocks: number | null | undefined, read: { tran
  *  received this round; its state is the metagraph's own record, written into the snapshot after
  *  processing that data — and, where the metagraph keeps a larger record off chain, a fingerprint of it
  *  (`STATE_PROOF_LABEL`). Said the same on the card's tabs and the raw pane's lanes. */
-export const STATE_LANE_LEAD = "The metagraph's own record, saved in this snapshot after processing the new data.";
+export const STATE_LANE_LEAD = "The metagraph's own record, saved in this snapshot after processing the new data";
 /** The state proof's name where it is shown, in the State lane under the record. */
 export const STATE_PROOF_LABEL = "Proof of the off-chain record";
 /** The Data blocks lane's sentence, its counts from the read that fills the lane; unknown counts (the
  *  read has not landed, or a block could not be decoded) leave the figures out, never a guessed 0. */
 export function dataLaneLead(updates: number | null | undefined, blocks: number | null | undefined): string {
-  if (updates == null || blocks == null) return "The new data this snapshot received, from its data layer (dL1).";
-  if (blocks === 0) return "This snapshot received no new data.";
-  if (updates === 0) return `This snapshot received ${blocks.toLocaleString("en-US")} data block${blocks === 1 ? "" : "s"} with no updates.`;
+  if (updates == null || blocks == null) return "The new data this snapshot received, from its data layer (dL1)";
+  if (blocks === 0) return "This snapshot received no new data";
+  if (updates === 0) return `This snapshot received ${blocks.toLocaleString("en-US")} data block${blocks === 1 ? "" : "s"} with no updates`;
   const u = `${updates.toLocaleString("en-US")} update${updates === 1 ? "" : "s"}`;
   const b = `${blocks.toLocaleString("en-US")} block${blocks === 1 ? "" : "s"}`;
-  return `The new data this snapshot received: ${u} in ${b}, from its data layer (dL1).`;
+  return `The new data this snapshot received: ${u} in ${b}, from its data layer (dL1)`;
 }
 
 /** A decoded payload string → a tree-renderable value, tolerating an undecodable one (which

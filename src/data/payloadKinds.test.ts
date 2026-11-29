@@ -66,12 +66,12 @@ describe("PAYLOAD_LANES", () => {
 // User, 2026-11-19: each lane says what it is, in plain words, at its top.
 describe("the lanes' sentences", () => {
   it("the Data blocks lane counts what came in, singular and plural, and never guesses an unknown count", () => {
-    expect(dataLaneLead(12, 3)).toBe("The new data this snapshot received: 12 updates in 3 blocks, from its data layer (dL1).");
-    expect(dataLaneLead(1, 1)).toBe("The new data this snapshot received: 1 update in 1 block, from its data layer (dL1).");
-    expect(dataLaneLead(0, 0)).toBe("This snapshot received no new data.");
+    expect(dataLaneLead(12, 3)).toBe("The new data this snapshot received: 12 updates in 3 blocks, from its data layer (dL1)");
+    expect(dataLaneLead(1, 1)).toBe("The new data this snapshot received: 1 update in 1 block, from its data layer (dL1)");
+    expect(dataLaneLead(0, 0)).toBe("This snapshot received no new data");
     // Blocks with no updates keep their count (review): an empty block is still a block.
-    expect(dataLaneLead(0, 2)).toBe("This snapshot received 2 data blocks with no updates.");
-    expect(dataLaneLead(undefined, 3)).toBe("The new data this snapshot received, from its data layer (dL1).");
+    expect(dataLaneLead(0, 2)).toBe("This snapshot received 2 data blocks with no updates");
+    expect(dataLaneLead(undefined, 3)).toBe("The new data this snapshot received, from its data layer (dL1)");
   });
   it("the State lane names the record and its off-chain proof", () => {
     expect(STATE_LANE_LEAD).toMatch(/own record/);
@@ -171,17 +171,17 @@ describe("payloadTabs — a tab per layer the network runs (user, 2026-11-29, op
 
 describe("transactionsLead — what the currency layer brought, one sentence", () => {
   it("says what the lane is while nothing is read", () => {
-    expect(transactionsLead(undefined, null)).toBe("The transfers this snapshot accepted, from its currency layer (cL1).");
+    expect(transactionsLead(undefined, null)).toBe("The transfers this snapshot accepted, from its currency layer (cL1)");
   });
   it("says none plainly", () => {
-    expect(transactionsLead(0, null)).toBe("This snapshot accepted no transaction blocks.");
+    expect(transactionsLead(0, null)).toBe("This snapshot accepted no transaction blocks");
   });
   it("counts the blocks before their transfers are read", () => {
-    expect(transactionsLead(2, null)).toBe("This snapshot accepted 2 transaction blocks.");
-    expect(transactionsLead(1, null)).toBe("This snapshot accepted 1 transaction block.");
+    expect(transactionsLead(2, null)).toBe("This snapshot accepted 2 transaction blocks");
+    expect(transactionsLead(1, null)).toBe("This snapshot accepted 1 transaction block");
   });
   it("counts the transfers and what they moved once read", () => {
-    expect(transactionsLead(2, { transfers: 4, moved: "1.25K PACA" })).toBe("This snapshot accepted 4 transfers in 2 blocks, moving 1.25K PACA.");
-    expect(transactionsLead(1, { transfers: 1, moved: "40 BIOFI" })).toBe("This snapshot accepted 1 transfer in 1 block, moving 40 BIOFI.");
+    expect(transactionsLead(2, { transfers: 4, moved: "1.25K PACA" })).toBe("This snapshot accepted 4 transfers in 2 blocks, moving 1.25K PACA");
+    expect(transactionsLead(1, { transfers: 1, moved: "40 BIOFI" })).toBe("This snapshot accepted 1 transfer in 1 block, moving 40 BIOFI");
   });
 });
