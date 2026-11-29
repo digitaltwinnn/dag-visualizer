@@ -6,11 +6,10 @@ import { ledgerNetwork } from "@/src/engine/domain/tickNet";
 import { UNLISTED_ID } from "@/src/data/unlisted";
 import { metagraphById } from "@/src/data/network";
 import { identityHudCss } from "@/src/palette/identity";
-import { NodeStars, Resolving } from "@/components/state/StateAtoms";
+import { Resolving } from "@/components/state/StateAtoms";
 import { useMinHold } from "@/components/useMinHold";
 import { CONTENT_EASE } from "@/components/RollSwap";
-import { CARD_TABLE, Lead, SectionLabel, TableHead, TABLE_FIG, TABLE_ROW, UnitMarks, CUT_ROW, countable, figWidth } from "@/components/inspector/parts";
-import { Separator } from "@/components/ui/separator";
+import { CARD_TABLE, Lead, TableHead, TABLE_FIG, TABLE_ROW, UnitMarks, CUT_ROW, countable, figWidth } from "@/components/inspector/parts";
 import { useFeedRead } from "@/components/useFeedRead";
 
 // The anchored block on the snapshot card: a ranked breakdown of the metagraph snapshots this
@@ -105,16 +104,21 @@ export default function AnchoredTags({
 
   // Header (whenever a count exists or is coming): "N snapshots anchored from M metagraphs".
   const countLost = total == null && missed && !resolveHold.show;
-  // THE SKELETON'S LEAD AND SECTION LABEL (2026-10-02): the one sentence "N snapshots anchored from
-  // M metagraphs" was doing two jobs. The RELATION is the lead — who anchored into this tick — and
-  // the COUNT is the breakdown's own headline, on its section label, with a separator between.
+  // THE LEAD SAYS IT ONCE (user, 2026-11-29): "N snapshots from M metagraphs" — the count and the
+  // relation in one sentence; the section row that restated the count over the table is gone, and the
+  // framed table (`CARD_TABLE`) is its own division.
   const header = countLost ? null : (
     <>
       <Lead>
         {total === 0
           ? "No metagraph anchored into this snapshot"
           : channels != null && !acquiring
-            ? `Anchored by ${channels} metagraph${channels === 1 ? "" : "s"}`
+            ? // HOW MANY, AND FROM HOW MANY (user, 2026-11-29: the section row above the table said the
+              // count the lead now carries — "remove the row … mention not only the metagraphs but also
+              // how many they anchored").
+              total != null
+              ? `Anchored ${total} snapshot${total === 1 ? "" : "s"} from ${channels} metagraph${channels === 1 ? "" : "s"}`
+              : `Anchored by ${channels} metagraph${channels === 1 ? "" : "s"}`
             : missed && !resolveHold.show
               ? // Two words (user, 2026-10-04: "why so much text, just say 'read failed'"); the
                 // lead is the failure's one statement, so the line under the label is gone.
@@ -125,8 +129,6 @@ export default function AnchoredTags({
                 // for one read. It holds one calm cycle (`resolveHold`) and fades out, as the row did.
                 <Resolving className={cn(resolveHold.fading && "animate-hold-fade-out motion-reduce:animate-none")} />}
       </Lead>
-      <Separator className="mb-2" />
-      <SectionLabel label="Snapshots anchored" total={total != null ? total : <NodeStars count={3} />} className="mb-0.5" />
     </>
   );
 

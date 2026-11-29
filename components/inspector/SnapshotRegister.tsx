@@ -17,10 +17,9 @@ import { useFeedRead } from "@/components/useFeedRead";
 import { tickerOf } from "@/components/explorer/nodeRow";
 import { IDENT_INK } from "@/components/identInk";
 import { BreakdownRows } from "@/components/inspector/AnchoredTags";
-import { CARD_TABLE, CUT_ROW, Lead, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, figWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, CUT_ROW, Lead, TABLE_FIG, TABLE_ROW, TableHead, figWidth } from "@/components/inspector/parts";
 import { Resolving } from "@/components/state/StateAtoms";
 import { CONTENT_EASE } from "@/components/RollSwap";
-import { Separator } from "@/components/ui/separator";
 
 // THE GLOBAL SNAPSHOT CARD'S REGISTER SECTION (user, 2026-11-07: "work on the global snapshot body
 // also", then the design round's picks — data 1, transaction 1). The card's body speaks the
@@ -61,8 +60,7 @@ export function BlocksAnchored({ ordinal }: { ordinal: number }) {
       <Lead>{!t ? "Blocks not read for this snapshot" : total === 0 ? "No block in this snapshot" : `Accepted ${total} block${total === 1 ? "" : "s"}`}</Lead>
       {total > 0 && (
         <>
-          <Separator className="mb-2" />
-          <SectionLabel label="Blocks" total={total} className="mb-0.5" />
+
           <div className={cn(CARD_TABLE, CONTENT_EASE)} style={figWidth(figures)}>
             {/* RECORDS (option A, 2026-11-09): a block per row, its fields in columns. */}
             <TableHead name="Chain" figure="Moved" />
@@ -123,8 +121,7 @@ export function DataAnchored({ ordinal }: { ordinal: number }) {
       <Lead>{lead}</Lead>
       {updates != null && updates > 0 && (
         <>
-          <Separator className="mb-2" />
-          <SectionLabel label="Data updates" total={updates} className="mb-0.5" />
+
           <BreakdownRows rows={rows} denom={updates} focusId={metagraphById(focus)?.id ?? null} />
         </>
       )}
