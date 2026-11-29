@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { viewNetwork } from "@/src/engine/domain/viewNetwork";
 import { useStore } from "@/src/store/store";
 import { cn } from "@/lib/utils";
@@ -15,7 +15,7 @@ import { subjectPairing } from "@/components/useSubjectPairing";
 import CardHead, { RailFold, RailPane } from "@/components/CardHead";
 import { useTickHasFilter } from "@/components/useTickHasFilter";
 import InspectorCard from "@/components/InspectorCard";
-import ContextCard from "@/components/ContextCard";
+import ContextCardView from "@/components/ContextCard";
 import RailThread from "@/components/RailThread";
 import { RailShade } from "@/components/RailShade";
 import RailDock from "@/components/RailDock";
@@ -33,13 +33,13 @@ import { useLadderFocus } from "@/components/useLadderFocus";
 import { useTrayActives } from "@/components/useTrayActives";
 import { blockClearActions, countryClearActions, cohortToggleActions, compositionToggleActions, metaSnapClearActions, snapshotClearActions, dataBlockClearActions } from "@/src/engine/domain/pickActions";
 import { CountryTitle, CountryAside, CountryCard, ProviderTitle, ProviderCard, ProviderAside, CompositionTitle, CompositionCard, CompositionAside } from "@/components/inspector/cards";
-import MetaSnapPane from "@/components/inspector/MetaSnapPane";
-import BlockPane from "@/components/inspector/BlockPane";
-import DataBlockPane from "@/components/inspector/DataBlockPane";
-import TrendRangePane from "@/components/inspector/TrendRangePane";
-import TrendSubmittersPane from "@/components/inspector/TrendSubmittersPane";
-import TrendInstantPane from "@/components/inspector/TrendInstantPane";
-import NotesCard from "@/components/notes/NotesCard";
+import MetaSnapPaneView from "@/components/inspector/MetaSnapPane";
+import BlockPaneView from "@/components/inspector/BlockPane";
+import DataBlockPaneView from "@/components/inspector/DataBlockPane";
+import TrendRangePaneView from "@/components/inspector/TrendRangePane";
+import TrendSubmittersPaneView from "@/components/inspector/TrendSubmittersPane";
+import TrendInstantPaneView from "@/components/inspector/TrendInstantPane";
+import NotesCardView from "@/components/notes/NotesCard";
 import { useAiNote } from "@/components/notes/useAiNote";
 import type { TabSignal } from "@/components/RailDock";
 import type { PickDescriptor } from "@/src/data/types";
@@ -60,7 +60,7 @@ const ENTRY_DIM_FLOOR = 0.55;
 // "new subject" edge pulse (keyed on its subject) and its own close — rendering every card
 // through this component is what makes the stack generic: `useEdgePulse` runs per pane, so
 // any number of cards each pulse + close independently.
-function CardPane({
+function CardPaneView({
   pick,
   eyebrow,
   onClose,
@@ -136,7 +136,7 @@ function CardPane({
 // channel here (same head/body split, same RIGHT_CARD frame, same close-through-the-executor
 // rule) is the smaller change than widening PickDescriptor + InspectorCard's switch for two
 // kinds that only this rail ever shows. See the task report for this call.
-function CountryPane({ cc, onClose, collapsed, onToggle }: { cc: string; onClose: () => void; collapsed: boolean; onToggle: () => void }) {
+function CountryPaneView({ cc, onClose, collapsed, onToggle }: { cc: string; onClose: () => void; collapsed: boolean; onToggle: () => void }) {
   const hoverCountry = useStore((s) => s.hoverCountry);
   const setHoverCountry = useStore((s) => s.setHoverCountry);
   const filter = useStore((s) => s.filter);
@@ -164,7 +164,7 @@ function CountryPane({ cc, onClose, collapsed, onToggle }: { cc: string; onClose
   );
 }
 
-function ProviderPane({ sel, onClose, collapsed, onToggle }: { sel: CohortSel; onClose: () => void; collapsed: boolean; onToggle: () => void }) {
+function ProviderPaneView({ sel, onClose, collapsed, onToggle }: { sel: CohortSel; onClose: () => void; collapsed: boolean; onToggle: () => void }) {
   useFeedRead(["clusters", "api-geo"], "ProviderPane");
   const selNodes = useStore((s) => s.selNodes);
   const setHoverCohort = useStore((s) => s.setHoverCohort);
@@ -231,7 +231,7 @@ function ProviderPane({ sel, onClose, collapsed, onToggle }: { sel: CohortSel; o
 // reasoning for living here rather than in InspectorCard's `pick` switch (a `CompositionSel` is
 // not a PickDescriptor), and the same two-channel hover coupling — `hoverCohort` carries the
 // member ids for the 3D glow, `hoverGroup` the scalar key the row pairing compares.
-function CompositionPane({ sel, onClose, collapsed, onToggle }: { sel: CompositionSel; onClose: () => void; collapsed: boolean; onToggle: () => void }) {
+function CompositionPaneView({ sel, onClose, collapsed, onToggle }: { sel: CompositionSel; onClose: () => void; collapsed: boolean; onToggle: () => void }) {
   useFeedRead(["clusters", "api-geo"], "CompositionPane");
   const selNodes = useStore((s) => s.selNodes);
   const setHoverCohort = useStore((s) => s.setHoverCohort);
@@ -292,6 +292,53 @@ function CompositionPane({ sel, onClose, collapsed, onToggle }: { sel: Compositi
       <PulseEdge pulseKey={pulseKey} rail="right" off={collapsed} />
     </RailPane>
   );
+}
+
+// ── EVERY CARD IS MEMOISED (2026-11-29) ─────────────────────────────────────────────────────────
+// The lane re-renders on every open, fold and step: it reads the selection, the overrides and the
+// manifest. Without a memo each of those re-rendered EVERY card in it — the dossier's tables, the
+// snapshot breakdowns, the notes — so a tap on one card paid for all of them (measured ~80ms at 4×
+// CPU before the animation could start). Memoised, a card re-renders when its own props change (its
+// fold state, its subject) or when a store slice it reads itself does — its hover pairing included,
+// which is the card's own subscription and never passes through here. Its handlers come from
+// `useStableHandlers` below, so a fresh closure per lane render does not defeat the memo.
+const CardPane = memo(CardPaneView);
+const CountryPane = memo(CountryPaneView);
+const ProviderPane = memo(ProviderPaneView);
+const CompositionPane = memo(CompositionPaneView);
+const ContextCard = memo(ContextCardView);
+const MetaSnapPane = memo(MetaSnapPaneView);
+const BlockPane = memo(BlockPaneView);
+const DataBlockPane = memo(DataBlockPaneView);
+const TrendRangePane = memo(TrendRangePaneView);
+const TrendSubmittersPane = memo(TrendSubmittersPaneView);
+const TrendInstantPane = memo(TrendInstantPaneView);
+const NotesCard = memo(NotesCardView);
+// The node card's pick is a constant: an inline literal is a new object per render, which a memo
+// reads as a new subject.
+const NODE_PICK: PickDescriptor = { kind: "geoLive" };
+
+/** One STABLE function per key for the lane's card handlers: the identity never changes, and a call
+ *  runs the closure from the latest committed render, so a handler still reads the selection it was
+ *  rendered with. An absent handler stays absent (the Range card hides its × on the window). The
+ *  latest closures are published after commit, so a render React throws away never replaces them. */
+function useStableHandlers() {
+  const latest = useRef<Record<string, () => void>>({});
+  const [cache] = useState(() => new Map<string, () => void>());
+  const pending: Record<string, () => void> = {};
+  useLayoutEffect(() => {
+    latest.current = pending;
+  });
+  return <F extends (() => void) | undefined>(key: string, fn: F): F => {
+    if (!fn) return fn;
+    pending[key] = fn;
+    let stable = cache.get(key);
+    if (!stable) {
+      stable = () => latest.current[key]?.();
+      cache.set(key, stable);
+    }
+    return stable as F;
+  };
 }
 
 // A GHOST card — the hint state of a Detail slot (user design, 2026-07-10; replaces the single
@@ -559,7 +606,8 @@ export default function Inspector() {
       : !isSubjectSlot(id) && ladderIds.includes(id)
         ? setRailCollapseMany(overridesOnNoteFold({ ...collapseState, overrides: useStore.getState().railCollapse }, id, underNote))
         : setRailCollapse(id, true);
-  const cx = (id: string) => ({ collapsed: effCollapsed(id), onToggle: () => toggleCollapse(id) });
+  const stable = useStableHandlers();
+  const cx = (id: string) => ({ collapsed: effCollapsed(id), onToggle: stable(`toggle:${id}`, () => toggleCollapse(id)) });
   // A GHOST's disclosure (GhostCard's header has the why): its own override, outside the
   // single-open accordion — folded by default, `false` = open, cleared back to folded.
   const ghostCx = (id: string) => {
@@ -666,7 +714,7 @@ export default function Inspector() {
       <CountryPane
         key="country"
         cc={country}
-        onClose={() => applyClickActions(countryClearActions({ hasInspect: !!inspect, cohort }))}
+        onClose={stable("close:country", () => applyClickActions(countryClearActions({ hasInspect: !!inspect, cohort })))}
         {...cx("country")}
       />
     ) : null,
@@ -674,7 +722,7 @@ export default function Inspector() {
       <ProviderPane
         key="cohort"
         sel={cohort}
-        onClose={() => applyClickActions(cohortToggleActions(cohort, { cohort, hasInspect: !!inspect }))}
+        onClose={stable("close:cohort", () => applyClickActions(cohortToggleActions(cohort, { cohort, hasInspect: !!inspect })))}
         {...cx("cohort")}
       />
     ) : null,
@@ -682,18 +730,18 @@ export default function Inspector() {
       <CompositionPane
         key="composition"
         sel={composition}
-        onClose={() =>
-          applyClickActions(compositionToggleActions(composition, { composition, hasInspect: !!inspect, filter: railNet ?? filter }))
-        }
+        onClose={stable("close:composition", () =>
+          applyClickActions(compositionToggleActions(composition, { composition, hasInspect: !!inspect, filter: railNet ?? filter })),
+        )}
         {...cx("composition")}
       />
     ) : null,
     // geoLive reads the node from the store; its × is CardHead's shared close like every card.
     node: (
-      <CardPane key="node" pick={{ kind: "geoLive" }} eyebrow="Node" onClose={() => applyClickActions([{ kind: "inspect", pick: null }])} {...cx("node")} />
+      <CardPane key="node" pick={NODE_PICK} eyebrow="Node" onClose={stable("close:node", () => applyClickActions([{ kind: "inspect", pick: null }]))} {...cx("node")} />
     ),
     snap: snap ? (
-      <CardPane key="snap" pick={snap} eyebrow="Global snapshot" onClose={() => applyClickActions(snapshotClearActions({ metaSnap, tickNet, block: useStore.getState().block }))} {...cx("snap")} />
+      <CardPane key="snap" pick={snap} eyebrow="Global snapshot" onClose={stable("close:snap", () => applyClickActions(snapshotClearActions({ metaSnap, tickNet, block: useStore.getState().block })))} {...cx("snap")} />
     ) : null,
     // History's committed INSTANT: a card slot with no ladder rung, so its × clears its own
     // channel and nothing cascades. It is NOT a selection write (`setTrendCursor` is deliberately
@@ -704,28 +752,28 @@ export default function Inspector() {
     // …and it STANDS ON THE WINDOW while nothing is brushed (2026-10-08), so it mounts in History
     // whenever the view is on; the × then has nothing to clear and the pane hides it.
     range: VIEW_POLICIES[mode].chartStack ? (
-      <TrendRangePane key="range" onClose={trendRange ? () => useStore.getState().setTrendRange(null) : undefined} {...cx("range")} />
+      <TrendRangePane key="range" onClose={stable("close:range", trendRange ? () => useStore.getState().setTrendRange(null) : undefined)} {...cx("range")} />
     ) : null,
     // History's DATA SUBMITTERS (2026-11-27): who sent the network's data over the Range card's span.
     // A card slot with no rung that always stands in History, so it has no × (nothing to clear).
     submitters: VIEW_POLICIES[mode].chartStack ? <TrendSubmittersPane key="submitters" {...cx("submitters")} /> : null,
     instant: trendCursorMs != null ? (
-      <TrendInstantPane key="instant" onClose={() => useStore.getState().setTrendCursor(null)} {...cx("instant")} />
+      <TrendInstantPane key="instant" onClose={stable("close:instant", () => useStore.getState().setTrendCursor(null))} {...cx("instant")} />
     ) : null,
     // The metagraph-snapshot tile: a card slot with no ladder rung (spec §7.1), so its × just
     // clears its own channel — there is no coarser rung for it to step back to.
     metaSnap: metaSnap ? (
-      <MetaSnapPane key="metaSnap" onClose={() => applyClickActions(metaSnapClearActions({ metaSnap, block: useStore.getState().block, dataBlock }))} {...cx("metaSnap")} />
+      <MetaSnapPane key="metaSnap" onClose={stable("close:metaSnap", () => applyClickActions(metaSnapClearActions({ metaSnap, block: useStore.getState().block, dataBlock })))} {...cx("metaSnap")} />
     ) : null,
     // The Blocks register's BLOCK: a card slot with no rung, under its tick; its × releases the
     // block alone (`blockClearActions`) — the tick it hangs under stays pinned.
     block: block ? (
-      <BlockPane key="block" onClose={() => applyClickActions(blockClearActions({ block: useStore.getState().block }))} {...cx("block")} />
+      <BlockPane key="block" onClose={stable("close:block", () => applyClickActions(blockClearActions({ block: useStore.getState().block })))} {...cx("block")} />
     ) : null,
     // The Data blocks register's DATA BLOCK: a slot under its metagraph snapshot; its × releases the
     // data block alone (`dataBlockClearActions`).
     dataBlock: dataBlock ? (
-      <DataBlockPane key="dataBlock" onClose={() => applyClickActions(dataBlockClearActions({ dataBlock: useStore.getState().dataBlock }))} {...cx("dataBlock")} />
+      <DataBlockPane key="dataBlock" onClose={stable("close:dataBlock", () => applyClickActions(dataBlockClearActions({ dataBlock: useStore.getState().dataBlock })))} {...cx("dataBlock")} />
     ) : null,
     // The AI notes card: the lane's top slot, no rung, no ×, no ghost — it renders while the
     // manifest says a note stands.

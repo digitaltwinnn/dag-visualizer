@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { memo, useEffect, useState, type CSSProperties } from "react";
 import { viewNetwork } from "@/src/engine/domain/viewNetwork";
 import { useStore } from "@/src/store/store";
 import { filterAccent } from "@/src/data/network";
@@ -67,6 +67,19 @@ const THREAD_FADE = `linear-gradient(to bottom, transparent 0, #000 ${TOP_FADE}p
  *  an empty slot showing its hint; `entry` = an UNBOXED ancestor entry (its tie-line rests
  *  dimmer than a box's — a STATE distinction, not a depth one; see the render note). */
 type Mark = { y: number; inset: number; focus: boolean; ghost: boolean; entry: boolean };
+type Geom = { top: number; left: number; height: number; marks: Mark[] };
+
+/** A measurement that moved nothing is the SAME geometry (2026-11-29, the smoothness pass): the
+ *  observers re-measure on every frame of a rung's height ease, and a fresh object each frame
+ *  re-rendered the whole thread ~25 times per card tap — measured as most of the HUD's render time
+ *  after a tap. Only a moved mark, a moved rail or a changed state renders now. */
+function sameGeom(a: Geom | null, b: Geom): boolean {
+  if (!a || a.top !== b.top || a.left !== b.left || a.height !== b.height || a.marks.length !== b.marks.length) return false;
+  return a.marks.every((m, i) => {
+    const n = b.marks[i];
+    return m.y === n.y && m.inset === n.inset && m.focus === n.focus && m.ghost === n.ghost && m.entry === n.entry;
+  });
+}
 
 // RETIRED with the SLAB (2026-08-08, same day it shipped): the DEPTH-REACH funnel — an unboxed
 // entry's tie-line reaching into the lane, one REACH_STEP shorter per rung, terminal-ticked,
@@ -102,7 +115,7 @@ export default function RailThread({
   // cases resolve through CSS instead of needing a resolved-hex mirror in JS. That retires the
   // whole 2026-08-08 bug class (the one-size core-hex fallback repainting the unlisted thread).
   const accent = filterAccent(filter);
-  const [g, setG] = useState<{ top: number; left: number; height: number; marks: Mark[] } | null>(null);
+  const [g, setG] = useState<Geom | null>(null);
 
   // View-switch AND filter-change signal: either plays the SAME travelling-light language as the
   // cards on BOTH threads — the shared `useEdgePulse` hook (once per change, debounced, skips
@@ -125,7 +138,8 @@ export default function RailThread({
             getComputedStyle(document.documentElement).getPropertyValue("--rail-margin"),
           ) || 26;
         const left = side === "right" ? window.innerWidth - margin : margin - W;
-        setG({ top: 0, left, height: window.innerHeight, marks: [] });
+        const next: Geom = { top: 0, left, height: window.innerHeight, marks: [] };
+        setG((prev) => (sameGeom(prev, next) ? prev : next));
       };
       measure();
       window.addEventListener("resize", measure);
@@ -198,7 +212,9 @@ export default function RailThread({
             // The ruler now starts above the rail (see the height note below), so a dot placed
             // relative to `r.top` would sit `--rail-top` too high — the whole instrument would
             // still line up with itself and be wrong against every card.
-            y: px((er ? er.top + er.height / 2 : cr.top + cr.height / 2) - ORIGIN_VY),
+            // To the half pixel: a sub-pixel drift is no visible move, and a value that changes every
+            // frame defeats `sameGeom`.
+            y: Math.round(px((er ? er.top + er.height / 2 : cr.top + cr.height / 2) - ORIGIN_VY) * 2) / 2,
             // Measured, not derived from a shared step constant — a scrollbar or a future layout
             // tweak can't put the connectors out of register with the real card edges.
             inset: px(side === "right" ? r.right - cr.right : cr.left - r.left),
@@ -248,7 +264,8 @@ export default function RailThread({
       // with the marks above and is unaffected by the ruler's new length.
       const band = parseFloat(getComputedStyle(rail).maxHeight) || hRail;
       void band;
-      setG({ top: ly(ORIGIN_VY), left, height: Math.round(px(window.innerHeight - ORIGIN_VY)), marks });
+      const next: Geom = { top: Math.round(ly(ORIGIN_VY) * 2) / 2, left: Math.round(left * 2) / 2, height: Math.round(px(window.innerHeight - ORIGIN_VY)), marks };
+      setG((prev) => (sameGeom(prev, next) ? prev : next));
 
     };
     const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
@@ -314,8 +331,6 @@ export default function RailThread({
   if (!g || g.height <= 0) return null;
   const H = g.height;
   const gm = GEOM[side];
-  const ticks: number[] = [];
-  for (let y = 10; y <= H - 10; y += TICK_PITCH) ticks.push(y);
 
   return (
     <>
@@ -354,23 +369,7 @@ export default function RailThread({
         aria-hidden
         focusable="false"
       >
-        {/* The RULER (neutral line + ticks) is barely dimmed — its greys are already muted, so
-           the resting REST_DIM read as over-faded there (user); only the COLOURED identity
-           spine takes the full resting dim, keeping brightness for the signals + node dots. */}
-        <g style={{ opacity: 0.9 }}>
-          {/* neutral base line — SOFT/muted; carries the ruler ticks. */}
-          <line x1={gm.neut} y1={0} x2={gm.neut} y2={H} className="thread-rule" strokeWidth={1} />
-          {/* ruler ticker hatches — short marks stepping OUTWARD from the neutral line toward the screen
-             edge; muted, every 4th a touch longer/brighter (an instrument scale). */}
-          {ticks.map((y, i) => (
-            <line key={i} x1={gm.neut} y1={y} x2={i % 4 === 0 ? gm.tickMaj : gm.tickMin} y2={y} className={i % 4 === 0 ? "thread-tick-major" : "thread-tick"} strokeWidth={1} />
-          ))}
-        </g>
-        <g style={{ opacity: REST_DIM }}>
-          {/* identity line — BOTH rails, mirrored (the HUD's resting identity cue; cards are
-             spineless at rest). The line is the selection's hue. */}
-          <line x1={gm.identity} y1={0} x2={gm.identity} y2={H} stroke="currentColor" strokeWidth={2} />
-        </g>
+        <ThreadRuler H={H} side={side} />
         {/* node-dots — OUTSIDE the dim group at original full brightness (user adjustment): one per
            card at its middle, tethered to the card edge by the connector. The thread is the rail's
            ONE instrument (2026-08-02), and since the SLAB it carries STATE ALONE — depth is stated
@@ -429,3 +428,32 @@ export default function RailThread({
     </>
   );
 }
+
+/** The thread's STATIC half — the ruler, its ticks and the identity line — which depends on the
+ *  lane's height alone. Memoised, so a frame that moves a mark redraws the marks, not ~150 ticks. */
+const ThreadRuler = memo(function ThreadRuler({ H, side }: { H: number; side: Side }) {
+  const gm = GEOM[side];
+  const ticks: number[] = [];
+  for (let y = 10; y <= H - 10; y += TICK_PITCH) ticks.push(y);
+  return (
+    <>
+        {/* The RULER (neutral line + ticks) is barely dimmed — its greys are already muted, so
+           the resting REST_DIM read as over-faded there (user); only the COLOURED identity
+           spine takes the full resting dim, keeping brightness for the signals + node dots. */}
+        <g style={{ opacity: 0.9 }}>
+          {/* neutral base line — SOFT/muted; carries the ruler ticks. */}
+          <line x1={gm.neut} y1={0} x2={gm.neut} y2={H} className="thread-rule" strokeWidth={1} />
+          {/* ruler ticker hatches — short marks stepping OUTWARD from the neutral line toward the screen
+             edge; muted, every 4th a touch longer/brighter (an instrument scale). */}
+          {ticks.map((y, i) => (
+            <line key={i} x1={gm.neut} y1={y} x2={i % 4 === 0 ? gm.tickMaj : gm.tickMin} y2={y} className={i % 4 === 0 ? "thread-tick-major" : "thread-tick"} strokeWidth={1} />
+          ))}
+        </g>
+        <g style={{ opacity: REST_DIM }}>
+          {/* identity line — BOTH rails, mirrored (the HUD's resting identity cue; cards are
+             spineless at rest). The line is the selection's hue. */}
+          <line x1={gm.identity} y1={0} x2={gm.identity} y2={H} stroke="currentColor" strokeWidth={2} />
+        </g>
+    </>
+  );
+});
