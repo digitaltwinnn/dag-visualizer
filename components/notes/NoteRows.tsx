@@ -28,8 +28,9 @@ const DAY_MS = 86_400_000;
 // THE CARD'S CONTROLS ARE DOORS (`parts.tsx` — the one way a card draws a way out, with the
 // per-ground wash the user ruled). They sit flush on the card's bottom edge (RecordsDoor's foot
 // geometry): the run bleeds by the card's padding below, and its last door takes the inner radius.
-/** The most coins the foot stacks: enough to say what kinds are inside, in the row's own height. */
-const STACK_MAX = 3;
+/** The most coins the foot stacks, one per row (user, 2026-11-29: four notable days showed three
+ *  coins, "it has space for more"): every row a note carries, in the row's own height. */
+const STACK_MAX = 6;
 const LAST_ROW = "[&>:last-child]:rounded-b-[calc(var(--radius)-1px)]";
 export const DOOR_RUN = `-mb-[var(--card-pad)] ${LAST_ROW}`;
 

@@ -181,8 +181,7 @@ function FigureTiles({ tiles }: { tiles: { figure: string; of?: string; word: st
  *  networks cannot be summed — Digital Evidence counts batches, Dor check-ins — so each that names its
  *  submitters states its own: its headline count, its total in its own unit, a thin line over the
  *  measured buckets. A block brings that network's plane forward (the Moment card's rows' builder,
- *  through the one executor); under a filter the stack holds one plane, so the blocks are plain. The
- *  networks that name none are one line. */
+ *  through the one executor); under a filter the stack holds one plane, so the blocks are plain. */
 function NetworkRows({ q, filter }: { q: { fromMs: number; toMs: number } | null; filter: string }) {
   const focus = useStore((s) => s.trendFocus);
   const hoverFilter = useStore((s) => s.hoverFilter);
@@ -197,7 +196,6 @@ function NetworkRows({ q, filter }: { q: { fromMs: number; toMs: number } | null
         ))}
       </div>
       <MeasuredSince q={q} />
-      <p className="m-0 mt-2 text-label text-muted-foreground">The other networks&apos; data names no submitter this app reads.</p>
     </>
   );
 }
