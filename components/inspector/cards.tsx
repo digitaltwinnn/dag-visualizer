@@ -720,7 +720,7 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
                   const stat = statusItems(states).map((it) => ({ label: cap(it.label), count: it.count, color: it.color }));
                   const depth = archSched != null ? archiveParts(archSched) : [];
                   return (
-                <div className="flex flex-col gap-2" style={nameWidth([...comp, ...stat, ...depth].map((p) => p.label))}>
+                <div className="flex flex-col gap-3.5" style={nameWidth([...comp, ...stat, ...depth].map((p) => p.label))}>
                   <ScheduleTable axis="Composition" parts={comp} />
                   <ScheduleTable axis="Status" parts={stat} />
                   {archSched != null ? (

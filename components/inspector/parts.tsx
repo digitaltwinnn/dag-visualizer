@@ -803,16 +803,21 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
   // name is the table's column row, so the squares take the width the old left column of cut names
   // held. The caller stacks the cuts and states `--cut-name` once over all of them (`nameWidth`), so
   // the cuts' columns line up; this table sets only its figures.
+  // ITS NAME STANDS ABOVE ITS FRAME (user, 2026-11-29: the stacked cuts "almost look like 1 table"):
+  // inside the frame, identical boxes 8px apart read as one table with headed sections; a heading
+  // outside makes each its own block, and the caller's wider gap does the rest.
   return (
-    <div className={cn(CARD_TABLE, className)} style={figWidth(parts.map((p) => p.count))}>
-      <TableHead name={axis} figure="" />
-      {parts.map((p, i) => (
-        <div key={i} className={cn(CUT_ROW, TABLE_ROW)}>
-          <span className={cn("min-w-0 truncate", p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.label}</span>
-          <UnitMarks count={p.count} color={p.color} units={units} frac={p.count / Math.max(1, total)} />
-          <span className={cn(TABLE_FIG, p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.count}</span>
-        </div>
-      ))}
+    <div className={className}>
+      <div className="mb-1 px-0.5 tracking-caps uppercase text-muted-foreground [font-size:calc(var(--text-label)*0.86)]">{axis}</div>
+      <div className={CARD_TABLE} style={figWidth(parts.map((p) => p.count))}>
+        {parts.map((p, i) => (
+          <div key={i} className={cn(CUT_ROW, TABLE_ROW)}>
+            <span className={cn("min-w-0 truncate", p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.label}</span>
+            <UnitMarks count={p.count} color={p.color} units={units} frac={p.count / Math.max(1, total)} />
+            <span className={cn(TABLE_FIG, p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.count}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
