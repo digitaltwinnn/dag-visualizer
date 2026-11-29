@@ -6,7 +6,7 @@ import CardHead, { RailPane } from "@/components/CardHead";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import TrendChart from "@/components/docs/TrendChart";
 import { CARD_TABLE, Fact, FactGroup, Lead, SubmitterTable, TABLE_ROW } from "@/components/inspector/parts";
-import { countWords, measuredFloor, noSubmitterLine, organisationChart, querySpan, submittersCardState, submittersScope } from "@/components/inspector/trendSubmitters";
+import { anyMeasured, noSubmitterLine, spanCount, organisationChart, querySpan, submittersCardState, submittersScope } from "@/components/inspector/trendSubmitters";
 import { SELECTED_ROW, selectionHue } from "@/components/selection";
 import useSubmitters from "@/components/useSubmitters";
 import { subjectPairing, useHoverRelease } from "@/components/useSubjectPairing";
@@ -18,7 +18,6 @@ import { displayNetwork } from "@/src/data/unlisted";
 import { trendPlaneActions } from "@/src/engine/domain/pickActions";
 import { applyClickActions } from "@/src/store/applyClickActions";
 import { useStore } from "@/src/store/store";
-import { bucketStamp } from "@/src/util/localTime";
 import type { SubmittersWindow } from "@/app/api/submitters/assemble";
 
 // THE DATA SUBMITTERS CARD (History, 2026-11-27) — who sent a network's data blocks over the span on
@@ -98,8 +97,7 @@ function WindowBody({ org, data, error, hue }: { org: boolean; data: SubmittersW
   const chart = useMemo(() => (data && data.kind === "organisation" ? organisationChart(data, hue) : null), [data, hue]);
   // Dor's counts are HyperLogLog estimates (R19): the line and its figure say "about".
   const deviceLines = useMemo(() => (data && data.kind === "device" ? [{ label: "Devices (about)", points: data.distinct, hue }] : null), [data, hue]);
-  const floor = data ? measuredFloor(data, (ms) => bucketStamp(ms, data.stepMs)) : null;
-  const note = data ? (data.measured ? undefined : "not measured yet") : error ? "read failed" : "acquiring…";
+  const note = data ? (anyMeasured(data) ? undefined : "not measured yet") : error ? "read failed" : "acquiring…";
   return (
     <>
       <TrendChart
@@ -118,7 +116,6 @@ function WindowBody({ org, data, error, hue }: { org: boolean; data: SubmittersW
         plotHeight={96}
         className="mt-1"
       />
-      {floor && data?.measured && <p className="mt-1 text-label text-muted-foreground">{floor}</p>}
       {data && chart && chart.shares.length > 0 && (
         <div className="mt-2 mb-2">
           {/* EACH ORGANISATION'S BATCHES OVER THE RANGE — the chart's own partition, so a row is a
@@ -135,7 +132,7 @@ function WindowBody({ org, data, error, hue }: { org: boolean; data: SubmittersW
           ) : (
             // One sentence — the devices are counted, never named, so there is nothing to label; an
             // estimate, so it says "about" (R19).
-            <p className="text-label text-foreground-dim tabular-nums">{`${countWords(data.rangeDistinct, "device", data.estimate)} checked in`}</p>
+            <p className="text-label text-foreground-dim tabular-nums">{`${spanCount(data, data.rangeDistinct, "device")} checked in`}</p>
           )}
         </FactGroup>
       )}
@@ -168,15 +165,14 @@ function NetworkRow({ id, q, on, interactive, pair }: { id: string; q: { fromMs:
   const count = data?.rangeDistinct;
   const figure =
     count != null
-      ? countWords(count, SUBMITTERS[id]!.kind, data!.estimate)
+      ? spanCount(data!, count, SUBMITTERS[id]!.kind)
       : data
         ? "not measured"
         : error
           ? "read failed"
           : "…";
-  // A count over a window not wholly measured is a floor: the row's second line says how, in the
-  // card's own words (`measuredFloor`, R23). A row with no count already reads "not measured".
-  const floor = count != null ? measuredFloor(data!, (ms) => bucketStamp(ms, data!.stepMs)) : null;
+  // A count over a window not wholly measured is a floor, said in the figure (`spanCount`, R23). A row
+  // with no count already reads "not measured".
   const body = (
     <span className="flex flex-col w-full">
       <span className="flex items-baseline justify-between gap-2 w-full">
@@ -186,7 +182,6 @@ function NetworkRow({ id, q, on, interactive, pair }: { id: string; q: { fromMs:
         </span>
         <span className={cn("flex-none tabular-nums", count != null ? "font-semibold text-foreground" : "text-muted-foreground")}>{figure}</span>
       </span>
-      {floor && <span className="text-label text-muted-foreground">{floor}</span>}
     </span>
   );
   if (!interactive) return <div className={TABLE_ROW}>{body}</div>;

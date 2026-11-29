@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { DED_ID, DOR_ID, SUBMITTERS } from "@/src/data/submitters";
 import type { SubmittersWindow } from "@/app/api/submitters/assemble";
-import { submittersCardState, submittersScope, querySpan, organisationChart, measuredFloor, countLead, noSubmitterLine, countWords, BAND_MAX } from "@/components/inspector/trendSubmitters";
+import { submittersCardState, submittersScope, querySpan, organisationChart, spanCount, anyMeasured, countLead, noSubmitterLine, countWords, BAND_MAX } from "@/components/inspector/trendSubmitters";
 
 const USDC = "DAG0S16WDgdAvh8VvroR6MWLdjmHYdzAF5S181xh";
 const carries = (id: string) => Object.hasOwn(SUBMITTERS, id);
@@ -160,33 +160,22 @@ describe("organisationChart — the range's total, partitioned by organisation (
   });
 });
 
-describe("measuredFloor — the line under the chart when the range reaches before measuring began", () => {
-  const stamp = (ms: number) => `@${ms}`;
-  it("nothing measured at all says so", () => {
-    expect(measuredFloor(win({ measured: null, distinct: [null, null, null] }), stamp)).toBe("Not measured yet");
+describe("spanCount — a count over a span not wholly measured says so in its figure (the line under the chart went, 2026-11-29)", () => {
+  it("measured throughout: the bare count, an estimate 'about'", () => {
+    expect(spanCount(win({ distinct: [1, 2, 3] }), 5, "organisation")).toBe("5 organisations");
+    expect(spanCount(win({ distinct: [1, 2, 3], estimate: true }), 57, "device")).toBe("about 57 devices");
   });
-  it("a range starting before the span names the first measured bucket", () => {
-    expect(measuredFloor(win({ measured: { from: H + 5, to: 3 * H }, distinct: [null, null, 1] }), stamp)).toBe(`Not measured before @${2 * H}`);
+  it("partly measured: a floor, never a bare figure", () => {
+    expect(spanCount(win({ distinct: [null, 2, 3] }), 5, "organisation")).toBe("at least 5 organisations");
+    expect(spanCount(win({ distinct: [null, 2, 3], estimate: true }), 57, "device")).toBe("about 57 devices or more");
   });
-  it("a range wholly inside the span has no line", () => {
-    expect(measuredFloor(win({}), stamp)).toBeNull();
-  });
-  it("the 1h pill — one bucket, the one still being written — says so, never a blank card", () => {
-    const now = win({ buckets: [3 * H], distinct: [null], measured: { from: 0, to: 3 * H + 600_000 } });
-    expect(measuredFloor(now, stamp)).toBe("Measured by the hour; this hour is still being read.");
-    // the sampler has not reached this hour yet (its last run ended in the previous one)
-    const early = win({ buckets: [3 * H], distinct: [null], measured: { from: 0, to: 3 * H - 600_000 } });
-    expect(measuredFloor(early, stamp)).toBe("Measured by the hour; this hour is still being read.");
-  });
-  it("a range reaching past where the sampler stopped says since when (a stalled sampler)", () => {
-    const after = win({ buckets: [10 * H, 11 * H], distinct: [null, null], measured: { from: 0, to: 3 * H + 5 } });
-    expect(measuredFloor(after, stamp)).toBe(`Not measured since @${3 * H + 5}`);
-    const tail = win({ buckets: [0, H, 2 * H, 3 * H, 4 * H, 5 * H], distinct: [1, 1, null, null, null, null], measured: { from: 0, to: 2 * H + 5 } });
-    expect(measuredFloor(tail, stamp)).toBe(`Not measured since @${2 * H + 5}`);
-  });
-  it("a hole inside the range is said, and is never read as the start of measuring (R20)", () => {
-    const holed = win({ distinct: [null, 0, 0], holes: [{ from: 0, to: H }] });
-    expect(measuredFloor(holed, stamp)).toBe("Part of this range is not measured");
+});
+
+describe("anyMeasured — a span with no measured bucket is the plot's own 'not measured yet'", () => {
+  it("the 1h pill's one bucket still being written, or no measured span at all", () => {
+    expect(anyMeasured(win({ buckets: [3 * H], distinct: [null], measured: { from: 0, to: 3 * H + 600_000 } }))).toBe(false);
+    expect(anyMeasured(win({ measured: null, distinct: [null, null, null] }))).toBe(false);
+    expect(anyMeasured(win({ distinct: [null, 0, 0] }))).toBe(true);
   });
 });
 

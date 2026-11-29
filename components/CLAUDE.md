@@ -509,8 +509,8 @@ own span (the brushed range, else the window's), on the network the deck stands 
 and the DAG's plane read as every network). A card slot with no rung, always present in History, no ×,
 named "Data submitters" in the slot titles. Four bodies (`submittersCardState`): under All, one row per
 network with a `SUBMITTERS` row and its count over the span ("5 organisations", "about 57 devices") —
-a count over a span not wholly measured carries `measuredFloor`'s line for it as the row's muted second
-line (R23) — each row
+a count over a span not wholly measured is a floor in its own figure, "at least 5 organisations"
+(`spanCount`, R23) — each row
 bringing that plane forward through `trendPlaneActions` and the executor (paired on `hoverFilter`, the
 Moment's rows' exemption in `cardHoverBoundary`), plain rows under a filter; a network with no row says
 "<network>'s data names no submitter this app reads, so there is no one to show" (`noSubmitterLine`,
@@ -520,11 +520,11 @@ partition it (ruling R4 — the top five palette members by the span's totals in
 `TrendBand.hue`, every other one "Other (n)" in the neutral), the bands' share table as its key (the
 chart's own legend is off — `TrendChart legend`) and "N active of M seen"; Dor its devices per bucket
 and "about N devices checked in" (an estimate, R19), never named. A bucket outside the sampler's measured span (or in a hole, R20) is null,
-and the line under the chart says every way a bucket is not measured (`measuredFloor`): "Not measured
-since <stamp>" when the range runs past where the sampler stopped, "Measured by the hour; this hour is
-still being read." on the 1h pill (its one bucket is the one being written), "Not measured before
-<first measured bucket>" (`bucketStamp` at the window's step), "Part of this range is not measured"
-over a hole, or "not measured yet" in the plot when nothing is. The read asks the span with both
+drawn as empty, and nothing under the chart explains it (user, 2026-11-29: the "not measured before …"
+line went, "it does not matter for what it shows"): a count over a span not wholly measured says
+"at least" in its figure (`spanCount`), and a span with no measured bucket at all — the 1h pill's one
+bucket still being written, a range past where the sampler stopped — is the plot's own "not measured
+yet" (`anyMeasured`). The read asks the span with both
 ends moved up to the hour (`querySpan`) — a stable URL that keeps the window's length, so 30 days
 stay hourly. Because it always stands under the Range, the lane's subject run ends on it, so its next
 ghost is the Range's (`CHILD_OF.trend.submitters`, the span's first moment), and with no note and
