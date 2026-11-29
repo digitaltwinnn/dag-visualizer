@@ -60,7 +60,7 @@ import type { NodeRow } from "@/src/data/types";
 import { getNetwork, metagraphById, shortHash, SIGNER_GROUPS, SIGNER_UNKNOWN, signerRoster } from "@/src/data/network";
 import { snapsAtTick } from "@/src/data/anchorLog";
 import { UNLISTED_HUE } from "@/src/data/unlisted";
-import { PAYLOAD_LANES, STATE_LANE_LEAD, STATE_PROOF_LABEL, dataLaneLead, parsePayload, payloadKinds, stateSchema, unifyFieldKinds } from "@/src/data/payloadKinds";
+import { DATA_LANE_LEAD, PAYLOAD_LANES, STATE_LANE_LEAD, STATE_PROOF_LABEL, parsePayload, payloadKinds, stateSchema, unifyFieldKinds } from "@/src/data/payloadKinds";
 import { identityHudCss } from "@/src/palette/identity";
 import { CopyButton, Fact, FactGroup, FootRow, IdentityDot, Lead, TickerChip } from "@/components/inspector/parts";
 import { fmtDag, fmtKB, midHash } from "@/src/util/format";
@@ -440,9 +440,6 @@ export function ChannelStatePanel() {
   const phone = useBreakpoint() === "phone";
   const hashFor = (v: string, phoneChars: number): string => (phone ? midHash(v, phoneChars) : paneHash(v));
   const deep = useStore((s) => (sel ? s.metaSnapDeep[metaSnapDeepKey(sel.globalOrdinal, sel.metaId, sel.ordinal)] : undefined));
-  // The tick's exact row, for the Data blocks lane's block count (the deep read carries the updates,
-  // not how many blocks they rode in) — the same row the card's sentence reads.
-  const exactRow = useStore((s) => (sel ? s.snapshotExact[sel.globalOrdinal]?.rows.find((r) => r.metaId === sel.metaId && r.ordinal === sel.ordinal) : undefined));
   const following = useStore((s) => s.following);
   const selNodes = useStore((s) => s.selNodes);
   // The pinned decode's give-up timer (2026-08-08): "reading…" must terminate honestly when
@@ -737,7 +734,7 @@ export function ChannelStatePanel() {
                     )}
                 </TabsContent>
                 <TabsContent value="data" className="min-h-0 flex flex-col gap-2">
-                    <p className="m-0 text-label text-muted-foreground">{dataLaneLead(deep.dataTxCount, exactRow?.dataBlocks)}</p>
+                    <p className="m-0 text-label text-muted-foreground">{DATA_LANE_LEAD}</p>
                     {/* The data lane's NOTE: the payload's own weight, the same fact the state
                         lane leads with (the tab's count is the record COUNT, a different number).
                         Without it this lane opened on a bare table header while its two siblings

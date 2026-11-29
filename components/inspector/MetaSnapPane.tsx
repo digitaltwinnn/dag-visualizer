@@ -29,7 +29,7 @@ import { getBlockWindow, getPastWindow, ledgerSource, onBlockWindow, onPastWindo
 import { currentIdOf } from "@/src/net/lineage";
 import { UNLISTED_HUE } from "@/src/data/unlisted";
 import { snapsAtTick } from "@/src/data/anchorLog";
-import { PAYLOAD_LANES, STATE_LANE_LEAD, STATE_PROOF_LABEL, dataLaneLead, payloadTabs, transactionsLead, type PayloadTab } from "@/src/data/payloadKinds";
+import { DATA_LANE_LEAD, PAYLOAD_LANES, STATE_LANE_LEAD, STATE_PROOF_LABEL, TRANSACTIONS_LANE_LEAD, dataLaneRows, payloadTabs, transactionsLaneRows, type LaneRow, type PayloadTab } from "@/src/data/payloadKinds";
 import { blockReadKey } from "@/src/data/blockReads";
 import { reportPoll } from "@/src/data/api";
 import { tickerOf } from "@/components/explorer/nodeRow";
@@ -505,8 +505,8 @@ function PayloadBlock({
   // every anchored channel, so the row carries the data updates and the card states them with no
   // Decompress at all. "Data updates", the protocol's word for what a dL1 validates (`composition.ts`).
   // A snapshot whose data blocks carry no update still names its blocks; none of either is `none`.
-  // THE COUNTS RIDE THE LANE'S SENTENCE now (user, 2026-11-19, `dataLaneLead`: "12 updates in 3
-  // blocks"), so the tab lists no count row of its own — the same figure twice.
+  // THE COUNTS ARE THE LANE'S ROWS (user, 2026-11-29: the sentence that carried them "basically just
+  // repeats what's already shown"): the tab says what the lane is, then `dataLaneRows`, as State does.
   const dataTx = row?.dataTxCount;
   const dataBlocks = row?.dataBlocks;
   // The state's proof — the deep read wins where it exists; the exact row carries it otherwise.
@@ -583,9 +583,9 @@ function PayloadBlock({
           {tabs.includes("data") && (
             <TabsContent value="data">
               <PayloadSection
-                rows={[]}
+                rows={dataLaneRows(dataTx, dataBlocks)}
                 read={dataRead}
-                lead={dataLaneLead(dataTx, dataBlocks)}
+                lead={DATA_LANE_LEAD}
                 pending={pending}
                 // "Signed by" here as in the body (user, 2026-08-13): the layer word carries the
                 // difference (dL1 vs the body's L0), SIGNER_GROUPS owns the words.
@@ -642,14 +642,16 @@ function TransactionsSection({ blocks, read, missed, moved, transfers, chain }: 
   transfers: number | null;
   chain: string;
 }) {
-  const lead = transactionsLead(blocks, read && transfers != null && moved ? { transfers, moved } : null);
+  // What the lane is, then its figures as rows — the State tab's shape (user, 2026-11-29).
+  const laneRows = transactionsLaneRows(blocks, read && transfers != null && moved ? { transfers, moved } : null);
   const rows = read && read.length > 1 ? read : null;
   const figures = rows ? rows.map((b) => compactDag(b.amount)) : [];
   return (
     <div className="flex flex-col gap-1">
       {/* THE TAB'S LEAD IS THE CARD'S LEAD (user, 2026-11-29: the sentence under the tabs read much
           smaller than the Global snapshot card's) — one role, one component, at the reading size. */}
-      <Lead lines={3} className={cn("mb-1", CONTENT_EASE)}>{lead}</Lead>
+      <Lead lines={3} className={cn("mb-1", CONTENT_EASE)}>{TRANSACTIONS_LANE_LEAD}</Lead>
+      {laneRows.map((r) => <LaneFigure key={r.name} row={r} />)}
       {missed && !read && (blocks ?? 0) > 0 && <p className="m-0 text-label text-muted-foreground italic">The blocks could not be read just now.</p>}
       {rows && (
         <div className={cn(CARD_TABLE, CONTENT_EASE)} style={{ ...figWidth(figures), ...nameWidth(rows.map((b) => shortBlockHash(b.hash))) }}>
@@ -663,6 +665,17 @@ function TransactionsSection({ blocks, read, missed, moved, transfers, chain }: 
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** One row of a lane's figures — the State record's keys, the Data blocks and Transactions counts —
+ *  in one style on every tab. */
+function LaneFigure({ row }: { row: LaneRow }) {
+  return (
+    <div className={cn("flex items-start justify-between gap-2.5", CONTENT_EASE)}>
+      <span className="min-w-0 truncate text-label text-foreground-dim">{row.name}</span>
+      <span className="shrink-0 text-label text-foreground-dim tabular-nums">{row.value}</span>
     </div>
   );
 }
@@ -681,7 +694,7 @@ function PayloadSection({
   lead,
   proof,
 }: {
-  rows: { name: string; count: number }[];
+  rows: ({ name: string; count: number } | LaneRow)[];
   /** The deep read has landed — an empty section may now say `none` as a verified fact; before
    *  it, the bare header claims nothing (a `none` pre-read would be a fabricated reading). */
   read: boolean;
@@ -711,12 +724,7 @@ function PayloadSection({
       )}
       {/* The shape rows ease in as the read lands (the no-pop arrival ease) — keyed, so they
           play once and never on a re-render. */}
-      {rows.map((r) => (
-        <div key={r.name} className={cn("flex items-start justify-between gap-2.5", CONTENT_EASE)}>
-          <span className="min-w-0 truncate text-label text-foreground-dim">{r.name}</span>
-          <span className="shrink-0 text-label text-foreground-dim tabular-nums">{r.count.toLocaleString()}</span>
-        </div>
-      ))}
+      {rows.map((r) => <LaneFigure key={r.name} row={"count" in r ? { name: r.name, value: r.count.toLocaleString() } : r} />)}
       {read && proof && (
         <div className={cn("flex items-center justify-between gap-2.5", CONTENT_EASE)}>
           <span className="min-w-0 truncate text-label text-muted-foreground">{STATE_PROOF_LABEL}</span>

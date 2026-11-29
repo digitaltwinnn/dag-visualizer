@@ -43,18 +43,6 @@ export function payloadTabs(layers: readonly string[] | null | undefined): Paylo
   return out;
 }
 
-/** THE TRANSACTIONS LANE'S SENTENCE (`dataLaneLead`'s sibling): what the lane is while nothing is read,
- *  the blocks once the snapshot's exact read counts them, the transfers and what they moved once the
- *  blocks are read (`moved` already in the chain's own unit). */
-export function transactionsLead(blocks: number | null | undefined, read: { transfers: number; moved: string } | null): string {
-  if (blocks == null) return "The transfers this snapshot accepted, from its currency layer (cL1)";
-  if (blocks === 0) return "This snapshot accepted no transaction blocks";
-  const b = `${blocks.toLocaleString("en-US")} ${read ? "block" : "transaction block"}${blocks === 1 ? "" : "s"}`;
-  if (!read) return `This snapshot accepted ${b}`;
-  const t = `${read.transfers.toLocaleString("en-US")} transfer${read.transfers === 1 ? "" : "s"}`;
-  return `This snapshot accepted ${t} in ${b}, moving ${read.moved}`;
-}
-
 /** WHAT EACH LANE IS, ONE SENTENCE AT ITS TOP (user, 2026-11-19: "explain to me in more simple terms,
  *  I feel we need to clarify this in our app as well"). A snapshot's data blocks are the new data it
  *  received this round; its state is the metagraph's own record, written into the snapshot after
@@ -63,15 +51,34 @@ export function transactionsLead(blocks: number | null | undefined, read: { tran
 export const STATE_LANE_LEAD = "The metagraph's own record, saved in this snapshot after processing the new data";
 /** The state proof's name where it is shown, in the State lane under the record. */
 export const STATE_PROOF_LABEL = "Proof of the off-chain record";
-/** The Data blocks lane's sentence, its counts from the read that fills the lane; unknown counts (the
- *  read has not landed, or a block could not be decoded) leave the figures out, never a guessed 0. */
-export function dataLaneLead(updates: number | null | undefined, blocks: number | null | undefined): string {
-  if (updates == null || blocks == null) return "The new data this snapshot received, from its data layer (dL1)";
-  if (blocks === 0) return "This snapshot received no new data";
-  if (updates === 0) return `This snapshot received ${blocks.toLocaleString("en-US")} data block${blocks === 1 ? "" : "s"} with no updates`;
-  const u = `${updates.toLocaleString("en-US")} update${updates === 1 ? "" : "s"}`;
-  const b = `${blocks.toLocaleString("en-US")} block${blocks === 1 ? "" : "s"}`;
-  return `The new data this snapshot received: ${u} in ${b}, from its data layer (dL1)`;
+/** THE DATA AND TRANSACTIONS LANES SAY WHAT THEY ARE, AS THE STATE LANE DOES (user, 2026-11-29: the
+ *  Data blocks tab's long sentence "basically just repeats what's already shown. Unlike state, which has
+ *  an explanatory text and then the facts as rows"). One sentence each, the same on the card's tabs and
+ *  the raw pane's lanes; the figures are the lane's ROWS (`dataLaneRows`, `transactionsLaneRows`). */
+export const DATA_LANE_LEAD = "The new data this snapshot received, from its data layer (dL1)";
+export const TRANSACTIONS_LANE_LEAD = "The transfers this snapshot accepted, from its currency layer (cL1)";
+
+export interface LaneRow {
+  name: string;
+  value: string;
+}
+
+/** The Data blocks lane's figures, from the read that fills the lane. An unknown count (the read has
+ *  not landed, or a block could not be decoded) is left out, never a guessed 0 (rule 10). */
+export function dataLaneRows(updates: number | null | undefined, blocks: number | null | undefined): LaneRow[] {
+  if (blocks == null) return [];
+  const out: LaneRow[] = [{ name: "Data blocks", value: blocks.toLocaleString("en-US") }];
+  if (updates != null && blocks > 0) out.push({ name: "Updates", value: updates.toLocaleString("en-US") });
+  return out;
+}
+
+/** The Transactions lane's figures: the blocks once the snapshot's exact read counts them, the transfers
+ *  and what they moved once the blocks are read (`moved` already in the chain's own unit). */
+export function transactionsLaneRows(blocks: number | null | undefined, read: { transfers: number; moved: string } | null): LaneRow[] {
+  if (blocks == null) return [];
+  const out: LaneRow[] = [{ name: "Blocks", value: blocks.toLocaleString("en-US") }];
+  if (read && blocks > 0) out.push({ name: "Transfers", value: read.transfers.toLocaleString("en-US") }, { name: "Moved", value: read.moved });
+  return out;
 }
 
 /** A decoded payload string → a tree-renderable value, tolerating an undecodable one (which
