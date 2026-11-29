@@ -1,18 +1,14 @@
-// ONE VIEW OPENED, AS A RECORD (2026-11-28, `docs/superpowers/specs/2026-11-28-ded-page-views-design.md`).
-// Every view a visitor opens beacons `{ path, id }` to `/api/views`, which on production writes one
-// Digital Evidence fingerprint for it. This module is the pure half both ends share: what a beacon
-// may say, the per-session cap, and the record's exact shape.
+// ONE VIEW OPENED, AS A BEACON (2026-11-28; the record it once became was replaced 2026-11-29 by
+// the visitor counts, `docs/superpowers/specs/2026-11-29-ded-visitor-counts-design.md`). Every view a
+// visitor opens beacons `{ path, id }` to `/api/views`, which counts it. This module is the pure half
+// the browser's beacon and its check share: what a beacon may say and the per-session cap. The
+// record DED receives is built by the cron (`app/api/views/visitors.ts`), not here.
 //
-// ⚠️ NOTHING ABOUT THE VISITOR IS EVER A FIELD. A record is the path, the time and a random id —
-// it is permanent and public on the ledger, so an IP, an agent string or a session id could never
-// be taken back. `parsePageView` keeps the two fields it knows and drops whatever else a body holds.
-// The time is the SERVER's (`recordOf`): a visitor's wrong clock can neither mis-date a record nor
-// get it refused.
+// ⚠️ NOTHING ABOUT THE VISITOR IS EVER A FIELD. `parsePageView` keeps the two fields it knows and
+// drops whatever else a body holds.
 
 /** What the browser sends for one view. */
 export type PageView = { path: string; id: string };
-/** One view as it is fingerprinted: the beacon plus the server's time. */
-export type PageViewRecord = PageView & { at: string };
 
 /** Views a browser session beacons at most (user, 2026-11-28). */
 export const SESSION_CAP = 100;
@@ -34,14 +30,4 @@ export function nextCount(prev: string | null): number | null {
   const n = prev === null ? 0 : Number.parseInt(prev, 10);
   const count = Number.isFinite(n) && n >= 0 ? n : 0;
   return count >= SESSION_CAP ? null : count + 1;
-}
-
-/** The record for a view, stamped with the server's time. */
-export function recordOf(view: PageView, nowMs: number): PageViewRecord {
-  return { path: view.path, at: new Date(nowMs).toISOString(), id: view.id };
-}
-
-/** The record's JSON in a fixed key order — path, at, id — the bytes its fingerprint hashes. */
-export function recordJson(r: PageViewRecord): string {
-  return JSON.stringify({ path: r.path, at: r.at, id: r.id });
 }

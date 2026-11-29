@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dayOf, monthOf, slotStartOf, slotEventId, visitorRecordJson, dayValue, totalsOf, SLOT_MS, MONTH_CAP, DAY_KEY_TTL_S } from "./visitors";
+import { dayOf, monthOf, slotStartOf, slotEventId, visitorRecordJson, visitorDoc, dayValue, totalsOf, SLOT_MS, MONTH_CAP, DAY_KEY_TTL_S } from "./visitors";
 
 describe("visitors", () => {
   it("pins the constants", () => {
@@ -29,5 +29,16 @@ describe("visitors", () => {
     expect(dayValue(3, 10)).toBe("3,10");
     expect(totalsOf({ "2026-11-28": "3,10", "2026-11-29": "2,4", bad: "x" })).toEqual({ visitorDays: 5, views: 14 });
     expect(totalsOf(null)).toEqual({ visitorDays: 0, views: 0 });
+  });
+  it("builds the DED document of a slot's record", () => {
+    const r = { day: "2026-11-29", through: "2026-11-29T12:00:00.000Z", uniques: 3, views: 10, visitorDays: 5, viewsAllTime: 14 };
+    const slot = "2026-11-29T10:00:00.000Z";
+    expect(visitorDoc(r, slot)).toEqual({
+      eventId: slotEventId(slot),
+      documentId: "visitors:2026-11-29",
+      content: visitorRecordJson(r),
+      at: r.through,
+      tags: { kind: "visitors", day: "2026-11-29", uniques: "3", views: "10" },
+    });
   });
 });

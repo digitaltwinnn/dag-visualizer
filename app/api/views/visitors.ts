@@ -3,6 +3,7 @@
 // day-hash totals. No store, no clock, no network. Its key family (`views:`, keys.ts) sits outside
 // `t:` on purpose. UTC throughout.
 import { createHash } from "node:crypto";
+import type { DedDoc } from "./ded";
 
 export const SLOT_MS = 7_200_000;
 export const MONTH_CAP = 450;
@@ -42,6 +43,17 @@ export function visitorRecordJson(r: VisitorRecord): string {
     visitorDays: r.visitorDays,
     viewsAllTime: r.viewsAllTime,
   });
+}
+
+/** The DED document of one slot's record: the slot's own event id, the day's document id, the record's JSON. */
+export function visitorDoc(r: VisitorRecord, slotStartIso: string): DedDoc {
+  return {
+    eventId: slotEventId(slotStartIso),
+    documentId: `visitors:${r.day}`,
+    content: visitorRecordJson(r),
+    at: r.through,
+    tags: { kind: "visitors", day: r.day, uniques: String(r.uniques), views: String(r.views) },
+  };
 }
 
 export const dayValue = (uniques: number, views: number): string => `${uniques},${views}`;

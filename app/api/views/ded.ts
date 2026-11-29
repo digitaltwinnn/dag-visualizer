@@ -1,22 +1,22 @@
-// ONE DIGITAL EVIDENCE RECORD PER VIEW — the submission half (2026-11-28,
-// `docs/superpowers/specs/2026-11-28-ded-page-views-design.md`). `/api/views` hands each view here
-// inside `after()`; this builds the fingerprint, signs it with the app's own key and submits it to
-// DED under the app's organisation, so the visualizer counts among DED's active organisations.
+// THE DIGITAL EVIDENCE SUBMISSION — the submission half of the visitor counts (2026-11-29,
+// `docs/superpowers/specs/2026-11-29-ded-visitor-counts-design.md`). The two-hourly cron hands a
+// document here; this builds the fingerprint, signs it with the app's own key and submits it to DED
+// under the app's organisation, so the visualizer counts among DED's active organisations.
 //
 // ⚠️ PRODUCTION ONLY (`viewsWritable`, the notes' rule): a preview or a local server writes nothing.
-// What a record holds is `src/data/pageView.ts`'s record — path, server time, a random id — and
-// nothing about the visitor. Neither key ever reaches a returned line or a log.
+// This module knows nothing of visitors — it submits whatever `DedDoc` it is given (the counts are
+// `visitors.ts`'s). Neither key ever reaches a returned line or a log.
 //
-// A TRANSIENT failure is retried in the same call (user, 2026-11-28: "there could just be some
-// network / API outage"): up to 3 attempts, 2 s then 8 s apart, for a network error or timeout, a
-// 5xx or a 429. A request DED refused (400/401/402, `accepted: false`) would fail the same way again
-// and is final. Every attempt resends the SAME signed submission, so a retry after a lost reply
-// carries the same event id and cannot make a second record. An outage longer than the retries
-// loses that view's record — logged, accepted (no queue, no store).
+// A TRANSIENT failure is retried in the same call: up to 3 attempts, 2 s then 8 s apart, for a
+// network error or timeout, a 5xx or a 429. A request DED refused (400/401/402, `accepted: false`)
+// would fail the same way again and is final. Every attempt resends the SAME signed submission, so a
+// retry after a lost reply carries the same event id and cannot make a second record. An outage
+// longer than the retries loses that run's record — logged, accepted (no queue).
 import { generateFingerprint, type FingerprintSubmission, type FingerprintSubmissionResult } from "@constellation-network/digital-evidence-sdk";
 import { DedApiError, DedClient } from "@constellation-network/digital-evidence-sdk/network";
-import { recordJson, type PageViewRecord } from "@/src/data/pageView";
 
+/** One document to fingerprint: its event and document ids, the exact content hashed, the time and the tags. */
+export type DedDoc = { eventId: string; documentId: string; content: string; at: string; tags: Record<string, string> };
 export type DedConfig = { apiKey: string; orgId: string; tenantId: string; signingKey: string };
 /** The environment as read here: `process.env` or a test's plain object. */
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -47,18 +47,18 @@ export function dedConfig(env: Env): { ok: true; cfg: DedConfig } | { ok: false;
   return { ok: true, cfg };
 }
 
-/** The signed fingerprint of one view. */
-export function buildSubmission(r: PageViewRecord, cfg: DedConfig): Promise<FingerprintSubmission> {
+/** The signed fingerprint of one document. */
+export function buildSubmission(doc: DedDoc, cfg: DedConfig): Promise<FingerprintSubmission> {
   return generateFingerprint(
     {
       orgId: cfg.orgId,
       tenantId: cfg.tenantId,
-      eventId: r.id,
-      documentId: `view:${r.path}`,
-      documentContent: recordJson(r),
-      timestamp: new Date(r.at),
+      eventId: doc.eventId,
+      documentId: doc.documentId,
+      documentContent: doc.content,
+      timestamp: new Date(doc.at),
       includeMetadata: true,
-      tags: { kind: "page-view", path: r.path },
+      tags: doc.tags,
     },
     cfg.signingKey,
   );
@@ -90,17 +90,17 @@ function scrub(line: string, cfg: DedConfig): string {
   return out;
 }
 
-/** Submit one view, retrying a transient failure; resolves to ONE log line and never rejects. */
-export async function submitView(r: PageViewRecord, cfg: DedConfig, submit?: Submit, sleep: (ms: number) => Promise<void> = defaultSleep): Promise<string> {
-  return scrub(await trySubmit(r, cfg, submit, sleep), cfg);
+/** Submit one document, retrying a transient failure; resolves to ONE log line and never rejects. */
+export async function submitDoc(doc: DedDoc, cfg: DedConfig, submit?: Submit, sleep: (ms: number) => Promise<void> = defaultSleep): Promise<string> {
+  return scrub(await trySubmit(doc, cfg, submit, sleep), cfg);
 }
 
-async function trySubmit(r: PageViewRecord, cfg: DedConfig, submit: Submit | undefined, sleep: (ms: number) => Promise<void>): Promise<string> {
+async function trySubmit(doc: DedDoc, cfg: DedConfig, submit: Submit | undefined, sleep: (ms: number) => Promise<void>): Promise<string> {
   let sub: FingerprintSubmission;
   try {
-    sub = await buildSubmission(r, cfg);
+    sub = await buildSubmission(doc, cfg);
   } catch (e) {
-    return `failed ${r.id}: could not sign (${e instanceof Error ? e.name : "error"})`;
+    return `failed ${doc.eventId}: could not sign (${e instanceof Error ? e.name : "error"})`;
   }
   const send: Submit = submit ?? ((s) => new DedClient({ baseUrl: DED_BASE_URL, apiKey: cfg.apiKey, timeout: DED_TIMEOUT_MS }).fingerprints.submit(s));
   const attempts = RETRY_WAITS_MS.length + 1;
@@ -108,11 +108,11 @@ async function trySubmit(r: PageViewRecord, cfg: DedConfig, submit: Submit | und
     const tag = i > 0 ? ` (attempt ${i + 1})` : "";
     try {
       const [res] = await send([sub]);
-      if (res?.accepted) return `accepted ${r.id} ${res.hash}${tag}`;
-      return `rejected ${r.id}: ${res?.errors?.join("; ") || "no result"}${tag}`;
+      if (res?.accepted) return `accepted ${doc.eventId} ${res.hash}${tag}`;
+      return `rejected ${doc.eventId}: ${res?.errors?.join("; ") || "no result"}${tag}`;
     } catch (e) {
       if (i + 1 >= attempts || !isTransient(e)) {
-        return `failed ${r.id}: ${reasonOf(e)}${tag}`;
+        return `failed ${doc.eventId}: ${reasonOf(e)}${tag}`;
       }
       await sleep(RETRY_WAITS_MS[i]);
     }
