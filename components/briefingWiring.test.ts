@@ -176,7 +176,8 @@ describe("the tour's chrome", () => {
   });
 
   it("credits the AI with the words it wrote, over them and never on the bar", () => {
-    expect(briefing).toMatch(/\{who\}<\/div>\s*<div aria-hidden className="mx-auto/);
+    // …and on a phone the same row carries Skip at its right end, in the thumb's reach (user, 2026-11-29).
+    expect(briefing).toMatch(/\{who\}\s*\{phone && <span className="ml-auto">\{skip\}<\/span>\}\s*<\/div>\s*<div aria-hidden className="mx-auto/);
     expect(briefing).not.toMatch(/\{who\}\s*\{bars\}/);
   });
 
@@ -215,7 +216,8 @@ describe("the tour's words", () => {
   it("stand centred under the scene on the wide tiers, left on a phone", () => {
     expect(briefing).toMatch(/mx-auto min-h-\[2\.52em\] max-w-\[79%\] text-balance text-center text-briefing/);
     expect(briefing).toMatch(/max-\[700px\]:mx-0 max-\[700px\]:min-h-\[3\.8em\] max-\[700px\]:max-w-full max-\[700px\]:text-left max-\[700px\]:text-wrap/);
-    expect(briefing).toMatch(/<div className="mb-1 flex min-h-5 justify-center max-\[700px\]:justify-start">\{who\}<\/div>/);
+    // The credit's row: centred on the wide tiers, left on a phone, where Skip ends it (user, 2026-11-29).
+    expect(briefing).toMatch(/phone \? "mb-2 items-center gap-3" : "mb-1 justify-center max-\[700px\]:justify-start"/);
   });
 
   it("type in at every stop, whatever has been written before", () => {
