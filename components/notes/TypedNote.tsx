@@ -105,26 +105,26 @@ export default function TypedNote({ text, waited, always, slow, paragraphs, shap
   );
 }
 
-/** A paragraph's mark, centred on its first line. A change wears its direction in the accent (a
- *  change, never a verdict: fewer nodes and lower fees are not alike); a network its identity dot;
- *  a plain paragraph a small muted dot, so every paragraph carries a mark and the rhythm holds. */
+/** A paragraph's mark, centred on its first line, IN THE ACCENT (user, 2026-11-29: "make the icons
+ *  cyan, unless colour coded by the network") — every mark but a network's, which wears its identity
+ *  dot. A change's direction is the arrow's shape; a plain paragraph a small dot. */
 function ParagraphGlyph({ mark, lead: Lead }: { mark: ParagraphMark; lead: LucideIcon }) {
   const box = "flex h-[1lh] items-center justify-center";
   const icon = "size-3.5 flex-none";
   switch (mark.kind) {
     case "lead":
-      return <span className={box} aria-hidden><Lead className={cn(icon, "text-muted-foreground")} /></span>;
+      return <span className={box} aria-hidden><Lead className={cn(icon, "text-primary")} /></span>;
     case "rise":
       return <span className={box} aria-hidden><TrendingUp className={cn(icon, "text-primary")} /></span>;
     case "fall":
       return <span className={box} aria-hidden><TrendingDown className={cn(icon, "text-primary")} /></span>;
     case "country":
-      return <span className={box} aria-hidden><COUNTRY_ICON className={cn(icon, "text-muted-foreground")} /></span>;
+      return <span className={box} aria-hidden><COUNTRY_ICON className={cn(icon, "text-primary")} /></span>;
     case "provider":
-      return <span className={box} aria-hidden><PROVIDER_ICON className={cn(icon, "text-muted-foreground")} /></span>;
+      return <span className={box} aria-hidden><PROVIDER_ICON className={cn(icon, "text-primary")} /></span>;
     case "net":
       return <span className={box} aria-hidden><span className="size-2 rounded-full" style={{ background: identityHudCss(mark.id) }} /></span>;
     default:
-      return <span className={box} aria-hidden><span className="size-1 rounded-full bg-muted-foreground" /></span>;
+      return <span className={box} aria-hidden><span className="size-1 rounded-full bg-primary" /></span>;
   }
 }
