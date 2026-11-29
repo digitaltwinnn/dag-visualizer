@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextCount, parsePageView, recordJson, recordOf, SESSION_CAP } from "./pageView";
+import { nextCount, parsePageView, SESSION_CAP } from "./pageView";
 
 const PATHS = ["/", "/geography"];
 const ID = "3f1c2a8e-5b7d-4c9e-8a1f-2b3c4d5e6f70";
@@ -36,14 +36,5 @@ describe("nextCount — the session cap", () => {
   });
   it("starts over on a value it cannot read", () => {
     expect(nextCount("garbage")).toBe(1);
-  });
-});
-
-describe("the record", () => {
-  it("is stamped with the server's time", () => {
-    expect(recordOf({ path: "/", id: ID }, Date.UTC(2026, 10, 28, 12)).at).toBe("2026-11-28T12:00:00.000Z");
-  });
-  it("serialises in a fixed key order", () => {
-    expect(recordJson({ id: ID, at: "T", path: "/" })).toBe(`{"path":"/","at":"T","id":"${ID}"}`);
   });
 });

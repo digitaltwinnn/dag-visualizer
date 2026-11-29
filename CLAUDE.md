@@ -543,8 +543,8 @@ not through `_tweenTo`, which would compose `dollyBack` and `railsLean` in a sec
 
 Target host is Vercel; any Node host works. The trends backend needs `CRON_SECRET` and the Upstash
 Redis tokens as env vars; the AI notes add `GATE_API_KEY` (the Constellation Gate, free model) and
-optionally `GATE_MODEL`; the page views (`/api/views`, one Digital Evidence record per view) add
-`DED_API_KEY`, `DED_ORG_ID`, `DED_TENANT_ID` and `DED_SIGNING_KEY`, Production scope only so a
+optionally `GATE_MODEL`; the visitor counts (`/api/views` counts, `/api/views/send` signs one Digital Evidence record every
+2 hours) add `DED_API_KEY`, `DED_ORG_ID`, `DED_TENANT_ID` and `DED_SIGNING_KEY`, Production scope only so a
 preview never writes — the rest of the app needs none.
 
 Enabled now, on the **Pro plan** (upgraded 2026-09-06 for the trends cron): a clean `next build` with
@@ -552,10 +552,12 @@ the route caching above; **security headers** in `next.config.mjs` (a moderate C
 script/style for the Next runtime, `img https:` for logos, `connect https:` since the Constellation
 host set is open, plus telemetry; dev adds `unsafe-eval`/`ws:`/`http:`), added for reputation-scanner
 posture after a scanner NRD-isolated the fresh domain; Speed Insights + Analytics in the layout, both
-no-op off Vercel; and two Vercel Crons (`vercel.json`): a 15-minute one hitting `/api/trends/sample`,
+no-op off Vercel; and four Vercel Crons (`vercel.json`): a 15-minute one hitting `/api/trends/sample`,
 which merge-writes into Upstash Redis (the Vercel-native marketplace integration) holding the trends
 timeseries, and a quarter-hourly one (`7,22,37,52 * * * *`) hitting `/api/notes/warm`, which rewrites the AI notes
-that are due, under the same `CRON_SECRET` — see `app/api/CLAUDE.md`.
+that are due, under the same `CRON_SECRET`; a third (`3,18,33,48 * * * *`) samples the data
+submitters, and a fourth (`0 */2 * * *`) hitting `/api/views/send` signs the visitor record — see
+`app/api/CLAUDE.md`.
 
 ⚠️ **Crons fire on the PRODUCTION deployment only — a PR preview is not production.** The preview
 deploys the trends routes against the SAME Upstash store (the marketplace env vars span all three
@@ -576,8 +578,8 @@ misread (its derivation subtracted them), and production's History was wrong unt
 shipped. Order: deploy the code that READS the new fields (and tolerates their absence), then run
 the backfill; or keep the new fields invisible to the deployed reader. For the same reason every
 key keeps its fixed `mainnet` segment (`t:mainnet:…`, `geo:mainnet:…`, `stake:mainnet:…`,
-`ai:mainnet:…`): it is one constant, `STORE_NS` in `app/api/trends/keys.ts`, and both families'
-`keys.test.ts` pin the strings — a changed segment orphans years of history.
+`ai:mainnet:…`, `sub:mainnet:…`, `views:mainnet:…`): it is one constant, `STORE_NS` in `app/api/trends/keys.ts`, and the
+four families' `keys.test.ts` files pin the strings — a changed segment orphans years of history.
 
 ⚠️ Web Vitals do NOT capture the WebGL frame rate — use the engine's stats.js for that (dev-only, or in
 prod via `?stats`, so it never shows for real users).
