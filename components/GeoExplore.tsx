@@ -24,7 +24,6 @@ import { identityHudCss } from "@/src/palette/identity";
 import { applyClickActions } from "@/src/store/applyClickActions";
 import { useStore } from "@/src/store/store";
 import { NO_SIGNAL_COPY, useNoSignal } from "@/components/useNoSignal";
-import { ccMark } from "@/src/util/format";
 import { levelMeasure } from "@/src/data/explorerMeasure";
 import { cohortsLevel, countriesLevel, countryNodes, nodesByCountry } from "@/src/data/ladderLevels";
 import { UNLISTED_ID } from "@/src/data/unlisted";
@@ -138,7 +137,7 @@ export default function GeoExplore() {
       ) : undefined,
       rows: measured.map(({ c, v }) => ({
         key: c.cc,
-        glyph: <span className="font-mono text-label text-muted-foreground">{ccMark(c.cc)}</span>,
+        // No country code before the name (user, 2026-11-29: "no need for the country codes").
         name: c.country,
         share: v / maxV,
         hue: accent,
