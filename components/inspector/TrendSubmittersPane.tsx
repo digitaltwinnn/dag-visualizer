@@ -5,7 +5,7 @@ import { SUBMITTERS_ICON } from "@/components/icons";
 import CardHead, { RailPane } from "@/components/CardHead";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import TrendChart from "@/components/docs/TrendChart";
-import { Fact, FactGroup, Lead, SubmitterTable, TABLE_ROW } from "@/components/inspector/parts";
+import { CARD_TABLE, Fact, FactGroup, Lead, SubmitterTable, TABLE_ROW } from "@/components/inspector/parts";
 import { countWords, measuredFloor, noSubmitterLine, organisationChart, querySpan, submittersCardState, submittersScope } from "@/components/inspector/trendSubmitters";
 import { SELECTED_ROW, selectionHue } from "@/components/selection";
 import useSubmitters from "@/components/useSubmitters";
@@ -152,7 +152,7 @@ function NetworkRows({ q, filter }: { q: { fromMs: number; toMs: number } | null
   const setHover = useHoverRelease(hoverFilter, NETS, useStore((s) => s.setHoverFilter));
   return (
     <>
-      <div className="flex flex-col">
+      <div className={cn(CARD_TABLE, "mt-1")}>
         {NETS.map((id) => (
           <NetworkRow key={id} id={id} q={q} on={focus === id} interactive={filter === "all"} pair={subjectPairing(hoverFilter, id, setHover, displayNetwork(id)?.hue ?? "var(--primary)")} />
         ))}
@@ -182,14 +182,14 @@ function NetworkRow({ id, q, on, interactive, pair }: { id: string; q: { fromMs:
       <span className="flex items-baseline justify-between gap-2 w-full">
         <span className="min-w-0 inline-flex items-center gap-1.5">
           <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full flex-none" style={{ background: hue }} />
-          <span className="min-w-0 truncate text-foreground-dim">{net?.name ?? id}</span>
+          <span className="min-w-0 truncate text-foreground">{net?.name ?? id}</span>
         </span>
-        <span className={cn("flex-none tabular-nums", count != null ? "text-foreground" : "text-muted-foreground")}>{figure}</span>
+        <span className={cn("flex-none tabular-nums", count != null ? "font-semibold text-foreground" : "text-muted-foreground")}>{figure}</span>
       </span>
       {floor && <span className="text-label text-muted-foreground">{floor}</span>}
     </span>
   );
-  if (!interactive) return <div className={cn("text-label", TABLE_ROW)}>{body}</div>;
+  if (!interactive) return <div className={TABLE_ROW}>{body}</div>;
   return (
     <button
       type="button"
@@ -197,7 +197,7 @@ function NetworkRow({ id, q, on, interactive, pair }: { id: string; q: { fromMs:
       // The plane focus through the ONE executor (rule 2) — the Moment card's rows' own builder.
       onClick={() => applyClickActions(trendPlaneActions(id, useStore.getState().trendFocus))}
       className={cn(
-        "nb-row block w-[calc(100%+8px)] -mx-1 px-1 rounded-sm cursor-pointer text-left text-label bg-transparent border-0",
+        "nb-row block w-full cursor-pointer text-left bg-transparent border-0",
         TABLE_ROW,
         "hover:bg-wash-hover focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)]",
         on && SELECTED_ROW,

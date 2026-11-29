@@ -29,7 +29,7 @@ import CardHead, { RailPane } from "@/components/CardHead";
 import FollowControl from "@/components/FollowControl";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import { BLOCK_ICON, KIND_MARK_CLASS } from "@/components/icons";
-import { Door, Empty, Fact, FactGroup, Foot, FootRow, Lead, QualifierChip, SectionLabel, TABLE_ROW } from "@/components/inspector/parts";
+import { CARD_TABLE, Door, Empty, Fact, FactGroup, Foot, FootRow, Lead, QualifierChip, SectionLabel, TABLE_FIG, TABLE_ROW } from "@/components/inspector/parts";
 
 /** A transfer row's three columns: from, to, the amount on the card's right edge. */
 const TRANSFER_ROW = "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-baseline gap-x-3";
@@ -132,17 +132,17 @@ export default function BlockPane({ onClose, collapsed, onToggle }: { onClose: (
               <SectionLabel label="Transfers" total={transfers.length.toLocaleString()} className="mb-0.5" />
               {/* RECORDS (option A, 2026-11-09): the card table's caps row and hairline rows, in the
                   record's own three columns. */}
-              <div className="flex flex-col text-label">
-                <div aria-hidden className={cn(TRANSFER_ROW, "pt-1 pb-0.5 tracking-caps uppercase text-muted-foreground [font-size:calc(var(--text-label)*0.86)]")}>
+              <div className={CARD_TABLE}>
+                <div aria-hidden className={cn(TRANSFER_ROW, "px-2.5 pt-1.5 pb-1 border-b border-border tracking-caps uppercase text-muted-foreground [font-size:calc(var(--text-label)*0.86)]")}>
                   <span>From</span>
                   <span>To</span>
                   <span className="text-right">{unit}</span>
                 </div>
                 {transfers.map((t, i) => (
                   <div key={i} className={cn(TRANSFER_ROW, TABLE_ROW)}>
-                    <span className="min-w-0 truncate font-mono text-foreground-dim">{t.from ? rowAddr(t.from) : <Empty />}</span>
-                    <span className="min-w-0 truncate font-mono text-foreground-dim">{t.to ? rowAddr(t.to) : <Empty />}</span>
-                    <span className="text-right font-mono tabular-nums whitespace-nowrap text-foreground">{compactDag(t.amount)}</span>
+                    <span className="min-w-0 truncate font-mono text-foreground">{t.from ? rowAddr(t.from) : <Empty />}</span>
+                    <span className="min-w-0 truncate font-mono text-foreground">{t.to ? rowAddr(t.to) : <Empty />}</span>
+                    <span className={cn(TABLE_FIG, "whitespace-nowrap text-foreground")}>{compactDag(t.amount)}</span>
                   </div>
                 ))}
               </div>

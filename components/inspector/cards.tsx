@@ -25,7 +25,7 @@ import { useMinHold } from "@/components/useMinHold";
 import { useArchive, archiveFactState, archiveReach, archiveSchedule, archiveSummary, fmtSnapCount, fmtReach, useChainSpan } from "@/components/useArchive";
 import { useNodeNames, nodeName } from "@/components/useNodeNames";
 import { POLL } from "@/src/engine/config";
-import { cap, Desc, foldLabel, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, SubmitterTable, type SchedulePart } from "./parts";
+import { cap, Desc, foldLabel, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, SubmitterTable, CARD_TABLE, type SchedulePart } from "./parts";
 import { statusItems } from "@/src/data/nodeStatus";
 import { compositionGroups, compositionRows, nodeCompositionLabel, parseCompositionKey } from "@/src/data/composition";
 import { netKeyOf, pickNetId } from "@/src/engine/domain/pickActions";
@@ -475,7 +475,7 @@ function ScheduleGroup({
 function ArchivalGroup({ sched }: { sched: ReturnType<typeof archiveSchedule> }) {
   return (
     <ScheduleGroup label="by archived snapshots" defaultOpen>
-      {sched ? <ScheduleTable axis="Depth" parts={archiveParts(sched)} /> : <ArchivalAcquiring />}
+      {sched ? <div className={CARD_TABLE}><ScheduleTable axis="Depth" parts={archiveParts(sched)} /></div> : <ArchivalAcquiring />}
     </ScheduleGroup>
   );
 }
@@ -700,16 +700,19 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
                   (user, 2026-10-02: shorter — "Archive depth" wrapped); never the bare "archive" (user: it is
                   how far back each node's archive reaches, not a size). */}
               <ScheduleGroup label="Online nodes" value={<b className="font-mono font-bold">{nodes.length}</b>} defaultOpen>
-                <ScheduleTable
-                  axis="Composition"
-                  parts={compositionRows(nodes).map((r, i) => ({ label: r.label, count: r.count, color: partShade(hue, i) }))}
-                />
-                <ScheduleTable axis="Status" parts={statusItems(states).map((it) => ({ label: cap(it.label), count: it.count, color: it.color }))} />
-                {archSched != null ? (
-                  <ScheduleTable axis="Depth" parts={archiveParts(archSched)} />
-                ) : archAcquiring ? (
-                  <ArchivalAcquiring />
-                ) : null}
+                {/* The three cuts, one band each, in one frame (the banded card table, 2026-11-29). */}
+                <div className={CARD_TABLE}>
+                  <ScheduleTable
+                    axis="Composition"
+                    parts={compositionRows(nodes).map((r, i) => ({ label: r.label, count: r.count, color: partShade(hue, i) }))}
+                  />
+                  <ScheduleTable axis="Status" parts={statusItems(states).map((it) => ({ label: cap(it.label), count: it.count, color: it.color }))} />
+                  {archSched != null ? (
+                    <ScheduleTable axis="Depth" parts={archiveParts(archSched)} />
+                  ) : archAcquiring ? (
+                    <ArchivalAcquiring />
+                  ) : null}
+                </div>
               </ScheduleGroup>
             </div>
           )}

@@ -679,19 +679,26 @@ export function UnitMarks({ count, color, units, frac }: { count: number; color:
 }
 
 /** THE CARD TABLE (user, 2026-11-09, option A — "standardized still based on the data type"). Every
- *  table in a card is one section: `SectionLabel` on its rule, then `TableHead`'s caps row naming the
- *  columns, then rows divided by `TABLE_ROW`'s faint hairline. The row's MARK follows the data type:
+ *  table in a card is one section: `SectionLabel` on its rule, then the framed table (`CARD_TABLE`):
+ *  `TableHead`'s caps row naming the columns, then rows banded by `TABLE_ROW`. The row's MARK follows the data type:
  *  COUNTS by category (parts of one total — snapshots anchored, updates by kind, nodes by network)
  *  draw `UnitMarks`' squares, a share bar past `UNIT_MAX`; READINGS by category (the Moment's rates)
  *  a bar against the largest; RECORDS (transfers, a tick's blocks) are columns of their own fields.
  *  The figure column is the card's right edge in every type (`CUT_ROW`, `figWidth`). */
-export const TABLE_ROW = "border-t border-border/40 first:border-t-0 py-[3px]";
+export const TABLE_ROW = "px-2.5 py-1.5 even:bg-[var(--table-band)]";
+/** THE CARD TABLE'S FRAME (user, 2026-11-29, option 4 of `card-tables`: "banded"). A table read
+ *  smaller and dimmer than the facts beside it, its rows parted by hairlines at 40% of the border —
+ *  "the table design is just off … lack of clear contrast or separation". Now every card table is a
+ *  framed block whose rows alternate a faint band (`--table-band`, `TABLE_ROW`), set at the body
+ *  size of the card's facts, names in full ink and figures in plain semibold tabular digits. The
+ *  frame wraps the column row and the rows; the section label stays above it. */
+export const CARD_TABLE = "flex flex-col overflow-hidden rounded-md border border-border text-body";
 
 /** The caps column row over a `CUT_ROW` table: the name column's noun, the mark column's (usually
  *  none), the figure column's unit — `#` for a count. Sits inside the element that sets `figWidth`. */
 export function TableHead({ name, mark, figure, className, style }: { name: ReactNode; mark?: ReactNode; figure: ReactNode; className?: string; style?: CSSProperties }) {
   return (
-    <div aria-hidden style={style} className={cn(CUT_ROW, "pt-1 pb-0.5 tracking-caps uppercase text-muted-foreground [font-size:calc(var(--text-label)*0.86)]", className)}>
+    <div aria-hidden style={style} className={cn(CUT_ROW, "px-2.5 pt-1.5 pb-1 border-b border-border tracking-caps uppercase text-muted-foreground [font-size:calc(var(--text-label)*0.86)]", className)}>
       <span className="min-w-0 truncate">{name}</span>
       <span className="min-w-0 truncate text-right">{mark}</span>
       {/* A unit wider than its figures (MOVED over "100K") reaches LEFT into the mark column: the
@@ -716,7 +723,10 @@ export const countable = (total: number) => total <= UNIT_MAX;
 // between"): a fixed column right-aligned a "3" a dozen pixels from its squares. `--cut-fig` is set
 // by whoever draws the rows, in `ch` of the mono figure (`figWidth`), so the marks end one small
 // gap before the number on every row and still share one right edge.
-export const CUT_ROW = "grid grid-cols-[8.6em_minmax(0,1fr)_var(--cut-fig,2.6em)] items-start gap-x-1.5 text-label";
+export const CUT_ROW = "grid grid-cols-[8.6em_minmax(0,1fr)_var(--cut-fig,2.6em)] items-start gap-x-1.5";
+/** A card table's figure: plain tabular digits, semibold (the banded table, 2026-11-29 — the
+ *  monospace figure read as a second voice beside the facts' plain ones). */
+export const TABLE_FIG = "tabular-nums font-semibold text-right";
 /** The `--cut-fig` style for a set of figures as they will be printed. */
 export const figWidth = (figures: readonly (string | number)[]): CSSProperties =>
   ({ ["--cut-fig" as string]: `${Math.max(1, ...figures.map((f) => String(f).length)) + 0.6}ch` }) as CSSProperties;
@@ -739,13 +749,13 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
   // hairline. The multi-cut form keeps its axis column, which already names each cut.
   if (axis == null)
     return (
-      <div className={cn("flex flex-col text-label", className)} style={figWidth(parts.map((p) => p.count))}>
+      <div className={cn(CARD_TABLE, className)} style={figWidth(parts.map((p) => p.count))}>
         {head && <TableHead name={head.name} figure={head.figure} />}
         {parts.map((p, i) => (
           <div key={i} className={cn(CUT_ROW, TABLE_ROW)}>
-            <span className={cn("min-w-0 truncate", p.count > 0 ? "text-foreground-dim" : "text-muted-foreground")}>{p.label}</span>
+            <span className={cn("min-w-0 truncate", p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.label}</span>
             <UnitMarks count={p.count} color={p.color} units={units} frac={p.count / Math.max(1, total)} />
-            <span className={cn("font-mono tabular-nums text-right", p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.count}</span>
+            <span className={cn(TABLE_FIG, p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.count}</span>
           </div>
         ))}
       </div>
@@ -753,7 +763,9 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
   return (
     <div
       className={cn(
-        "grid grid-cols-[6.9em_7.4em_minmax(0,1fr)_var(--cut-fig,2.4em)] items-start gap-x-1.5 gap-y-0.5 py-1.5 text-label border-t border-border first:border-t-0",
+        // THE MULTI-CUT FORM bands by CUT (2026-11-29): each cut is one band of the frame its caller
+        // wraps the cuts in (`CARD_TABLE`), its axis naming it in the first column.
+        "grid grid-cols-[6.9em_7.4em_minmax(0,1fr)_var(--cut-fig,2.4em)] items-start gap-x-1.5 gap-y-0.5 px-2.5 py-1.5 even:bg-[var(--table-band)]",
         className,
       )}
       style={figWidth(parts.map((p) => p.count))}
@@ -763,11 +775,11 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
       </span>
       {parts.map((p, i) => (
         <Fragment key={i}>
-          <span className={cn("min-w-0 truncate", p.count > 0 ? "text-foreground-dim" : "text-muted-foreground")}>
+          <span className={cn("min-w-0 truncate", p.count > 0 ? "text-foreground" : "text-muted-foreground")}>
             {p.label}
           </span>
           <UnitMarks count={p.count} color={p.color} units={units} frac={p.count / Math.max(1, total)} />
-          <span className={cn("font-mono tabular-nums text-right", p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.count}</span>
+          <span className={cn(TABLE_FIG, p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.count}</span>
         </Fragment>
       ))}
     </div>
@@ -781,16 +793,16 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
  *  its batch COUNT — a number, never a percentage; the bar already draws the share. */
 export function SubmitterTable({ rows, figure }: { rows: readonly { key: string; label: string; hue: string; updates: number; share: number }[]; figure: ReactNode }) {
   return (
-    <div className="flex flex-col text-label" style={figWidth(rows.map((r) => r.updates.toLocaleString()))}>
+    <div className={CARD_TABLE} style={figWidth(rows.map((r) => r.updates.toLocaleString()))}>
       <TableHead name="Name" figure={figure} />
       {rows.map((r) => (
         <div key={r.key} className={cn(CUT_ROW, TABLE_ROW)}>
           <span className="min-w-0 inline-flex items-center gap-1.5">
             <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full flex-none" style={{ background: r.hue }} />
-            <span className="min-w-0 truncate text-foreground-dim">{r.label}</span>
+            <span className="min-w-0 truncate text-foreground">{r.label}</span>
           </span>
           <UnitMarks count={0} color={r.hue} units={false} frac={r.share} />
-          <span className="font-mono tabular-nums text-right text-foreground">{r.updates.toLocaleString()}</span>
+          <span className={cn(TABLE_FIG, "text-foreground")}>{r.updates.toLocaleString()}</span>
         </div>
       ))}
     </div>

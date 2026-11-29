@@ -17,7 +17,7 @@ import { useFeedRead } from "@/components/useFeedRead";
 import { tickerOf } from "@/components/explorer/nodeRow";
 import { IDENT_INK } from "@/components/identInk";
 import { BreakdownRows } from "@/components/inspector/AnchoredTags";
-import { CUT_ROW, Lead, SectionLabel, TABLE_ROW, TableHead, figWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, CUT_ROW, Lead, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, figWidth } from "@/components/inspector/parts";
 import { Resolving } from "@/components/state/StateAtoms";
 import { CONTENT_EASE } from "@/components/RollSwap";
 import { Separator } from "@/components/ui/separator";
@@ -63,22 +63,22 @@ export function BlocksAnchored({ ordinal }: { ordinal: number }) {
         <>
           <Separator className="mb-2" />
           <SectionLabel label="Blocks" total={total} className="mb-0.5" />
-          <div className={cn("flex flex-col text-label", CONTENT_EASE)} style={figWidth(figures)}>
+          <div className={cn(CARD_TABLE, CONTENT_EASE)} style={figWidth(figures)}>
             {/* RECORDS (option A, 2026-11-09): a block per row, its fields in columns. */}
             <TableHead name="Chain" figure="Moved" />
             {rows.map((b, i) => {
               const hue = identityHudCss(b.chain);
               const on = !!block && block.chain === b.chain && block.hash === b.hash;
               return (
-                // The breakdown row's wash and overhang (`BreakdownRows`), for the committed block.
+                // The breakdown row's wash (`BreakdownRows`), for the committed block: its whole band.
                 <div
                   key={`${b.chain}:${b.hash}`}
-                  className={cn(CUT_ROW, TABLE_ROW, "w-[calc(100%+12px)] -mx-1.5 px-1.5 rounded-sm")}
+                  className={cn(CUT_ROW, TABLE_ROW)}
                   style={on ? ({ background: `color-mix(in oklch, ${hue} 16%, transparent)` } as const) : undefined}
                 >
-                  <span className={cn("min-w-0 truncate", IDENT_INK, on ? "font-semibold" : "text-foreground-dim")} style={on ? { color: hue } : undefined}>{tickerOf(b.chain)}</span>
-                  <span className={cn("min-w-0 truncate font-mono tabular-nums text-right", on ? "text-foreground" : "text-foreground-dim")}>{shortBlockHash(b.hash)}</span>
-                  <span className={cn("font-mono tabular-nums text-right", figures[i] === "—" ? "text-muted-foreground" : "text-foreground")}>{figures[i]}</span>
+                  <span className={cn("min-w-0 truncate", IDENT_INK, on ? "font-semibold" : "text-foreground")} style={on ? { color: hue } : undefined}>{tickerOf(b.chain)}</span>
+                  <span className="min-w-0 truncate font-mono tabular-nums text-right text-foreground">{shortBlockHash(b.hash)}</span>
+                  <span className={cn(TABLE_FIG, figures[i] === "—" ? "text-muted-foreground" : "text-foreground")}>{figures[i]}</span>
                 </div>
               );
             })}

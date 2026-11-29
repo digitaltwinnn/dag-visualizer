@@ -7,7 +7,7 @@ import { useAiNote } from "@/components/notes/useAiNote";
 
 import CardHead, { RailPane } from "@/components/CardHead";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
-import { Lead, FactGroup, QualifierChip, SectionLabel, TABLE_ROW, TableHead, UnitMarks, CUT_ROW, figWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, Lead, FactGroup, QualifierChip, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, UnitMarks, CUT_ROW, figWidth } from "@/components/inspector/parts";
 import { Separator } from "@/components/ui/separator";
 import { SELECTED_ROW, selectionHue } from "@/components/selection";
 import { spanOfWindow } from "@/components/trendDoors";
@@ -282,6 +282,7 @@ export default function TrendInstantPane({
                       this header was the one hand-built copy — and the column row, the unit on the
                       figure column. READINGS: each row's bar against the busiest network. */}
                   <SectionLabel label="At that moment" className="mb-0.5" />
+                  <div className={CARD_TABLE}>
                   <TableHead name="Network" figure={unit ?? ""} style={figWidth(readings.map((r) => (r.value != null ? format(r.value) : "—")))} />
                   <FactGroup className="gap-0">
                   {orderAt(readings).map((id) => {
@@ -303,7 +304,7 @@ export default function TrendInstantPane({
                           // `block w-full`: this is the one `.nb-row` whose content is a single
                           // flex row rather than its own flex children, so it has to claim the
                           // width the row grammar assumes (label left, value right, one line).
-                          "nb-row block w-[calc(100%+8px)] -mx-1 px-1 rounded-sm cursor-pointer text-left bg-transparent border-0",
+                          "nb-row block w-full cursor-pointer text-left bg-transparent border-0",
                           TABLE_ROW,
                           "hover:bg-wash-hover focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)]",
                           on && SELECTED_ROW,
@@ -321,15 +322,16 @@ export default function TrendInstantPane({
                             mark is a bar scaled to the busiest network at this instant; the bar
                             carries the hue the leading dot used to. */}
                         <span className={CUT_ROW} style={figWidth(readings.map((r) => (r.value != null ? format(r.value) : "—")))}>
-                          <span className={cn("min-w-0 truncate", v == null ? "text-muted-foreground" : "text-foreground-dim")}>{row.name}</span>
+                          <span className={cn("min-w-0 truncate", v == null ? "text-muted-foreground" : "text-foreground")}>{row.name}</span>
                           <UnitMarks count={0} color={row.hue} units={false} frac={v != null && peak > 0 ? v / peak : 0} />
                           {/* One dash for an absent reading (the skeleton's empty rule); the row's title says "no reading". */}
-                          <span className={cn("font-mono tabular-nums text-right", v == null ? "text-muted-foreground" : "text-foreground")}>{v != null ? format(v) : "—"}</span>
+                          <span className={cn(TABLE_FIG, v == null ? "text-muted-foreground" : "text-foreground")}>{v != null ? format(v) : "—"}</span>
                         </span>
                       </button>
                     );
                   })}
                 </FactGroup>
+                  </div>
                 </>
               )}
 

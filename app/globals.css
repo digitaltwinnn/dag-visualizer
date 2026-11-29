@@ -1099,6 +1099,9 @@
   --ghost-fill: light-dark(rgba(246, 247, 250, 0.90), rgba(12, 16, 32, 0.62));
   --ghost-edge: light-dark(rgba(22, 30, 60, 0.30), rgba(90, 140, 255, 0.32));
   --panel-light: light-dark(rgba(246, 247, 250, 0.72), rgba(12, 16, 32, 0.35)); /* light: the ghost card's fill (Print, 2026-10-09) — a FOLDED ghost has no outline by design, so on the sheet its fill is what says it is there: the sheet tone at 0.72, a step below --panel-solid's 0.96 (was white at 0.40, which on the 0.955 plate was nothing) */
+  /* THE CARD TABLE'S BAND (2026-11-29, `parts.tsx` CARD_TABLE / TABLE_ROW): every other row of a card
+     table, a step of ink on paper and of light on dark — the rows' separation, in place of hairlines. */
+  --table-band: light-dark(rgba(15, 23, 42, 0.045), rgba(255, 255, 255, 0.04));
   --panel-solid: light-dark(rgba(246, 247, 250, 0.96), rgba(8, 12, 26, 0.92)); /* light: the Print sheet — one step above the 0.955 plate, never white (user, 2026-10-09) */
   /* --panel-plate is the BASE PLATE a card's FOOT sits on (user, 2026-08-10: the foot's tier
      change "is only the font", asked for more). A NEUTRAL WHITE lift, and the mechanism is the

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import CardHead, { RailPane } from "@/components/CardHead";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import { KIND_MARK_CLASS, REGISTER_ICONS } from "@/components/icons";
-import { CUT_ROW, Door, Fact, FactGroup, Foot, FootRow, IdentityDot, LayerWho, Lead, QualifierChip, SectionLabel, TABLE_ROW, TableHead, UnitMarks, countable, figWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, CUT_ROW, Door, Fact, FactGroup, Foot, FootRow, IdentityDot, LayerWho, Lead, QualifierChip, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, UnitMarks, countable, figWidth } from "@/components/inspector/parts";
 import { tickerOf } from "@/components/explorer/nodeRow";
 import { openSnapshotRecord } from "@/components/trendDoors";
 import { useFeedRead } from "@/components/useFeedRead";
@@ -127,13 +127,13 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
               <SectionLabel label="Updates" total={b.updates.toLocaleString()} className="mb-0.5" />
               {/* COUNTS BY KIND (option A, 2026-11-09): the card table, each kind's share marked in the
                   network's hue — squares while countable, a bar beyond. */}
-              <div className="flex flex-col text-label" style={figWidth(b.kinds.map((k) => k.count.toLocaleString()))}>
+              <div className={CARD_TABLE} style={figWidth(b.kinds.map((k) => k.count.toLocaleString()))}>
                 <TableHead name="Kind" figure="#" />
                 {b.kinds.map((k) => (
                   <div key={k.kind} className={cn(CUT_ROW, TABLE_ROW)}>
-                    <span className="min-w-0 truncate text-foreground-dim">{k.kind}</span>
+                    <span className="min-w-0 truncate text-foreground">{k.kind}</span>
                     <UnitMarks count={k.count} color={hue} units={countable(b.updates)} frac={k.count / Math.max(1, b.updates)} />
-                    <span className="font-mono tabular-nums text-right text-foreground">{k.count.toLocaleString()}</span>
+                    <span className={cn(TABLE_FIG, "text-foreground")}>{k.count.toLocaleString()}</span>
                   </div>
                 ))}
               </div>
@@ -145,7 +145,7 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
                   organisation's share of the batches it can be credited with (an update naming no
                   organisation is not counted), marked in its own hue. */}
               <SectionLabel label="By organisation" total={b.submitters.reduce((n, x) => n + x.updates, 0).toLocaleString()} className="mb-0.5" />
-              <div className="flex flex-col text-label" style={figWidth(b.submitters.map((x) => x.updates.toLocaleString()))}>
+              <div className={CARD_TABLE} style={figWidth(b.submitters.map((x) => x.updates.toLocaleString()))}>
                 <TableHead name="Name" figure="#" />
                 {(() => {
                   const palette = who?.palette ?? NO_IDS;
@@ -157,7 +157,7 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
                     return (
                       <div
                         key={x.id}
-                        className={cn(CUT_ROW, TABLE_ROW, "rounded-sm", pair.className)}
+                        className={cn(CUT_ROW, TABLE_ROW, pair.className)}
                         style={pair.style}
                         onMouseEnter={pair.onMouseEnter}
                         onMouseMove={pair.onMouseMove}
@@ -165,10 +165,10 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
                       >
                         <span className="min-w-0 inline-flex items-center gap-1.5">
                           <IdentityDot hue={orgHue} className="w-1.5 h-1.5" />
-                          <span className="min-w-0 truncate text-foreground-dim">{submitterLabel(x.id, names)}</span>
+                          <span className="min-w-0 truncate text-foreground">{submitterLabel(x.id, names)}</span>
                         </span>
                         <UnitMarks count={x.updates} color={orgHue} units={countable(total)} frac={x.updates / total} />
-                        <span className="font-mono tabular-nums text-right text-foreground">{x.updates.toLocaleString()}</span>
+                        <span className={cn(TABLE_FIG, "text-foreground")}>{x.updates.toLocaleString()}</span>
                       </div>
                     );
                   });

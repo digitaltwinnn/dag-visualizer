@@ -9,7 +9,7 @@ import { identityHudCss } from "@/src/palette/identity";
 import { NodeStars, Resolving } from "@/components/state/StateAtoms";
 import { useMinHold } from "@/components/useMinHold";
 import { CONTENT_EASE } from "@/components/RollSwap";
-import { Lead, SectionLabel, TableHead, TABLE_ROW, UnitMarks, CUT_ROW, countable, figWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, Lead, SectionLabel, TableHead, TABLE_FIG, TABLE_ROW, UnitMarks, CUT_ROW, countable, figWidth } from "@/components/inspector/parts";
 import { Separator } from "@/components/ui/separator";
 import { useFeedRead } from "@/components/useFeedRead";
 
@@ -40,26 +40,25 @@ export function BreakdownRows({ rows, denom, focusId, head = { name: "Network", 
   const pct = (n: number) => (denom > 0 ? (n / denom) * 100 : 0);
   const units = countable(denom);
   return (
-    <div className={cn("flex flex-col text-label", CONTENT_EASE)} style={figWidth(rows.map((r) => r.n))}>
+    <div className={cn(CARD_TABLE, CONTENT_EASE)} style={figWidth(rows.map((r) => r.n))}>
       <TableHead name={head.name} figure={head.figure} />
       {rows.map((r) => {
         const isSel = r.id === focusId;
         return (
-          // The wash overhangs the content by 6px on both sides (`w-[calc(100%+12px)]`, never
-          // `w-full` under a negative margin — that stops the counts 12px short of the total).
+          // The wash fills its band of the framed table (`CARD_TABLE`).
           <div
             key={r.id}
-            className={cn(CUT_ROW, TABLE_ROW, "w-[calc(100%+12px)] -mx-1.5 px-1.5 rounded-sm")}
+            className={cn(CUT_ROW, TABLE_ROW)}
             style={isSel ? ({ background: `color-mix(in oklch, ${r.hue ?? "var(--primary)"} 16%, transparent)` } as const) : undefined}
           >
             <span
-              className={cn("min-w-0 truncate", !r.hue ? "italic text-muted-foreground" : isSel ? "font-semibold" : "text-foreground-dim")}
+              className={cn("min-w-0 truncate", !r.hue ? "italic text-muted-foreground" : isSel ? "font-semibold" : "text-foreground")}
               style={isSel && r.hue ? { color: r.hue } : undefined}
             >
               {r.label}
             </span>
             <UnitMarks count={r.n} color={r.hue ?? "var(--core)"} units={units} frac={pct(r.n) / 100} />
-            <span className="font-mono tabular-nums text-right text-foreground">{r.n}</span>
+            <span className={cn(TABLE_FIG, "text-foreground")}>{r.n}</span>
           </div>
         );
       })}
