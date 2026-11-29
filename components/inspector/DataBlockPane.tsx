@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import CardHead, { RailPane } from "@/components/CardHead";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import { KIND_MARK_CLASS, REGISTER_ICONS } from "@/components/icons";
-import { CARD_TABLE, CUT_ROW, Door, RecordLine, Fact, FactGroup, Foot, FOOT_HASH, FootRow, IdentityDot, LayerWho, Lead, QualifierChip, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, UnitMarks, countable, figWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, CUT_ROW, Door, RecordLine, Fact, FactGroup, Foot, FOOT_HASH, FootRow, IdentityDot, LayerWho, Lead, QualifierChip, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, UnitMarks, countable, figWidth, nameWidth } from "@/components/inspector/parts";
 import { tickerOf } from "@/components/explorer/nodeRow";
 import { openSnapshotRecord } from "@/components/trendDoors";
 import { useFeedRead } from "@/components/useFeedRead";
@@ -132,7 +132,7 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
               {b.kinds.length === 1 ? (
                 <RecordLine name={b.kinds[0]!.kind} hue={hue} figure={b.kinds[0]!.count.toLocaleString()} />
               ) : (
-                <div className={CARD_TABLE} style={figWidth(b.kinds.map((k) => k.count.toLocaleString()))}>
+                <div className={CARD_TABLE} style={{ ...figWidth(b.kinds.map((k) => k.count.toLocaleString())), ...nameWidth(b.kinds.map((k) => k.kind)) }}>
                   <TableHead name="Kind" figure="" />
                   {b.kinds.map((k) => (
                     <div key={k.kind} className={cn(CUT_ROW, TABLE_ROW)}>
@@ -164,7 +164,7 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
                   );
                 })()
               ) : (
-              <div className={CARD_TABLE} style={figWidth(b.submitters.map((x) => x.updates.toLocaleString()))}>
+              <div className={CARD_TABLE} style={{ ...figWidth(b.submitters.map((x) => x.updates.toLocaleString())), ...nameWidth(b.submitters.map((x) => submitterLabel(x.id, who?.names ?? {})), 1.5) }}>
                 <TableHead name="Name" figure="" />
                 {(() => {
                   const palette = who?.palette ?? NO_IDS;

@@ -9,7 +9,7 @@ import { identityHudCss } from "@/src/palette/identity";
 import { Resolving } from "@/components/state/StateAtoms";
 import { useMinHold } from "@/components/useMinHold";
 import { CONTENT_EASE } from "@/components/RollSwap";
-import { CARD_TABLE, Lead, RecordLine, TableHead, TABLE_FIG, TABLE_ROW, UnitMarks, CUT_ROW, countable, figWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, Lead, RecordLine, TableHead, TABLE_FIG, TABLE_ROW, UnitMarks, CUT_ROW, countable, figWidth, nameWidth } from "@/components/inspector/parts";
 import { useFeedRead } from "@/components/useFeedRead";
 
 // The anchored block on the snapshot card: a ranked breakdown of the metagraph snapshots this
@@ -46,7 +46,7 @@ export function BreakdownRows({ rows, denom, focusId, head = { name: "Network", 
     return <RecordLine name={r.label} hue={r.hue ?? "var(--core)"} figure={r.n} tone={!r.hue ? "muted" : r.id === focusId ? "selected" : "plain"} />;
   }
   return (
-    <div className={cn(CARD_TABLE, CONTENT_EASE)} style={figWidth(rows.map((r) => r.n))}>
+    <div className={cn(CARD_TABLE, CONTENT_EASE)} style={{ ...figWidth(rows.map((r) => r.n)), ...nameWidth(rows.map((r) => r.label)) }}>
       <TableHead name={head.name} figure={head.figure} />
       {rows.map((r) => {
         const isSel = r.id === focusId;
