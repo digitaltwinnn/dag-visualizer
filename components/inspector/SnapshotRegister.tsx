@@ -66,6 +66,20 @@ export function dataBlocksIn(rows: readonly { dataBlocks?: number; dataTxCount?:
   return n;
 }
 
+const plural = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
+
+/** WHERE THE BLOCKS CAME FROM (user, 2026-11-29: "mention also from how many metagraph snapshots, like
+ *  the Snapshots tab does"): the DAG's own blocks ride the global snapshot directly, a token chain's
+ *  arrive inside its metagraph snapshots, so the sentence counts those snapshots. */
+function acceptedLead(rows: readonly { chain: string; ordinal: number }[]): string {
+  const dag = rows.filter((b) => b.chain === "dag").length;
+  const token = rows.length - dag;
+  const snaps = new Set(rows.filter((b) => b.chain !== "dag").map((b) => `${b.chain}:${b.ordinal}`)).size;
+  if (token === 0) return `Accepted ${plural(dag, "block")} from the DAG`;
+  if (dag === 0) return `Accepted ${plural(token, "block")} from ${plural(snaps, "metagraph snapshot")}`;
+  return `Accepted ${plural(rows.length, "block")}: ${dag.toLocaleString()} from the DAG, ${token.toLocaleString()} from ${plural(snaps, "metagraph snapshot")}`;
+}
+
 /** Transaction blocks: the tick's blocks, one reading per row. */
 export function BlocksAnchored({ ordinal }: { ordinal: number }) {
   useFeedRead(["api-blocks"], "BlocksAnchored");
@@ -85,7 +99,7 @@ export function BlocksAnchored({ ordinal }: { ordinal: number }) {
     <div className="mt-1">
       {/* A tick the window covers but does not list carried none (`tickBlockCount`); under a
           network's filter the window is that network's blocks, so the sentence names it. */}
-      <Lead>{known == null ? "Blocks not read for this snapshot" : total === 0 ? `No ${lensTicker ? `${lensTicker} ` : ""}block in this snapshot` : `Accepted ${total} block${total === 1 ? "" : "s"}`}</Lead>
+      <Lead>{known == null ? "Blocks not read for this snapshot" : total === 0 ? `No ${lensTicker ? `${lensTicker} ` : ""}block in this snapshot` : acceptedLead(rows)}</Lead>
       {total > 0 && (
         <>
 
@@ -123,9 +137,11 @@ export function DataAnchored({ ordinal }: { ordinal: number }) {
   const focus = useStore((s) => ledgerNetwork({ filter: s.filter, tickNet: s.tickNet, snapOrdinal: ordinal }));
   const by = new Map<string, number>();
   let blocks = 0;
+  let carrying = 0; // the metagraph snapshots that carried them, as the Snapshots tab says its metagraphs
   for (const r of exact?.rows ?? []) {
     if (!carriesData(r)) continue;
     blocks += r.dataBlocks!;
+    carrying += 1;
     const key = metagraphById(r.metaId)?.id ?? UNLISTED_ID;
     by.set(key, (by.get(key) ?? 0) + (r.dataTxCount ?? 0));
   }
@@ -143,7 +159,7 @@ export function DataAnchored({ ordinal }: { ordinal: number }) {
     ? missed ? "Read failed" : <Resolving /> // the read in flight: the shared atom, not a sentence (2026-11-09)
     : blocks === 0
       ? "No data block in this snapshot"
-      : `Carried ${blocks} data block${blocks === 1 ? "" : "s"}${updates != null ? ` with ${updates} update${updates === 1 ? "" : "s"}` : ""}`;
+      : `Carried ${plural(blocks, "data block")}${updates != null ? ` with ${plural(updates, "update")}` : ""} from ${plural(carrying, "metagraph snapshot")}`;
   return (
     <div className="mt-1">
       <Lead>{lead}</Lead>
