@@ -26,7 +26,7 @@ import { useTouch } from "@/components/useTouch";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import { detailsCards, isSubjectSlot, ladderSlotIds, laneFootOf, noteCardAbsent, type RailCard } from "@/components/railCards";
 import { CHILD_OF, childStep, rootOf, rootStep, type SiblingStep, blockStep, contextStep, dataBlockStep } from "@/components/railSiblings";
-import { displayOrder, hasFoldControl, isCollapsed, boxedSlotOf, overridesOnNoteFold, overridesOnNoteStandDown, overridesOnSelection, overridesOnViewEntry, railSelectionKey, subjectRunEnd, type LaneCollapseState } from "@/components/railCollapse";
+import { displayOrder, isCollapsed, boxedSlotOf, overridesOnNoteFold, overridesOnNoteStandDown, overridesOnSelection, overridesOnViewEntry, railSelectionKey, subjectRunEnd, type LaneCollapseState } from "@/components/railCollapse";
 import { useSiblingState } from "@/components/useSiblingState";
 import { openRailCard } from "@/components/railOpen";
 import { useLadderFocus } from "@/components/useLadderFocus";
@@ -803,9 +803,10 @@ export default function Inspector() {
         // so an entry→box swap REMOUNTED the card — the title re-created, the avatar back to its
         // fallback for a frame. The pager renders the same element shape on both tiers and is a
         // plain pass-through while `active` is off; the plank and the gesture come with the box.
-        // The − (`RailFold`) — which cards wear it is `railCollapse.hasFoldControl`'s.
+        // The − (`RailFold`) on EVERY card, every tier (user, 2026-11-29: "just always have it for
+        // convenience"; it was the notes card's and the phone's alone from 2026-11-03).
         const wrapped = (
-          <RailFold.Provider value={card.present && hasFoldControl(id, bp === "phone")}>
+          <RailFold.Provider value={card.present}>
             <RailPager slot={card.kind} active={boxed}>{body}</RailPager>
           </RailFold.Provider>
         );
