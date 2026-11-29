@@ -29,7 +29,7 @@ import CardHead, { RailPane } from "@/components/CardHead";
 import FollowControl from "@/components/FollowControl";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import { BLOCK_ICON, KIND_MARK_CLASS } from "@/components/icons";
-import { CARD_TABLE, Door, Empty, Fact, FactGroup, Foot, FOOT_HASH, FootRow, Lead, QualifierChip, SectionLabel, TABLE_FIG, TABLE_ROW } from "@/components/inspector/parts";
+import { CARD_TABLE, Door, Empty, Fact, FactGroup, Foot, FOOT_HASH, FootRow, Lead, QualifierChip, TABLE_FIG, TABLE_ROW } from "@/components/inspector/parts";
 
 /** A transfer row's three columns: from, to, the amount on the card's right edge. */
 const TRANSFER_ROW = "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-baseline gap-x-3";
@@ -129,7 +129,8 @@ export default function BlockPane({ onClose, collapsed, onToggle }: { onClose: (
               fee is gone (Fees paid below sums it), and the lead no longer repeats the addresses. */}
           {transfers.length > 0 && read && (
             <div className="mt-2 mb-2">
-              <SectionLabel label="Transfers" total={transfers.length.toLocaleString()} className="mb-0.5" />
+              {/* No "Transfers" label row above it (user, 2026-11-29: "the table below shows it
+                  already"): the table's own column row heads it, and the lead counts the transfers. */}
               {/* RECORDS (option A, 2026-11-09): the card table's caps row and hairline rows, in the
                   record's own three columns. */}
               <div className={CARD_TABLE}>

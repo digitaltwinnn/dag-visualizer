@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import CardHead, { RailPane } from "@/components/CardHead";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import { KIND_MARK_CLASS, REGISTER_ICONS } from "@/components/icons";
-import { CARD_TABLE, CUT_ROW, Door, RecordLine, Fact, FactGroup, Foot, FOOT_HASH, FootRow, IdentityDot, LayerWho, Lead, QualifierChip, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, UnitMarks, countable, figWidth, nameWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, CUT_ROW, Door, Fact, FactGroup, Foot, FOOT_HASH, FootRow, IdentityDot, LayerWho, Lead, QualifierChip, TABLE_FIG, TABLE_ROW, TableHead, UnitMarks, countable, figWidth, nameWidth } from "@/components/inspector/parts";
 import { tickerOf } from "@/components/explorer/nodeRow";
 import { openSnapshotRecord } from "@/components/trendDoors";
 import { useFeedRead } from "@/components/useFeedRead";
@@ -126,14 +126,17 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
           </Lead>
           {b && !b.unread && b.kinds.length > 0 && (
             <div className="mt-2 mb-2">
-              <SectionLabel label="Updates" total={b.kinds.length > 1 ? b.updates.toLocaleString() : undefined} className="mb-0.5" />
               {/* COUNTS BY KIND (option A, 2026-11-09): the card table, each kind's share marked in the
-                  network's hue — squares while countable, a bar beyond. */}
+                  network's hue — squares while countable, a bar beyond. NO LABEL ROW ABOVE IT (user,
+                  2026-11-29, the Block card's "Transfers" first: "the table below shows it already"):
+                  the column row names it; one kind is a fact row, its count the lead's. */}
               {b.kinds.length === 1 ? (
-                <RecordLine name={b.kinds[0]!.kind} hue={hue} figure={b.kinds[0]!.count.toLocaleString()} />
+                <FactGroup>
+                  <Fact label="Update kind">{b.kinds[0]!.kind}</Fact>
+                </FactGroup>
               ) : (
                 <div className={CARD_TABLE} style={{ ...figWidth(b.kinds.map((k) => k.count.toLocaleString())), ...nameWidth(b.kinds.map((k) => k.kind)) }}>
-                  <TableHead name="Kind" figure="" />
+                  <TableHead name="Update kind" figure="Updates" />
                   {b.kinds.map((k) => (
                     <div key={k.kind} className={cn(CUT_ROW, TABLE_ROW)}>
                       <span className="min-w-0 truncate text-foreground">{k.kind}</span>
@@ -150,22 +153,29 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
               {/* BY ORGANISATION: the card table, a count by category like the kinds above — each
                   organisation's share of the batches it can be credited with (an update naming no
                   organisation is not counted), marked in its own hue. */}
-              <SectionLabel label="By organisation" total={b.submitters.length > 1 ? b.submitters.reduce((n, x) => n + x.updates, 0).toLocaleString() : undefined} className="mb-0.5" />
+              {/* No label row above it either: the column row says "Organisation"; one is a fact row. */}
               {b.submitters.length === 1 ? (
                 (() => {
-                  // One organisation: the fact line, still paired with its bands in the scene.
+                  // One organisation: the fact row, still paired with its bands in the scene.
                   const x = b.submitters[0]!;
                   const orgHue = submitterHudCss(x.id, who?.palette ?? NO_IDS);
                   const pair = orgPair(x.id, orgHue);
                   return (
                     <div className={cn("rounded-sm", pair.className)} style={pair.style} onMouseEnter={pair.onMouseEnter} onMouseMove={pair.onMouseMove} onMouseLeave={pair.onMouseLeave}>
-                      <RecordLine name={submitterLabel(x.id, who?.names ?? {})} hue={orgHue} figure={x.updates.toLocaleString()} />
+                      <FactGroup>
+                        <Fact label="Organisation">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full flex-none" style={{ background: orgHue }} />
+                            {submitterLabel(x.id, who?.names ?? {})}
+                          </span>
+                        </Fact>
+                      </FactGroup>
                     </div>
                   );
                 })()
               ) : (
               <div className={CARD_TABLE} style={{ ...figWidth(b.submitters.map((x) => x.updates.toLocaleString())), ...nameWidth(b.submitters.map((x) => submitterLabel(x.id, who?.names ?? {})), 1.5) }}>
-                <TableHead name="Name" figure="" />
+                <TableHead name="Organisation" figure="Updates" />
                 {(() => {
                   const palette = who?.palette ?? NO_IDS;
                   const names = who?.names ?? {};
