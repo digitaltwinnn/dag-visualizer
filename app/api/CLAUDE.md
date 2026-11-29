@@ -236,25 +236,37 @@ holds years of history under it, and both `keys.test.ts` files pin the strings.
   transaction; a hole the sampler is still inside is left for a later run. DED's names
   for organisations that stopped before the sampler started come from `scripts/seed-ded-names.ts`, a
   one-off read of dagscan's evidence summary merged as source `dagscan` (never over a `ded` name).
-- **`/api/views`** (2026-11-28, `docs/superpowers/specs/2026-11-28-ded-page-views-design.md`) writes ONE
-  Digital Evidence record per view opened, under the app's own organisation, so the visualizer counts
-  among DED's active organisations (dagscan, DED's explorer, this app's Data blocks view). POST only;
-  the browser beacons `{ path, id }` from `RouteSync` (`components/viewBeacon.ts`) on the first load,
-  every view it publishes and every back/forward step, at most 100 a session (sessionStorage — the
-  cap lives in the browser; DED caps the rest, user: no rate limit of our own). ⚠️ **Production only**
-  (`viewsWritable`, `VERCEL_ENV === "production"`): a preview or a local server answers 204 and writes
-  nothing. The route checks the body (≤ 1 KB, an exact path from `PAGE_VIEW_PATHS`, a v4 uuid —
-  `src/data/pageView.ts`), answers 204, and in `after()` stamps the SERVER's time, signs the
-  fingerprint with the DED SDK (`ded.ts`: `documentId` `view:<path>`, the record's JSON as the
-  document, tags `kind`/`path`) and submits it. **Nothing about the visitor is a field** — a record
-  is permanent and public. A transient failure (network, timeout, 5xx, 429) is retried twice, 2 s
-  then 8 s, resending the SAME signed submission so a lost reply cannot make a second record; a
-  refusal (400/401/402, `accepted: false`) is final; every outcome is one `[views]` log line and an
-  outage past the retries loses that record (no queue, no store). Env (Production scope only):
-  `DED_API_KEY`, `DED_ORG_ID`, `DED_TENANT_ID`, `DED_SIGNING_KEY` (a secp256k1 key made with the
-  SDK's `generateKeyPair`; DED needs no registration of it). A missing one is warned by NAME and
-  nothing is sent. `scripts/ded-view-check.ts validate|submit` is the hand check (validate costs no
-  credits).
+- **`/api/views`** (2026-11-28, 2026-11-29, `docs/superpowers/specs/2026-11-29-ded-visitor-counts-design.md`)
+  COUNTS visitors and views; it no longer calls DED. POST only; the browser beacons `{ path, id }` from
+  `RouteSync` (`components/viewBeacon.ts`) on the first load, every view it publishes and every
+  back/forward step, at most 100 a session (sessionStorage). ⚠️ **Production only** (`viewsWritable`,
+  `VERCEL_ENV === "production"`): a preview or a local server answers 204 and writes nothing. The route
+  checks the body (≤ 1 KB, an exact path from `PAGE_VIEW_PATHS`, a v4 uuid — `src/data/pageView.ts`),
+  answers 204, and in `after()` writes ONE MULTI: a PFADD of the visitor and an INCR of the day's
+  views, both with a 3-day TTL. It needs `CRON_SECRET`, which doubles as the HMAC secret for the visitor
+  id (absent, the route warns by NAME and answers 204). A store failure is logged by error name only
+  and the route still answers 204. **Nothing about a visitor is sent** — counts only.
+  The family is `views:mainnet:` (`keys.ts`, outside `t:`): `uv:<day>` (HyperLogLog), `pv:<day>`,
+  `days` (hash of `uniques,views` per day), `records` (list of sent records), `month:<YYYY-MM>`
+  (counter, 40-day TTL) and `sent:<slot>` (the slot claim, 7-day TTL). ⚠️ The store uses PF commands on
+  the WRITE token (the read-only token refuses them), and NATIVE PFADD rather than
+  `submitters/sketch.ts`: concurrent beacons would lose adds under a GET/SET. With
+  `automaticDeserialization: false` HGETALL answers a flat array; `recordOfPairs` (`store.ts`) builds the
+  record.
+- **`/api/views/send`** is the Vercel Cron at `0 */2 * * *` (`vercel.json`), `maxDuration` 60. It fails
+  closed without `CRON_SECRET` (401) and answers `{ state: "off" }` off production. In order: (1) fold
+  yesterday's and today's figures into `days` — BEFORE the config check, so a missing DED key never
+  lets a day's counters expire unfolded; (2) check the DED config, answering `unconfigured` and
+  claiming nothing if incomplete; (3) claim the slot, a second run in the same slot answering
+  `duplicate`; (4) INCR the month counter, above 450 answering `capped` (it counts every attempt past
+  the claim); (5) build `{ day, through, uniques, views, visitorDays, viewsAllTime }`; (6) submit with
+  `submitDoc` (`ded.ts`): `eventId` a UUID derived from the slot, `documentId` `visitors:<day>`, tags
+  kind/day/uniques/views. A transient failure (network, timeout, 5xx, 429) is retried at 2 s then 8 s;
+  a refusal is final. An accepted record is appended to `records` with its slot and hash. One
+  `[visitors]` log line per run, and the result as JSON. Env (Production scope only): `DED_API_KEY`,
+  `DED_ORG_ID`, `DED_TENANT_ID`, `DED_SIGNING_KEY` (a secp256k1 key made with the SDK's
+  `generateKeyPair`; DED needs no registration of it); a missing one is named, nothing is sent.
+  `scripts/ded-view-check.ts` is validate only (no credits).
 - **`/api/notes`, `/api/notes/request`, `/api/notes/warm`** (2026-10-27) are the AI notes: a few
   sentences a paid model (the Constellation Gate, `GATE_API_KEY`, `GATE_MODEL`, default `z-ai/glm-5-3-flash` with thinking held low, `gate.ts`) writes about the
   figures a view is showing. Notes live in
