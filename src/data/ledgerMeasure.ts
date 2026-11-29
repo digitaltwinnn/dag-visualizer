@@ -232,7 +232,10 @@ const SNAPSHOT_MEASURES: RegisterMeasureSet = {
  *  rail's tick levels (`ladderLevels.registerNetworks`), so no surface lists a snapshot the chamber
  *  does not draw. */
 export type RegisterSubjects = "all" | "blocks" | "data";
-export const REGISTER_SUBJECTS: Readonly<Record<LedgerRegister, RegisterSubjects>> = { snapshots: "all", blocks: "blocks", data: "data" };
+// Data blocks is about EVERY anchored snapshot (user, 2026-11-29, reversing 2026-11-07's "don't show
+// it"): a global snapshot whose metagraph snapshots carried no data block still opens them, and their
+// cards say so; the data blocks stand over the snapshots that carried them (`LedgerView`'s marks).
+export const REGISTER_SUBJECTS: Readonly<Record<LedgerRegister, RegisterSubjects>> = { snapshots: "all", blocks: "blocks", data: "all" };
 
 export const REGISTER_MEASURES: Readonly<Record<LedgerRegister, RegisterMeasureSet>> = {
   snapshots: SNAPSHOT_MEASURES,

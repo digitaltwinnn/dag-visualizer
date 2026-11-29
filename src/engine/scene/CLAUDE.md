@@ -746,15 +746,14 @@ S-curve, every reference `referenceSegments` draws, the silent run), `src/data/b
 The third register (D6, 2026-11-07 — user: "a 3rd option 'data blocks' which can visualize the DED
 which would inherit the snapshot layout?" → "Threeway."). Its `REGISTER_CARGO` row says all of it:
 `blocks: false, liveEdge: true, anchors: "striped"` — the Metagraph snapshots chamber (the same
-source, ribbons, bands and live edge; its sheets striped, see *Each register wears its own sheet*) — and `tiles: "data"`: **only a snapshot whose exact read says
-it carried data blocks is drawn** (user, 2026-11-07: "a metagraph that anchored but had no datablock
-is still shown … don't show it"; `domain/dataMark.carriesData`, the rule's one home), its tile
-wearing the mark. A dataless snapshot has no tile, is not picked, and is tied to its tick by nothing:
-`Ribbons.setBandGate` takes the register's `_dataBandGate`, so a band none of whose snapshots carried
-data in that tick gets no sheet and no thread. A tick whose read has not landed is unknown, so none of
-its tiles stand yet (rule 10) — the chamber fills as the reads land, as the Transaction blocks trail
-fills from its window. The explorer and the Metagraph card's pager read the same rule
-(`ladderLevels.dataCarryingNetworks`, `REGISTER_MEASURES.data.dataOnly`). Data blocks have no
+source, ribbons, bands and live edge; its sheets striped, see *Each register wears its own sheet*) — and
+`tiles: "all", marks: true`: **every anchored snapshot is drawn, and one that carried data blocks wears
+the mark** (user, 2026-11-29, reversing 2026-11-07's "a metagraph that anchored but had no datablock …
+don't show it": global snapshot 7439773 anchored six snapshots and none carried data, so the rail had
+nothing to open while the callout counted two networks — one list per level, so the scene draws what
+the explorer and the rail open). A tick whose read has not landed carries no mark yet (rule 10). The
+explorer and the Metagraph card's pager read the same subjects (`REGISTER_SUBJECTS.data`); the measures
+stay data-only (`REGISTER_MEASURES.data.dataOnly`), so a dataless tick reads 0 there. Data blocks have no
 parents, so there is no braid and no link; nothing else in `update` branches on the register.
 
 **Between Metagraph snapshots and Data blocks only the COLUMNS arrive** (user, 2026-11-23: "the

@@ -46,11 +46,11 @@ describe("switchLedgerRegister", () => {
     switchLedgerRegister("blocks");
     expect(useStore.getState().metaSnap).toBe(metaSnap);
   });
-  it("entering Data blocks releases a snapshot whose exact row says it carried no data block, keeps a carrying one and an unread one", () => {
+  it("entering Data blocks keeps the held snapshot, a dataless one included — the register is about every anchored snapshot (2026-11-29)", () => {
     useStore.getState().setMetaSnap(metaSnap);
     useStore.setState({ snapshotExact: { 90: { rows: [{ metaId: "dor", ordinal: 7, dataBlocks: 0, dataTxCount: 0 }] } as unknown as SnapshotExact } });
     switchLedgerRegister("data");
-    expect(useStore.getState().metaSnap).toBeNull();
+    expect(useStore.getState().metaSnap).toBe(metaSnap);
     switchLedgerRegister("snapshots");
     useStore.getState().setMetaSnap(metaSnap);
     useStore.setState({ snapshotExact: { 90: { rows: [{ metaId: "dor", ordinal: 7, dataBlocks: 2, dataTxCount: 5 }] } as unknown as SnapshotExact } });

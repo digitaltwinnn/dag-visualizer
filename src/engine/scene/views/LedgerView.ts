@@ -245,18 +245,19 @@ export const TILE_LOOK: Readonly<TileLook> = { rest: 0.1, ink: 0.3, halo: 2.5 };
  *  - `tiles`: WHICH metagraph snapshots are drawn (and picked, and tied to their tick by a sheet or
  *    thread) — `"all"` of them; `"blocks"`, only those carrying a token block (`_blockTiles`); or
  *    `"data"`, only those whose exact read says they carried DATA BLOCKS (`domain/dataMark.carriesData`;
- *    user, 2026-11-07: "a metagraph that anchored but had no datablock … don't show it"), each
- *    wearing a column of boxes over it, one per data block (`domain/dataMark.ts`; the Data
- *    blocks register, D6). Data blocks have no parents, so there is no braid and no link: the register
- *    is the Snapshots furniture as it stands — the same source, ribbons, bands and live edge — with the
- *    tiles kept to the data-carrying snapshots, plus the marks. A tile whose tick's read has not landed
- *    is unknown and not drawn yet (rule 10) — as a Transaction blocks tile waits for its window. */
-const REGISTER_CARGO: Record<LedgerRegister, { blocks: boolean; liveEdge: boolean; anchors: "sheets" | "striped" | "lines"; tiles: RegisterSubjects }> = {
+ *    no register draws that set today). `marks` stands a column of boxes over a tile that carried data
+ *    blocks, one per data block (`domain/dataMark.ts`; the Data blocks register, D6). Data blocks have no
+ *    parents, so there is no braid and no link: the register is the Snapshots furniture as it stands —
+ *    the same source, ribbons, bands, live edge and EVERY anchored tile (user, 2026-11-29, reversing
+ *    2026-11-07's "don't show it": a global snapshot whose snapshots carried no data block still opens
+ *    them) — plus the marks. A tile whose tick's read has not landed carries no mark yet (rule 10). */
+const REGISTER_CARGO: Record<LedgerRegister, { blocks: boolean; liveEdge: boolean; anchors: "sheets" | "striped" | "lines"; tiles: RegisterSubjects; marks: boolean }> = {
   // `tiles` IS the register's subjects (`REGISTER_SUBJECTS`, 2026-11-08): the explorer's and the rail's
-  // tick levels list exactly the snapshots the chamber draws.
-  snapshots: { blocks: false, liveEdge: true, anchors: "sheets", tiles: REGISTER_SUBJECTS.snapshots },
-  blocks: { blocks: true, liveEdge: false, anchors: "lines", tiles: REGISTER_SUBJECTS.blocks },
-  data: { blocks: false, liveEdge: true, anchors: "striped", tiles: REGISTER_SUBJECTS.data },
+  // tick levels list exactly the snapshots the chamber draws. `marks`: the data block columns stand over
+  // the tiles that carried them (Data blocks) — since 2026-11-29 over every anchored snapshot's tile.
+  snapshots: { blocks: false, liveEdge: true, anchors: "sheets", tiles: REGISTER_SUBJECTS.snapshots, marks: false },
+  blocks: { blocks: true, liveEdge: false, anchors: "lines", tiles: REGISTER_SUBJECTS.blocks, marks: false },
+  data: { blocks: false, liveEdge: true, anchors: "striped", tiles: REGISTER_SUBJECTS.data, marks: true },
 };
 /** A data mark's brightness over its tile's: a footnote on the tile, but one that must read on it. */
 const DATA_MARK_GAIN = 2.2;
@@ -549,7 +550,7 @@ export class LedgerView implements SceneView {
   private _tokenBraidScale: number | null = null;
   private _anchorLines: AnchorLine[] = [];
   private readonly _tileScratch = new THREE.Vector3();
-  /** THE DATA BLOCKS REGISTER'S MARKS (`REGISTER_CARGO.tiles === "data"`): one instance per tile, in the
+  /** THE DATA BLOCKS REGISTER'S MARKS (`REGISTER_CARGO.marks`): one instance per tile, in the
    *  tile draw's own order, and per tile the count its mark states — -1 for none (no data blocks, or
    *  the read not landed). Filled at event time with the pick table (`_rebuildTilePicks`). */
   private _dataMarkMesh!: THREE.InstancedMesh;
@@ -2123,8 +2124,8 @@ export class LedgerView implements SceneView {
         const pick = b.filled ? fn(lane.id, b.ts, k) : null; // event-time
         // The Data blocks register's mark: the count from THIS snapshot's own exact row — the tile
         // the resolver named — or none while that read has not landed (rule 10). Resolved BEFORE the
-        // pick is kept: in that register the mark decides whether the tile is drawn at all.
-        const dataRow = this._cargo.tiles === "data" && pick?.kind === "metaSnap" ? this._dataRowOf(pick.sel.globalOrdinal, pick.sel.metaId, pick.sel.ordinal) : null;
+        // pick is kept (a tile set of `"data"` would draw only the marked tiles).
+        const dataRow = this._cargo.marks && pick?.kind === "metaSnap" ? this._dataRowOf(pick.sel.globalOrdinal, pick.sel.metaId, pick.sel.ordinal) : null;
         this._dataMarkN[mi] = dataMarkCount(dataRow) ?? -1;
         this._dataBoxN[mi] = dataStackBoxes(dataRow);
         if (dataRow && pick?.kind === "metaSnap") bandAt = this._fillBands(mi, dataRow, pick.sel.metaId, bandAt);
@@ -2319,7 +2320,7 @@ export class LedgerView implements SceneView {
     const dimNet = this._netDimKey();
     const tileRest = TILE_LOOK.rest;
     const tileInk = TILE_LOOK.ink;
-    const dataMarks = this._cargo.tiles === "data";
+    const dataMarks = this._cargo.marks;
     if (dataMarks && !this._still) this._hoverT = (this._hoverT + dt / DATA_HOVER.seconds) % 1000;
     const hoverPh = this._hoverT * Math.PI * 2;
     // The columns' arrival, eased out so they settle onto the lift rather than stop on it.
