@@ -8,6 +8,7 @@ import DataBridge from "@/components/DataBridge";
 import DocGate from "@/components/DocGate";
 import DocLayer from "@/components/DocLayer";
 import ThemeController from "@/components/ThemeController";
+import ViewportGuard from "@/components/ViewportGuard";
 import TopBar from "@/components/TopBar";
 import BottomStream from "@/components/BottomStream";
 import ExploreRail from "@/components/ExploreRail";
@@ -57,6 +58,8 @@ import type { DocPage } from "@/components/views";
 export default function AppShell({ doc }: { doc?: DocPage }) {
   return (
     <main>
+      {/* The one fixed stage stays put in embedded browsers (X's in-app WebView, 2026-11-29). */}
+      <ViewportGuard />
       {/* The staged entrance (useBootStage): command bar on `frame`, rails/dock/footer on
           `data`, vitals band on `live` — the HUD arrives in the data's own order while the
           BootOverlay hands the scene off. Each BootFade is a plain wrapper div (trap-2 safe)

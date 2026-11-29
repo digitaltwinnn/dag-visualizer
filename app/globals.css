@@ -1346,7 +1346,10 @@
 /* ── Base resets (was app/styles/00-base.css) ── */
 @layer base {
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--background); overflow: hidden; }
+  /* `--app-h` is the window's live inner height, written by ViewportGuard on every viewport signal
+     (embedded browsers, 2026-11-29); `100%` until it has run. `overscroll-behavior: none` keeps a
+     rubber-band from panning the one fixed stage. */
+  html, body { margin: 0; height: var(--app-h, 100%); background: var(--background); overflow: hidden; overscroll-behavior: none; }
   body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--foreground); }
   /* Interactive things get the hand (user, 2026-08-30: "quite a lot of elements don't have the
      fingerpointer while interactive") — Tailwind v4's preflight follows the spec and leaves
