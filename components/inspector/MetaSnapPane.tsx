@@ -40,7 +40,7 @@ import { CONTENT_EASE } from "@/components/RollSwap";
 import { useNowTick } from "@/components/useNowTick";
 import { identityHudCss } from "@/src/palette/identity";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
-import { LANE_ICONS, METASNAP_ICON, KIND_MARK_CLASS, REGISTER_ICONS } from "@/components/icons";
+import { METASNAP_ICON, KIND_MARK_CLASS } from "@/components/icons";
 import { netKeyOf } from "@/src/engine/domain/pickActions";
 import { cn } from "@/lib/utils";
 import { selectedRow, selectionHue } from "@/components/selection";
@@ -543,7 +543,6 @@ function PayloadBlock({
     transactions: transfers,
     data: dataRead ? (dataTx ?? 0) : null,
   };
-  const ICON: Record<PayloadTab, typeof LANE_ICONS.state> = { state: LANE_ICONS.state, transactions: REGISTER_ICONS.blocks, data: LANE_ICONS.data };
 
   if (row && !row.decoded && !deep) {
     // An undecodable exact row is a terminal for the whole block (both surfaces apply one
@@ -580,17 +579,19 @@ function PayloadBlock({
           two stacked caps headers, which read as eyebrows with nothing under them until a read. */}
       <Tabs defaultValue="state" className="gap-0">
         <TabsList variant="line" className={CABINET_LIST} aria-label="Which part of the snapshot's payload to read">
-          {/* The raw pane's own lane marks (`LANE_ICONS`); Data blocks and Transactions wear the register switch's glyphs. */}
-          {tabs.map((t) => {
-            const Icon = ICON[t];
-            return (
-              <TabsTrigger key={t} value={t} className={cn(CABINET_TRIGGER, "h-7 text-label")}>
-                <Icon aria-hidden className="size-3.5 flex-none" />
-                {PAYLOAD_LANES[t].name}
-                {count[t] != null && <span className="tabular-nums font-semibold">{count[t]!.toLocaleString()}</span>}
-              </TabsTrigger>
-            );
-          })}
+          {/* EQUAL COLUMNS, THE COUNT OVER THE NAME (user, 2026-11-29: the three caps tabs "don't fit
+              the card" — 391px of tabs in a 282px card). Each tab takes an equal share of the row and
+              stacks its figure over its name in plain case, so "Transactions" fits a third of the card
+              whatever the counts grow to. An unknown count holds its line invisibly, so the names stay
+              level (never a 0 it did not see — rule 10). */}
+          {tabs.map((t) => (
+            <TabsTrigger key={t} value={t} className={cn(CABINET_TRIGGER, "h-auto min-w-0 flex-1 basis-0 flex-col gap-0 pb-1.5 text-label normal-case tracking-normal")}>
+              <span className={cn("tabular-nums font-semibold", count[t] == null && "invisible")} aria-hidden={count[t] == null || undefined}>
+                {count[t] != null ? count[t]!.toLocaleString() : "0"}
+              </span>
+              <span className="max-w-full truncate">{PAYLOAD_LANES[t].name}</span>
+            </TabsTrigger>
+          ))}
         </TabsList>
         <div className={cn(CABINET_BODY, "pt-2")}>
           <TabsContent value="state">
