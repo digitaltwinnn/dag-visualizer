@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLOCK_REFRESH_MS, BLOCK_WINDOW_TICKS, blockChainOf, blockRefreshMs, blockWanted, blockWindowContinues, failedReadKeeps, foldBlockWindow, liveControlCard, liveWindowRuns, mergeLiveAnswer, newestBlock, blockMetaSnap, tickBlockSnaps, tipJoins, trailPath, windowBlocks } from "@/src/data/blockWindow";
+import { BLOCK_REFRESH_MS, BLOCK_WINDOW_TICKS, blockChainOf, blockRefreshMs, blockWanted, blockWindowContinues, failedReadKeeps, foldBlockWindow, liveControlCard, liveWindowRuns, mergeLiveAnswer, newestBlock, blockMetaSnap, tickBlockSnaps, anchoredBlocks, tipJoins, trailPath, windowBlocks } from "@/src/data/blockWindow";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
 import type { RawMetaSnapshot, SnapshotExact } from "@/src/data/types";
 
@@ -286,5 +286,16 @@ describe("foldBlockWindow under a network filter (D8)", () => {
   it("the DAG's window and every network's keep the DAG blocks", () => {
     expect(foldBlockWindow(answer("dag"), {}).blockTick(300)?.blocks).toEqual(["d3"]);
     expect(foldBlockWindow(answer(), {}).ticks.map((t) => t.blocks)).toEqual([["d2"], ["d3"]]);
+  });
+});
+
+describe("anchoredBlocks — a global snapshot's blocks, from the snapshot itself", () => {
+  it("counts the DAG's own blocks and each metagraph snapshot's, and the snapshots that carried any", () => {
+    expect(anchoredBlocks(["d1", "d2"], [{ blocks: 3 }, { blocks: 0 }, { blocks: 1 }])).toEqual({ dag: 2, token: 4, snaps: 2 });
+    expect(anchoredBlocks([], [{ blocks: 0 }])).toEqual({ dag: 0, token: 0, snaps: 0 });
+  });
+  it("is unknown until both the global record and the exact read are in hand — never 0", () => {
+    expect(anchoredBlocks(undefined, [{ blocks: 1 }])).toBeNull();
+    expect(anchoredBlocks(["d1"], undefined)).toBeNull();
   });
 });

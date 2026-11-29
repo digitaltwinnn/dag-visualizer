@@ -145,8 +145,8 @@ export default function TrendRangePane({
           {/* START AND END, DRAWN (user, 2026-11-09, design H): the subject's line around the range,
               the range bolder and its dates under its ends — the Moment's own hairline. */}
           <RangeSpark metric={metric} filter={filter} subject={subject} span={span} />
+          {/* No "Length" row (user, 2026-11-29): the card's head names the span already. */}
           <FactGroup>
-            <Fact label="Length">{ageWords(span.toMs - span.fromMs)}</Fact>
             {headValue != null ? (
               <Fact label={spanWord(metric)}>
                 {/* An amount names its currency (user, 2026-11-28: "should say $DAG not just the

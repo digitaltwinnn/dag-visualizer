@@ -48,7 +48,6 @@ export function submittersScope(filter: string, focus: string | null, front: str
 }
 
 const H = 3_600_000;
-const DAY_MS = 86_400_000;
 /** The span on screen as the read route is asked it, both ends moved UP to whole hours (the store's
  *  finest tier): a trailing window ends at the clock, and an unsnapped end would be a new URL — a new
  *  fetch — on every render. Moving both ends the same way keeps the length, so the 30-day window
@@ -96,7 +95,14 @@ export function organisationChart(w: SubmittersWindow, totalHue: string): { line
     points: w.buckets.map((_, i) => (measured(i) ? (pointsOf.get(t.id)?.[i] ?? 0) : null)),
   }));
   const shares: ShareRow[] = named.map((t, k) => ({ key: t.id, label: stack[k]!.label, hue: stack[k]!.hue!, updates: t.updates, share: grand > 0 ? t.updates / grand : 0 }));
-  if (others.length) {
+  // ONE "OTHER" IS NAMED (user, 2026-11-29, option 2 of `submitters-card`): folding a single
+  // organisation into "Other (1)" hides a name the band has room for.
+  if (others.length === 1) {
+    const t = others[0]!;
+    const band = { key: t.id, label: submitterLabel(t.id, w.names), hue: submitterHudCss(t.id, w.palette), points: w.buckets.map((_, i) => (measured(i) ? (pointsOf.get(t.id)?.[i] ?? 0) : null)) };
+    stack.push(band);
+    shares.push({ key: t.id, label: band.label, hue: band.hue, updates: t.updates, share: grand > 0 ? t.updates / grand : 0 });
+  } else if (others.length) {
     const label = `Other (${others.length})`;
     const hue = "var(--muted-foreground)";
     stack.push({ key: "other", label, hue, points: sum(others.map((t) => t.id)) });
@@ -106,44 +112,65 @@ export function organisationChart(w: SubmittersWindow, totalHue: string): { line
   return { lines: [{ label: "Batches", points: total, hue: totalHue }], stack, shares };
 }
 
-/** THE LINE UNDER THE CHART (rule 10): every way a bucket of the range is not measured is SAID, never
- *  left as an empty plot. In order:
- *  - nothing measured at all — "Not measured yet";
- *  - the range runs more than a bucket past where the sampler's span ends (a stalled sampler, or a
- *    range wholly after it) — "Not measured since <stamp of the span's end>";
- *  - the range is the bucket still being written (the 1h pill: one in-progress bucket, always null) —
- *    "Measured by the hour; this hour is still being read.";
- *  - the range starts before the span — "Not measured before <first measured bucket>", named in
- *    `stamp`'s words (`localTime.bucketStamp` at the window's own step — a UTC day at the daily tier);
- *  - a hole inside it (R20, the hours a gap left unread) — "Part of this range is not measured".
- *  Null when the range is measured throughout. */
-export function measuredFloor(w: SubmittersWindow, stamp: (ms: number) => string): string | null {
-  if (!w.measured) return "Not measured yet";
-  if (!w.buckets.length) return null;
-  const step = w.stepMs;
-  const first = w.buckets[0]!, last = w.buckets[w.buckets.length - 1]!;
-  const writing = Math.floor(w.measured.to / step) * step; // the bucket the sampler is still writing
-  if (last > writing + step) return `Not measured since ${stamp(w.measured.to)}`;
-  if (first >= writing && w.distinct.every((v) => v == null)) {
-    return step >= DAY_MS ? "Measured by the day; this day is still being read." : "Measured by the hour; this hour is still being read.";
-  }
-  if (first < w.measured.from) {
-    const from = w.buckets.find((t, i) => t >= w.measured!.from && w.distinct[i] != null) ?? Math.ceil(w.measured.from / step) * step;
-    return `Not measured before ${stamp(from)}`;
-  }
-  return w.holes.length ? "Part of this range is not measured" : null;
+/** A COUNT OVER THE SPAN, SAID AS WHAT IT IS (user, 2026-11-29: the line under the chart, "not
+ *  measured before …", went — "it does not matter for what it shows"). The chart draws an unmeasured
+ *  stretch as empty; the count over a span not wholly measured is a floor, and says so in its own
+ *  figure as the Metagraph card's does (`countLead`, R23): "at least 5 organisations", "about 57
+ *  devices or more". */
+export function spanCount(w: SubmittersWindow, n: number, kind: SubmitterKind): string {
+  const lead = countLead(w, w.estimate);
+  return `${lead.before}${countWords(n, kind, false)}${lead.after}`;
+}
+
+/** Does the span hold any measured bucket? None (the 1h pill's bucket still being written, a range
+ *  wholly outside the sampler's span) is the plot's own "not measured yet" (rule 10). */
+export function anyMeasured(w: SubmittersWindow): boolean {
+  return w.measured != null && w.distinct.some((v) => v != null);
 }
 
 /** THE WORDS BEFORE A 24-HOUR COUNT (ruling R23, rule 10): a count over the last 24 hours counts only
  *  the hours measured, so when some are not — the newest hour before the run passes it, the first day
  *  after deploy, a hole — it is a floor and says so in the figure, "at least 6" (user, 2026-11-29: the
- *  line under the count was an implementation detail). An estimate reads "about". No floor word when
+ *  line under the count was an implementation detail). An estimate reads "about", and an estimate
+ *  that is a floor "about N or more". No floor word when
  *  every hour is measured, nor when none is (that state already reads as not measured). An hour is
  *  measured exactly where the window's `distinct` holds a value: the read side sets it from its one
  *  rule (`assemble.bucketMeasured` — inside the span, in no hole). */
-export function countLead(w: Pick<SubmittersWindow, "distinct">, estimate: boolean): string {
+export function countLead(w: Pick<SubmittersWindow, "distinct">, estimate: boolean): { before: string; after: string } {
   const n = w.distinct.length;
   const k = w.distinct.filter((v) => v != null).length;
   const floor = k > 0 && k < n;
-  return `${floor ? "at least " : ""}${estimate ? "about " : ""}`;
+  // AN ESTIMATE THAT IS ALSO A FLOOR is "about N or more" (user, 2026-11-29: "at least about 3,069"
+  // read as two hedges stacked); each alone keeps its one word.
+  if (floor && estimate) return { before: "about ", after: " or more" };
+  return { before: floor ? "at least " : estimate ? "about " : "", after: "" };
+}
+
+/** THE CHART FITTED TO WHAT IS MEASURED (user, 2026-11-29, option 2 of `submitters-card`: a 30-day
+ *  axis over two measured days drew a sliver at its right edge). The window cut to start at its first
+ *  measured bucket, every per-bucket array cut alike; `from` is that bucket when the span reached before
+ *  it (the card says "Measured since"), else null. ONLY THE FRONT IS CUT (review): an unmeasured
+ *  stretch at the end — a stalled sampler, the hour still being read — stays on the axis as a gap, so
+ *  the chart never looks current when it is not (rule 10). Nothing measured: returned whole (the plot's
+ *  own "not measured yet"). */
+export function measuredCrop(w: SubmittersWindow): { window: SubmittersWindow; from: number | null } {
+  const first = w.distinct.findIndex((v) => v != null);
+  if (first <= 0) return { window: w, from: null };
+  const cut = <T,>(xs: readonly T[]) => xs.slice(first);
+  return {
+    window: { ...w, buckets: cut(w.buckets), distinct: cut(w.distinct), series: w.series.map((x) => ({ ...x, points: cut(x.points) })) },
+    from: w.buckets[first]!,
+  };
+}
+
+/** The span's batches: its organisations' sums (`totals`). Devices carry no sum: null. */
+export function spanTotal(w: SubmittersWindow): number | null {
+  return w.kind === "organisation" ? w.totals.reduce((n, t) => n + t.updates, 0) : null;
+}
+
+/** The busiest bucket's submitters (Dor's devices in its busiest hour or day), null with none measured. */
+export function peakDistinct(w: SubmittersWindow): number | null {
+  let best: number | null = null;
+  for (const v of w.distinct) if (v != null && (best == null || v > best)) best = v;
+  return best;
 }

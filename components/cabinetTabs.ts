@@ -56,3 +56,17 @@ export const CABINET_TRIGGER = [
 
 /** The body under the row. No box: the baseline hairline above it is the only division. */
 export const CABINET_BODY = "";
+
+/** A CARD'S COUNTED TAB, added to `CABINET_TRIGGER` (user, 2026-11-29: the three caps tabs "don't fit
+ *  the card" — 391px of tabs in a 282px card). Each tab takes an equal share of the row and stacks its
+ *  figure over its name in plain case, so "Transactions" fits a third of a rail card whatever the
+ *  counts grow to. `CountTabLabel` (components/CountTabLabel.tsx) is its content. */
+export const CABINET_COUNT_TAB = "h-auto min-w-0 flex-1 basis-0 flex-col gap-0 pb-1.5 text-label normal-case tracking-normal";
+
+/** A CARD'S TAB PANEL (user, 2026-11-29: on the Metagraph snapshot card's Data blocks tab, "signed by
+ *  6 dL1 validators" and the card's own "signed by 3 L0 validators" below it read as one list — "almost
+ *  impossible to see that the 3 L0 have nothing to do with the tab section"). The open tab's content
+ *  stands in a plate hanging off the tab row's baseline — the faint plate the explorer's control band
+ *  wears, its hairline closing it at the sides and bottom — so where the tab ends is drawn, and the
+ *  card's facts below read as the card's. The raw pane's tabs fill their pane and keep `CABINET_BODY`. */
+export const CARD_TAB_PANEL = "rounded-b-md border border-t-0 border-border bg-[var(--panel-plate)] px-2.5 pt-2 pb-2.5";

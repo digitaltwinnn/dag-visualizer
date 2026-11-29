@@ -2,7 +2,7 @@
 
 import CardHead, { RailPane } from "@/components/CardHead";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
-import { AI_NOTES_ICON, KIND_MARK_CLASS } from "@/components/icons";
+import { AI_NOTES_ICON, KIND_MARK_CLASS, VIEW_ICONS } from "@/components/icons";
 import { Door, QualifierChip } from "@/components/inspector/parts";
 import { NodeStars } from "@/components/state/StateAtoms";
 import { cn } from "@/lib/utils";
@@ -74,6 +74,7 @@ function RequestDoor({ onClick }: { onClick: () => void }) {
 export default function NotesCard({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const { subject, req, note } = useAiNote();
   const trendWindow = useStore((s) => s.trendWindow);
+  const mode = useStore((s) => s.mode); // the headline's mark is the view's own icon
   // THE ARRIVAL PULSE every rail card plays (user, 2026-10-30: "AI card is missing the animation
   // on the left side when the card becomes active"), in the AI hue rather than the filter's.
   const pulseKey = useEdgePulse(subject ? `${subject.view}:${subject.subject}` : null);
@@ -149,7 +150,7 @@ export default function NotesCard({ collapsed, onToggle }: { collapsed: boolean;
             <>
               {/* The text alone (user, 2026-10-29): no Written row — the span under the title says
                   what it covers, and the note is rewritten on its own cadence. */}
-              <TypedNote text={res.text} waited={waited} paragraphs className="m-0 text-body leading-snug text-foreground" />
+              <TypedNote text={res.text} waited={waited} paragraphs shape={{ subjects: res.subjects ?? [], lead: VIEW_ICONS[mode] }} className="m-0 text-body leading-snug text-foreground" />
               <NoteFoot res={res} view={subject.view} subject={titleKey} />
             </>
           ) : null}

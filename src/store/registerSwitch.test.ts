@@ -46,6 +46,22 @@ describe("switchLedgerRegister", () => {
     switchLedgerRegister("blocks");
     expect(useStore.getState().metaSnap).toBe(metaSnap);
   });
+  it("entering a register the filtered network makes no subject for releases the snapshot the last one's follow seated (2026-11-29)", () => {
+    // DED runs no currency layer, so Transaction blocks has nothing under its filter and its window
+    // is never read — "unknown" must not keep a snapshot the scene would then label.
+    useStore.setState({ filter: "ded", metaList: [{ id: "ded", layers: ["l0", "dl1"] }] as never });
+    useStore.getState().setMetaSnap({ ...metaSnap, metaId: "ded" } as MetaSnapSel);
+    switchLedgerRegister("blocks");
+    expect(useStore.getState().metaSnap).toBeNull();
+    // …but a register about EVERY anchored snapshot keeps it, the layer missing or not (review):
+    // UP runs no dL1, and Data blocks still draws its snapshots.
+    switchLedgerRegister("snapshots");
+    useStore.setState({ filter: "up", metaList: [{ id: "up", layers: ["l0", "cl1"] }] as never });
+    useStore.getState().setMetaSnap({ ...metaSnap, metaId: "up" } as MetaSnapSel);
+    switchLedgerRegister("data");
+    expect(useStore.getState().metaSnap).not.toBeNull();
+    useStore.setState({ filter: "all", metaList: [] });
+  });
   it("entering Data blocks keeps the held snapshot, a dataless one included — the register is about every anchored snapshot (2026-11-29)", () => {
     useStore.getState().setMetaSnap(metaSnap);
     useStore.setState({ snapshotExact: { 90: { rows: [{ metaId: "dor", ordinal: 7, dataBlocks: 0, dataTxCount: 0 }] } as unknown as SnapshotExact } });

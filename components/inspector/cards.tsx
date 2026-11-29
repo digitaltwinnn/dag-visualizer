@@ -11,7 +11,10 @@ import { relativeAge } from "@/src/util/relativeAge";
 import type { GlobalSnapshot, MetaCfg, PickDescriptor } from "@/src/data/types";
 import { metaSnapDeepKey } from "@/src/data/types";
 import AnchoredTags from "./AnchoredTags";
-import { BlocksAnchored, DataAnchored } from "./SnapshotRegister";
+import { BlocksAnchored, DataAnchored, dataBlocksIn, useTickBlockCount } from "./SnapshotRegister";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER, CARD_TAB_PANEL } from "@/components/cabinetTabs";
+import CountTabLabel from "@/components/CountTabLabel";
 import { REGISTER_MEASURES } from "@/src/data/ledgerMeasure";
 import { readsBlockWindow, registerOf } from "@/src/engine/domain/viewPolicy";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
@@ -20,16 +23,15 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { SonarRing, NodeStars } from "@/components/state/StateAtoms";
 import { NODE_ICON, SNAPSHOT_ICON, COUNTRY_ICON, PROVIDER_ICON, COMPOSITION_ICON, KIND_MARK_CLASS } from "@/components/icons";
-import { ExternalLink } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import { useMinHold } from "@/components/useMinHold";
 import { useArchive, archiveFactState, archiveReach, archiveSchedule, archiveSummary, fmtSnapCount, fmtReach, useChainSpan } from "@/components/useArchive";
 import { useNodeNames, nodeName } from "@/components/useNodeNames";
 import { POLL } from "@/src/engine/config";
-import { cap, Desc, foldLabel, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, SubmitterTable, nameWidth, type SchedulePart } from "./parts";
+import { cap, Desc, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, SubmitterTable, nameWidth, type SchedulePart } from "./parts";
 import { statusItems } from "@/src/data/nodeStatus";
 import { compositionGroups, compositionRows, parseCompositionKey } from "@/src/data/composition";
-import { netKeyOf, pickNetId } from "@/src/engine/domain/pickActions";
-import { ladderSlotIds } from "@/components/railCards";
+import { pickNetId } from "@/src/engine/domain/pickActions";
 import type { CohortSel, CompositionSel } from "@/src/engine/domain/focusLadder";
 import FollowControl from "@/components/FollowControl";
 import { NODE_ID_GLYPHS, networkMark } from "@/components/explorer/nodeRow";
@@ -222,6 +224,14 @@ export function GeoLiveAside() {
   return <StatusMark state={node.node?.state} />;
 }
 
+/** The Global snapshot card's tabs, one per register, in the switcher's own order of what flows in. */
+type GlobalTab = "snapshots" | "transactions" | "data";
+const GLOBAL_TABS: { id: GlobalTab; name: string }[] = [
+  { id: "snapshots", name: "Snapshots" },
+  { id: "transactions", name: "Transactions" },
+  { id: "data", name: "Data blocks" },
+];
+
 // A clicked Global L0 snapshot: what it anchored and what it settled (fees/size/rewards). Its
 // place in the DAG (the Layers mark + ordinal + live/age) is the card HEAD now (SnapshotTitle/SnapshotAside).
 export function SnapshotCard({ data: d }: { data: GlobalSnapshot }) {
@@ -236,10 +246,16 @@ export function SnapshotCard({ data: d }: { data: GlobalSnapshot }) {
   const missed = useStore((s) => s.exactMiss[d.ordinal] != null);
   const inBlocks = useStore((s) => readsBlockWindow(registerOf(s.mode, s.ledgerRegister)));
   const inData = useStore((s) => REGISTER_MEASURES[s.ledgerRegister].dataOnly);
+  const register: GlobalTab = inBlocks ? "transactions" : inData ? "data" : "snapshots";
+  const blockCount = useTickBlockCount(d.ordinal, d.blocks);
+  const dataCount = dataBlocksIn(exact?.rows);
   const live = useStore((s) => s.live);
   const lastGoodAt = useStore((s) => s.lastGoodAt);
   const awaitingExact = exact == null && !missed;
   const anchored = typeof d.metagraphSnapshotCount === "number" ? d.metagraphSnapshotCount : null;
+  // The exact read's count first: a past tick seated from the block window carries a polled count of
+  // 0 that means "not polled", and the breakdown under the tab reads the exact one too.
+  const anchoredCount = exact?.anchored ?? anchored;
   // Hold the ACQUIRING fee atom for one calm cycle even if the exact read lands sooner, then fade
   // it out (concern #8) — so a fast resolve doesn't blink the twinkling node-stars away.
   const feeHold = useMinHold(awaitingExact);
@@ -273,10 +289,26 @@ export function SnapshotCard({ data: d }: { data: GlobalSnapshot }) {
   // Hover pairing (synced 3D glow) lives on the OUTER pane (Inspector.CardPane), not here.
   return (
     <div>
-      {/* THE REGISTER'S SECTION (user, 2026-11-07): the tick's blocks by chain in Transaction blocks,
-          its data blocks by network in Data blocks, else the anchored breakdown (exact share
-          breakdown, or "reading…" until it lands). */}
-      {inBlocks ? <BlocksAnchored ordinal={d.ordinal} /> : inData ? <DataAnchored ordinal={d.ordinal} /> : <AnchoredTags ordinal={d.ordinal} anchored={anchored} />}
+      {/* EVERY REGISTER'S SECTION, AS TABS (user, 2026-11-29: "what about always showing both?" —
+          the Metagraph snapshot card's counted tabs): the anchored breakdown, the tick's blocks, its
+          data blocks by network, each tab with its count, the card OPEN ON THE SWITCHER'S REGISTER
+          (keyed by it, so a register switch re-opens its own tab). It showed the register's section
+          alone from 2026-11-07. */}
+      <Tabs key={register} defaultValue={register} className="gap-0">
+        <TabsList variant="line" className={CABINET_LIST} aria-label="What this global snapshot carried">
+          {GLOBAL_TABS.map((t) => (
+            <TabsTrigger key={t.id} value={t.id} className={cn(CABINET_TRIGGER, CABINET_COUNT_TAB)}>
+              <CountTabLabel count={t.id === "snapshots" ? anchoredCount : t.id === "transactions" ? blockCount : dataCount} name={t.name} />
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {/* The open tab's panel (`CARD_TAB_PANEL`): the card's own facts below stand outside it. */}
+        <div className={CARD_TAB_PANEL}>
+          <TabsContent value="snapshots"><AnchoredTags ordinal={d.ordinal} anchored={anchored} /></TabsContent>
+          <TabsContent value="transactions"><BlocksAnchored ordinal={d.ordinal} globalBlocks={d.blocks} /></TabsContent>
+          <TabsContent value="data"><DataAnchored ordinal={d.ordinal} /></TabsContent>
+        </div>
+      </Tabs>
 
       {/* Settlement — the exact fee + measured size + rewards (each an independent fact). While the
           exact read is still in flight (ACQUIRING), the fee row shows twinkling node-stars so the
@@ -417,14 +449,14 @@ function UnlistedMemberFacts({ id, last }: { id: string; last: boolean }) {
   );
 }
 
-// EACH SCHEDULE GROUP DISCLOSES (user, 2026-09-10: "add a dropdown chevron to each
-// breakdown") — the one Collapsible + .disclose-panel recipe, the caption row as the
-// trigger. The chevron stays ALWAYS visible (not the explorer's hover-reveal: a folded
-// group's caption is otherwise indistinguishable from a plain label, and the chevron was
-// asked for as the affordance), rotating on the shared 150ms clock.
-// CLOSED by default (user, round 21) — the captions are the card's index and a breakdown
-// is opened on demand; state is local and plain — folding commits nothing, so the store
-// owns none of it — and survives pager steps, since the group's identity does.
+// EACH SCHEDULE GROUP DISCLOSES (user, 2026-09-10: "add a dropdown chevron to each breakdown") —
+// the one Collapsible + .disclose-panel recipe, the header row as the trigger. State is local and
+// plain — folding commits nothing, so the store owns none of it — and survives pager steps.
+// THE CHEVRON STANDS BEFORE THE NAME (user, 2026-11-29, option 1 of `fold-sections`: the dotted
+// underline it wore since 2026-10-03 did not say "this opens, and what is below belongs to it"). A
+// chevron beside the total pushed the figure off its column, and hung in the right padding it touched
+// the card's edge (the two October rounds), so it leads the name: right when closed, down when open,
+// and what it opens sits indented under the name, a chevron's width in, so it hangs off the header.
 function ScheduleGroup({
   label,
   value,
@@ -433,9 +465,8 @@ function ScheduleGroup({
 }: {
   label: string;
   /** A FACT-REGISTER header (user, 2026-09-26: "make the 'online nodes' element the one used for
-   *  the breakdown"): the label in the Fact row's body type with this value right-aligned — the
-   *  total the schedules below partition IS the disclosure, so the reader opens the number to
-   *  see what it is made of. Without it the header is the quiet eyebrow-style caption. */
+   *  the breakdown"): the label with this value right-aligned — the total the schedules below
+   *  partition IS the disclosure, so the reader opens the number to see what it is made of. */
   value?: ReactNode;
   children: ReactNode;
   defaultOpen?: boolean;
@@ -443,25 +474,19 @@ function ScheduleGroup({
   const [open, setOpen] = useState(defaultOpen);
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      {/* No default focus ring and no text selection (user, round 22: clicking drew "an
-          ugly white selection border … separate to the chevron" — the double-click text
-          selection, which can never include the chevron): the row is one CONTROL, so it
-          selects nothing, and focus shows only for the keyboard in CopyButton's own
-          focus-visible recipe. */}
-      <CollapsibleTrigger className="group mt-2 flex w-full items-center gap-1 touch:min-h-10 cursor-pointer select-none outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)]">
-        {/* A SECTION LABEL in both forms (the card skeleton, 2026-10-02): caps and muted, the
-            total it heads on the right — the breakdown slot's one heading recipe. */}
-        {/* THE LABEL IS THE FOLD'S MARK (`foldLabel`, user 2026-10-03): a dotted underline, no
-            chevron — beside the total a chevron pushed "17" off the 3 / 14 / 17 column it heads,
-            and hung in the gutter it touched the card's edge. */}
-        <span className={cn("text-label tracking-caps uppercase", open ? "text-foreground" : "text-muted-foreground group-hover:text-foreground", foldLabel(open))}>{label}</span>
+      {/* No default focus ring and no text selection (user, round 22): the row is one CONTROL, so it
+          selects nothing, and focus shows only for the keyboard in CopyButton's own recipe. */}
+      <CollapsibleTrigger className="group mt-2 flex w-full items-center gap-1.5 touch:min-h-10 cursor-pointer select-none outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)]">
+        <ChevronRight
+          aria-hidden
+          className={cn("size-3.5 flex-none transition-transform duration-150 motion-reduce:transition-none", open ? "rotate-90 text-foreground" : "text-muted-foreground group-hover:text-foreground")}
+        />
+        <span className={cn("text-label tracking-caps uppercase", open ? "text-foreground" : "text-muted-foreground group-hover:text-foreground")}>{label}</span>
         {value !== undefined && <span className="ml-auto min-w-0 text-body text-foreground tabular-nums text-right">{value}</span>}
       </CollapsibleTrigger>
       <CollapsibleContent className="disclose-panel">
-        {/* No indent (user, 2026-10-03: "the label has room to move to the left"). The 8px nested
-            the rows under a chevron that is gone — the fold is marked on its label now — and it
-            was exactly the room the cut's name needed to stand clear of its first value. */}
-        <div className="mt-1">{children}</div>
+        {/* Under the name: the chevron's 14px and the 6px gap. */}
+        <div className="mt-1 pl-5">{children}</div>
       </CollapsibleContent>
     </Collapsible>
   );
@@ -527,12 +552,13 @@ function ActiveSubmitters({ id }: { id: string }) {
   const rows = useMemo(() => (data && org && count != null ? activeSubmitterRows(data) : []), [data, org, count]);
   // A count over hours not all measured is a FLOOR, and says so in the figure, "at least 6" (R23);
   // Dor's is a HyperLogLog estimate (R19), "about N".
-  const lead = data ? countLead(data, data.estimate) : "";
+  const lead = data ? countLead(data, data.estimate) : { before: "", after: "" };
   // The words in the body face, the figure in the mono one — "at least" set in mono read spaced out.
   const figure = (n: number) => (
     <>
-      {lead && <span className="text-muted-foreground">{lead}</span>}
+      {lead.before && <span className="text-muted-foreground">{lead.before}</span>}
       <b className="font-mono font-bold">{n.toLocaleString()}</b>
+      {lead.after && <span className="text-muted-foreground">{lead.after}</span>}
     </>
   );
   if (!data && error) return null; // a failed read says nothing
@@ -568,21 +594,10 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
   useFeedRead(["global", "api-metagraphs", "exact"], "MetaCard");
   const metaList = useStore((s) => s.metaList);
   const mg = metaList.find((x) => x.id === cfg.id) || null;
-  // THE RELATION TO THE CARD ABOVE (user, 2026-10-07: "should the metagraph card, when not the 1st
-  // card, have that section that describes its relation to its parent?"). Every child card leads
-  // with what it is to its parent; the Metagraph card is a child only where this view's lane puts
-  // the GLOBAL SNAPSHOT above it (`ladderSlotIds` — Snapshots), and there it is one of the networks
-  // that anchored into that snapshot. Counted off the snapshot's exact read, summed across the
-  // network's addresses (`netKeyOf`); before that read lands the line is simply absent (rule 10).
-  const lane = ladderSlotIds(useStore((s) => s.mode));
-  const underTick = lane.includes("snap") && lane.indexOf("snap") < lane.indexOf("context");
-  const tickExact = useStore((s) => (underTick && s.snap ? s.snapshotExact[s.snap.data.ordinal] : undefined));
-  let tickCount = 0;
-  if (tickExact) for (const [addr, v] of Object.entries(tickExact.perMeta)) if (netKeyOf(addr) === cfg.id) tickCount += v.count;
-  // …and it NAMES that global snapshot (user, 2026-11-20: "anchored 3 of 3 metagraph snapshots in
-  // global snapshot N"): the card stands at the lane's foot since the same day, below the snapshot
-  // chain, so the tick it counts against is no longer the card directly above it. Bare ordinal.
-  const tickLead = tickExact && tickCount > 0 ? `Anchored ${tickCount} of ${tickExact.anchored} metagraph snapshots in global snapshot ${tickExact.ordinal.toLocaleString()}` : null;
+  // NO RELATION SECTION (user, 2026-11-29: "remove the 'anchored to …' text … the right rail card
+  // rung makes the relation already clear"). Under a global snapshot this card stated "Anchored N
+  // of M metagraph snapshots in global snapshot X" behind a hairline from 2026-10-07; the rung above
+  // says it.
   // The UNLISTED dossier is THIS component (user, 2026-08-14 — shared components, not shared
   // grammar): its members are the distinct uncataloged addresses observed in the window's
   // exact reads, subscribed only while unlisted IS the subject so every other dossier pays
@@ -650,15 +665,6 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
       {/* Keyed on the text so the expand state resets when the subject (or its description
           arriving from /api/metagraphs) changes — an expanded DOR must not leak into DED. */}
       <Desc key={blurb} text={blurb} />
-      {/* THE RELATION IS ITS OWN SECTION, AFTER THE DESCRIPTION (user, 2026-10-08: the two "merged"
-          — "first description, then relation, use separator"): the dossier opens with what the
-          network IS, and what it was to the snapshot above follows behind a hairline. */}
-      {tickLead && (
-        <>
-          <Separator className="my-2.5" />
-          <Lead className="mb-0">{tickLead}</Lead>
-        </>
-      )}
       {(nodes.length > 0 || (cfg.id !== "dag" && cfg.id !== UNLISTED_ID && metagraphById(cfg.id) != null)) && (
         <>
           {/* The skeleton's separator between the lead and the breakdown (user, 2026-10-02). */}
@@ -710,7 +716,7 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
                   const stat = statusItems(states).map((it) => ({ label: cap(it.label), count: it.count, color: it.color }));
                   const depth = archSched != null ? archiveParts(archSched) : [];
                   return (
-                <div className="flex flex-col gap-2" style={nameWidth([...comp, ...stat, ...depth].map((p) => p.label))}>
+                <div className="flex flex-col gap-3.5" style={nameWidth([...comp, ...stat, ...depth].map((p) => p.label))}>
                   <ScheduleTable axis="Composition" parts={comp} />
                   <ScheduleTable axis="Status" parts={stat} />
                   {archSched != null ? (

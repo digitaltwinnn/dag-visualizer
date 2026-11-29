@@ -13,9 +13,10 @@ import { PinnedMark } from "@/components/state/StateAtoms";
 import CardHead, { RailPane } from "@/components/CardHead";
 import { DEEP_GIVE_UP_MS } from "@/components/RawSnapshotBridge";
 import { subjectPairing } from "@/components/useSubjectPairing";
-import { CARD_TABLE, CopyButton, CUT_ROW, Door, Empty, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, Lead, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, CopyButton, CUT_ROW, Door, Empty, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, Lead, QualifierChip, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth } from "@/components/inspector/parts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CABINET_BODY, CABINET_LIST, CABINET_TRIGGER } from "@/components/cabinetTabs";
+import { CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER, CARD_TAB_PANEL } from "@/components/cabinetTabs";
+import CountTabLabel from "@/components/CountTabLabel";
 import { ArrowUpRight } from "lucide-react";
 import { useSnapRecord } from "@/components/useArchive";
 import { Separator } from "@/components/ui/separator";
@@ -28,7 +29,7 @@ import { getBlockWindow, getPastWindow, ledgerSource, onBlockWindow, onPastWindo
 import { currentIdOf } from "@/src/net/lineage";
 import { UNLISTED_HUE } from "@/src/data/unlisted";
 import { snapsAtTick } from "@/src/data/anchorLog";
-import { PAYLOAD_LANES, STATE_LANE_LEAD, STATE_PROOF_LABEL, dataLaneLead, payloadTabs, transactionsLead, type PayloadTab } from "@/src/data/payloadKinds";
+import { DATA_LANE_LEAD, PAYLOAD_LANES, STATE_LANE_LEAD, STATE_PROOF_LABEL, TRANSACTIONS_LANE_LEAD, dataLaneRows, payloadTabs, transactionsLaneRows, type LaneRow, type PayloadTab } from "@/src/data/payloadKinds";
 import { blockReadKey } from "@/src/data/blockReads";
 import { reportPoll } from "@/src/data/api";
 import { tickerOf } from "@/components/explorer/nodeRow";
@@ -40,7 +41,7 @@ import { CONTENT_EASE } from "@/components/RollSwap";
 import { useNowTick } from "@/components/useNowTick";
 import { identityHudCss } from "@/src/palette/identity";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
-import { LANE_ICONS, METASNAP_ICON, KIND_MARK_CLASS, REGISTER_ICONS } from "@/components/icons";
+import { METASNAP_ICON, KIND_MARK_CLASS } from "@/components/icons";
 import { netKeyOf } from "@/src/engine/domain/pickActions";
 import { cn } from "@/lib/utils";
 import { selectedRow, selectionHue } from "@/components/selection";
@@ -174,34 +175,16 @@ export default function MetaSnapPane({
   const hash = polledHash || record?.hash || "";
   const parent = polled?.parent || record?.parent || "";
   const rel = relativeAge(now - Date.parse(sel.ts));
-  // ⚠️ The `!!snap` half is load-bearing: the ledger contributes no ancestry, so the global card
-  // can be a GHOST while this one is populated — there the clock has to stay here.
-  const sameTick = !!snap && snap.data.ordinal === sel.globalOrdinal;
   // The tick this snapshot anchored INTO. It used to open the body as a row of its own, paired with
   // the metagraph's ticker; both are gone (user, 2026-08-10). The ticker was the pile rule broken at
   // the head — the METAGRAPH card sits directly above and states it as its own title — and the
   // ordinal is not a fact ABOUT the snapshot so much as the relation the aside is already naming,
   // so it belongs to the relation word rather than to a body row under it.
-  // No `#`: an ordinal is a VALUE and every surface that renders it as one — this card's own title,
-  // the explorer rows, the anchor-log cells — writes it bare. The sigil only ever survived where a
-  // number got glued into a sentence (user, 2026-08-10).
-  const anchor = sel.globalOrdinal.toLocaleString();
-  // THE RELATION IS THE LEAD (the card skeleton, 2026-10-02). It rode the head's aside as a
-  // follow-toggle button ("anchored to N" / "live · Xs → N" / "◷ Xs → N") — a relation, an age and
-  // a control in the slot that is a qualifier or a state everywhere else. The control is the
-  // GLOBAL snapshot card's alone now (B1: the card that owns the tick owns live / pinned), and
-  // this card says what it is to that tick in its first sentence.
-  // ⚠️ NO TICKER CHIP in the aside, although the proposal drew one: a pill there yields in the
-  // fold anyway, and the network has its sentence now (below).
-  // THE LEAD NAMES THE NETWORK (user, 2026-11-20: "add a row … about which network it belongs to …
-  // 'anchored to N' + 'by <metagraph>'"). The Metagraph card stood directly above this one and
-  // stated it, so the pile rule kept it out (2026-08-10); since the Metagraph card moved to the
-  // lane's FOOT (the same day) nothing above says whose snapshot this is, and the relation sentence
-  // is where it reads: anchored to that global, by this network. An uncatalogued channel is one of
-  // the unlisted set, named as such.
-  // The AGE is the lead's chip, not a clause after a mid-dot (user, 2026-10-03).
-  const by = cfg?.name ?? "an unlisted network";
-  const lead = `${following && !paused && !sameTick ? "Following live, anchored" : "Anchored"} to ${anchor} by ${by}`;
+  // NO RELATION SENTENCE (user, 2026-11-29: "remove the 'anchored to …' text … the right rail
+  // card rung makes the relation already clear"). "Anchored to N by <network>" led the body from
+  // 2026-10-02; the Global snapshot card above names the tick and the Metagraph card at the lane's
+  // foot names the network. The AGE it carried as its chip rides the head's aside, as the Global
+  // snapshot card's does.
 
   return (
     <RailPane
@@ -230,7 +213,10 @@ export default function MetaSnapPane({
           // both states, the selection wash when pinned, here in this snapshot's own hue.
           // N/A (no subject in this register under the filter — the network runs no such layer):
           // the state mark says so, never LIVE.
-          aside={following && paused ? <StateMark following na /> : (
+          aside={
+            <span className="inline-flex items-center gap-1.5">
+              {rel && <QualifierChip>{rel}</QualifierChip>}
+              {following && paused ? <StateMark following na /> : (
             <span
               data-pill=""
               className={cn(
@@ -249,6 +235,8 @@ export default function MetaSnapPane({
               )}
             </span>
           )}
+            </span>
+          }
           titleKey={`${sel.metaId}:${sel.ordinal}`}
           onClose={onClose}
           collapsed={collapsed}
@@ -260,7 +248,6 @@ export default function MetaSnapPane({
                 Two labelled sections, State and Data — the same two payload lanes the raw layer
                 opens one tier down, so the card states their SHAPE and the pane renders them.
                 Both always render, each honest about its own tier. */}
-            <Lead aside={rel || undefined}>{lead}</Lead>
             {/* NO RULE ABOVE THE TABS (user, 2026-10-07): the tab row draws its own baseline, so a
                 separator here put two hairlines a row apart around one control. */}
             <PayloadBlock metaId={sel.metaId} ordinal={sel.ordinal} row={row} deep={deep ?? null} asked={deepAsked} decodeGaveUp={decodeGaveUp} />
@@ -518,8 +505,8 @@ function PayloadBlock({
   // every anchored channel, so the row carries the data updates and the card states them with no
   // Decompress at all. "Data updates", the protocol's word for what a dL1 validates (`composition.ts`).
   // A snapshot whose data blocks carry no update still names its blocks; none of either is `none`.
-  // THE COUNTS RIDE THE LANE'S SENTENCE now (user, 2026-11-19, `dataLaneLead`: "12 updates in 3
-  // blocks"), so the tab lists no count row of its own — the same figure twice.
+  // THE COUNTS ARE THE LANE'S ROWS (user, 2026-11-29: the sentence that carried them "basically just
+  // repeats what's already shown"): the tab says what the lane is, then `dataLaneRows`, as State does.
   const dataTx = row?.dataTxCount;
   const dataBlocks = row?.dataBlocks;
   // The state's proof — the deep read wins where it exists; the exact row carries it otherwise.
@@ -536,14 +523,15 @@ function PayloadBlock({
   const tx = useSnapshotBlocks(metaId, ordinal, tabs.includes("transactions") && (txBlocks ?? 0) > 0);
   const transfers = tx.blocks ? tx.blocks.reduce((n, b) => n + b.transfers.length, 0) : txBlocks === 0 ? 0 : null;
   const moved = tx.blocks ? `${compactDag(tx.blocks.reduce((n, b) => n + b.amount, 0))} ${tickerOf(metaId)}` : null;
-  // EACH TAB STATES ITS FIGURE (option 3): what the lane holds — the record's keys, the transfers, the
-  // data updates — so the card answers "what did this snapshot carry" before a click. Unread is no figure.
+  // EACH TAB STATES ITS FIGURE (option 3), AND IT IS WHAT THE TAB IS NAMED FOR — the record's keys,
+  // the transactions (transfers), the DATA BLOCKS. The data tab counted the updates until 2026-11-29
+  // (user: "it says 3 in the tab header, body says data blocks 1, updates 3? which is which?"); the
+  // Global snapshot card's Data blocks tab counts blocks too. Unread is no figure.
   const count: Record<PayloadTab, number | null> = {
     state: shapeRead ? stateRows.length : null,
     transactions: transfers,
-    data: dataRead ? (dataTx ?? 0) : null,
+    data: dataBlocks ?? null,
   };
-  const ICON: Record<PayloadTab, typeof LANE_ICONS.state> = { state: LANE_ICONS.state, transactions: REGISTER_ICONS.blocks, data: LANE_ICONS.data };
 
   if (row && !row.decoded && !deep) {
     // An undecodable exact row is a terminal for the whole block (both surfaces apply one
@@ -570,9 +558,7 @@ function PayloadBlock({
         // + proofs), the heartbeat of a quiet network. It leads the payload block so the two
         // `none` sections below become confirmation rather than a puzzle; "idle" is the app's
         // existing word for a tick that moves nothing (CLAUDE.md, the height counter).
-        <p className={cn("mb-2 text-label text-muted-foreground", CONTENT_EASE)}>
-          An idle snapshot: it anchored only its envelope and proofs.
-        </p>
+        <Lead className={CONTENT_EASE}>An idle snapshot: it anchored only its envelope and proofs</Lead>
       )}
       {/* STATE AND DATA ARE TABS (user, 2026-10-02, on the card skeleton: "have state & data as
           tabs instead?") — the cabinet recipe the raw pane's own State / Data / Signers wear, so
@@ -580,19 +566,14 @@ function PayloadBlock({
           two stacked caps headers, which read as eyebrows with nothing under them until a read. */}
       <Tabs defaultValue="state" className="gap-0">
         <TabsList variant="line" className={CABINET_LIST} aria-label="Which part of the snapshot's payload to read">
-          {/* The raw pane's own lane marks (`LANE_ICONS`); Data blocks and Transactions wear the register switch's glyphs. */}
-          {tabs.map((t) => {
-            const Icon = ICON[t];
-            return (
-              <TabsTrigger key={t} value={t} className={cn(CABINET_TRIGGER, "h-7 text-label")}>
-                <Icon aria-hidden className="size-3.5 flex-none" />
-                {PAYLOAD_LANES[t].name}
-                {count[t] != null && <span className="tabular-nums font-semibold">{count[t]!.toLocaleString()}</span>}
-              </TabsTrigger>
-            );
-          })}
+          {/* Equal columns, the count over the name (`CABINET_COUNT_TAB`, user 2026-11-29). */}
+          {tabs.map((t) => (
+            <TabsTrigger key={t} value={t} className={cn(CABINET_TRIGGER, CABINET_COUNT_TAB)}>
+              <CountTabLabel count={count[t]} name={PAYLOAD_LANES[t].name} />
+            </TabsTrigger>
+          ))}
         </TabsList>
-        <div className={cn(CABINET_BODY, "pt-2")}>
+        <div className={CARD_TAB_PANEL}>
           <TabsContent value="state">
             <PayloadSection rows={stateRows} read={shapeRead} pending={pending} lead={STATE_LANE_LEAD} proof={stateProof} />
           </TabsContent>
@@ -604,9 +585,9 @@ function PayloadBlock({
           {tabs.includes("data") && (
             <TabsContent value="data">
               <PayloadSection
-                rows={[]}
+                rows={dataLaneRows(dataTx, dataBlocks)}
                 read={dataRead}
-                lead={dataLaneLead(dataTx, dataBlocks)}
+                lead={DATA_LANE_LEAD}
                 pending={pending}
                 // "Signed by" here as in the body (user, 2026-08-13): the layer word carries the
                 // difference (dL1 vs the body's L0), SIGNER_GROUPS owns the words.
@@ -663,12 +644,16 @@ function TransactionsSection({ blocks, read, missed, moved, transfers, chain }: 
   transfers: number | null;
   chain: string;
 }) {
-  const lead = transactionsLead(blocks, read && transfers != null && moved ? { transfers, moved } : null);
+  // What the lane is, then its figures as rows — the State tab's shape (user, 2026-11-29).
+  const laneRows = transactionsLaneRows(blocks, read && transfers != null && moved ? { transfers, moved } : null);
   const rows = read && read.length > 1 ? read : null;
   const figures = rows ? rows.map((b) => compactDag(b.amount)) : [];
   return (
     <div className="flex flex-col gap-1">
-      <p className={cn("m-0 mb-1 text-label text-muted-foreground", CONTENT_EASE)}>{lead}</p>
+      {/* THE TAB'S LEAD IS THE CARD'S LEAD (user, 2026-11-29: the sentence under the tabs read much
+          smaller than the Global snapshot card's) — one role, one component, at the reading size. */}
+      <Lead lines={3} className={cn("mb-1", CONTENT_EASE)}>{TRANSACTIONS_LANE_LEAD}</Lead>
+      {laneRows.map((r) => <LaneFigure key={r.name} row={r} />)}
       {missed && !read && (blocks ?? 0) > 0 && <p className="m-0 text-label text-muted-foreground italic">The blocks could not be read just now.</p>}
       {rows && (
         <div className={cn(CARD_TABLE, CONTENT_EASE)} style={{ ...figWidth(figures), ...nameWidth(rows.map((b) => shortBlockHash(b.hash))) }}>
@@ -682,6 +667,17 @@ function TransactionsSection({ blocks, read, missed, moved, transfers, chain }: 
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** One row of a lane's figures — the State record's keys, the Data blocks and Transactions counts —
+ *  in one style on every tab. */
+function LaneFigure({ row }: { row: LaneRow }) {
+  return (
+    <div className={cn("flex items-start justify-between gap-2.5", CONTENT_EASE)}>
+      <span className="min-w-0 truncate text-label text-foreground-dim">{row.name}</span>
+      <span className="shrink-0 text-label text-foreground-dim tabular-nums">{row.value}</span>
     </div>
   );
 }
@@ -700,7 +696,7 @@ function PayloadSection({
   lead,
   proof,
 }: {
-  rows: { name: string; count: number }[];
+  rows: ({ name: string; count: number } | LaneRow)[];
   /** The deep read has landed — an empty section may now say `none` as a verified fact; before
    *  it, the bare header claims nothing (a `none` pre-read would be a fabricated reading). */
   read: boolean;
@@ -721,7 +717,7 @@ function PayloadSection({
           when this snapshot can be read, and a sentence pointing at an absent door is a dead end. */}
       {!read && !pending && <p className="m-0 text-label text-muted-foreground">Not decompressed yet.</p>}
       {pending && <p className="m-0 text-label text-muted-foreground italic">{pending}</p>}
-      {read && lead && <p className={cn("m-0 mb-1 text-label text-muted-foreground", CONTENT_EASE)}>{lead}</p>}
+      {read && lead && <Lead lines={3} className={cn("mb-1", CONTENT_EASE)}>{lead}</Lead>}
       {read && rows.length === 0 && !signers && !proof && !lead && (
         // MEASURED empty — the deep read landed and this section carries nothing. A reading,
         // not a state, so it takes the section rows' own register; the italic-muted treatment
@@ -730,12 +726,8 @@ function PayloadSection({
       )}
       {/* The shape rows ease in as the read lands (the no-pop arrival ease) — keyed, so they
           play once and never on a re-render. */}
-      {rows.map((r) => (
-        <div key={r.name} className={cn("flex items-start justify-between gap-2.5", CONTENT_EASE)}>
-          <span className="min-w-0 truncate text-label text-foreground-dim">{r.name}</span>
-          <span className="shrink-0 text-label text-foreground-dim tabular-nums">{r.count.toLocaleString()}</span>
-        </div>
-      ))}
+      {/* The figures stand only once the lane is read (review: "Not decompressed yet." above a count). */}
+      {read && rows.map((r) => <LaneFigure key={r.name} row={"count" in r ? { name: r.name, value: r.count.toLocaleString() } : r} />)}
       {read && proof && (
         <div className={cn("flex items-center justify-between gap-2.5", CONTENT_EASE)}>
           <span className="min-w-0 truncate text-label text-muted-foreground">{STATE_PROOF_LABEL}</span>

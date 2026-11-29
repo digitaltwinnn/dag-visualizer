@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dataLaneLead, kindOf, PAYLOAD_LANES, payloadTabs, transactionsLead, parsePayload, payloadKinds, STATE_LANE_LEAD, STATE_PROOF_LABEL, stateSchema, unifyFieldKinds } from "./payloadKinds";
+import { DATA_LANE_LEAD, dataLaneRows, kindOf, PAYLOAD_LANES, payloadTabs, TRANSACTIONS_LANE_LEAD, transactionsLaneRows, parsePayload, payloadKinds, STATE_LANE_LEAD, STATE_PROOF_LABEL, stateSchema, unifyFieldKinds } from "./payloadKinds";
 
 describe("kindOf", () => {
   it("names a single-key wrapper by its key — the shape mainnet actually anchors", () => {
@@ -65,13 +65,14 @@ describe("PAYLOAD_LANES", () => {
 
 // User, 2026-11-19: each lane says what it is, in plain words, at its top.
 describe("the lanes' sentences", () => {
-  it("the Data blocks lane counts what came in, singular and plural, and never guesses an unknown count", () => {
-    expect(dataLaneLead(12, 3)).toBe("The new data this snapshot received: 12 updates in 3 blocks, from its data layer (dL1).");
-    expect(dataLaneLead(1, 1)).toBe("The new data this snapshot received: 1 update in 1 block, from its data layer (dL1).");
-    expect(dataLaneLead(0, 0)).toBe("This snapshot received no new data.");
+  it("the Data blocks lane says what it is; its figures are rows, an unknown count left out", () => {
+    expect(DATA_LANE_LEAD).toBe("The new data this snapshot received, from its data layer (dL1)");
+    expect(dataLaneRows(12, 3)).toEqual([{ name: "Data blocks", value: "3" }, { name: "Updates", value: "12" }]);
+    expect(dataLaneRows(0, 0)).toEqual([{ name: "Data blocks", value: "0" }]);
     // Blocks with no updates keep their count (review): an empty block is still a block.
-    expect(dataLaneLead(0, 2)).toBe("This snapshot received 2 data blocks with no updates.");
-    expect(dataLaneLead(undefined, 3)).toBe("The new data this snapshot received, from its data layer (dL1).");
+    expect(dataLaneRows(0, 2)).toEqual([{ name: "Data blocks", value: "2" }, { name: "Updates", value: "0" }]);
+    expect(dataLaneRows(undefined, 3)).toEqual([{ name: "Data blocks", value: "3" }]);
+    expect(dataLaneRows(4, undefined)).toEqual([]);
   });
   it("the State lane names the record and its off-chain proof", () => {
     expect(STATE_LANE_LEAD).toMatch(/own record/);
@@ -169,19 +170,16 @@ describe("payloadTabs — a tab per layer the network runs (user, 2026-11-29, op
   });
 });
 
-describe("transactionsLead — what the currency layer brought, one sentence", () => {
-  it("says what the lane is while nothing is read", () => {
-    expect(transactionsLead(undefined, null)).toBe("The transfers this snapshot accepted, from its currency layer (cL1).");
+describe("the Transactions lane — what it is, then its figures as rows", () => {
+  it("says what the lane is, whatever is read", () => {
+    expect(TRANSACTIONS_LANE_LEAD).toBe("The transfers this snapshot accepted, from its currency layer (cL1)");
   });
-  it("says none plainly", () => {
-    expect(transactionsLead(0, null)).toBe("This snapshot accepted no transaction blocks.");
-  });
-  it("counts the blocks before their transfers are read", () => {
-    expect(transactionsLead(2, null)).toBe("This snapshot accepted 2 transaction blocks.");
-    expect(transactionsLead(1, null)).toBe("This snapshot accepted 1 transaction block.");
-  });
-  it("counts the transfers and what they moved once read", () => {
-    expect(transactionsLead(2, { transfers: 4, moved: "1.25K PACA" })).toBe("This snapshot accepted 4 transfers in 2 blocks, moving 1.25K PACA.");
-    expect(transactionsLead(1, { transfers: 1, moved: "40 BIOFI" })).toBe("This snapshot accepted 1 transfer in 1 block, moving 40 BIOFI.");
+  it("counts the blocks once counted, the transfers and what they moved once read; nothing unknown", () => {
+    expect(transactionsLaneRows(undefined, null)).toEqual([]);
+    expect(transactionsLaneRows(0, null)).toEqual([{ name: "Blocks", value: "0" }]);
+    expect(transactionsLaneRows(2, null)).toEqual([{ name: "Blocks", value: "2" }]);
+    expect(transactionsLaneRows(2, { transfers: 4, moved: "1.25K PACA" })).toEqual([
+      { name: "Blocks", value: "2" }, { name: "Transfers", value: "4" }, { name: "Moved", value: "1.25K PACA" },
+    ]);
   });
 });

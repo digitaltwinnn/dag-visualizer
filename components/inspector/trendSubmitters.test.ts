@@ -1,7 +1,8 @@
+import { submitterHudCss } from "@/src/palette/submitterHue";
 import { describe, it, expect } from "vitest";
 import { DED_ID, DOR_ID, SUBMITTERS } from "@/src/data/submitters";
 import type { SubmittersWindow } from "@/app/api/submitters/assemble";
-import { submittersCardState, submittersScope, querySpan, organisationChart, measuredFloor, countLead, noSubmitterLine, countWords, BAND_MAX } from "@/components/inspector/trendSubmitters";
+import { submittersCardState, submittersScope, querySpan, organisationChart, spanCount, anyMeasured, countLead, measuredCrop, spanTotal, peakDistinct, noSubmitterLine, countWords, BAND_MAX } from "@/components/inspector/trendSubmitters";
 
 const USDC = "DAG0S16WDgdAvh8VvroR6MWLdjmHYdzAF5S181xh";
 const carries = (id: string) => Object.hasOwn(SUBMITTERS, id);
@@ -142,7 +143,7 @@ describe("organisationChart — the range's total, partitioned by organisation (
     expect(chart.shares[0]!.share).toBeCloseTo(9 / total);
     expect(chart.shares[BAND_MAX]!.updates).toBe(4 + 3 + 2); // f6, g7, h8 over the range
   });
-  it("an organisation outside the palette never takes a band, however busy in the range", () => {
+  it("an organisation outside the palette never takes a hue, however busy — one alone is named, in the neutral (2026-11-29)", () => {
     const busy = win({
       series: [{ id: "zz", points: [5, 5, 5] }, { id: "a1", points: [1, 1, 1] }],
       distinct: [2, 2, 2],
@@ -150,7 +151,8 @@ describe("organisationChart — the range's total, partitioned by organisation (
       palette: ["a1"],
     });
     const c = organisationChart(busy, "x");
-    expect(c.stack.map((b) => b.label)).toEqual(["Org a1", "Other (1)"]);
+    expect(c.stack.map((b) => b.label)).toEqual(["Org a1", "Org zz"]);
+    expect(c.stack[1]!.hue).toBe(submitterHudCss("zz", ["a1"]));
   });
   it("a measured range nobody sent in is a chart at 0, with no bands", () => {
     const quiet = organisationChart(win({}), "x");
@@ -160,33 +162,22 @@ describe("organisationChart — the range's total, partitioned by organisation (
   });
 });
 
-describe("measuredFloor — the line under the chart when the range reaches before measuring began", () => {
-  const stamp = (ms: number) => `@${ms}`;
-  it("nothing measured at all says so", () => {
-    expect(measuredFloor(win({ measured: null, distinct: [null, null, null] }), stamp)).toBe("Not measured yet");
+describe("spanCount — a count over a span not wholly measured says so in its figure (the line under the chart went, 2026-11-29)", () => {
+  it("measured throughout: the bare count, an estimate 'about'", () => {
+    expect(spanCount(win({ distinct: [1, 2, 3] }), 5, "organisation")).toBe("5 organisations");
+    expect(spanCount(win({ distinct: [1, 2, 3], estimate: true }), 57, "device")).toBe("about 57 devices");
   });
-  it("a range starting before the span names the first measured bucket", () => {
-    expect(measuredFloor(win({ measured: { from: H + 5, to: 3 * H }, distinct: [null, null, 1] }), stamp)).toBe(`Not measured before @${2 * H}`);
+  it("partly measured: a floor, never a bare figure", () => {
+    expect(spanCount(win({ distinct: [null, 2, 3] }), 5, "organisation")).toBe("at least 5 organisations");
+    expect(spanCount(win({ distinct: [null, 2, 3], estimate: true }), 57, "device")).toBe("about 57 devices or more");
   });
-  it("a range wholly inside the span has no line", () => {
-    expect(measuredFloor(win({}), stamp)).toBeNull();
-  });
-  it("the 1h pill — one bucket, the one still being written — says so, never a blank card", () => {
-    const now = win({ buckets: [3 * H], distinct: [null], measured: { from: 0, to: 3 * H + 600_000 } });
-    expect(measuredFloor(now, stamp)).toBe("Measured by the hour; this hour is still being read.");
-    // the sampler has not reached this hour yet (its last run ended in the previous one)
-    const early = win({ buckets: [3 * H], distinct: [null], measured: { from: 0, to: 3 * H - 600_000 } });
-    expect(measuredFloor(early, stamp)).toBe("Measured by the hour; this hour is still being read.");
-  });
-  it("a range reaching past where the sampler stopped says since when (a stalled sampler)", () => {
-    const after = win({ buckets: [10 * H, 11 * H], distinct: [null, null], measured: { from: 0, to: 3 * H + 5 } });
-    expect(measuredFloor(after, stamp)).toBe(`Not measured since @${3 * H + 5}`);
-    const tail = win({ buckets: [0, H, 2 * H, 3 * H, 4 * H, 5 * H], distinct: [1, 1, null, null, null, null], measured: { from: 0, to: 2 * H + 5 } });
-    expect(measuredFloor(tail, stamp)).toBe(`Not measured since @${2 * H + 5}`);
-  });
-  it("a hole inside the range is said, and is never read as the start of measuring (R20)", () => {
-    const holed = win({ distinct: [null, 0, 0], holes: [{ from: 0, to: H }] });
-    expect(measuredFloor(holed, stamp)).toBe("Part of this range is not measured");
+});
+
+describe("anyMeasured — a span with no measured bucket is the plot's own 'not measured yet'", () => {
+  it("the 1h pill's one bucket still being written, or no measured span at all", () => {
+    expect(anyMeasured(win({ buckets: [3 * H], distinct: [null], measured: { from: 0, to: 3 * H + 600_000 } }))).toBe(false);
+    expect(anyMeasured(win({ measured: null, distinct: [null, null, null] }))).toBe(false);
+    expect(anyMeasured(win({ distinct: [null, 0, 0] }))).toBe(true);
   });
 });
 
@@ -197,15 +188,15 @@ describe("countLead — a 24-hour count over missing hours is a floor, said in t
     measured: { from: 0, to: k * H },
   });
   it("all 24 measured: the bare count, or 'about' for an estimate", () => {
-    expect(countLead(day(24), false)).toBe("");
-    expect(countLead(day(24), true)).toBe("about ");
+    expect(countLead(day(24), false)).toEqual({ before: "", after: "" });
+    expect(countLead(day(24), true)).toEqual({ before: "about ", after: "" });
   });
   it("some measured: the count is a floor, 'at least'", () => {
-    expect(countLead(day(23), false)).toBe("at least ");
-    expect(countLead(day(1), true)).toBe("at least about ");
+    expect(countLead(day(23), false)).toEqual({ before: "at least ", after: "" });
+    expect(countLead(day(1), true)).toEqual({ before: "about ", after: " or more" }); // never "at least about"
   });
   it("none measured: no floor word — that state already reads as not measured", () => {
-    expect(countLead(day(0), false)).toBe("");
+    expect(countLead(day(0), false)).toEqual({ before: "", after: "" });
   });
   it("an hour in a hole is not measured, wherever it falls", () => {
     const holed = win({
@@ -214,6 +205,29 @@ describe("countLead — a 24-hour count over missing hours is a floor, said in t
       measured: { from: 0, to: 24 * H },
       holes: [{ from: 5 * H, to: 6 * H }],
     });
-    expect(countLead(holed, false)).toBe("at least ");
+    expect(countLead(holed, false)).toEqual({ before: "at least ", after: "" });
+  });
+});
+
+describe("measuredCrop, spanTotal, peakDistinct — option 2's figures and its fitted chart", () => {
+  it("cuts every per-bucket array at the first measured bucket and names it; an unmeasured end stays, a gap (review)", () => {
+    const w = win({ buckets: [0, H, 2 * H, 3 * H], distinct: [null, 2, 3, null], series: [{ id: "a1", points: [null, 1, 2, null] }] });
+    const c = measuredCrop(w);
+    expect(c.window.buckets).toEqual([H, 2 * H, 3 * H]);
+    expect(c.window.distinct).toEqual([2, 3, null]);
+    expect(c.window.series[0]!.points).toEqual([1, 2, null]);
+    expect(c.from).toBe(H);
+  });
+  it("a span measured throughout, or not at all, is returned whole", () => {
+    const whole = win({ distinct: [1, 2, 3] });
+    expect(measuredCrop(whole)).toEqual({ window: whole, from: null });
+    const none = win({ distinct: [null, null, null] });
+    expect(measuredCrop(none).window).toBe(none);
+  });
+  it("the span's batches are its organisations' sums; devices have none; the peak is the busiest bucket", () => {
+    expect(spanTotal(win({ totals: [{ id: "a", updates: 5 }, { id: "b", updates: 2 }] }))).toBe(7);
+    expect(spanTotal(win({ kind: "device", totals: [] }))).toBeNull();
+    expect(peakDistinct(win({ distinct: [null, 4, 9] }))).toBe(9);
+    expect(peakDistinct(win({ distinct: [null, null, null] }))).toBeNull();
   });
 });

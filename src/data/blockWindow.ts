@@ -319,3 +319,20 @@ export function newestBlock(w: BlockWindow | null): WindowBlock | null {
   for (const b of windowBlocks(w)) if (w!.chain == null || b.chain === w!.chain) return b;
   return null;
 }
+
+/** HOW MANY BLOCKS A GLOBAL SNAPSHOT ACCEPTED, EXACTLY (user, 2026-11-29: the Global snapshot card's
+ *  Transactions tab "says nothing, not 0"; review: the block window cannot say it — it lists only the
+ *  ticks it read, and a tick newer than its last read is unknown, not empty). The snapshot itself says
+ *  it: the DAG's own blocks are the global record's `blocks`, each metagraph snapshot's are its exact
+ *  read's `blocks`. Null until both are in hand (rule 10); `snaps` counts the metagraph snapshots that
+ *  carried any. */
+export function anchoredBlocks(
+  globalBlocks: readonly string[] | undefined,
+  exactRows: readonly { blocks: number }[] | undefined,
+): { dag: number; token: number; snaps: number } | null {
+  if (!globalBlocks || !exactRows) return null;
+  let token = 0;
+  let snaps = 0;
+  for (const r of exactRows) if (r.blocks > 0) { token += r.blocks; snaps += 1; }
+  return { dag: globalBlocks.length, token, snaps };
+}

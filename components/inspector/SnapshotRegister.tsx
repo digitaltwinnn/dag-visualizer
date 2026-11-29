@@ -9,6 +9,7 @@ import { metagraphById } from "@/src/data/network";
 import { dataUpdatesOf } from "@/src/data/ledgerMeasure";
 import { blockReadOf } from "@/src/data/blockReads";
 import { getBlockWindow, onBlockWindow } from "@/src/data/pastWindow";
+import { anchoredBlocks } from "@/src/data/blockWindow";
 import { UNLISTED_ID } from "@/src/data/unlisted";
 import { identityHudCss } from "@/src/palette/identity";
 import { shortBlockHash } from "@/src/util/format";
@@ -38,18 +39,59 @@ import { CONTENT_EASE } from "@/components/RollSwap";
 // tick the window does not hold, or whose exact read has not landed, says so in the lead and lists
 // nothing.
 
-/** Transaction blocks: the tick's blocks, one reading per row. */
-export function BlocksAnchored({ ordinal }: { ordinal: number }) {
-  useFeedRead(["api-blocks"], "BlocksAnchored");
-  const w = useSyncExternalStore(onBlockWindow, getBlockWindow, () => null);
-  const reads = useStore((s) => s.blockReads);
-  const block = useStore((s) => s.block);
-  const t = w?.blockTick(ordinal) ?? null;
+type BlockTick = NonNullable<ReturnType<NonNullable<ReturnType<typeof getBlockWindow>>["blockTick"]>>;
+
+/** The tick's blocks, the DAG's first, then each chain's newest snapshot first. */
+function tickBlockRows(t: BlockTick | null, ordinal: number): { chain: string; hash: string; ordinal: number }[] {
   const rows: { chain: string; hash: string; ordinal: number }[] = [];
   for (const hash of t?.blocks ?? []) rows.push({ chain: "dag", hash, ordinal });
   for (const [chain, snaps] of Object.entries(t?.metaSnaps ?? {})) {
     for (const r of [...snaps].sort((a, b) => b.ordinal - a.ordinal)) for (const hash of r.blocks ?? []) rows.push({ chain, hash, ordinal: r.ordinal });
   }
+  return rows;
+}
+
+/** How many blocks the tick accepted, for its tab: from the snapshot itself (`anchoredBlocks`). */
+export function useTickBlockCount(ordinal: number, globalBlocks: readonly string[] | undefined): number | null {
+  const rows = useStore((s) => s.snapshotExact[ordinal]?.rows);
+  const c = anchoredBlocks(globalBlocks, rows);
+  return c ? c.dag + c.token : null;
+}
+
+/** How many data blocks the tick carried, for its tab: null until its exact read lands. */
+export function dataBlocksIn(rows: readonly { dataBlocks?: number; dataTxCount?: number }[] | undefined): number | null {
+  if (!rows) return null;
+  let n = 0;
+  for (const r of rows) if (carriesData(r)) n += r.dataBlocks!;
+  return n;
+}
+
+const plural = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
+
+/** WHERE THE BLOCKS CAME FROM (user, 2026-11-29: "mention also from how many metagraph snapshots, like
+ *  the Snapshots tab does"): the DAG's own blocks ride the global snapshot directly, a token chain's
+ *  arrive inside its metagraph snapshots, so the sentence counts those snapshots. */
+function acceptedLead(c: { dag: number; token: number; snaps: number }): string {
+  if (c.token === 0) return `Accepted ${plural(c.dag, "block")} from the DAG`;
+  if (c.dag === 0) return `Accepted ${plural(c.token, "block")} from ${plural(c.snaps, "metagraph snapshot")}`;
+  return `Accepted ${plural(c.dag + c.token, "block")}: ${c.dag.toLocaleString()} from the DAG, ${c.token.toLocaleString()} from ${plural(c.snaps, "metagraph snapshot")}`;
+}
+
+/** Transaction blocks: the tick's blocks, one reading per row. */
+export function BlocksAnchored({ ordinal, globalBlocks }: { ordinal: number; globalBlocks: readonly string[] | undefined }) {
+  useFeedRead(["api-blocks"], "BlocksAnchored");
+  useFeedRead(["exact"], "BlocksAnchored");
+  const w = useSyncExternalStore(onBlockWindow, getBlockWindow, () => null);
+  const reads = useStore((s) => s.blockReads);
+  const block = useStore((s) => s.block);
+  const exactRows = useStore((s) => s.snapshotExact[ordinal]?.rows);
+  // THE COUNT IS THE SNAPSHOT'S (`anchoredBlocks`); the rows are the window's reads of those blocks,
+  // listed only when the window holds them all (under a network's filter it holds that network's alone).
+  const counts = anchoredBlocks(globalBlocks, exactRows);
+  const known = counts ? counts.dag + counts.token : null;
+  const t = w?.blockTick(ordinal) ?? null;
+  const held = tickBlockRows(t, ordinal);
+  const rows = known != null && held.length === known ? held : [];
   const total = rows.length;
   const figures = rows.map((b) => {
     const read = blockReadOf(reads, b);
@@ -57,7 +99,7 @@ export function BlocksAnchored({ ordinal }: { ordinal: number }) {
   });
   return (
     <div className="mt-1">
-      <Lead>{!t ? "Blocks not read for this snapshot" : total === 0 ? "No block in this snapshot" : `Accepted ${total} block${total === 1 ? "" : "s"}`}</Lead>
+      <Lead>{counts == null ? "Blocks not read for this snapshot" : known === 0 ? "No block in this snapshot" : acceptedLead(counts)}</Lead>
       {total > 0 && (
         <>
 
@@ -95,9 +137,11 @@ export function DataAnchored({ ordinal }: { ordinal: number }) {
   const focus = useStore((s) => ledgerNetwork({ filter: s.filter, tickNet: s.tickNet, snapOrdinal: ordinal }));
   const by = new Map<string, number>();
   let blocks = 0;
+  let carrying = 0; // the metagraph snapshots that carried them, as the Snapshots tab says its metagraphs
   for (const r of exact?.rows ?? []) {
     if (!carriesData(r)) continue;
     blocks += r.dataBlocks!;
+    carrying += 1;
     const key = metagraphById(r.metaId)?.id ?? UNLISTED_ID;
     by.set(key, (by.get(key) ?? 0) + (r.dataTxCount ?? 0));
   }
@@ -115,7 +159,7 @@ export function DataAnchored({ ordinal }: { ordinal: number }) {
     ? missed ? "Read failed" : <Resolving /> // the read in flight: the shared atom, not a sentence (2026-11-09)
     : blocks === 0
       ? "No data block in this snapshot"
-      : `Carried ${blocks} data block${blocks === 1 ? "" : "s"}${updates != null ? ` with ${updates} update${updates === 1 ? "" : "s"}` : ""}`;
+      : `Carried ${plural(blocks, "data block")}${updates != null ? ` with ${plural(updates, "update")}` : ""} from ${plural(carrying, "metagraph snapshot")}`;
   return (
     <div className="mt-1">
       <Lead>{lead}</Lead>

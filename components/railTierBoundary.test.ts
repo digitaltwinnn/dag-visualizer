@@ -162,7 +162,8 @@ describe("the folded entry drops its qualifier pill (design D, 2026-10-30)", () 
     }
     // (Since 2026-11-19 the aside is conditional — none while the view is paused — so the pill is
     // matched as the aside's span wherever the condition puts it.)
-    expect(readFileSync("components/inspector/MetaSnapPane.tsx", "utf8")).toMatch(/aside=\{[^}]*?\(\s*<span\s+data-pill=""/);
+    // (Since 2026-11-29 the age chip — a QualifierChip — rides beside it in one wrapper.)
+    expect(readFileSync("components/inspector/MetaSnapPane.tsx", "utf8")).toMatch(/aside=\{\s*<span[^>]*>\s*\{rel && <QualifierChip>[\s\S]{0,120}?\(\s*<span\s+data-pill=""/);
     const head = readFileSync("components/CardHead.tsx", "utf8");
     expect(head).toMatch(/entryMode && cn\("\[&_\[data-yields\]\]:hidden \[&_\[data-pill\]\]:hidden", ENTRY_LINE\)/);
   });

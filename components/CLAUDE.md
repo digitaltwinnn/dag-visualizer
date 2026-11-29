@@ -509,8 +509,8 @@ own span (the brushed range, else the window's), on the network the deck stands 
 and the DAG's plane read as every network). A card slot with no rung, always present in History, no ×,
 named "Data submitters" in the slot titles. Four bodies (`submittersCardState`): under All, one row per
 network with a `SUBMITTERS` row and its count over the span ("5 organisations", "about 57 devices") —
-a count over a span not wholly measured carries `measuredFloor`'s line for it as the row's muted second
-line (R23) — each row
+a count over a span not wholly measured is a floor in its own figure, "at least 5 organisations"
+(`spanCount`, R23) — each row
 bringing that plane forward through `trendPlaneActions` and the executor (paired on `hoverFilter`, the
 Moment's rows' exemption in `cardHoverBoundary`), plain rows under a filter; a network with no row says
 "<network>'s data names no submitter this app reads, so there is no one to show" (`noSubmitterLine`,
@@ -520,11 +520,11 @@ partition it (ruling R4 — the top five palette members by the span's totals in
 `TrendBand.hue`, every other one "Other (n)" in the neutral), the bands' share table as its key (the
 chart's own legend is off — `TrendChart legend`) and "N active of M seen"; Dor its devices per bucket
 and "about N devices checked in" (an estimate, R19), never named. A bucket outside the sampler's measured span (or in a hole, R20) is null,
-and the line under the chart says every way a bucket is not measured (`measuredFloor`): "Not measured
-since <stamp>" when the range runs past where the sampler stopped, "Measured by the hour; this hour is
-still being read." on the 1h pill (its one bucket is the one being written), "Not measured before
-<first measured bucket>" (`bucketStamp` at the window's step), "Part of this range is not measured"
-over a hole, or "not measured yet" in the plot when nothing is. The read asks the span with both
+drawn as empty, and nothing under the chart explains it (user, 2026-11-29: the "not measured before …"
+line went, "it does not matter for what it shows"): a count over a span not wholly measured says
+"at least" in its figure (`spanCount`), and a span with no measured bucket at all — the 1h pill's one
+bucket still being written, a range past where the sampler stopped — is the plot's own "not measured
+yet" (`anyMeasured`). The read asks the span with both
 ends moved up to the hour (`querySpan`) — a stable URL that keeps the window's length, so 30 days
 stay hourly. Because it always stands under the Range, the lane's subject run ends on it, so its next
 ghost is the Range's (`CHILD_OF.trend.submitters`, the span's first moment), and with no note and
@@ -1064,7 +1064,15 @@ is the chips' ring alone. The note's place shows "reading…" while the note is 
 being written is the cache's business); `none` renders
 nothing (no note to have), and `unavailable` renders "no note right now", muted, with no door (user,
 2026-10-30: the Gate refused a brushed range's write and the note was simply missing for the 15
-minutes `FAIL_TTL_S` remembers it; a card with no lead and no reason read as broken). **A note's network names wear their colour** (user, 2026-10-31; `src/data/noteNames.ts`, `NoteText`): code finds them against the catalog after the note is written, whole words, full names, tickers of three letters or more and two hand-picked short forms, never "333 DAG" the amount; the text ink (`IDENT_INK`), same weight, no link. **A note writes itself in** (user, 2026-10-31: "appear letter by letter as if it's written by the
+minutes `FAIL_TTL_S` remembers it; a card with no lead and no reason read as broken). **A note's network names wear their colour** (user, 2026-10-31; `src/data/noteNames.ts`, `NoteText`): code finds them against the catalog after the note is written, whole words, full names, tickers of three letters or more and two hand-picked short forms, never "333 DAG" the amount; the text ink (`IDENT_INK`), same weight, no link. **The AI card's note has a SHAPE** (user, 2026-11-29: a headline, then a paragraph per sentence —
+`noteParagraphs` — and then options 2 + 3 of `gate-note-shape`, "combine 2 and 3"): the figures and a
+measured change ("fell 12%") bold in full ink, the countries and providers the note names in full ink,
+and each paragraph a mark in a narrow gutter for what it is about — the headline the view's icon, a
+change its direction in the accent (a change, never a verdict), else the country, provider or network
+it names, else a small dot (`src/data/noteMarks.ts`, `TypedNote shape`). Code finds all of it after the
+note is written; the words are the model's. Which names are countries and providers only the writer
+knows, so it stores them with the note (`NoteRecord.subjects`, `namedIn`); a note written before that
+marks its figures alone. **A note writes itself in** (user, 2026-10-31: "appear letter by letter as if it's written by the
 AI", the AI card and the cards' notes alike; `TypedNote`, `typedNote.ts`): at most 2.4s, only for a note the
 reader watched arrive, never for one already held and never under reduced motion. The full text
 holds the height invisibly, so the card grows once, and a screen reader gets it whole. **A head with
@@ -1417,7 +1425,7 @@ place, the Data block's mark, the Metagraph card's lane (else the snapshot insid
 with no subject card open, the register's live subject — the newest block in Transaction blocks (no
 global is drawn there, D3), the global snapshot in the other two. Its test is the matrix.
 
-**A register the filtered network makes no subject for says so, and stays selectable** (user, 2026-11-19: "what to do when we filter on … UP and are looking at transaction
+**A register the filtered network makes no subject for says so, and is INACTIVE** (user, 2026-11-29, reversing 2026-11-19's "stays selectable"; first asked 2026-11-19: "what to do when we filter on … UP and are looking at transaction
 blocks … or use the switcher?"). A transaction block is a cL1's, a data block a dL1's
 (`viewPolicy.REGISTER_LAYER`); `composition.registerHasSubject` — the ONE question the Engine, the
 follow and the HUD ask — reads the layers the network DECLARES (`MetaInfo.layers`: the directory's layer
@@ -1425,11 +1433,12 @@ URLs for a metagraph, the protocol's own L0 + cL1 for the DAG), never its node r
 failed comes back as no nodes, and an absence inferred from it would state what nobody observed (review
 I1). Nothing declared is UNKNOWN, never a guessed absence. Metagraph snapshots is never gated. Under a
 no-subject register the follow is paused and releases the seat it held under the previous lens (the live
-block or data block). `components/useRegisterScope.ts` is the HUD's reading: the switch's half keeps
-its full strength and stays pressable, its readings "no currency layer (cL1)" / "no data layer (dL1)"
-(user, same day: "don't gray out the switcher … 'no dL1' in the switcher + the hint text is clear
-enough", then "say no currency layer (cL1) and no data layer (dL1)" — `views.layerPhrase`, one home), and opened — or open
-when the filter is set, which never moves it — the line under the switch, the band (one card), the
+block or data block). `components/useRegisterScope.ts` is the HUD's reading: the switch's chip is
+dimmed and not pressable (user, 2026-11-29: "says 'n/a' but it's still clickable, make it inactive";
+from 2026-11-19 it kept its full strength and stayed pressable), its accessible name saying which
+layer is missing (`views.layerPhrase`, one home); entering it under the filter releases the
+snapshot the last register's follow seated (`switchLedgerRegister`), and open when the filter is
+set, which never moves it, the chip stays lit and the line under the switch, the band (one card), the
 explorer and RAW all say ONE sentence
 (`views.registerAbsence`: "UP runs no data layer (dL1), so it makes no data blocks"; the DAG's keeps "The DAG's own
 snapshots carry no data blocks"), and Transaction blocks reads no window for it (`blockWanted`'s
@@ -1465,7 +1474,7 @@ non-bumping `advanceDataBlock`, as Transaction blocks rides its newest block, so
 is the register's seat (`REGISTER_SEAT`, `src/store/mode.ts`, the one home of which subject a register's
 live follow seats; the card under the note is the global snapshot's, `REGISTER_REST`); a reader's step to another block holds, and a release re-seats on the
 next beat, the live block's own rule.
-**The Global snapshot CARD's body opens with the register's section too** (user: "work on the global snapshot body also"):
+**The Global snapshot CARD's body holds every register's section as COUNTED TABS** (user, 2026-11-29: "what about always showing both?" — Snapshots · Transactions · Data blocks, each with its count, the Metagraph snapshot card's shape, `CABINET_COUNT_TAB`; the card opens on the switcher's register and a register switch re-opens its tab; it showed the register's section alone from 2026-11-07, user: "work on the global snapshot body also"):
 `inspector/SnapshotRegister.tsx` (the design round's picks, data 1 / transaction 1) —
 `BlocksAnchored` in Transaction blocks: "Accepted N blocks" and THE BLOCKS THEMSELVES as rows
 (the explorer's block row: ticker in its hue, short hash, amount moved — a dash until the read
@@ -2047,15 +2056,15 @@ faint hairline. The mark follows the data: COUNTS by category (snapshots anchore
 network, a data block's updates by kind, a country's nodes by provider, a provider's by network) draw
 `UnitMarks`; READINGS (the Moment's "At that moment", its hand-built header retired) a bar against the
 largest; RECORDS (a block's transfers, a global snapshot's blocks) their own field columns. The
-multi-cut `ScheduleTable` (the Metagraph card's layer / status / depth) keeps its axis column, which
-already names each cut. **A FOLD IS MARKED ON ITS LABEL, never by a glyph beside the figure** (`foldLabel`,
-user 2026-10-03, two rounds): a chevron in the row's flow pushed that row's figure left of every row
-without one ("numbers should be on the right side and aligned … a structural solution for the >
-space being taken sometimes"), and hung in the card's padding it "touches the edge, there is simply
-no place there for a control". The label that opens a fold wears the dotted underline (the pager
-scope word's affordance), solid and full ink when open — it takes no space, so every figure in a
-card shares one right edge: the dossier's total over its cuts, the global snapshot's rows under
-their total. ⚠️ A row with a `-mx-N` hover wash must be `w-[calc(100%+2N)]`, never `w-full`: at 100% the
+multi-cut `ScheduleTable` (the Metagraph card's composition / status / depth) is one small table per cut, its
+name above its own frame (2026-11-29). **A FOLD'S CHEVRON LEADS ITS NAME, never sits beside the figure** (user, 2026-11-29, option 1 of
+`fold-sections`, after 2026-10-03's two rounds): a chevron in the row's flow beside the total pushed
+that row's figure left of every row without one ("numbers should be on the right side and aligned"),
+and hung in the card's padding it "touches the edge, there is simply no place there for a control".
+From 2026-10-03 the label wore a dotted underline instead, which did not say "this opens, and what
+is below belongs to it"; now the chevron stands before the name (right closed, down open) and what
+it opens hangs indented under the name (`ScheduleGroup`), so every figure in a card still shares one
+right edge. ⚠️ A row with a `-mx-N` hover wash must be `w-[calc(100%+2N)]`, never `w-full`: at 100% the
 negative margin only shifts the box, and its figures stop 2N short of the edge. The node card is a record and carries one mark only: the archive REACH
 bar, the share of its chain's ordinals it still serves (`archiveReach`, `components/useArchive.ts`).
 

@@ -127,28 +127,6 @@ export function SectionLabel({ label, total, unit, className }: { label: ReactNo
   );
 }
 
-/** A FOLD IS MARKED ON ITS LABEL, NEVER BY A GLYPH BESIDE THE FIGURE (user, 2026-10-03, two rounds).
- *  A disclosure chevron in the row's flow sat between the figure and the card's edge, so a row WITH
- *  one printed its number a chevron's width left of every row without: the dossier's "17 ›" stood
- *  off the 3 / 14 / 17 column beneath it, and the global snapshot's rows (whose mark was hidden
- *  until hover but still held its place) stood off their own total — "numbers should be on the
- *  right side and aligned … a structural solution for the > space being taken sometimes". Hanging
- *  the chevron in the card's right padding fixed the columns and failed on its own terms: "it
- *  touches the edge, there is simply no place there for a control".
- *
- *  So a fold takes NO space: the label that opens it wears the dotted underline — the app's
- *  there-is-more affordance, the pager's scope word's own — and the row's figure sits on the same
- *  right edge as every other row's. Open, the underline goes solid and the label takes full ink;
- *  the rows beneath are the rest of the statement. The host carries `group` so a hover on any part
- *  of the row lifts the label. */
-export const foldLabel = (open: boolean): string =>
-  cn(
-    "underline underline-offset-[3px] decoration-[1px]",
-    open
-      ? "decoration-solid decoration-[var(--muted-foreground)]"
-      : "decoration-dotted decoration-[var(--muted-foreground)] group-hover:decoration-[var(--foreground)]",
-  );
-
 /** THE HEAD'S QUALIFIER — one hairline chip: a ticker, a country code, a city, a role. The head's
  *  right slot is either this or a state pill (ready, live / pinned), never bare text, a relation
  *  or an age (those are the lead's). Same pill as `RoleChips`, one vocabulary. */
@@ -803,16 +781,21 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
   // name is the table's column row, so the squares take the width the old left column of cut names
   // held. The caller stacks the cuts and states `--cut-name` once over all of them (`nameWidth`), so
   // the cuts' columns line up; this table sets only its figures.
+  // ITS NAME STANDS ABOVE ITS FRAME (user, 2026-11-29: the stacked cuts "almost look like 1 table"):
+  // inside the frame, identical boxes 8px apart read as one table with headed sections; a heading
+  // outside makes each its own block, and the caller's wider gap does the rest.
   return (
-    <div className={cn(CARD_TABLE, className)} style={figWidth(parts.map((p) => p.count))}>
-      <TableHead name={axis} figure="" />
-      {parts.map((p, i) => (
-        <div key={i} className={cn(CUT_ROW, TABLE_ROW)}>
-          <span className={cn("min-w-0 truncate", p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.label}</span>
-          <UnitMarks count={p.count} color={p.color} units={units} frac={p.count / Math.max(1, total)} />
-          <span className={cn(TABLE_FIG, p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.count}</span>
-        </div>
-      ))}
+    <div className={className}>
+      <div className="mb-1 px-0.5 tracking-caps uppercase text-muted-foreground [font-size:calc(var(--text-label)*0.86)]">{axis}</div>
+      <div className={CARD_TABLE} style={figWidth(parts.map((p) => p.count))}>
+        {parts.map((p, i) => (
+          <div key={i} className={cn(CUT_ROW, TABLE_ROW)}>
+            <span className={cn("min-w-0 truncate", p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.label}</span>
+            <UnitMarks count={p.count} color={p.color} units={units} frac={p.count / Math.max(1, total)} />
+            <span className={cn(TABLE_FIG, p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.count}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
