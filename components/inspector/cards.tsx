@@ -13,7 +13,7 @@ import { metaSnapDeepKey } from "@/src/data/types";
 import AnchoredTags from "./AnchoredTags";
 import { BlocksAnchored, DataAnchored, dataBlocksIn, useTickBlockCount } from "./SnapshotRegister";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER } from "@/components/cabinetTabs";
+import { CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER, CARD_TAB_PANEL } from "@/components/cabinetTabs";
 import CountTabLabel from "@/components/CountTabLabel";
 import { REGISTER_MEASURES } from "@/src/data/ledgerMeasure";
 import { readsBlockWindow, registerOf } from "@/src/engine/domain/viewPolicy";
@@ -302,9 +302,12 @@ export function SnapshotCard({ data: d }: { data: GlobalSnapshot }) {
             </TabsTrigger>
           ))}
         </TabsList>
-        <TabsContent value="snapshots"><AnchoredTags ordinal={d.ordinal} anchored={anchored} /></TabsContent>
-        <TabsContent value="transactions"><BlocksAnchored ordinal={d.ordinal} /></TabsContent>
-        <TabsContent value="data"><DataAnchored ordinal={d.ordinal} /></TabsContent>
+        {/* The open tab's panel (`CARD_TAB_PANEL`): the card's own facts below stand outside it. */}
+        <div className={CARD_TAB_PANEL}>
+          <TabsContent value="snapshots"><AnchoredTags ordinal={d.ordinal} anchored={anchored} /></TabsContent>
+          <TabsContent value="transactions"><BlocksAnchored ordinal={d.ordinal} /></TabsContent>
+          <TabsContent value="data"><DataAnchored ordinal={d.ordinal} /></TabsContent>
+        </div>
       </Tabs>
 
       {/* Settlement — the exact fee + measured size + rewards (each an independent fact). While the

@@ -15,7 +15,7 @@ import { DEEP_GIVE_UP_MS } from "@/components/RawSnapshotBridge";
 import { subjectPairing } from "@/components/useSubjectPairing";
 import { CARD_TABLE, CopyButton, CUT_ROW, Door, Empty, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, Lead, QualifierChip, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth } from "@/components/inspector/parts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CABINET_BODY, CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER } from "@/components/cabinetTabs";
+import { CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER, CARD_TAB_PANEL } from "@/components/cabinetTabs";
 import CountTabLabel from "@/components/CountTabLabel";
 import { ArrowUpRight } from "lucide-react";
 import { useSnapRecord } from "@/components/useArchive";
@@ -571,7 +571,7 @@ function PayloadBlock({
             </TabsTrigger>
           ))}
         </TabsList>
-        <div className={cn(CABINET_BODY, "pt-2")}>
+        <div className={CARD_TAB_PANEL}>
           <TabsContent value="state">
             <PayloadSection rows={stateRows} read={shapeRead} pending={pending} lead={STATE_LANE_LEAD} proof={stateProof} />
           </TabsContent>
