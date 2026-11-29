@@ -1,6 +1,7 @@
 // THE SEND RUN — the two-hourly cron's body (docs/superpowers/specs/2026-11-29-ded-visitor-counts-design.md,
 // `GET /api/views/send` and the budget guard). One run, in this order:
-//   1. FOLD yesterday's and today's per-day figures into the keep-forever `days` hash — BEFORE the
+//   1. FOLD yesterday's and today's per-day figures (`dayFigures` of the day's visitor hash: uniques
+//      exact, each visitor's views capped at SESSION_CAP) into the keep-forever `days` hash — BEFORE the
 //      config check, so a missing DED key never lets a day's 3-day keys expire unfolded, and at
 //      midnight yesterday's FINAL figures (beacons after the 22:00 run) still land.
 //   2. The four DED variables; without them nothing is claimed or sent (`unconfigured`).
@@ -12,9 +13,10 @@
 //      event id; an accepted record is appended to `records` with its hash.
 // Zero visitors still sends: "0" is measured, and it keeps the organisation active.
 import { submitDoc, dedConfig, type Env, type Submit } from "./ded";
-import { DAYS_KEY, monthKey, pvKey, RECORDS_KEY, sentKey, uvKey } from "./keys";
+import { SESSION_CAP } from "@/src/data/pageView";
+import { DAYS_KEY, monthKey, RECORDS_KEY, sentKey, vvKey } from "./keys";
 import type { ViewsStore } from "./store";
-import { dayOf, dayValue, MONTH_CAP, monthOf, slotStartOf, totalsOf, visitorDoc, type VisitorRecord } from "./visitors";
+import { dayFigures, dayOf, dayValue, MONTH_CAP, monthOf, slotStartOf, totalsOf, visitorDoc, type VisitorRecord } from "./visitors";
 
 /** A slot's sent marker outlives any retry or double fire of that slot. */
 export const SENT_KEY_TTL_S = 604_800;
@@ -41,11 +43,10 @@ export async function runSend(deps: {
   // 1. Fold, yesterday first. A store error here propagates (the route answers 500).
   const todays = { uniques: 0, views: 0 };
   for (const d of [dayOf(nowMs - DAY_MS), today]) {
-    const pv = await store.getCount(pvKey(d));
-    if (pv <= 0) continue;
-    const uv = await store.pfcount(uvKey(d));
-    await store.hset(DAYS_KEY, { [d]: dayValue(uv, pv) });
-    if (d === today) Object.assign(todays, { uniques: uv, views: pv });
+    const f = dayFigures(await store.hgetall(vvKey(d)), SESSION_CAP);
+    if (f.views <= 0) continue;
+    await store.hset(DAYS_KEY, { [d]: dayValue(f.uniques, f.views) });
+    if (d === today) Object.assign(todays, f);
   }
 
   // 2. Configured?

@@ -1,22 +1,15 @@
 // TEST-ONLY in-memory ViewsStore (like app/api/trends/fakeStore.ts): never imported by app code.
-// PF keys are Set<string>, counters numbers, hashes Record<string,string>, lists arrays.
+// Counters are numbers, hashes Record<string,string> (HINCRBY stores decimal strings, as Redis
+// returns them), lists arrays.
 import type { ViewsStore } from "./store";
 
 export function fakeViewsStore(): ViewsStore & { data: Map<string, unknown> } {
   const data = new Map<string, unknown>();
   return {
     data,
-    async count(uv, pv, member) {
-      const s = (data.get(uv) as Set<string> | undefined) ?? new Set<string>();
-      s.add(member);
-      data.set(uv, s);
-      data.set(pv, ((data.get(pv) as number | undefined) ?? 0) + 1);
-    },
-    async pfcount(key) {
-      return ((data.get(key) as Set<string> | undefined)?.size) ?? 0;
-    },
-    async getCount(key) {
-      return (data.get(key) as number | undefined) ?? 0;
+    async countVisitor(hash, field) {
+      const h = (data.get(hash) as Record<string, string> | undefined) ?? {};
+      data.set(hash, { ...h, [field]: String((Number(h[field]) || 0) + 1) });
     },
     async hset(key, map) {
       data.set(key, { ...((data.get(key) as Record<string, string> | undefined) ?? {}), ...map });

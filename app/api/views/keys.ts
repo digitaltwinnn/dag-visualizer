@@ -4,10 +4,8 @@
 // cannot be re-derived. Keeps the fixed `mainnet` segment (`STORE_NS`) like every other family.
 import { STORE_NS } from "../trends/keys";
 
-/** Day's unique visitors: a HyperLogLog of HMAC visitor keys (it keeps registers, never the keys themselves). */
-export const uvKey = (day: string) => `views:${STORE_NS}:uv:${day}`;
-/** Day's view counter. */
-export const pvKey = (day: string) => `views:${STORE_NS}:pv:${day}`;
+/** Day's visitors: a hash of visitor field (the first 16 hex characters of its HMAC key) -> its view count. */
+export const vvKey = (day: string) => `views:${STORE_NS}:vv:${day}`;
 /** Counter of fingerprints sent that UTC month (the MONTH_CAP ceiling). */
 export const monthKey = (month: string) => `views:${STORE_NS}:month:${month}`;
 /** Sent marker for one two-hour slot (idempotency). */

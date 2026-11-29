@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dayOf, monthOf, slotStartOf, slotEventId, visitorRecordJson, visitorDoc, dayValue, totalsOf, SLOT_MS, MONTH_CAP, DAY_KEY_TTL_S } from "./visitors";
+import { dayOf, monthOf, slotStartOf, slotEventId, visitorRecordJson, visitorDoc, dayValue, dayFigures, totalsOf, SLOT_MS, MONTH_CAP, DAY_KEY_TTL_S } from "./visitors";
 
 describe("visitors", () => {
   it("pins the constants", () => {
@@ -29,6 +29,16 @@ describe("visitors", () => {
     expect(dayValue(3, 10)).toBe("3,10");
     expect(totalsOf({ "2026-11-28": "3,10", "2026-11-29": "2,4", bad: "x" })).toEqual({ visitorDays: 5, views: 14 });
     expect(totalsOf(null)).toEqual({ visitorDays: 0, views: 0 });
+  });
+  it("reads a day's visitor hash: uniques exact, each visitor's views capped", () => {
+    expect(dayFigures({ a: "3", b: "250" }, 100)).toEqual({ uniques: 2, views: 103 });
+    expect(dayFigures({ a: "100", b: "101" }, 100)).toEqual({ uniques: 2, views: 200 });
+  });
+  it("skips a value that is not a positive integer — it counts toward neither figure", () => {
+    expect(dayFigures({ a: "2", x: "x", n: "-1", f: "1.5", z: "0", e: "", s: " 3" }, 100)).toEqual({ uniques: 1, views: 2 });
+  });
+  it("reads an absent hash as nothing", () => {
+    expect(dayFigures(null, 100)).toEqual({ uniques: 0, views: 0 });
   });
   it("builds the DED document of a slot's record", () => {
     const r = { day: "2026-11-29", through: "2026-11-29T12:00:00.000Z", uniques: 3, views: 10, visitorDays: 5, viewsAllTime: 14 };

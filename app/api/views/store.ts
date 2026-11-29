@@ -2,19 +2,15 @@
 // counting route, the cron and their tests share an in-memory fake (`fakeViewsStore.ts`).
 // Same client pattern as `app/api/notes/store.ts`: REST, the marketplace env vars, automatic
 // deserialization OFF (every value is a raw string).
-// This family alone uses PF commands, on the WRITE token (the read-only token refuses them;
-// nothing reads this family on that token). Native PFADD is used, not `submitters/sketch.ts`,
-// because beacons arrive concurrently and a GET/SET sketch would lose adds.
+// A beacon is one HINCRBY of its visitor's field in the day's hash: atomic on the server, so
+// concurrent beacons lose nothing. Every value is a decimal string, as Redis returns it.
 // With deserialization off the client does not shape replies: HGETALL comes back as the raw flat
 // array [field, value, ...] (and [] for a missing key), so `recordOfPairs` builds the record.
 import { Redis } from "@upstash/redis";
 
 export interface ViewsStore {
-  /** One MULTI: PFADD uv member, EXPIRE uv ttl, INCR pv, EXPIRE pv ttl. */
-  count(uv: string, pv: string, member: string, ttlS: number): Promise<void>;
-  pfcount(key: string): Promise<number>;
-  /** A counter's value, 0 when absent. */
-  getCount(key: string): Promise<number>;
+  /** One MULTI: HINCRBY hash field 1, EXPIRE hash ttl. */
+  countVisitor(hash: string, field: string, ttlS: number): Promise<void>;
   hset(key: string, map: Record<string, string>): Promise<void>;
   hgetall(key: string): Promise<Record<string, string> | null>;
   /** SET key "1" NX EX ttl: true when this call set it. */
@@ -45,21 +41,11 @@ function client(): Redis {
 
 function wrap(r: Redis): ViewsStore {
   return {
-    async count(uv, pv, member, ttlS) {
+    async countVisitor(hash, field, ttlS) {
       const tx = r.multi();
-      tx.pfadd(uv, member);
-      tx.expire(uv, ttlS);
-      tx.incr(pv);
-      tx.expire(pv, ttlS);
+      tx.hincrby(hash, field, 1);
+      tx.expire(hash, ttlS);
       await tx.exec();
-    },
-    async pfcount(key) {
-      return Number(await r.pfcount(key));
-    },
-    async getCount(key) {
-      const v = await r.get<string>(key);
-      const n = Number(v);
-      return v == null || !Number.isFinite(n) ? 0 : n;
     },
     async hset(key, map) {
       await r.hset(key, map);

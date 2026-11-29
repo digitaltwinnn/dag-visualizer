@@ -7,9 +7,13 @@ vi.mock("./count", () => ({ countView: (...a: unknown[]) => countView(...a) }));
 vi.mock("./store", () => ({ viewsStore: () => ({}) }));
 
 import { POST } from "./route";
+import { SITE_ORIGIN } from "@/src/data/site";
 
 const ID = "3f1c2a8e-5b7d-4c9e-8a1f-2b3c4d5e6f70";
-const post = (body: string) => POST(new Request("http://x/api/views", { method: "POST", body, headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.7", "user-agent": "test-agent" } }));
+const HOST = "dag-visualizer-git-x.vercel.app";
+const OWN = `https://${HOST}`;
+const post = (body: string, extra: Record<string, string> = { origin: OWN }) =>
+  POST(new Request("http://x/api/views", { method: "POST", body, headers: { "content-type": "application/json", host: HOST, "x-forwarded-for": "203.0.113.7", "user-agent": "test-agent", ...extra } }));
 const VALID = JSON.stringify({ path: "/geography", id: ID });
 
 function env(vercelEnv: string, secret = "cron-secret") {
@@ -42,6 +46,36 @@ describe("POST /api/views", () => {
     expect((a[1] as Headers).get("user-agent")).toBe("test-agent");
     expect(a[3]).toBe("cron-secret");
     expect(typeof a[2]).toBe("number");
+  });
+
+  it.each([
+    ["a foreign origin", { origin: "https://evil.example" }],
+    ["no origin", {}],
+    ["an http origin of the same host", { origin: `http://${HOST}` }],
+  ])("refuses %s with a 204, counting nothing", async (_, extra) => {
+    env("production");
+    const res = await post(VALID, extra);
+    expect(res.status).toBe(204);
+    expect(pending).toHaveLength(0);
+  });
+
+  it("refuses a foreign origin before the body is read", async () => {
+    env("production");
+    const res = await post("not json", { origin: "https://evil.example" });
+    expect(res.status).toBe(204);
+  });
+
+  it.each([
+    ["the request's own host", { origin: OWN }],
+    ["the forwarded host", { origin: "https://dag-visualizer.vercel.app", "x-forwarded-host": "dag-visualizer.vercel.app, internal" }],
+    ["SITE_ORIGIN", { origin: SITE_ORIGIN }],
+  ])("counts a beacon from %s", async (_, extra) => {
+    env("production");
+    const res = await post(VALID, extra);
+    expect(res.status).toBe(204);
+    expect(pending).toHaveLength(1);
+    await Promise.all(pending.map((fn) => fn()));
+    expect(countView).toHaveBeenCalledTimes(1);
   });
 
   it.each([

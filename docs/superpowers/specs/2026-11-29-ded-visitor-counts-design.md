@@ -42,13 +42,22 @@ every organisation that day — a record lands on chain a day late, which is DED
 - **Browser — unchanged.** `components/viewBeacon.ts` beacons `{ path, id }` from `RouteSync`,
   100 a session. Nothing stored on the visitor's device beyond that session counter.
 - **`POST /api/views` counts.** Production only (`viewsWritable`, as now); the same body checks.
-  It no longer calls DED. It derives a visitor key `HMAC-SHA256(CRON_SECRET, day | ip | user-agent)`
-  (the notes limiter's idiom; `x-forwarded-for` is set by Vercel) and, in one round trip, adds the
-  key to the day's HyperLogLog and increments the day's view counter. The key never leaves the
-  function; the HLL keeps registers, not keys. A store failure is logged and the beacon still
+  It no longer calls DED. Right after the production gate it accepts SAME-ORIGIN beacons only: an
+  absent `Origin` (`sendBeacon` always sends one) or one that is neither `https://` + the request's
+  host (`x-forwarded-host`, else `host`) nor `SITE_ORIGIN` is answered 204 and counted nowhere. This
+  raises the bar for drive-by scripts only — a script outside a browser can forge `Origin`. It
+  derives a visitor key `HMAC-SHA256(CRON_SECRET, day | ip)` (`x-forwarded-for` is set by Vercel) —
+  the ip alone, since a script rotates its user-agent for free; a shared NAT counts as one visitor,
+  an undercount and never an inflation — and, in one round trip (HINCRBY + EXPIRE in one MULTI),
+  adds one to that visitor's field in the day's hash. The field is the key's first 16 hex
+  characters; the ip never reaches the store. A store failure is logged and the beacon still
   answers 204.
+- **The figures are exact and capped.** A day's `uniques` is the number of fields in its hash; its
+  `views` is Σ min(count, `SESSION_CAP`) — one visitor adds at most 100 views a day, however many
+  beacons it sends. HINCRBY is atomic, so concurrent beacons lose nothing. A botnet with many ips can
+  still inflate both figures; only a stronger witness of a real visit could stop that.
 - **Key family `views:${STORE_NS}:`** — outside `t:` (a rebuild wipes that) like `sub:`/`geo:`:
-  `uv:<day>` (HLL), `pv:<day>` (counter), `days` (hash: one `uniques,views` field per day, the
+  `vv:<day>` (hash: visitor field → views, 3-day TTL), `days` (hash: one `uniques,views` field per day, the
   totals' source — rewritten idempotently by every run, so a missed run loses nothing), `records` (the records sent, keep-forever), `month:<YYYY-MM>` (fingerprints sent).
   Pinned by a `keys.test.ts`, like the other families.
 - **`GET /api/views/send` — a Vercel cron at `0 */2 * * *`**, `CRON_SECRET` auth, production
@@ -71,9 +80,8 @@ every organisation that day — a record lands on chain a day late, which is DED
 
 ## Left to the builder
 
-The exact UUID derivation for the slot's `eventId`, log wording, whether the HLL key expires once
-its day is closed (it can — the totals hold the figure), and how the cron reads the per-day
-estimate (`PFCOUNT` on the write token, which allows it).
+The exact UUID derivation for the slot's `eventId` and the log wording. (The day's `vv:` hash
+expires 3 days on; the totals hold its figures.)
 
 ## Order of shipping
 

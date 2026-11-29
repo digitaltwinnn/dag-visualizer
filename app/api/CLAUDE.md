@@ -241,22 +241,30 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   `RouteSync` (`components/viewBeacon.ts`) on the first load, every view it publishes and every
   back/forward step, at most 100 a session (sessionStorage). ⚠️ **Production only** (`viewsWritable`,
   `VERCEL_ENV === "production"`): a preview or a local server answers 204 and writes nothing. The route
-  checks the body (≤ 1 KB, an exact path from `PAGE_VIEW_PATHS`, a v4 uuid — `src/data/pageView.ts`),
-  answers 204, and in `after()` writes ONE MULTI: a PFADD of the visitor and an INCR of the day's
-  views, both with a 3-day TTL. It needs `CRON_SECRET`, which doubles as the HMAC secret for the visitor
-  id (absent, the route warns by NAME and answers 204). A store failure is logged by error name only
-  and the route still answers 204. **Nothing about a visitor is sent** — counts only. `uniques` is a HyperLogLog estimate (about 0.81% standard
-  error), and rotating `CRON_SECRET` mid-day splits that day's uniques.
-  The family is `views:mainnet:` (`keys.ts`, outside `t:`): `uv:<day>` (HyperLogLog), `pv:<day>`,
-  `days` (hash of `uniques,views` per day), `records` (list of sent records), `month:<YYYY-MM>`
-  (counter, 40-day TTL) and `sent:<slot>` (the slot claim, 7-day TTL). ⚠️ The store uses PF commands on
-  the WRITE token (the read-only token refuses them), and NATIVE PFADD rather than
-  `submitters/sketch.ts`: concurrent beacons would lose adds under a GET/SET. With
-  `automaticDeserialization: false` HGETALL answers a flat array; `recordOfPairs` (`store.ts`) builds the
-  record.
+  checks, right after that gate and before the body, that the beacon is **same-origin**: an `Origin`
+  that is absent (`sendBeacon` always sends one on a POST) or is neither `https://` + the request's
+  host (`x-forwarded-host`'s first entry, else `host`) nor `SITE_ORIGIN` is answered 204 and counted
+  nowhere. Then the body (≤ 1 KB, an exact path from `PAGE_VIEW_PATHS`, a v4 uuid —
+  `src/data/pageView.ts`); it answers 204, and in `after()` writes ONE MULTI: an HINCRBY of the
+  visitor's field in the day's hash and its 3-day EXPIRE. The visitor is `HMAC-SHA256(CRON_SECRET,
+  day|ip)` — the ip ALONE (a script rotates its user-agent for free), so a shared NAT counts as one
+  visitor: an undercount, never an inflation — and the field is that key's first 16 hex characters.
+  It needs `CRON_SECRET` (absent, the route warns by NAME and answers 204). A store failure is logged
+  by error name only and the route still answers 204. **Nothing about a visitor is sent** — counts
+  only. A day's `uniques` is the hash's field count, EXACT; its `views` is Σ min(count,
+  `SESSION_CAP`) (`dayFigures`, `visitors.ts`), so one visitor adds at most 100 views a day however
+  many beacons it sends. Rotating `CRON_SECRET` mid-day splits that day's uniques. ⚠️ The honest
+  limit: anything outside a browser can forge `Origin`, so the origin rule only stops drive-by
+  scripts, and a botnet with many ips can still inflate both figures — only a stronger witness of a
+  real visit could stop that.
+  The family is `views:mainnet:` (`keys.ts`, outside `t:`): `vv:<day>` (hash: visitor field → its
+  views, 3-day TTL), `days` (hash of `uniques,views` per day), `records` (list of sent records),
+  `month:<YYYY-MM>` (counter, 40-day TTL) and `sent:<slot>` (the slot claim, 7-day TTL). HINCRBY is
+  atomic on the server, so concurrent beacons lose nothing. With `automaticDeserialization: false`
+  HGETALL answers a flat array; `recordOfPairs` (`store.ts`) builds the record.
 - **`/api/views/send`** is the Vercel Cron at `0 */2 * * *` (`vercel.json`), `maxDuration` 60. It fails
   closed without `CRON_SECRET` (401) and answers `{ state: "off" }` off production. In order: (1) fold
-  yesterday's and today's figures into `days` — BEFORE the config check, so a missing DED key never
+  yesterday's and today's figures (`dayFigures` of each `vv:<day>`) into `days` — BEFORE the config check, so a missing DED key never
   lets a day's counters expire unfolded; (2) check the DED config, answering `unconfigured` and
   claiming nothing if incomplete; (3) claim the slot, a second run in the same slot answering
   `duplicate`; (4) INCR the month counter, above 450 answering `capped` (it counts every attempt past

@@ -58,6 +58,20 @@ export function visitorDoc(r: VisitorRecord, slotStartIso: string): DedDoc {
 
 export const dayValue = (uniques: number, views: number): string => `${uniques},${views}`;
 
+/** A day's figures from its visitor hash (field -> view count): `uniques` is the number of visitors,
+ *  exact; `views` sums each visitor's count capped at `cap`, so one visitor adds at most `cap` views a
+ *  day however many beacons it sends. A count that is not a positive integer is skipped — it counts
+ *  toward neither figure. */
+export function dayFigures(hash: Record<string, string> | null, cap: number): { uniques: number; views: number } {
+  let uniques = 0, views = 0;
+  for (const v of Object.values(hash ?? {})) {
+    if (!/^[1-9]\d*$/.test(String(v))) continue;
+    uniques += 1;
+    views += Math.min(Number(v), cap);
+  }
+  return { uniques, views };
+}
+
 /** Sums every day field's "u,v"; a field that is not two non-negative integers is skipped. */
 export function totalsOf(days: Record<string, string> | null): { visitorDays: number; views: number } {
   let visitorDays = 0, views = 0;

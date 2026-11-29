@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { generateKeyPair, type FingerprintSubmission, type FingerprintSubmissionResult } from "@constellation-network/digital-evidence-sdk";
 import { fakeViewsStore } from "./fakeViewsStore";
-import { DAYS_KEY, monthKey, pvKey, RECORDS_KEY, sentKey, uvKey } from "./keys";
+import { DAYS_KEY, monthKey, RECORDS_KEY, sentKey, vvKey } from "./keys";
 import { MONTH_KEY_TTL_S, runSend, SENT_KEY_TTL_S } from "./send";
 import { DAY_KEY_TTL_S, slotEventId } from "./visitors";
+import { SESSION_CAP } from "@/src/data/pageView";
 
 const ENV = {
   DED_API_KEY: "k",
@@ -18,8 +19,8 @@ const noSleep = vi.fn(async () => {});
 const okSubmit = () =>
   vi.fn(async (_s: FingerprintSubmission[]): Promise<FingerprintSubmissionResult[]> => [{ eventId: "", hash: "h1", accepted: true, errors: [] }]);
 
-async function visit(store: ReturnType<typeof fakeViewsStore>, day: string, member: string) {
-  await store.count(uvKey(day), pvKey(day), member, DAY_KEY_TTL_S);
+async function visit(store: ReturnType<typeof fakeViewsStore>, day: string, field: string) {
+  await store.countVisitor(vvKey(day), field, DAY_KEY_TTL_S);
 }
 
 /** Today: 2 visitors, 3 views; the hash already holds the 28th at 4 visitors / 9 views. */
@@ -146,6 +147,16 @@ describe("runSend", () => {
     }
   });
 
+  it("caps one visitor at SESSION_CAP views a day, however many beacons it sent", async () => {
+    const store = fakeViewsStore();
+    for (let i = 0; i < SESSION_CAP + 50; i++) await visit(store, "2026-11-29", "0123456789abcdef");
+    await visit(store, "2026-11-29", "fedcba9876543210");
+    const r = await runSend({ store, env: ENV, nowMs: NOW, submit: okSubmit(), sleep: noSleep });
+    expect((store.data.get(DAYS_KEY) as Record<string, string>)["2026-11-29"]).toBe(`2,${SESSION_CAP + 1}`);
+    if (r.state === "sent") expect(r.record).toMatchObject({ uniques: 2, views: SESSION_CAP + 1 });
+    else throw new Error(r.state);
+  });
+
   it("rejected: nothing appended", async () => {
     const store = await seeded();
     const submit = vi.fn(async (): Promise<FingerprintSubmissionResult[]> => [{ eventId: "", hash: "", accepted: false, errors: ["dup"] }]);
@@ -166,7 +177,7 @@ describe("runSend", () => {
 
   it("a store error during the fold propagates", async () => {
     const store = await seeded();
-    vi.spyOn(store, "getCount").mockRejectedValueOnce(new TypeError("upstash down"));
+    vi.spyOn(store, "hgetall").mockRejectedValueOnce(new TypeError("upstash down"));
     const submit = okSubmit();
     await expect(runSend({ store, env: ENV, nowMs: NOW, submit, sleep: noSleep })).rejects.toThrow(TypeError);
     expect(submit).not.toHaveBeenCalled();
