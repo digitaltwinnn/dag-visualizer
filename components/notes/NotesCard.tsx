@@ -149,7 +149,7 @@ export default function NotesCard({ collapsed, onToggle }: { collapsed: boolean;
             <>
               {/* The text alone (user, 2026-10-29): no Written row — the span under the title says
                   what it covers, and the note is rewritten on its own cadence. */}
-              <TypedNote text={res.text} waited={waited} className="m-0 text-body leading-snug text-foreground" />
+              <TypedNote text={res.text} waited={waited} paragraphs className="m-0 text-body leading-snug text-foreground" />
               <NoteFoot res={res} view={subject.view} subject={titleKey} />
             </>
           ) : null}
