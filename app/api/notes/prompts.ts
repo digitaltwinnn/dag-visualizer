@@ -47,6 +47,10 @@ export const VOICE = [
   "A network creates its metagraph snapshots and anchors them into global snapshots. A network that creates metagraph snapshots is an active network, never an \"anchoring network\". A note about one network says nothing about other networks being active.",
   "L0, currency L1 and data L1 are layers.",
   "An amount of the DAG token is written with a dollar sign, as the facts write it: \"N $DAG per day\", \"$DAG in fees\". DAG without it is the network.",
+  // FEES ARE PAID BY THE BYTES (user, 2026-11-29: "when you mention fees no need to mention the data because
+  // they are almost 1-1 related, so reads like duplication"): live, "Fees fell 18% to 19 $DAG per hour and
+  // data fell 18% to 18.3 MB per hour" said one move twice.
+  "Fees are paid by the size of what is anchored, so the two move together: when you state the fees, leave the data size out, and state the size only in a note that states no fee.",
   "Make no claim about how decentralised or distributed anything is.",
   "Never say which lost or gained the most: give the figures and let the reader compare them.",
   "Use no noun more than twice in a sentence: name a thing once and let the sentence carry it.",
