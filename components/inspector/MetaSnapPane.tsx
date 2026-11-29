@@ -13,7 +13,7 @@ import { PinnedMark } from "@/components/state/StateAtoms";
 import CardHead, { RailPane } from "@/components/CardHead";
 import { DEEP_GIVE_UP_MS } from "@/components/RawSnapshotBridge";
 import { subjectPairing } from "@/components/useSubjectPairing";
-import { CARD_TABLE, CopyButton, CUT_ROW, Door, Empty, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, Lead, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, CopyButton, CUT_ROW, Door, Empty, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, QualifierChip, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth } from "@/components/inspector/parts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CABINET_BODY, CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER } from "@/components/cabinetTabs";
 import CountTabLabel from "@/components/CountTabLabel";
@@ -175,34 +175,16 @@ export default function MetaSnapPane({
   const hash = polledHash || record?.hash || "";
   const parent = polled?.parent || record?.parent || "";
   const rel = relativeAge(now - Date.parse(sel.ts));
-  // ⚠️ The `!!snap` half is load-bearing: the ledger contributes no ancestry, so the global card
-  // can be a GHOST while this one is populated — there the clock has to stay here.
-  const sameTick = !!snap && snap.data.ordinal === sel.globalOrdinal;
   // The tick this snapshot anchored INTO. It used to open the body as a row of its own, paired with
   // the metagraph's ticker; both are gone (user, 2026-08-10). The ticker was the pile rule broken at
   // the head — the METAGRAPH card sits directly above and states it as its own title — and the
   // ordinal is not a fact ABOUT the snapshot so much as the relation the aside is already naming,
   // so it belongs to the relation word rather than to a body row under it.
-  // No `#`: an ordinal is a VALUE and every surface that renders it as one — this card's own title,
-  // the explorer rows, the anchor-log cells — writes it bare. The sigil only ever survived where a
-  // number got glued into a sentence (user, 2026-08-10).
-  const anchor = sel.globalOrdinal.toLocaleString();
-  // THE RELATION IS THE LEAD (the card skeleton, 2026-10-02). It rode the head's aside as a
-  // follow-toggle button ("anchored to N" / "live · Xs → N" / "◷ Xs → N") — a relation, an age and
-  // a control in the slot that is a qualifier or a state everywhere else. The control is the
-  // GLOBAL snapshot card's alone now (B1: the card that owns the tick owns live / pinned), and
-  // this card says what it is to that tick in its first sentence.
-  // ⚠️ NO TICKER CHIP in the aside, although the proposal drew one: a pill there yields in the
-  // fold anyway, and the network has its sentence now (below).
-  // THE LEAD NAMES THE NETWORK (user, 2026-11-20: "add a row … about which network it belongs to …
-  // 'anchored to N' + 'by <metagraph>'"). The Metagraph card stood directly above this one and
-  // stated it, so the pile rule kept it out (2026-08-10); since the Metagraph card moved to the
-  // lane's FOOT (the same day) nothing above says whose snapshot this is, and the relation sentence
-  // is where it reads: anchored to that global, by this network. An uncatalogued channel is one of
-  // the unlisted set, named as such.
-  // The AGE is the lead's chip, not a clause after a mid-dot (user, 2026-10-03).
-  const by = cfg?.name ?? "an unlisted network";
-  const lead = `${following && !paused && !sameTick ? "Following live, anchored" : "Anchored"} to ${anchor} by ${by}`;
+  // NO RELATION SENTENCE (user, 2026-11-29: "remove the 'anchored to …' text … the right rail
+  // card rung makes the relation already clear"). "Anchored to N by <network>" led the body from
+  // 2026-10-02; the Global snapshot card above names the tick and the Metagraph card at the lane's
+  // foot names the network. The AGE it carried as its chip rides the head's aside, as the Global
+  // snapshot card's does.
 
   return (
     <RailPane
@@ -231,7 +213,10 @@ export default function MetaSnapPane({
           // both states, the selection wash when pinned, here in this snapshot's own hue.
           // N/A (no subject in this register under the filter — the network runs no such layer):
           // the state mark says so, never LIVE.
-          aside={following && paused ? <StateMark following na /> : (
+          aside={
+            <span className="inline-flex items-center gap-1.5">
+              {rel && <QualifierChip>{rel}</QualifierChip>}
+              {following && paused ? <StateMark following na /> : (
             <span
               data-pill=""
               className={cn(
@@ -250,6 +235,8 @@ export default function MetaSnapPane({
               )}
             </span>
           )}
+            </span>
+          }
           titleKey={`${sel.metaId}:${sel.ordinal}`}
           onClose={onClose}
           collapsed={collapsed}
@@ -261,7 +248,6 @@ export default function MetaSnapPane({
                 Two labelled sections, State and Data — the same two payload lanes the raw layer
                 opens one tier down, so the card states their SHAPE and the pane renders them.
                 Both always render, each honest about its own tier. */}
-            <Lead aside={rel || undefined}>{lead}</Lead>
             {/* NO RULE ABOVE THE TABS (user, 2026-10-07): the tab row draws its own baseline, so a
                 separator here put two hairlines a row apart around one control. */}
             <PayloadBlock metaId={sel.metaId} ordinal={sel.ordinal} row={row} deep={deep ?? null} asked={deepAsked} decodeGaveUp={decodeGaveUp} />

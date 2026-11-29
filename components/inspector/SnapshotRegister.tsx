@@ -9,6 +9,7 @@ import { metagraphById } from "@/src/data/network";
 import { dataUpdatesOf } from "@/src/data/ledgerMeasure";
 import { blockReadOf } from "@/src/data/blockReads";
 import { getBlockWindow, onBlockWindow } from "@/src/data/pastWindow";
+import { tickBlockCount } from "@/src/data/blockWindow";
 import { UNLISTED_ID } from "@/src/data/unlisted";
 import { identityHudCss } from "@/src/palette/identity";
 import { shortBlockHash } from "@/src/util/format";
@@ -54,8 +55,7 @@ function tickBlockRows(t: BlockTick | null, ordinal: number): { chain: string; h
 export function useTickBlockCount(ordinal: number): number | null {
   useFeedRead(["api-blocks"], "useTickBlockCount");
   const w = useSyncExternalStore(onBlockWindow, getBlockWindow, () => null);
-  const t = w?.blockTick(ordinal) ?? null;
-  return t ? tickBlockRows(t, ordinal).length : null;
+  return tickBlockCount(w, ordinal);
 }
 
 /** How many data blocks the tick carried, for its tab: null until its exact read lands. */
@@ -74,6 +74,8 @@ export function BlocksAnchored({ ordinal }: { ordinal: number }) {
   const block = useStore((s) => s.block);
   const t = w?.blockTick(ordinal) ?? null;
   const rows = tickBlockRows(t, ordinal);
+  const known = tickBlockCount(w, ordinal);
+  const lensTicker = w?.chain != null && w.chain !== "dag" ? tickerOf(w.chain) : null;
   const total = rows.length;
   const figures = rows.map((b) => {
     const read = blockReadOf(reads, b);
@@ -81,7 +83,9 @@ export function BlocksAnchored({ ordinal }: { ordinal: number }) {
   });
   return (
     <div className="mt-1">
-      <Lead>{!t ? "Blocks not read for this snapshot" : total === 0 ? "No block in this snapshot" : `Accepted ${total} block${total === 1 ? "" : "s"}`}</Lead>
+      {/* A tick the window covers but does not list carried none (`tickBlockCount`); under a
+          network's filter the window is that network's blocks, so the sentence names it. */}
+      <Lead>{known == null ? "Blocks not read for this snapshot" : total === 0 ? `No ${lensTicker ? `${lensTicker} ` : ""}block in this snapshot` : `Accepted ${total} block${total === 1 ? "" : "s"}`}</Lead>
       {total > 0 && (
         <>
 

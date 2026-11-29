@@ -31,8 +31,7 @@ import { POLL } from "@/src/engine/config";
 import { cap, Desc, foldLabel, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, SubmitterTable, nameWidth, type SchedulePart } from "./parts";
 import { statusItems } from "@/src/data/nodeStatus";
 import { compositionGroups, compositionRows, parseCompositionKey } from "@/src/data/composition";
-import { netKeyOf, pickNetId } from "@/src/engine/domain/pickActions";
-import { ladderSlotIds } from "@/components/railCards";
+import { pickNetId } from "@/src/engine/domain/pickActions";
 import type { CohortSel, CompositionSel } from "@/src/engine/domain/focusLadder";
 import FollowControl from "@/components/FollowControl";
 import { NODE_ID_GLYPHS, networkMark } from "@/components/explorer/nodeRow";
@@ -599,21 +598,10 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
   useFeedRead(["global", "api-metagraphs", "exact"], "MetaCard");
   const metaList = useStore((s) => s.metaList);
   const mg = metaList.find((x) => x.id === cfg.id) || null;
-  // THE RELATION TO THE CARD ABOVE (user, 2026-10-07: "should the metagraph card, when not the 1st
-  // card, have that section that describes its relation to its parent?"). Every child card leads
-  // with what it is to its parent; the Metagraph card is a child only where this view's lane puts
-  // the GLOBAL SNAPSHOT above it (`ladderSlotIds` — Snapshots), and there it is one of the networks
-  // that anchored into that snapshot. Counted off the snapshot's exact read, summed across the
-  // network's addresses (`netKeyOf`); before that read lands the line is simply absent (rule 10).
-  const lane = ladderSlotIds(useStore((s) => s.mode));
-  const underTick = lane.includes("snap") && lane.indexOf("snap") < lane.indexOf("context");
-  const tickExact = useStore((s) => (underTick && s.snap ? s.snapshotExact[s.snap.data.ordinal] : undefined));
-  let tickCount = 0;
-  if (tickExact) for (const [addr, v] of Object.entries(tickExact.perMeta)) if (netKeyOf(addr) === cfg.id) tickCount += v.count;
-  // …and it NAMES that global snapshot (user, 2026-11-20: "anchored 3 of 3 metagraph snapshots in
-  // global snapshot N"): the card stands at the lane's foot since the same day, below the snapshot
-  // chain, so the tick it counts against is no longer the card directly above it. Bare ordinal.
-  const tickLead = tickExact && tickCount > 0 ? `Anchored ${tickCount} of ${tickExact.anchored} metagraph snapshots in global snapshot ${tickExact.ordinal.toLocaleString()}` : null;
+  // NO RELATION SECTION (user, 2026-11-29: "remove the 'anchored to …' text … the right rail card
+  // rung makes the relation already clear"). Under a global snapshot this card stated "Anchored N
+  // of M metagraph snapshots in global snapshot X" behind a hairline from 2026-10-07; the rung above
+  // says it.
   // The UNLISTED dossier is THIS component (user, 2026-08-14 — shared components, not shared
   // grammar): its members are the distinct uncataloged addresses observed in the window's
   // exact reads, subscribed only while unlisted IS the subject so every other dossier pays
@@ -681,15 +669,6 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
       {/* Keyed on the text so the expand state resets when the subject (or its description
           arriving from /api/metagraphs) changes — an expanded DOR must not leak into DED. */}
       <Desc key={blurb} text={blurb} />
-      {/* THE RELATION IS ITS OWN SECTION, AFTER THE DESCRIPTION (user, 2026-10-08: the two "merged"
-          — "first description, then relation, use separator"): the dossier opens with what the
-          network IS, and what it was to the snapshot above follows behind a hairline. */}
-      {tickLead && (
-        <>
-          <Separator className="my-2.5" />
-          <Lead className="mb-0">{tickLead}</Lead>
-        </>
-      )}
       {(nodes.length > 0 || (cfg.id !== "dag" && cfg.id !== UNLISTED_ID && metagraphById(cfg.id) != null)) && (
         <>
           {/* The skeleton's separator between the lead and the breakdown (user, 2026-10-02). */}

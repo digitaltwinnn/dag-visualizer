@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BLOCK_REFRESH_MS, BLOCK_WINDOW_TICKS, blockChainOf, blockRefreshMs, blockWanted, blockWindowContinues, failedReadKeeps, foldBlockWindow, liveControlCard, liveWindowRuns, mergeLiveAnswer, newestBlock, blockMetaSnap, tickBlockSnaps, tipJoins, trailPath, windowBlocks } from "@/src/data/blockWindow";
+import { BLOCK_REFRESH_MS, BLOCK_WINDOW_TICKS, blockChainOf, blockRefreshMs, blockWanted, blockWindowContinues, failedReadKeeps, foldBlockWindow, liveControlCard, liveWindowRuns, mergeLiveAnswer, newestBlock, blockMetaSnap, tickBlockSnaps, tickBlockCount, tipJoins, trailPath, windowBlocks } from "@/src/data/blockWindow";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
 import type { RawMetaSnapshot, SnapshotExact } from "@/src/data/types";
 
@@ -286,5 +286,30 @@ describe("foldBlockWindow under a network filter (D8)", () => {
   it("the DAG's window and every network's keep the DAG blocks", () => {
     expect(foldBlockWindow(answer("dag"), {}).blockTick(300)?.blocks).toEqual(["d3"]);
     expect(foldBlockWindow(answer(), {}).ticks.map((t) => t.blocks)).toEqual([["d2"], ["d3"]]);
+  });
+});
+
+describe("tickBlockCount — a tick the window does not list carried no block, inside the stretch it read", () => {
+  const tick = (ord: number, blocks: string[], meta: Record<string, RawMetaSnapshot[]> = {}) => ({ ord, ts: new Date(ord * 10_000).toISOString(), hash: "g" + ord, blocks, metaSnaps: meta });
+  const snap = (ordinal: number, blocks?: string[]) => ({ ordinal, hash: "m" + ordinal, lastSnapshotHash: "", timestamp: "", blocks }) as unknown as RawMetaSnapshot;
+  const live = foldBlockWindow({ ticks: [tick(300, ["d1"], { dor: [snap(52, ["t1", "t2"])] }), tick(200, ["d0"])], chains: ["dag", "dor"] }, {});
+  it("a listed tick counts its DAG and token blocks", () => {
+    expect(tickBlockCount(live, 300)).toBe(3);
+    expect(tickBlockCount(live, 200)).toBe(1);
+  });
+  it("an unlisted tick inside the stretch carried none — the live window's stretch runs to the live edge", () => {
+    expect(tickBlockCount(live, 250)).toBe(0);
+    expect(tickBlockCount(live, 9_999)).toBe(0);
+  });
+  it("older than the window, or past a pinned window's own point, is unknown — never 0", () => {
+    expect(tickBlockCount(live, 150)).toBeNull();
+    const pinned = foldBlockWindow({ ticks: [tick(300, ["d1"])], chains: ["dag"], around: 320 }, {});
+    expect(tickBlockCount(pinned, 310)).toBe(0);
+    expect(tickBlockCount(pinned, 330)).toBeNull();
+  });
+  it("a cut walk, an empty window or none at all states nothing", () => {
+    expect(tickBlockCount(foldBlockWindow({ ticks: [tick(300, ["d1"])], chains: ["dag", "dor"], partial: ["dor"] }, {}), 250)).toBeNull();
+    expect(tickBlockCount(foldBlockWindow({ ticks: [], chains: ["dag"] }, {}), 250)).toBeNull();
+    expect(tickBlockCount(null, 250)).toBeNull();
   });
 });

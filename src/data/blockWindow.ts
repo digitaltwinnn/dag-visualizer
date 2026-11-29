@@ -319,3 +319,24 @@ export function newestBlock(w: BlockWindow | null): WindowBlock | null {
   for (const b of windowBlocks(w)) if (w!.chain == null || b.chain === w!.chain) return b;
   return null;
 }
+
+/** HOW MANY BLOCKS A TICK ACCEPTED, AS THE WINDOW KNOWS IT (user, 2026-11-29: the Global snapshot
+ *  card's Transactions tab "says nothing, not 0"). The window lists only block-bearing ticks, so a
+ *  tick it does not list carried none — inside the stretch the read COVERED: from its oldest listed
+ *  tick up to where it was read around (a pinned window's `around`; the live window's live edge,
+ *  the front run `blockWanted` already counts as held). Outside that stretch, or where a chain's walk
+ *  was cut (`partial` — its older blocks may sit in a tick the list skips), it is unknown: null,
+ *  never 0 (rule 10). Under a network filter the count is that network's own blocks (the window's). */
+export function tickBlockCount(w: BlockWindow | null, ord: number): number | null {
+  if (!w) return null;
+  const t = w.blockTick(ord);
+  if (t) {
+    let n = t.blocks.length;
+    for (const rows of Object.values(t.metaSnaps)) for (const r of rows) n += r.blocks?.length ?? 0;
+    return n;
+  }
+  if (w.ticks.length === 0 || w.partial.length > 0) return null;
+  if (ord < w.from) return null;
+  if (w.around != null && ord > w.around) return null;
+  return 0;
+}
