@@ -63,7 +63,9 @@ const SHEET_SIDE: Record<"left" | "right" | "bottom", string> = {
     // toolbar up a 60vh sheet ran taller than the visible page; dvh tracks the live viewport.
     // One ceiling (2026-10-04): the phone sheet states its own height inline, under RailDock's
     // `sectionCeilingPx`; these are the pre-measure default and never taller than that.
-    "left-0 right-0 bottom-0 h-[60dvh] max-h-[60dvh] rounded-t-[var(--radius)] " +
+    // …and `vh` where `dvh` is not known (older in-app WebViews, 2026-11-29): an unknown unit drops the
+    // whole declaration, which left the sheet with no height at all.
+    "left-0 right-0 bottom-0 h-[60vh] max-h-[60vh] supports-[height:1dvh]:h-[60dvh] supports-[height:1dvh]:max-h-[60dvh] rounded-t-[var(--radius)] " +
     "ig-sheet-topruler data-[state=open]:animate-sheet-in-bottom",
 }
 

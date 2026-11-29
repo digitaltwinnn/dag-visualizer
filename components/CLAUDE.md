@@ -548,12 +548,13 @@ the slot's hint read the same row.
 (2026-11-27; `ActiveSubmitters` in `inspector/cards.tsx`, the same in every view — last 24 hours
 always). Digital Evidence's organisations are a `ScheduleGroup` under Online nodes (header count =
 `rangeDistinct`, rows = the History card's own `CUT_ROW`/`UnitMarks`/`TableHead` pieces through
-`activeSubmitterRows`, then "N seen since Mon YYYY" in a UTC month); Dor's devices are one "Active
-devices" Fact, counted, never named. Not yet read is the stars, unmeasured is the dash, a failed read
-says nothing (rule 10); a count over hours not all measured is a FLOOR and carries one muted line under
-it, "23 of 24 hours measured" (ruling R23, `trendSubmitters.measuredHoursLine` — none when all 24 or
-none are); `useSubmitters` is called only inside that component, so no other network
-fetches.
+`activeSubmitterRows` into the shared `SubmitterTable`, OPEN by default; user, 2026-11-29); Dor's devices
+are one "Active devices" Fact, counted, never named. Not yet read is the stars, unmeasured is the dash, a
+failed read says nothing (rule 10); a count over hours not all measured is a FLOOR and says so in the
+figure, "at least 6" (ruling R23, `trendSubmitters.countLead`, which also says "about" for Dor's
+estimate). The all-time "N seen since" line is History's alone (user, 2026-11-29: the explanatory lines
+under the count were implementation detail); `useSubmitters` is called only inside that component, so
+no other network fetches.
 
 **The node card states the same facts in every view** (user, 2026-11-23; `GeoLiveNode`): place,
 host and ASN no longer yield to a committed country or provider card. A folded entry shows only its
@@ -1200,8 +1201,14 @@ blocks** (`REGISTER_NAMES`, `components/views.ts` — user: "Since they all conv
 control 'snapshots' should be 'metagraph snapshots'"; the VIEW stays "Snapshots"; "Blocks" in code and
 below is the Transaction blocks register). The explorer's title is the ACTIVE REGISTER's name, the
 switch's own (`REGISTER_NAMES`; user, 2026-11-19: "Explorer should show the label of the active
-switch" — the D6 carry ruling had kept the view's axis word "Snapshots" in every register). The register
-switch is LAYERED since 2026-11-19 (user: "show that container concept in the view switcher itself";
+switch" — the D6 carry ruling had kept the view's axis word "Snapshots" in every register). **The
+register switch is the FLOW since 2026-11-29** (user: "3 flow", `RegisterSwitch.tsx`'s header): one line
+of what flows where — Data blocks → Metagraph snapshots → Global snapshot ← Transaction blocks — the
+Global snapshot a dashed, unpressable stop, drawn arrows between; 40px tall from 1500px wide, folded
+below that and on the phone into two rows (78px), the Metagraph snapshots' own ↓ into Global between
+them (`useFlowWide`, the one read the motion hint shares). The layered face it replaced is described
+next, for its history: the register
+switch was LAYERED from 2026-11-19 (user: "show that container concept in the view switcher itself";
 design round options A → A4 → A4·1, then readings option 2 — `RegisterSwitch.tsx`'s header): the tiles
 stand as the protocol stacks them — Transaction blocks a tall tile down to the base (the DAG's blocks go
 straight into the global snapshot), Data blocks on the Metagraph snapshots bar, a fixed, unpressable
@@ -1308,8 +1315,9 @@ under the global alone, a token block under its own snapshot — the one rule th
 step and the card share; `src/engine/domain/CLAUDE.md`), its ghost hint "one on a bar or a
 tile". **A register's tick levels list ITS subjects** (`ledgerMeasure.REGISTER_SUBJECTS`, the same day
 — the Global card's next ghost offered DED under a tick whose only blocks were the DAG's): every
-anchored snapshot in Metagraph snapshots, the block-carrying ones in Transaction blocks (the block
-window's `tickBlockSnaps`), the data-carrying ones in Data blocks — `ladderLevels.registerNetworks`,
+anchored snapshot in Metagraph snapshots and in Data blocks (since 2026-11-29: a tick whose snapshots
+carried no data block still opens them, its cards say so), the block-carrying ones in Transaction blocks
+(the block window's `tickBlockSnaps`) — `ladderLevels.registerNetworks`,
 read by the explorer's level, the Metagraph card's pager and the tick ghost's step alike, and the
 scene's tiles are the same row (`LedgerView`'s cargo reads it), so no surface lists a snapshot the
 chamber does not draw. **Under a committed block the Metagraph snapshot slot is card or nothing** (user, 2026-11-08:
@@ -2200,10 +2208,9 @@ Every rail card leads with `CardHead`: eyebrow / title / inset hairline / body.
   makes the lines actually share an edge.
 - **One close**: every dismissible card's × is CardHead's ghost close labelled "Clear selection", with
   no per-card variants. A right-rail ENTRY expands on click (the whole entry is one invisible
-  stretched toggle, required for touch) — but the BOX carries **no minimize** (user, 2026-09-11:
-  "hardly used"; the − on the eyebrow line and the whole-head collapse toggle both went): the box
-  moves by expanding another entry (or an explorer row's re-box), never by collapsing into
-  nothing. The LEFT rail's explore card lost its +/− too on 2026-10-23 (user: "don't need it" — the view's one tool card, in a rail that scrolls). The × and the aside float
+  stretched toggle, required for touch) — and the BOX wears a **−** beside its × on every tier
+  (`RailFold`; user, 2026-11-29: "just always have it for convenience" — it was the AI notes card's
+  and the phone's alone from 2026-11-03, after the 2026-09-11 removal as "hardly used"). The LEFT rail's explore card lost its +/− too on 2026-10-23 (user: "don't need it" — the view's one tool card, in a rail that scrolls). The × and the aside float
   above the entry overlay so closing and links keep working. ⚠️ **Floating above it means
   `pointer-events-none` on the wrapper and `pointer-events-auto` on its own links/buttons**
   (`[&_a]:pointer-events-auto`, `[&_button]:pointer-events-auto`) — a `z-index` alone leaves the
@@ -2628,17 +2635,14 @@ hued ticker, the anchor ring and the `.edge-spine`). The design rules the test c
   portals its content), so the cover is published off a callback REF, not an effect keyed on `open`
   — keyed on `open` it measures a null node and publishes 0 forever, which passes tsc and vitest
   and fails only in the browser.
-- **A phone gets ONE compact label STRAIGHT ABOVE its subject** (user, 2026-10-04, reversing the
-  2026-08-18 phone decline: "it should fit, can also shorten the line … perhaps add an x"). The
-  diagonal standoff could only point sideways at nothing under 700px; a vertical leader still says
-  WHERE. `calloutPhonePlacement` (tested) centres the panel over the anchor, nudges it inward at an
-  edge, and drops it below when the command bar leaves no room — inside the canvas the dock bar
-  (`[data-phone-dock]`) and the open sheet (`sceneCoverB`) leave. SceneCallout draws the leader as
-  its own vertical line at `CALLOUT_PHONE_K`, keeps the head only (no lead row), shows one label
-  where Snapshots shows a pair. **Every callout carries an × at its top-right, on every tier**
+- **A phone's label is the subject's NAME beside its ring** (user, 2026-11-29, design 4 of
+  `phone-callout`: the panel "takes space on the scene"). No panel, no leader: the ring stands on the
+  subject and the name sits to its right, or its left near the right edge, cut to the room on its side
+  (`calloutPhoneName`, tested; `--co-name-max`), inside the canvas the dock bar (`[data-phone-dock]`)
+  and the open sheet (`sceneCoverB`) leave. **The other tiers' callouts carry an × at the top-right**
   (user, 2026-10-04): it hides that label FOR ITS VIEW until the view's subject changes — keyed by
   view and slot, so the same subject's label in another view stands, and a new selection brings
-  it back.
+  it back. The phone's name has no panel to carry one.
 - **Furniture labels are sparse by review**: geo's hosting-country names (the set states where the
   network runs — empty countries staying nameless is information) are the only ones standing. Hyper's
   hub tickers AND its "Global L0" were built and removed the same day (clutter over what hues,

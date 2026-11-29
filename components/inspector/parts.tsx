@@ -316,36 +316,15 @@ export function FactGroup({ children, className }: { children: ReactNode; classN
   return <div className={cn("flex flex-col gap-1", className)}>{children}</div>;
 }
 
-// The FOOT tier — always last in a card, and now a BASE PLATE rather than a run of rows behind a
-// hairline (user, 2026-08-10: "the visual difference … is not very clear; I think it's only the
-// font — can you do a bit more?"). It wasn't only the font (the rows already dropped to
-// micro/label, `foreground-dim` and mono), but the LABEL had gone uppercase + caps-tracked, which
-// in this aesthetic reads as a heading — so the label got louder as the value got quieter and the
-// tier netted out flat, on the same ground, behind the same hairline every other resting division
-// uses. A hairline says "division"; it can't say "different tier".
-//
-// So the foot changes GROUND. It full-bleeds by the card's own padding to the panel's bottom edge,
-// picking the inner radius back up (`--radius` minus the 1px border), and sits on `--panel-plate`
-// — see that token for why the fill is a neutral white LIFT and not the dark scrim this shipped as
-// for an afternoon. The plate replaces the `Separator` outright: a rule on top of a ground change
-// is redundant noise. (A `--wash-faint` tray was tried and rejected — that family is the
-// accent/selection lane, so it read as SELECTED, backwards for look-up data. Pushing contrast
-// alone was tried too and read as disabled.)
-//
-// The bottom bleed is a var so the PAGED box still reaches its own bottom edge: RailPager reserves
-// a 36px strip on the panel and overrides `--foot-bleed` to the same number, so the plank and its
-// hairline (siblings of the panel, painted after it) ride ON the plate instead of below it.
+// The FOOT tier — always last in a card: the reference values (hash, previous, id, owner, digest).
+// PLAIN SINCE 2026-11-29 (user, option 1 of the quiet-card round: "do 1"): it stood on a full-bleed
+// `--panel-plate` band with caps monospace labels (2026-08-10, when the card's other tiers were too
+// alike to tell apart). Now the tables are framed and banded and the leads say the counts, so the
+// plate was the card's last extra ground and its caps-mono labels the last extra voice: the foot is
+// one hairline, then plain muted labels beside the monospace values.
 export function Foot({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div
-      className={cn(
-        "mt-3 flex flex-col gap-1",
-        "-mx-[var(--card-pad)] px-[var(--card-pad)]",
-        "-mb-[var(--foot-bleed,var(--card-pad))] pb-[var(--foot-bleed,var(--card-pad))] pt-[11px]",
-        "rounded-b-[calc(var(--radius)-1px)] bg-[var(--panel-plate)]",
-        className,
-      )}
-    >
+    <div className={cn("mt-3 pt-2 border-t border-border flex flex-col gap-1", className)}>
       {children}
     </div>
   );
@@ -395,6 +374,9 @@ export function CopyButton({ value, subject, always = false, className }: { valu
 // bookkeeping numbers (height · subHeight, block counts) pass `mono={false}`. `copy` is the
 // FULL untruncated value — when present the row carries the shared CopyButton (revealed on the
 // row's own hover/focus via the `group/copy` scope).
+/** The one length a foot's hash, id or digest is cut to (`midHash`), whatever its label. */
+export const FOOT_HASH = 21;
+
 export function FootRow({
   label,
   value,
@@ -410,9 +392,9 @@ export function FootRow({
    *  hash characters, and "Copy previous" says too little to a screen reader. */
   copyName?: string;
 }) {
-  // ONE REGISTER (C1, user 2026-10-02, `docs/superpowers/design/2026-10-02-heading-pin-foot`):
-  // the label is a caps PREFIX inside the mono value line — still uppercase, still muted — rather
-  // than a sans column beside it, so the foot has one voice. The copy control is ALWAYS PRESENT at
+  // ONE LINE (C1, user 2026-10-02, `docs/superpowers/design/2026-10-02-heading-pin-foot`): the label
+  // is a PREFIX inside the value line rather than a column beside it — a plain muted word since
+  // 2026-11-29 (it was caps mono, the foot's own voice; see `Foot`). The copy control is ALWAYS PRESENT at
   // low ink (no hidden control), lit on the row's hover, in a column of its own: the hover-only
   // overlay it replaces (with its fade mask) covered the hash's last characters once the glyph
   // stopped disappearing, and the tail is the part that identifies a hash. The labels are short
@@ -423,8 +405,10 @@ export function FootRow({
     // same rhythm as the hash rows beside it.
     <div className="group/copy flex items-center gap-2.5 min-h-6">
       <span className="inline-flex items-baseline min-w-0 flex-1 font-mono text-label">
-        <span className="shrink-0 tracking-caps uppercase text-muted-foreground">{label}</span>
-        <span aria-hidden className="shrink-0">&nbsp;&nbsp;</span>
+        {/* A LABEL COLUMN (user, 2026-11-29: "why are the hash sizes (hash, previous) not having the
+            same (shortened) length?"): the values start at one edge, so the callers cut every hash
+            to one length (`FOOT_HASH`) instead of trading label characters for hash characters. */}
+        <span className="shrink-0 min-w-[4.5rem] pr-2.5 font-sans text-muted-foreground">{label}</span>
         <span className={cn("min-w-0 truncate text-foreground-dim tabular-nums", !mono && "font-sans")}>{value}</span>
       </span>
       {/* The control takes its own 24px column: always present, so there is nothing to overlay and
@@ -679,19 +663,59 @@ export function UnitMarks({ count, color, units, frac }: { count: number; color:
 }
 
 /** THE CARD TABLE (user, 2026-11-09, option A — "standardized still based on the data type"). Every
- *  table in a card is one section: `SectionLabel` on its rule, then `TableHead`'s caps row naming the
- *  columns, then rows divided by `TABLE_ROW`'s faint hairline. The row's MARK follows the data type:
+ *  table in a card is one section: `SectionLabel` on its rule, then the framed table (`CARD_TABLE`):
+ *  `TableHead`'s caps row naming the columns, then rows banded by `TABLE_ROW`. The row's MARK follows the data type:
  *  COUNTS by category (parts of one total — snapshots anchored, updates by kind, nodes by network)
  *  draw `UnitMarks`' squares, a share bar past `UNIT_MAX`; READINGS by category (the Moment's rates)
  *  a bar against the largest; RECORDS (transfers, a tick's blocks) are columns of their own fields.
  *  The figure column is the card's right edge in every type (`CUT_ROW`, `figWidth`). */
-export const TABLE_ROW = "border-t border-border/40 first:border-t-0 py-[3px]";
+export const TABLE_ROW = "px-2.5 py-1.5 even:bg-[var(--table-band)]";
+/** THE CARD TABLE'S FRAME (user, 2026-11-29, option 4 of `card-tables`: "banded"). A table read
+ *  smaller and dimmer than the facts beside it, its rows parted by hairlines at 40% of the border —
+ *  "the table design is just off … lack of clear contrast or separation". Now every card table is a
+ *  framed block whose rows alternate a faint band (`--table-band`, `TABLE_ROW`), set at the body
+ *  size of the card's facts, names in full ink and figures in plain semibold tabular digits. The
+ *  frame wraps the column row and the rows; the section label stays above it. */
+export const CARD_TABLE = "flex flex-col overflow-hidden rounded-md border border-border text-body";
+
+/** ONE RECORD IS A FACT LINE, NOT A TABLE (user, 2026-11-29: "if we have only 1 record (quite often
+ *  the case when we have active filter) should it show different and not a table?" — yes). A framed
+ *  table around a single row is a table for nothing, and its bar is always full. So a cut with one
+ *  row draws the fact rows' own line: the record's dot and name as the label, its figure on the
+ *  right. Its section label drops the total, which this line now states (the callers' rule). */
+export function RecordLine({ name, hue, figure, tone = "plain", className }: {
+  name: ReactNode;
+  hue?: string | null;
+  figure: ReactNode;
+  /** The row's own state, as the table row wore it: `selected` the committed network (its name in
+   *  its hue, semibold), `muted` the unlisted set (italic, muted). */
+  tone?: "plain" | "selected" | "muted";
+  className?: string;
+}) {
+  return (
+    // The fact row's grammar (label left, figure right) — but the NAME is data, so it takes the table
+    // rows' full ink and truncates rather than pushing the figure off the card.
+    <div className={cn("flex items-baseline justify-between gap-2.5 py-1 text-body", className)}>
+      <span className="min-w-0 inline-flex items-center gap-1.5">
+        {hue && <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full flex-none" style={{ background: hue }} />}
+        <span
+          className={cn("min-w-0 truncate", tone === "muted" ? "italic text-muted-foreground" : tone === "selected" ? "font-semibold" : "text-foreground")}
+          style={tone === "selected" && hue ? { color: hue } : undefined}
+        >
+          {name}
+        </span>
+      </span>
+      <span className="flex-none tabular-nums font-semibold text-foreground">{figure}</span>
+    </div>
+  );
+}
 
 /** The caps column row over a `CUT_ROW` table: the name column's noun, the mark column's (usually
- *  none), the figure column's unit — `#` for a count. Sits inside the element that sets `figWidth`. */
+ *  none), the figure column's unit — empty for a plain count (user, 2026-11-29: the `#` was "distracting
+ *  and adds no value"). Sits inside the element that sets `figWidth`. */
 export function TableHead({ name, mark, figure, className, style }: { name: ReactNode; mark?: ReactNode; figure: ReactNode; className?: string; style?: CSSProperties }) {
   return (
-    <div aria-hidden style={style} className={cn(CUT_ROW, "pt-1 pb-0.5 tracking-caps uppercase text-muted-foreground [font-size:calc(var(--text-label)*0.86)]", className)}>
+    <div aria-hidden style={style} className={cn(CUT_ROW, "px-2.5 pt-1.5 pb-1 border-b border-border tracking-caps uppercase text-muted-foreground [font-size:calc(var(--text-label)*0.86)]", className)}>
       <span className="min-w-0 truncate">{name}</span>
       <span className="min-w-0 truncate text-right">{mark}</span>
       {/* A unit wider than its figures (MOVED over "100K") reaches LEFT into the mark column: the
@@ -716,7 +740,10 @@ export const countable = (total: number) => total <= UNIT_MAX;
 // between"): a fixed column right-aligned a "3" a dozen pixels from its squares. `--cut-fig` is set
 // by whoever draws the rows, in `ch` of the mono figure (`figWidth`), so the marks end one small
 // gap before the number on every row and still share one right edge.
-export const CUT_ROW = "grid grid-cols-[8.6em_minmax(0,1fr)_var(--cut-fig,2.6em)] items-start gap-x-1.5 text-label";
+export const CUT_ROW = "grid grid-cols-[8.6em_minmax(0,1fr)_var(--cut-fig,2.6em)] items-start gap-x-1.5";
+/** A card table's figure: plain tabular digits, semibold (the banded table, 2026-11-29 — the
+ *  monospace figure read as a second voice beside the facts' plain ones). */
+export const TABLE_FIG = "tabular-nums font-semibold text-right";
 /** The `--cut-fig` style for a set of figures as they will be printed. */
 export const figWidth = (figures: readonly (string | number)[]): CSSProperties =>
   ({ ["--cut-fig" as string]: `${Math.max(1, ...figures.map((f) => String(f).length)) + 0.6}ch` }) as CSSProperties;
@@ -737,15 +764,18 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
   const units = countable(total);
   // ONE CUT is the card table (option A, 2026-11-09): its column row, then a row per part on the
   // hairline. The multi-cut form keeps its axis column, which already names each cut.
+  if (axis == null && parts.length === 0) return null; // no record, no table
+  if (axis == null && parts.length === 1)
+    return <RecordLine className={className} name={parts[0]!.label} hue={parts[0]!.color} figure={parts[0]!.count} />;
   if (axis == null)
     return (
-      <div className={cn("flex flex-col text-label", className)} style={figWidth(parts.map((p) => p.count))}>
+      <div className={cn(CARD_TABLE, className)} style={figWidth(parts.map((p) => p.count))}>
         {head && <TableHead name={head.name} figure={head.figure} />}
         {parts.map((p, i) => (
           <div key={i} className={cn(CUT_ROW, TABLE_ROW)}>
-            <span className={cn("min-w-0 truncate", p.count > 0 ? "text-foreground-dim" : "text-muted-foreground")}>{p.label}</span>
+            <span className={cn("min-w-0 truncate", p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.label}</span>
             <UnitMarks count={p.count} color={p.color} units={units} frac={p.count / Math.max(1, total)} />
-            <span className={cn("font-mono tabular-nums text-right", p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.count}</span>
+            <span className={cn(TABLE_FIG, p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.count}</span>
           </div>
         ))}
       </div>
@@ -753,7 +783,9 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
   return (
     <div
       className={cn(
-        "grid grid-cols-[6.9em_7.4em_minmax(0,1fr)_var(--cut-fig,2.4em)] items-start gap-x-1.5 gap-y-0.5 py-1.5 text-label border-t border-border first:border-t-0",
+        // THE MULTI-CUT FORM bands by CUT (2026-11-29): each cut is one band of the frame its caller
+        // wraps the cuts in (`CARD_TABLE`), its axis naming it in the first column.
+        "grid grid-cols-[6.9em_7.4em_minmax(0,1fr)_var(--cut-fig,2.4em)] items-start gap-x-1.5 gap-y-0.5 px-2.5 py-1.5 even:bg-[var(--table-band)]",
         className,
       )}
       style={figWidth(parts.map((p) => p.count))}
@@ -763,12 +795,37 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
       </span>
       {parts.map((p, i) => (
         <Fragment key={i}>
-          <span className={cn("min-w-0 truncate", p.count > 0 ? "text-foreground-dim" : "text-muted-foreground")}>
+          <span className={cn("min-w-0 truncate", p.count > 0 ? "text-foreground" : "text-muted-foreground")}>
             {p.label}
           </span>
           <UnitMarks count={p.count} color={p.color} units={units} frac={p.count / Math.max(1, total)} />
-          <span className={cn("font-mono tabular-nums text-right", p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.count}</span>
+          <span className={cn(TABLE_FIG, p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.count}</span>
         </Fragment>
+      ))}
+    </div>
+  );
+}
+
+/** WHO SUBMITTED, AS A TABLE — the ONE table both submitter cards draw (user, 2026-11-29: "keep it
+ *  consistent with the metagraph dossier and use numbers, re-use same component"): the Metagraph
+ *  card's last 24 hours and History's Data submitters span. A row is an organisation (or History's
+ *  "Other" band): its dot in the hue its band or palette gives it, its name, a bar of its share and
+ *  its batch COUNT — a number, never a percentage; the bar already draws the share. */
+export function SubmitterTable({ rows, figure }: { rows: readonly { key: string; label: string; hue: string; updates: number; share: number }[]; figure: ReactNode }) {
+  if (rows.length === 0) return null; // no record, no table
+  if (rows.length === 1) return <RecordLine name={rows[0]!.label} hue={rows[0]!.hue} figure={rows[0]!.updates.toLocaleString()} />;
+  return (
+    <div className={CARD_TABLE} style={figWidth(rows.map((r) => r.updates.toLocaleString()))}>
+      <TableHead name="Name" figure={figure} />
+      {rows.map((r) => (
+        <div key={r.key} className={cn(CUT_ROW, TABLE_ROW)}>
+          <span className="min-w-0 inline-flex items-center gap-1.5">
+            <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full flex-none" style={{ background: r.hue }} />
+            <span className="min-w-0 truncate text-foreground">{r.label}</span>
+          </span>
+          <UnitMarks count={0} color={r.hue} units={false} frac={r.share} />
+          <span className={cn(TABLE_FIG, "text-foreground")}>{r.updates.toLocaleString()}</span>
+        </div>
       ))}
     </div>
   );

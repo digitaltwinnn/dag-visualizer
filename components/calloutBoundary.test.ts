@@ -20,10 +20,9 @@ import { join } from "node:path";
 //     for scene-anchored labels: SceneCallout and Tooltip both wear it (user, 2026-08-15 —
 //     "align the hover and the click card"). Neither may re-grow its own glass recipe.
 //  4. BOTH owners read the PHONE tier through `breakpointOf`'s one home (the component via
-//     `useBreakpoint`, CalloutSync directly). Since 2026-10-04 the phone gets its own variant
-//     rather than no callout — the component a compact, dismissible panel, the sync a label
-//     straight above its subject (`calloutPhonePlacement`) — and a hard-coded width in either
-//     owner would let the DOM and the placement disagree about where the tier ends.
+//     `useBreakpoint`, CalloutSync directly). The phone gets its own variant — since 2026-11-29 the
+//     subject's name beside its ring, no panel and no leader (`calloutPhoneName`) — and a hard-coded
+//     width in either owner would let the DOM and the placement disagree about where the tier ends.
 
 const ROOTS = ["components", "src", "app"];
 // The engine-side home moved out of Engine.ts into CalloutSync.ts (2026-08-31) — the placement
@@ -95,7 +94,7 @@ describe("subject-callout boundary", () => {
 
   it("the stylesheet states no copy of the callout geometry — it reads SceneCallout's variables", () => {
     // `domain/calloutPlacement.ts` is the one home of the standoff and its two factors; SceneCallout
-    // writes them onto each callout (`--co-off-x/y`, `--co-hang-k`, `--co-phone-k`). A literal
+    // writes them onto each callout (`--co-off-x/y`, `--co-hang-k`, `--co-name-gap`). A literal
     // in a callout rule would be a second home that drifts (2026-10-04, review item 6).
     const css = read("app/globals.css");
     const rules = css.split("\n").filter((l) => /^#callout\b/.test(l));
@@ -105,6 +104,6 @@ describe("subject-callout boundary", () => {
       expect(/--co-k:\s*(?!1;)[\d.]/.test(l), `a literal --co-k factor: ${l}`).toBe(false);
       expect(/\b(100|140)px/.test(l), `a literal standoff: ${l}`).toBe(false);
     }
-    expect(stripComments(read("components/SceneCallout.tsx"))).toMatch(/"--co-off-x":[\s\S]*"--co-hang-k":[\s\S]*"--co-phone-k":/);
+    expect(stripComments(read("components/SceneCallout.tsx"))).toMatch(/"--co-off-x":[\s\S]*"--co-hang-k":[\s\S]*"--co-name-gap":/);
   });
 });

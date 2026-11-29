@@ -183,9 +183,10 @@ describe("dataUpdatesOf — the one data-updates sum (the exact read's perMeta, 
 });
 
 describe("REGISTER_SUBJECTS — which snapshots a register is about (2026-11-08)", () => {
-  it("every anchored snapshot, the block-carrying ones, the data-carrying ones — and Data blocks' measures agree", () => {
-    expect(REGISTER_SUBJECTS).toEqual({ snapshots: "all", blocks: "blocks", data: "data" });
-    expect(REGISTER_MEASURES.data.dataOnly).toBe(REGISTER_SUBJECTS.data === "data");
+  it("every anchored snapshot in Metagraph snapshots and Data blocks, the block-carrying ones in Transaction blocks", () => {
+    // Data blocks lists every anchored snapshot (2026-11-29); its MEASURES still count data alone.
+    expect(REGISTER_SUBJECTS).toEqual({ snapshots: "all", blocks: "blocks", data: "all" });
+    expect(REGISTER_MEASURES.data.dataOnly).toBe(true);
   });
 });
 

@@ -25,7 +25,7 @@ import { useMinHold } from "@/components/useMinHold";
 import { useArchive, archiveFactState, archiveReach, archiveSchedule, archiveSummary, fmtSnapCount, fmtReach, useChainSpan } from "@/components/useArchive";
 import { useNodeNames, nodeName } from "@/components/useNodeNames";
 import { POLL } from "@/src/engine/config";
-import { cap, Desc, foldLabel, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, UnitMarks, TableHead, TABLE_ROW, CUT_ROW, figWidth, type SchedulePart } from "./parts";
+import { cap, Desc, foldLabel, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, SubmitterTable, CARD_TABLE, type SchedulePart } from "./parts";
 import { statusItems } from "@/src/data/nodeStatus";
 import { compositionGroups, compositionRows, nodeCompositionLabel, parseCompositionKey } from "@/src/data/composition";
 import { netKeyOf, pickNetId } from "@/src/engine/domain/pickActions";
@@ -36,10 +36,9 @@ import { NODE_ID_GLYPHS, networkMark } from "@/components/explorer/nodeRow";
 import { IDENT_INK } from "@/components/identInk";
 import { useFeedRead } from "@/components/useFeedRead";
 import useSubmitters from "@/components/useSubmitters";
-import { measuredHoursLine } from "@/components/inspector/trendSubmitters";
+import { countLead } from "@/components/inspector/trendSubmitters";
 import { SUBMITTERS } from "@/src/data/submitters";
 import { submitterHudCss } from "@/src/palette/submitterHue";
-import { utcMonthYear } from "@/src/util/localTime";
 import SubjectNote from "@/components/notes/SubjectNote";
 import { countryNoteReq, providerNoteReq, typeNoteReq } from "@/components/notes/subjectNote";
 import { useNoteScopeNetwork } from "@/components/notes/useAiNote";
@@ -348,9 +347,9 @@ export function SnapshotCard({ data: d }: { data: GlobalSnapshot }) {
             hashes attached to the label", then "the hash label still has extra room"): the
             value fills its own row toward its label, so a short label buys a longer value —
             head and tail both surviving. Budgets measured at the desktop rail width. */}
-        <FootRow label="Hash" value={midHash(d.hash, 23)} copy={d.hash} copyName="hash" />
+        <FootRow label="Hash" value={midHash(d.hash, FOOT_HASH)} copy={d.hash} copyName="hash" />
         {d.lastSnapshotHash && (
-          <FootRow label="Previous" value={midHash(d.lastSnapshotHash, 18)} copy={d.lastSnapshotHash} copyName="previous hash" />
+          <FootRow label="Previous" value={midHash(d.lastSnapshotHash, FOOT_HASH)} copy={d.lastSnapshotHash} copyName="previous hash" />
         )}
       </Foot>
     </div>
@@ -476,7 +475,7 @@ function ScheduleGroup({
 function ArchivalGroup({ sched }: { sched: ReturnType<typeof archiveSchedule> }) {
   return (
     <ScheduleGroup label="by archived snapshots" defaultOpen>
-      {sched ? <ScheduleTable axis="Depth" parts={archiveParts(sched)} /> : <ArchivalAcquiring />}
+      {sched ? <div className={CARD_TABLE}><ScheduleTable axis="Depth" parts={archiveParts(sched)} /></div> : <ArchivalAcquiring />}
     </ScheduleGroup>
   );
 }
@@ -523,9 +522,16 @@ function ActiveSubmitters({ id }: { id: string }) {
   const label = org ? "Active organisations" : "Active devices";
   const count = data?.rangeDistinct ?? null;
   const rows = useMemo(() => (data && org && count != null ? activeSubmitterRows(data) : []), [data, org, count]);
-  // A count over hours not all measured is a FLOOR, and says so under itself (R23).
-  const partial = data ? measuredHoursLine(data) : null;
-  const floorLine = partial && <p className="m-0 mt-0.5 text-label text-muted-foreground tabular-nums">{partial}</p>;
+  // A count over hours not all measured is a FLOOR, and says so in the figure, "at least 6" (R23);
+  // Dor's is a HyperLogLog estimate (R19), "about N".
+  const lead = data ? countLead(data, data.estimate) : "";
+  // The words in the body face, the figure in the mono one — "at least" set in mono read spaced out.
+  const figure = (n: number) => (
+    <>
+      {lead && <span className="text-muted-foreground">{lead}</span>}
+      <b className="font-mono font-bold">{n.toLocaleString()}</b>
+    </>
+  );
   if (!data && error) return null; // a failed read says nothing
   if (!data)
     return (
@@ -537,37 +543,16 @@ function ActiveSubmitters({ id }: { id: string }) {
     <div className="mt-1">
       {org && rows.length > 0 ? (
         <>
-          <ScheduleGroup label={label} value={<b className="font-mono font-bold">{count!.toLocaleString()}</b>}>
-            <div className="flex flex-col text-label" style={figWidth(rows.map((r) => r.updates.toLocaleString()))}>
-              <TableHead name="Name" figure="Batches" />
-              {rows.map((r) => {
-                const color = submitterHudCss(r.id, data.palette);
-                return (
-                  <div key={r.id} className={cn(CUT_ROW, TABLE_ROW)}>
-                    <span className="min-w-0 inline-flex items-center gap-1.5">
-                      <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full flex-none" style={{ background: color }} />
-                      <span className="min-w-0 truncate text-foreground-dim">{r.label}</span>
-                    </span>
-                    <UnitMarks count={0} color={color} units={false} frac={r.share} />
-                    <span className="font-mono tabular-nums text-right text-foreground">{r.updates.toLocaleString()}</span>
-                  </div>
-                );
-              })}
-            </div>
+          {/* OPEN by default (user, 2026-11-29): who submitted is the point of the section, so the
+              names show without a tap; the fold stays, as every breakdown's. */}
+          <ScheduleGroup label={label} value={figure(count!)} defaultOpen>
+            {/* The window is the last 24 hours, rolling (user, 2026-11-29: "batches / day?"), so the
+                figure column says so once. */}
+            <SubmitterTable rows={rows.map((r) => ({ key: r.id, label: r.label, hue: submitterHudCss(r.id, data.palette), updates: r.updates, share: r.share }))} figure="Batches in 24 hours" />
           </ScheduleGroup>
-          {floorLine}
-          {data.seenTotal > 0 && (
-            <p className="m-0 mt-1 text-label text-muted-foreground tabular-nums">
-              {`${data.seenTotal.toLocaleString()} seen${data.firstSeenMs != null ? ` since ${utcMonthYear(data.firstSeenMs)}` : ""}`}
-            </p>
-          )}
         </>
       ) : (
-        // Dor's count is a HyperLogLog estimate (R19), so it reads "about N".
-        <>
-          <Fact label={label}>{count != null ? <b className="font-mono font-bold">{`${data.estimate ? "about " : ""}${count.toLocaleString()}`}</b> : <Empty why="Not measured over the last 24 hours" />}</Fact>
-          {floorLine}
-        </>
+        <Fact label={label}>{count != null ? figure(count) : <Empty why="Not measured over the last 24 hours" />}</Fact>
       )}
     </div>
   );
@@ -715,16 +700,19 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
                   (user, 2026-10-02: shorter — "Archive depth" wrapped); never the bare "archive" (user: it is
                   how far back each node's archive reaches, not a size). */}
               <ScheduleGroup label="Online nodes" value={<b className="font-mono font-bold">{nodes.length}</b>} defaultOpen>
-                <ScheduleTable
-                  axis="Composition"
-                  parts={compositionRows(nodes).map((r, i) => ({ label: r.label, count: r.count, color: partShade(hue, i) }))}
-                />
-                <ScheduleTable axis="Status" parts={statusItems(states).map((it) => ({ label: cap(it.label), count: it.count, color: it.color }))} />
-                {archSched != null ? (
-                  <ScheduleTable axis="Depth" parts={archiveParts(archSched)} />
-                ) : archAcquiring ? (
-                  <ArchivalAcquiring />
-                ) : null}
+                {/* The three cuts, one band each, in one frame (the banded card table, 2026-11-29). */}
+                <div className={CARD_TABLE}>
+                  <ScheduleTable
+                    axis="Composition"
+                    parts={compositionRows(nodes).map((r, i) => ({ label: r.label, count: r.count, color: partShade(hue, i) }))}
+                  />
+                  <ScheduleTable axis="Status" parts={statusItems(states).map((it) => ({ label: cap(it.label), count: it.count, color: it.color }))} />
+                  {archSched != null ? (
+                    <ScheduleTable axis="Depth" parts={archiveParts(archSched)} />
+                  ) : archAcquiring ? (
+                    <ArchivalAcquiring />
+                  ) : null}
+                </div>
               </ScheduleGroup>
             </div>
           )}
@@ -768,7 +756,7 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
           {/* The snapshot cards' fill rule (user, 2026-08-14 — "the value takes up most of the
               space and sits against the label"): midHash at per-label budgets, so each address
               fills its own row toward its label. */}
-          <FootRow label="Id" value={midHash(footId, 25)} copy={footId} copyName="network id" />
+          <FootRow label="ID" value={midHash(footId, FOOT_HASH)} copy={footId} copyName="network id" />
           {chainSpan?.owner && (
             <FootRow
               label="Owner"
@@ -1072,7 +1060,7 @@ function GeoLiveNode({ p }: { p: PickOf<"l0" | "l1" | "metanode"> }) {
           its own. Truncated display, full hash on hover. */}
       {p.node?.id && (
         <Foot>
-          <FootRow label="Node id" value={midHash(p.node.id, 20)} copy={p.node.id} copyName="node id" />
+          <FootRow label="Node ID" value={midHash(p.node.id, FOOT_HASH)} copy={p.node.id} copyName="node id" />
         </Foot>
       )}
     </>
@@ -1191,8 +1179,9 @@ export function CountryCard({ cc }: { cc: string }) {
           the pile, nothing repeated. */}
       <Separator className="mb-2" />
       {/* The cut is named by the table's column row (option A, 2026-11-09), so the label says "Nodes". */}
-      <SectionLabel label="Nodes" total={rows.length} className="mb-0.5" />
-      <ScheduleTable parts={parts} head={{ name: "Provider", figure: "#" }} />
+      {/* One provider is a fact line that states the count itself (`RecordLine`), so the label drops it. */}
+      <SectionLabel label="Nodes" total={parts.length > 1 ? rows.length : undefined} className="mb-0.5" />
+      <ScheduleTable parts={parts} head={{ name: "Provider", figure: "" }} />
     </>
   );
 }
@@ -1329,8 +1318,8 @@ export function ProviderCard({ sel }: { sel: CohortSel }) {
     {/* THE BREAKDOWN: the cohort's nodes cut by NETWORK — whose nodes these are — the level below
         the country card's cut by provider. */}
     <Separator className="mb-2" />
-    <SectionLabel label="Nodes" total={members.length} className="mb-0.5" />
-    {parts.length > 0 && <ScheduleTable parts={parts} head={{ name: "Network", figure: "#" }} />}
+    <SectionLabel label="Nodes" total={parts.length > 1 ? members.length : undefined} className="mb-0.5" />
+    {parts.length > 0 && <ScheduleTable parts={parts} head={{ name: "Network", figure: "" }} />}
     <Separator className="my-2" />
     <FactGroup>
       {/* ASN — the provider's REFERENCE, in the slot the city vacated when it moved to the head

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import CardHead, { RailPane } from "@/components/CardHead";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import { KIND_MARK_CLASS, REGISTER_ICONS } from "@/components/icons";
-import { CUT_ROW, Door, Fact, FactGroup, Foot, FootRow, IdentityDot, LayerWho, Lead, QualifierChip, SectionLabel, TABLE_ROW, TableHead, UnitMarks, countable, figWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, CUT_ROW, Door, RecordLine, Fact, FactGroup, Foot, FOOT_HASH, FootRow, IdentityDot, LayerWho, Lead, QualifierChip, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, UnitMarks, countable, figWidth } from "@/components/inspector/parts";
 import { tickerOf } from "@/components/explorer/nodeRow";
 import { openSnapshotRecord } from "@/components/trendDoors";
 import { useFeedRead } from "@/components/useFeedRead";
@@ -73,6 +73,8 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
   // mark on its snapshot's tile — the snapshot's own tile and card answer `hoverMetaSnap` alone.
   // `components/cardHoverBoundary.test.ts` holds every subject card to its own channel.
   const pair = subjectPairing<string>(hoverDataBlock, dataBlockHoverKey(snap.metaId, snap.ordinal, index), setHoverDataBlock, hue);
+  // An organisation row (or the one record's line) pairs on the organisation it names — ONE call site.
+  const orgPair = (id: string, orgHue: string) => subjectPairing<string>(hoverSubmitter, id, setHoverSubmitter, orgHue);
   const row = exact?.rows.find((r) => r.metaId === snap.metaId && r.ordinal === snap.ordinal) ?? null;
   const rows = row?.dataBlockRows ?? [];
   const b = rows[index] ?? null;
@@ -124,19 +126,23 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
           </Lead>
           {b && !b.unread && b.kinds.length > 0 && (
             <div className="mt-2 mb-2">
-              <SectionLabel label="Updates" total={b.updates.toLocaleString()} className="mb-0.5" />
+              <SectionLabel label="Updates" total={b.kinds.length > 1 ? b.updates.toLocaleString() : undefined} className="mb-0.5" />
               {/* COUNTS BY KIND (option A, 2026-11-09): the card table, each kind's share marked in the
                   network's hue — squares while countable, a bar beyond. */}
-              <div className="flex flex-col text-label" style={figWidth(b.kinds.map((k) => k.count.toLocaleString()))}>
-                <TableHead name="Kind" figure="#" />
-                {b.kinds.map((k) => (
-                  <div key={k.kind} className={cn(CUT_ROW, TABLE_ROW)}>
-                    <span className="min-w-0 truncate text-foreground-dim">{k.kind}</span>
-                    <UnitMarks count={k.count} color={hue} units={countable(b.updates)} frac={k.count / Math.max(1, b.updates)} />
-                    <span className="font-mono tabular-nums text-right text-foreground">{k.count.toLocaleString()}</span>
-                  </div>
-                ))}
-              </div>
+              {b.kinds.length === 1 ? (
+                <RecordLine name={b.kinds[0]!.kind} hue={hue} figure={b.kinds[0]!.count.toLocaleString()} />
+              ) : (
+                <div className={CARD_TABLE} style={figWidth(b.kinds.map((k) => k.count.toLocaleString()))}>
+                  <TableHead name="Kind" figure="" />
+                  {b.kinds.map((k) => (
+                    <div key={k.kind} className={cn(CUT_ROW, TABLE_ROW)}>
+                      <span className="min-w-0 truncate text-foreground">{k.kind}</span>
+                      <UnitMarks count={k.count} color={hue} units={countable(b.updates)} frac={k.count / Math.max(1, b.updates)} />
+                      <span className={cn(TABLE_FIG, "text-foreground")}>{k.count.toLocaleString()}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           {b && !b.unread && kind === "organisation" && b.submitters && b.submitters.length > 0 && (
@@ -144,20 +150,33 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
               {/* BY ORGANISATION: the card table, a count by category like the kinds above — each
                   organisation's share of the batches it can be credited with (an update naming no
                   organisation is not counted), marked in its own hue. */}
-              <SectionLabel label="By organisation" total={b.submitters.reduce((n, x) => n + x.updates, 0).toLocaleString()} className="mb-0.5" />
-              <div className="flex flex-col text-label" style={figWidth(b.submitters.map((x) => x.updates.toLocaleString()))}>
-                <TableHead name="Name" figure="#" />
+              <SectionLabel label="By organisation" total={b.submitters.length > 1 ? b.submitters.reduce((n, x) => n + x.updates, 0).toLocaleString() : undefined} className="mb-0.5" />
+              {b.submitters.length === 1 ? (
+                (() => {
+                  // One organisation: the fact line, still paired with its bands in the scene.
+                  const x = b.submitters[0]!;
+                  const orgHue = submitterHudCss(x.id, who?.palette ?? NO_IDS);
+                  const pair = orgPair(x.id, orgHue);
+                  return (
+                    <div className={cn("rounded-sm", pair.className)} style={pair.style} onMouseEnter={pair.onMouseEnter} onMouseMove={pair.onMouseMove} onMouseLeave={pair.onMouseLeave}>
+                      <RecordLine name={submitterLabel(x.id, who?.names ?? {})} hue={orgHue} figure={x.updates.toLocaleString()} />
+                    </div>
+                  );
+                })()
+              ) : (
+              <div className={CARD_TABLE} style={figWidth(b.submitters.map((x) => x.updates.toLocaleString()))}>
+                <TableHead name="Name" figure="" />
                 {(() => {
                   const palette = who?.palette ?? NO_IDS;
                   const names = who?.names ?? {};
                   const total = Math.max(1, b.submitters.reduce((n, x) => n + x.updates, 0));
                   return b.submitters.map((x) => {
                     const orgHue = submitterHudCss(x.id, palette);
-                    const pair = subjectPairing<string>(hoverSubmitter, x.id, setHoverSubmitter, orgHue);
+                    const pair = orgPair(x.id, orgHue);
                     return (
                       <div
                         key={x.id}
-                        className={cn(CUT_ROW, TABLE_ROW, "rounded-sm", pair.className)}
+                        className={cn(CUT_ROW, TABLE_ROW, pair.className)}
                         style={pair.style}
                         onMouseEnter={pair.onMouseEnter}
                         onMouseMove={pair.onMouseMove}
@@ -165,15 +184,16 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
                       >
                         <span className="min-w-0 inline-flex items-center gap-1.5">
                           <IdentityDot hue={orgHue} className="w-1.5 h-1.5" />
-                          <span className="min-w-0 truncate text-foreground-dim">{submitterLabel(x.id, names)}</span>
+                          <span className="min-w-0 truncate text-foreground">{submitterLabel(x.id, names)}</span>
                         </span>
                         <UnitMarks count={x.updates} color={orgHue} units={countable(total)} frac={x.updates / total} />
-                        <span className="font-mono tabular-nums text-right text-foreground">{x.updates.toLocaleString()}</span>
+                        <span className={cn(TABLE_FIG, "text-foreground")}>{x.updates.toLocaleString()}</span>
                       </div>
                     );
                   });
                 })()}
               </div>
+              )}
             </div>
           )}
           {b && (
@@ -198,7 +218,7 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
           </div>
           <Foot>
             <FootRow label="Snapshot" value={snap.ordinal.toLocaleString()} />
-            {b && <FootRow label="Digest" value={midHash(b.digest, 18)} copy={b.digest} copyName="digest" />}
+            {b && <FootRow label="Digest" value={midHash(b.digest, FOOT_HASH)} copy={b.digest} copyName="digest" />}
           </Foot>
         </div>
       )}

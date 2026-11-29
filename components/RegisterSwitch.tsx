@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { REGISTER_ICONS } from "@/components/icons";
+import { ArrowDown, ArrowLeft, ArrowRight, type LucideIcon } from "lucide-react";
+import { REGISTER_ICONS, SNAPSHOT_ICON as GLOBAL_ICON } from "@/components/icons";
 import { REGISTER_NAMES, layerPhrase, registerLine } from "@/components/views";
 import { REGISTER_LAYER } from "@/src/engine/domain/viewPolicy";
 import { useFollowPaused, useRegisterScope } from "@/components/useRegisterScope";
@@ -52,34 +53,51 @@ import { useBreakpoint } from "@/components/useBreakpoint";
 // (`PastWindowBridge`), and the block window (`BlockWindowBridge`, which reads it from either register
 // for this reason).
 
-/** THE LAYERED FACE (user, 2026-11-19 — option A4·1 of the design round, then readings option 2): the
- *  registers drawn as the protocol stacks them, not three equals side by side. Transaction blocks a
- *  tall tile reaching the global base (the DAG's blocks go straight into the global snapshot, a token's
- *  into its metagraph snapshot first); Data blocks on the Metagraph snapshots bar (a data block is only
- *  ever carried in one); the Global snapshot the base everything lands in, never pressable. The tiles
- *  are NAMES ONLY; the lit register's readings are stated once, in the line under the face. */
-const FACE_H = 100;
-/** THE PHONE'S FACE IS LOWER, THE LAYERS KEPT (user, 2026-11-20, option A of the design round: "too
- *  high in phone mode. I like the hierarchy but can we lower the height? … 'global snapshot' needs no
- *  box because it's not clickable"): two 24px tile rows, every name on one line, and the base a RULED
- *  LABEL — a hairline with "Global snapshot" set into it, no plate. (Option B, the readings in the
- *  base row, shipped for an hour and was reversed.)
- *  NO READINGS LINE, ON ANY TIER (user, the same day: "we can remove the 9 min | 326 | live if we move
- *  live to the button and ensure the other two can be included somewhere"): the lit tile wears the
- *  state mark, and the span and count are the explorer foot's (and the Data blocks band's). */
-const FACE_H_PHONE = 78;
-/** The switch block's whole height on a tier; the register's sentence is the caption at the scene's
- *  bottom (`#register-caption`). The one number the motion hint's drop reads, and what
- *  `#register-switch` measures, so the callout's free band starts under it. */
-export function registerSwitchH(phone: boolean): number {
-  return phone ? FACE_H_PHONE : FACE_H;
+/** THE FLOW (user, 2026-11-29, option 3 of `register-switch`: "3 flow"). The layered face (2026-11-19)
+ *  drew the protocol as a stack 100px tall over the scene; the flow keeps the same hierarchy as one
+ *  line of what flows where — Data blocks → Metagraph snapshots → Global ← Transaction blocks — the
+ *  Global snapshot drawn and never pressable (dashed: every register's subject lands in it). One line
+ *  needs ~600px, which the desktop's scene band holds only from `FLOW_WIDE_PX`; narrower, and on the
+ *  phone, it folds into two short rows, the Metagraph snapshots' own ↓ into Global between them. */
+const FLOW_WIDE_PX = 1500;
+const FLOW_ROW_H = 40;
+const FLOW_FOLD_H = 78;
+/** Is the flow on one line? One read for the switch and the motion hint under it. */
+export function useFlowWide(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const q = window.matchMedia(`(min-width: ${FLOW_WIDE_PX}px)`);
+      q.addEventListener("change", cb);
+      return () => q.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(`(min-width: ${FLOW_WIDE_PX}px)`).matches,
+    () => true,
+  );
 }
-/** Where each register's tile stands in the layered face (two columns, three rows). */
-const PLACE: Readonly<Record<LedgerRegister, string>> = {
-  blocks: "col-start-1 row-start-1 row-span-2",
-  data: "col-start-2 row-start-1",
-  snapshots: "col-start-2 row-start-2",
-};
+/** The switch block's whole height; the register's sentence is the caption at the scene's bottom
+ *  (`#register-caption`). The one number the motion hint's drop reads, and what `#register-switch`
+ *  measures, so the callout's free band starts under it. */
+export function registerSwitchH(wide: boolean): number {
+  return wide ? FLOW_ROW_H : FLOW_FOLD_H;
+}
+/** Where each register stands in the folded flow's grid (three columns: name, arrow, name). */
+const FOLD_AREA: Readonly<Record<LedgerRegister, string>> = { data: "d", snapshots: "s", blocks: "b" };
+/** The flow's reading order, whatever order the view lists its registers in. */
+const FLOW_ORDER: readonly LedgerRegister[] = ["data", "snapshots", "blocks"];
+
+/** THE GROUND every register's subject lands in: drawn, never pressed — a dashed chip, its name in the
+ *  muted ink (the layered face's ruled "Global snapshot" base, as a stop on the flow). */
+function GlobalMark({ wide }: { wide: boolean }) {
+  return (
+    <span
+      style={wide ? undefined : { gridArea: "g" }}
+      className="flex h-full max-h-8 items-center gap-1.5 rounded-md border border-dashed border-border px-2.5 text-body max-[700px]:text-label text-muted-foreground leading-none whitespace-nowrap select-none"
+    >
+      <GLOBAL_ICON aria-hidden className="size-3.5 flex-none max-[399px]:hidden" />
+      Global snapshot
+    </span>
+  );
+}
 
 export default function RegisterSwitch() {
   const mode = useStore((s) => s.mode);
@@ -88,6 +106,7 @@ export default function RegisterSwitch() {
   useFeedRead(["global", "api-blocks", "exact", "metasnaps"], "RegisterSwitch", on); // the data-block count reads the exact reads, a network's snapshot count the anchor index
   const register = useStore((s) => s.ledgerRegister);
   const phone = useBreakpoint() === "phone";
+  const wide = useFlowWide() && !phone;
   // The line under the face speaks for the filter (user, 2026-11-19), and a register the filtered
   // network makes no subject for (`registerRuns`: UP runs no dL1) stays a plain, pressable half whose
   // readings name the layer it lacks ("no dL1") — not greyed out (user, same day: "the explanation in
@@ -164,70 +183,68 @@ export default function RegisterSwitch() {
       // A marker contract: the callout's free band starts under it (`ChromeBounds.sceneTop`).
       id="register-switch"
       data-on={phase ? "0" : "1"}
-      style={{ top: "calc(var(--rail-top) + var(--topbar-extra, 0px))", height: registerSwitchH(phone) }}
+      style={{ top: "calc(var(--rail-top) + var(--topbar-extra, 0px))", height: registerSwitchH(wide) }}
       className={cn(
-        "absolute left-1/2 z-[5] -translate-x-1/2 w-max max-[700px]:w-[min(360px,calc(100vw-32px))]",
+        "absolute left-1/2 z-[5] -translate-x-1/2 w-max",
         away,
         sceneOnly && "-translate-y-[calc(100%+var(--rail-top)+var(--topbar-extra,0px))] opacity-0 pointer-events-none duration-300 ease-[ease]",
       )}
     >
-      {/* THE LAYERED FACE (A4·1), ON EVERY TIER (user, 2026-11-19: "I want the layered switcher also on
-          phone" — the phone's single face with ‹ › went). Two columns, three rows: Transaction blocks
-          the tall tile at the left, down to the base; Data blocks over Metagraph snapshots at the
-          right; the Global snapshot the base across both, a ruled label, not a control. On the phone the
-          names take the label step and may wrap, never shortened. */}
+      {/* THE FLOW: one line, or folded into two rows (`useFlowWide`). Each register is a pressable
+          chip in the protocol's reading order; the arrows and the Global snapshot are drawn, never
+          pressed. The lit chip wears the register's follow state (`StateMark`), as the tiles did. */}
       <div
         role="group"
         aria-label="Register"
-        style={{ height: phone ? FACE_H_PHONE : FACE_H }}
-        // On the phone the right column takes more of the width, so "Metagraph snapshots" stays one
-        // line; every name holds ONE line since 2026-11-20 (option A), the live dot alone beside the
-        // lit one, and the phone's tile padding is 6px so the lit "Transaction blocks" fits at 360px.
-        className={cn("grid grid-cols-2 max-[700px]:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] grid-rows-[1fr_1fr_auto] max-[700px]:grid-rows-[24px_24px_1fr] gap-[3px] p-1", FRAME)}
+        style={{ height: registerSwitchH(wide), ...(wide ? {} : { gridTemplateAreas: '"d a1 s" ". . v" "b a2 g"', gridTemplateRows: "1fr 16px 1fr" }) }}
+        // Folded, the two name columns may shrink (a 360px phone): each chip then truncates its name.
+        className={cn(wide ? "flex items-center gap-1.5" : "grid grid-cols-[minmax(0,auto)_auto_minmax(0,auto)] items-center gap-x-1.5 max-w-[calc(100vw-24px)]", "px-1.5 py-1", FRAME)}
       >
-        {registers.map((r) => {
+        {FLOW_ORDER.filter((r) => registers.includes(r)).map((r) => {
           const Icon = REGISTER_ICONS[r];
-          return (
+          const chip = (
             <button
               key={r}
               type="button"
               aria-pressed={register === r}
               onClick={() => switchLedgerRegister(r)}
+              style={wide ? undefined : { gridArea: FOLD_AREA[r] }}
               className={cn(
-                PLACE[r],
-                // H1 (user, 2026-11-20: "a hairline … to show it's a 'layer'", no extra height): every tile
-                // stands on its own hairline ledge, the lit one's in the accent — a slab resting on the
-                // layer below, the base's own rule repeated up the stack.
-                "group flex items-center justify-center gap-1.5 max-[700px]:gap-1 rounded-t-md rounded-b-[2px] px-4 max-[700px]:px-1.5 cursor-pointer border-0 border-b border-border",
-                "aria-pressed:border-[color-mix(in_oklch,var(--primary)_60%,transparent)]",
+                "group flex min-w-0 h-full max-h-8 items-center gap-1.5 rounded-md px-2.5 max-[700px]:px-1.5 cursor-pointer border border-transparent",
                 "text-body max-[700px]:text-label font-semibold leading-none whitespace-nowrap",
                 "bg-transparent text-muted-foreground hover:text-foreground hover:bg-wash-soft",
-                "aria-pressed:bg-[var(--sel-bg)] aria-pressed:text-primary-ink aria-pressed:hover:bg-[var(--sel-bg)]",
+                "aria-pressed:bg-[var(--sel-bg)] aria-pressed:text-primary-ink aria-pressed:hover:bg-[var(--sel-bg)] aria-pressed:border-[color-mix(in_oklch,var(--primary)_45%,transparent)]",
                 "focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)] focus-visible:outline-offset-[-2px]",
-                // NO `TOUCH_HIT` (review I3): its pad reaches 10px past a tile, so on the phone's 3px
-                // gaps it covered a quarter of the neighbour's tile and mis-routed a tap.
               )}
             >
-              <Icon aria-hidden className="size-3.5 flex-none group-aria-pressed:text-primary" />
-              <span>{REGISTER_NAMES[r]}</span>
-              {/* LIVE RIDES THE LIT TILE (2026-11-20): the register's follow state, where its readings
-                  line said it — the live dot (its word on the desktop), the pin, or n/a. */}
-              {register === r && (
-                <StateMark following={following} na={paused} bare={phone} className="ml-1 max-[700px]:ml-0 font-normal leading-none" />
-              )}
+              {/* Under 400px wide the glyphs go so every name stays whole (user, 2026-11-19: on the phone
+                  names "may wrap, never shortened"; measured 2026-11-29 at 360px). */}
+              <Icon aria-hidden className="size-3.5 flex-none group-aria-pressed:text-primary max-[399px]:hidden" />
+              <span className="min-w-0 truncate">{REGISTER_NAMES[r]}</span>
+              {/* THE STATE MARK'S ROOM IS HELD ON EVERY CHIP (review, 2026-11-29): the chips are sized by
+                  their content, so a mark on the lit chip alone shifted the others at every press. The
+                  mark is the bare dot (its word for a screen reader), and the unlit chips keep its room
+                  empty. */}
+              <StateMark following={following} na={paused} bare className={cn("font-normal leading-none flex-none", register !== r && "invisible")} />
               {register === r && <span className="sr-only">, {spoken(r)}</span>}
             </button>
           );
+          // The arrow after a chip: data → snapshots → Global ← blocks (one line), or data → snapshots
+          // and blocks → Global with the ↓ from snapshots to Global (folded).
+          // A drawn arrow (lucide), not a text glyph: the glyphs set at the label size read as specks
+          // (user, 2026-11-29: "make the -> and <- arrows look better, they are tiny now").
+          const arrow = (Glyph: LucideIcon, area: string, key: string) => (
+            <Glyph key={key} aria-hidden strokeWidth={2} style={wide ? undefined : { gridArea: area }} className="justify-self-center size-4 flex-none text-muted-foreground" />
+          );
+          if (wide) {
+            if (r === "data") return [chip, arrow(ArrowRight, "", "a-d")];
+            if (r === "snapshots") return [chip, arrow(ArrowRight, "", "a-s"), <GlobalMark key="g" wide />, arrow(ArrowLeft, "", "a-b")];
+            return chip;
+          }
+          if (r === "data") return [chip, arrow(ArrowRight, "a1", "a-d")];
+          if (r === "snapshots") return [chip, arrow(ArrowDown, "v", "a-s")];
+          return [chip, arrow(ArrowRight, "a2", "a-b"), <GlobalMark key="g" wide={false} />];
         })}
-        {/* THE GROUND: where every register's subject lands, so it is drawn and never pressed — a
-            ruled label on every tier: the hairline the tiles stand on, the ground's name set into it
-            (the phone's option A, 2026-11-20; the desktop's plate went the same way on 2026-11-23,
-            user: "give the … global snapshot section the style of phone (hairline)"). */}
-        <div className="col-span-2 row-start-3 flex items-center gap-2 px-1 py-1 max-[700px]:py-0 select-none">
-          <span aria-hidden className="h-px flex-1 bg-border" />
-          <span className="text-label uppercase tracking-caps text-muted-foreground leading-none">Global snapshot</span>
-          <span aria-hidden className="h-px flex-1 bg-border" />
-        </div>
       </div>
 
     </div>
