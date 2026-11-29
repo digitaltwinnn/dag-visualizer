@@ -1179,7 +1179,8 @@ export function CountryCard({ cc }: { cc: string }) {
           the pile, nothing repeated. */}
       <Separator className="mb-2" />
       {/* The cut is named by the table's column row (option A, 2026-11-09), so the label says "Nodes". */}
-      <SectionLabel label="Nodes" total={rows.length} className="mb-0.5" />
+      {/* One provider is a fact line that states the count itself (`RecordLine`), so the label drops it. */}
+      <SectionLabel label="Nodes" total={parts.length > 1 ? rows.length : undefined} className="mb-0.5" />
       <ScheduleTable parts={parts} head={{ name: "Provider", figure: "#" }} />
     </>
   );
@@ -1317,7 +1318,7 @@ export function ProviderCard({ sel }: { sel: CohortSel }) {
     {/* THE BREAKDOWN: the cohort's nodes cut by NETWORK — whose nodes these are — the level below
         the country card's cut by provider. */}
     <Separator className="mb-2" />
-    <SectionLabel label="Nodes" total={members.length} className="mb-0.5" />
+    <SectionLabel label="Nodes" total={parts.length > 1 ? members.length : undefined} className="mb-0.5" />
     {parts.length > 0 && <ScheduleTable parts={parts} head={{ name: "Network", figure: "#" }} />}
     <Separator className="my-2" />
     <FactGroup>

@@ -694,6 +694,27 @@ export const TABLE_ROW = "px-2.5 py-1.5 even:bg-[var(--table-band)]";
  *  frame wraps the column row and the rows; the section label stays above it. */
 export const CARD_TABLE = "flex flex-col overflow-hidden rounded-md border border-border text-body";
 
+/** ONE RECORD IS A FACT LINE, NOT A TABLE (user, 2026-11-29: "if we have only 1 record (quite often
+ *  the case when we have active filter) should it show different and not a table?" — yes). A framed
+ *  table around a single row is a table for nothing, and its bar is always full. So a cut with one
+ *  row draws the fact rows' own line: the record's dot and name as the label, its figure on the
+ *  right. Its section label drops the total, which this line now states (the callers' rule). */
+export function RecordLine({ name, hue, figure, className }: { name: ReactNode; hue?: string | null; figure: ReactNode; className?: string }) {
+  return (
+    <Fact
+      className={cn("py-1", className)}
+      label={
+        <span className="inline-flex items-center gap-1.5">
+          {hue && <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full flex-none" style={{ background: hue }} />}
+          {name}
+        </span>
+      }
+    >
+      {figure}
+    </Fact>
+  );
+}
+
 /** The caps column row over a `CUT_ROW` table: the name column's noun, the mark column's (usually
  *  none), the figure column's unit — `#` for a count. Sits inside the element that sets `figWidth`. */
 export function TableHead({ name, mark, figure, className, style }: { name: ReactNode; mark?: ReactNode; figure: ReactNode; className?: string; style?: CSSProperties }) {
@@ -747,6 +768,8 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
   const units = countable(total);
   // ONE CUT is the card table (option A, 2026-11-09): its column row, then a row per part on the
   // hairline. The multi-cut form keeps its axis column, which already names each cut.
+  if (axis == null && parts.length === 1)
+    return <RecordLine className={className} name={parts[0]!.label} hue={parts[0]!.color} figure={parts[0]!.count} />;
   if (axis == null)
     return (
       <div className={cn(CARD_TABLE, className)} style={figWidth(parts.map((p) => p.count))}>
@@ -792,6 +815,7 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
  *  "Other" band): its dot in the hue its band or palette gives it, its name, a bar of its share and
  *  its batch COUNT — a number, never a percentage; the bar already draws the share. */
 export function SubmitterTable({ rows, figure }: { rows: readonly { key: string; label: string; hue: string; updates: number; share: number }[]; figure: ReactNode }) {
+  if (rows.length === 1) return <RecordLine name={rows[0]!.label} hue={rows[0]!.hue} figure={rows[0]!.updates.toLocaleString()} />;
   return (
     <div className={CARD_TABLE} style={figWidth(rows.map((r) => r.updates.toLocaleString()))}>
       <TableHead name="Name" figure={figure} />

@@ -9,7 +9,7 @@ import { identityHudCss } from "@/src/palette/identity";
 import { Resolving } from "@/components/state/StateAtoms";
 import { useMinHold } from "@/components/useMinHold";
 import { CONTENT_EASE } from "@/components/RollSwap";
-import { CARD_TABLE, Lead, TableHead, TABLE_FIG, TABLE_ROW, UnitMarks, CUT_ROW, countable, figWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, Lead, RecordLine, TableHead, TABLE_FIG, TABLE_ROW, UnitMarks, CUT_ROW, countable, figWidth } from "@/components/inspector/parts";
 import { useFeedRead } from "@/components/useFeedRead";
 
 // The anchored block on the snapshot card: a ranked breakdown of the metagraph snapshots this
@@ -38,6 +38,7 @@ export function BreakdownRows({ rows, denom, focusId, head = { name: "Network", 
 }) {
   const pct = (n: number) => (denom > 0 ? (n / denom) * 100 : 0);
   const units = countable(denom);
+  if (rows.length === 1) return <RecordLine name={rows[0]!.label} hue={rows[0]!.hue ?? "var(--core)"} figure={rows[0]!.n} />;
   return (
     <div className={cn(CARD_TABLE, CONTENT_EASE)} style={figWidth(rows.map((r) => r.n))}>
       <TableHead name={head.name} figure={head.figure} />
