@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type CSSProperties, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { type CSSProperties, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import { cn, TOUCH_HIT } from "@/lib/utils";
 import { IDENT_INK } from "@/components/identInk";
@@ -646,9 +646,11 @@ export function UnitMarks({ count, color, units, frac }: { count: number; color:
   return (
     <span aria-hidden className="min-w-0 pt-[0.42em]">
       {units ? (
-        <span className="flex flex-wrap content-start justify-end gap-[1.5px]">
+        // 4px squares (user, 2026-11-29, option 3 of `three-questions` D): at 6px a 55-node network stacked
+        // five rows deep beside a one-line name.
+        <span className="flex flex-wrap content-start justify-end gap-px">
           {Array.from({ length: count }, (_, k) => (
-            <span key={k} className="block size-1.5 rounded-[1.5px]" style={{ background: color }} />
+            <span key={k} className="block size-1 rounded-[1px]" style={{ background: color }} />
           ))}
         </span>
       ) : (
@@ -716,8 +718,16 @@ export function RecordLine({ name, hue, figure, tone = "plain", className }: {
 export function TableHead({ name, mark, figure, className, style }: { name: ReactNode; mark?: ReactNode; figure: ReactNode; className?: string; style?: CSSProperties }) {
   return (
     <div aria-hidden style={style} className={cn(CUT_ROW, "px-2.5 pt-1.5 pb-1 border-b border-border tracking-caps uppercase text-muted-foreground [font-size:calc(var(--text-label)*0.86)]", className)}>
-      <span className="min-w-0 truncate">{name}</span>
-      <span className="min-w-0 truncate text-right">{mark}</span>
+      {/* With no mark heading, the name takes the mark column's room too: the name column fits its ROWS'
+          names (`nameWidth`), and a longer column noun ("Composition") would truncate in it. */}
+      {mark == null ? (
+        <span className="col-span-2 min-w-0 truncate">{name}</span>
+      ) : (
+        <>
+          <span className="min-w-0 truncate">{name}</span>
+          <span className="min-w-0 truncate text-right">{mark}</span>
+        </>
+      )}
       {/* A unit wider than its figures (MOVED over "100K") reaches LEFT into the mark column: the
           figure column is sized to its figures, and `justify-self-end` overflows on the start side. */}
       <span className="justify-self-end whitespace-nowrap text-right">{figure}</span>
@@ -740,10 +750,19 @@ export const countable = (total: number) => total <= UNIT_MAX;
 // between"): a fixed column right-aligned a "3" a dozen pixels from its squares. `--cut-fig` is set
 // by whoever draws the rows, in `ch` of the mono figure (`figWidth`), so the marks end one small
 // gap before the number on every row and still share one right edge.
-export const CUT_ROW = "grid grid-cols-[8.6em_minmax(0,1fr)_var(--cut-fig,2.6em)] items-start gap-x-1.5";
+// THE NAME COLUMN FITS ITS NAMES (user, 2026-11-29, option 3 of `three-questions` D), up to the old
+// 8.6em: a table that draws squares states `--cut-name` from its longest name (`nameWidth`), so short
+// names ("Data", "Ready") leave the squares the room; a table that does not keeps 8.6em.
+export const CUT_ROW = "grid grid-cols-[var(--cut-name,8.6em)_minmax(0,1fr)_var(--cut-fig,2.6em)] items-start gap-x-1.5";
 /** A card table's figure: plain tabular digits, semibold (the banded table, 2026-11-29 — the
  *  monospace figure read as a second voice beside the facts' plain ones). */
 export const TABLE_FIG = "tabular-nums font-semibold text-right";
+/** The `--cut-name` style for a set of row names: the longest, in `ch` of the body face with one to
+ *  spare (`ch` runs wider than a sans letter's mean, so a name fits), never past 8.6em, where a long
+ *  name truncates as before. `extraCh` is a leading mark's room (a dot and its gap). Stacked cuts
+ *  state it once on their wrapper, over every cut, so their columns line up. */
+export const nameWidth = (names: readonly string[], extraCh = 0): CSSProperties =>
+  ({ ["--cut-name" as string]: `min(8.6em, ${Math.max(1, ...names.map((x) => x.length)) + 1 + extraCh}ch)` }) as CSSProperties;
 /** The `--cut-fig` style for a set of figures as they will be printed. */
 export const figWidth = (figures: readonly (string | number)[]): CSSProperties =>
   ({ ["--cut-fig" as string]: `${Math.max(1, ...figures.map((f) => String(f).length)) + 0.6}ch` }) as CSSProperties;
@@ -769,7 +788,7 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
     return <RecordLine className={className} name={parts[0]!.label} hue={parts[0]!.color} figure={parts[0]!.count} />;
   if (axis == null)
     return (
-      <div className={cn(CARD_TABLE, className)} style={figWidth(parts.map((p) => p.count))}>
+      <div className={cn(CARD_TABLE, className)} style={{ ...figWidth(parts.map((p) => p.count)), ...nameWidth(parts.map((p) => p.label)) }}>
         {head && <TableHead name={head.name} figure={head.figure} />}
         {parts.map((p, i) => (
           <div key={i} className={cn(CUT_ROW, TABLE_ROW)}>
@@ -780,27 +799,19 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
         ))}
       </div>
     );
+  // A CUT OF SEVERAL IS ITS OWN SMALL TABLE (user, 2026-11-29, option 3 of `three-questions` D): its
+  // name is the table's column row, so the squares take the width the old left column of cut names
+  // held. The caller stacks the cuts and states `--cut-name` once over all of them (`nameWidth`), so
+  // the cuts' columns line up; this table sets only its figures.
   return (
-    <div
-      className={cn(
-        // THE MULTI-CUT FORM bands by CUT (2026-11-29): each cut is one band of the frame its caller
-        // wraps the cuts in (`CARD_TABLE`), its axis naming it in the first column.
-        "grid grid-cols-[6.9em_7.4em_minmax(0,1fr)_var(--cut-fig,2.4em)] items-start gap-x-1.5 gap-y-0.5 px-2.5 py-1.5 even:bg-[var(--table-band)]",
-        className,
-      )}
-      style={figWidth(parts.map((p) => p.count))}
-    >
-      <span className="text-muted-foreground" style={{ gridRow: `span ${Math.max(1, parts.length)}` }}>
-        {axis}
-      </span>
+    <div className={cn(CARD_TABLE, className)} style={figWidth(parts.map((p) => p.count))}>
+      <TableHead name={axis} figure="" />
       {parts.map((p, i) => (
-        <Fragment key={i}>
-          <span className={cn("min-w-0 truncate", p.count > 0 ? "text-foreground" : "text-muted-foreground")}>
-            {p.label}
-          </span>
+        <div key={i} className={cn(CUT_ROW, TABLE_ROW)}>
+          <span className={cn("min-w-0 truncate", p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.label}</span>
           <UnitMarks count={p.count} color={p.color} units={units} frac={p.count / Math.max(1, total)} />
           <span className={cn(TABLE_FIG, p.count > 0 ? "text-foreground" : "text-muted-foreground")}>{p.count}</span>
-        </Fragment>
+        </div>
       ))}
     </div>
   );
@@ -815,7 +826,7 @@ export function SubmitterTable({ rows, figure }: { rows: readonly { key: string;
   if (rows.length === 0) return null; // no record, no table
   if (rows.length === 1) return <RecordLine name={rows[0]!.label} hue={rows[0]!.hue} figure={rows[0]!.updates.toLocaleString()} />;
   return (
-    <div className={CARD_TABLE} style={figWidth(rows.map((r) => r.updates.toLocaleString()))}>
+    <div className={CARD_TABLE} style={{ ...figWidth(rows.map((r) => r.updates.toLocaleString())), ...nameWidth(rows.map((r) => r.label), 1.5) }}>
       <TableHead name="Name" figure={figure} />
       {rows.map((r) => (
         <div key={r.key} className={cn(CUT_ROW, TABLE_ROW)}>

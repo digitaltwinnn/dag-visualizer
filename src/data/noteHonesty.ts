@@ -338,8 +338,10 @@ function datePhrases(facts: readonly Fact[]): RegExp[] {
   return out;
 }
 
-/** Sentences, split on `.`/`!`/`?` before whitespace or the end — except a dot inside a name. */
-function sentences(text: string, nameRegex: RegExp | null): string[] {
+/** Sentences, split on `.`/`!`/`?` before whitespace or the end — except a dot inside a name. The
+ *  one splitter: the gate counts a note's sentences with it, and the AI card lays a note out by it
+ *  (`noteParagraphs`), so the two never disagree about what a sentence is. */
+export function sentences(text: string, nameRegex: RegExp | null = null): string[] {
   const spans: [number, number][] = [];
   if (nameRegex) for (const m of text.matchAll(nameRegex)) spans.push([m.index, m.index + m[0].length]);
   const out: string[] = [];

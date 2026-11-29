@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { bannedWords, checkNote, undash } from "@/src/data/noteHonesty";
+import { bannedWords, checkNote, sentences, undash } from "@/src/data/noteHonesty";
 import { changeShare, fact } from "@/src/data/noteFacts";
 import type { Fact } from "@/src/data/noteTypes";
 
@@ -585,5 +585,14 @@ describe("checkNote — a share or a change is said only of the actor it belongs
     expect(checkNote("Gate AI sent 96 batches a day.", facts, names, opts)).toEqual({ ok: true });
     expect(checkNote("Gate AI's batches rose 100% to 96 per day.", facts, names, { subject: "Digital Evidence" })).toEqual({ ok: true });
     expect(checkNote("Gate AI's batches rose 100% to 96 per day.", facts, names, { subject: "Digital Evidence", actors: [] })).toEqual({ ok: true });
+  });
+});
+
+describe("sentences — the one splitter the gate and the card share", () => {
+  it("splits on a full stop before a space, never inside a decimal or a dotted name", () => {
+    expect(sentences("USDC.dag moved 1.5K over the day. Fees held!  Done?")).toEqual(["USDC.dag moved 1.5K over the day.", "Fees held!", "Done?"]);
+  });
+  it("keeps a dot inside a listed name whole", () => {
+    expect(sentences("Hosted by Example Inc. Corp grew.", /Example Inc\. Corp/g)).toEqual(["Hosted by Example Inc. Corp grew."]);
   });
 });

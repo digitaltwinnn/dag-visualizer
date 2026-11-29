@@ -22,7 +22,38 @@ export const PAYLOAD_LANES = {
   // "Data blocks" since 2026-11-19 (user: the tab holds the snapshot's data blocks and the updates in
   // them, the same subject the Data blocks register is named for).
   data: { name: "Data blocks" },
+  // The currency layer's lane (user, 2026-11-29, option 3 of `three-questions` C: "shouldn't there be a
+  // transactions tab as well when they run cL1 nodes in the network?"): the card's tab; the raw pane
+  // keeps its State and Data lanes.
+  transactions: { name: "Transactions" },
 } as const;
+
+/** One payload tab of the metagraph snapshot card. */
+export type PayloadTab = "state" | "transactions" | "data";
+
+/** THE CARD'S TABS, ONE PER LAYER THE NETWORK RUNS (option 3 of `three-questions` C): State always,
+ *  Transactions where it declares a currency layer (cL1), Data blocks where it declares a data layer
+ *  (dL1), in the flow switch's order. Nothing declared is UNKNOWN, never a guessed absence
+ *  (`viewPolicy.registerRuns`' rule): every tab stands. */
+export function payloadTabs(layers: readonly string[] | null | undefined): PayloadTab[] {
+  const known = !!layers && layers.length > 0;
+  const out: PayloadTab[] = ["state"];
+  if (!known || layers!.includes("cl1")) out.push("transactions");
+  if (!known || layers!.includes("dl1")) out.push("data");
+  return out;
+}
+
+/** THE TRANSACTIONS LANE'S SENTENCE (`dataLaneLead`'s sibling): what the lane is while nothing is read,
+ *  the blocks once the snapshot's exact read counts them, the transfers and what they moved once the
+ *  blocks are read (`moved` already in the chain's own unit). */
+export function transactionsLead(blocks: number | null | undefined, read: { transfers: number; moved: string } | null): string {
+  if (blocks == null) return "The transfers this snapshot accepted, from its currency layer (cL1).";
+  if (blocks === 0) return "This snapshot accepted no transaction blocks.";
+  const b = `${blocks.toLocaleString("en-US")} ${read ? "block" : "transaction block"}${blocks === 1 ? "" : "s"}`;
+  if (!read) return `This snapshot accepted ${b}.`;
+  const t = `${read.transfers.toLocaleString("en-US")} transfer${read.transfers === 1 ? "" : "s"}`;
+  return `This snapshot accepted ${t} in ${b}, moving ${read.moved}.`;
+}
 
 /** WHAT EACH LANE IS, ONE SENTENCE AT ITS TOP (user, 2026-11-19: "explain to me in more simple terms,
  *  I feel we need to clarify this in our app as well"). A snapshot's data blocks are the new data it

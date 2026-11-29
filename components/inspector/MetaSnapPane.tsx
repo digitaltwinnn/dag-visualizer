@@ -13,7 +13,7 @@ import { PinnedMark } from "@/components/state/StateAtoms";
 import CardHead, { RailPane } from "@/components/CardHead";
 import { DEEP_GIVE_UP_MS } from "@/components/RawSnapshotBridge";
 import { subjectPairing } from "@/components/useSubjectPairing";
-import { CopyButton, Door, Empty, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, Lead } from "@/components/inspector/parts";
+import { CARD_TABLE, CopyButton, CUT_ROW, Door, Empty, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, Lead, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth } from "@/components/inspector/parts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CABINET_BODY, CABINET_LIST, CABINET_TRIGGER } from "@/components/cabinetTabs";
 import { ArrowUpRight } from "lucide-react";
@@ -28,15 +28,19 @@ import { getBlockWindow, getPastWindow, ledgerSource, onBlockWindow, onPastWindo
 import { currentIdOf } from "@/src/net/lineage";
 import { UNLISTED_HUE } from "@/src/data/unlisted";
 import { snapsAtTick } from "@/src/data/anchorLog";
-import { PAYLOAD_LANES, STATE_LANE_LEAD, STATE_PROOF_LABEL, dataLaneLead } from "@/src/data/payloadKinds";
-import { fmtDagShort, fmtKB, midHash } from "@/src/util/format";
+import { PAYLOAD_LANES, STATE_LANE_LEAD, STATE_PROOF_LABEL, dataLaneLead, payloadTabs, transactionsLead, type PayloadTab } from "@/src/data/payloadKinds";
+import { blockReadKey } from "@/src/data/blockReads";
+import { reportPoll } from "@/src/data/api";
+import { tickerOf } from "@/components/explorer/nodeRow";
+import type { BlockRead } from "@/src/engine/domain/blockBraid";
+import { compactDag, fmtDagShort, fmtKB, midHash, shortBlockHash } from "@/src/util/format";
 import { relativeAge } from "@/src/util/relativeAge";
 import { useMinHold } from "@/components/useMinHold";
 import { CONTENT_EASE } from "@/components/RollSwap";
 import { useNowTick } from "@/components/useNowTick";
 import { identityHudCss } from "@/src/palette/identity";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
-import { LANE_ICONS, METASNAP_ICON, KIND_MARK_CLASS } from "@/components/icons";
+import { LANE_ICONS, METASNAP_ICON, KIND_MARK_CLASS, REGISTER_ICONS } from "@/components/icons";
 import { netKeyOf } from "@/src/engine/domain/pickActions";
 import { cn } from "@/lib/utils";
 import { selectedRow, selectionHue } from "@/components/selection";
@@ -259,7 +263,7 @@ export default function MetaSnapPane({
             <Lead aside={rel || undefined}>{lead}</Lead>
             {/* NO RULE ABOVE THE TABS (user, 2026-10-07): the tab row draws its own baseline, so a
                 separator here put two hairlines a row apart around one control. */}
-            <PayloadBlock row={row} deep={deep ?? null} asked={deepAsked} decodeGaveUp={decodeGaveUp} />
+            <PayloadBlock metaId={sel.metaId} ordinal={sel.ordinal} row={row} deep={deep ?? null} asked={deepAsked} decodeGaveUp={decodeGaveUp} />
 
             {/* ── DETAIL: the measured facts ─────────────────────────────────────────────── */}
             <Separator className="my-2" />
@@ -477,11 +481,15 @@ export default function MetaSnapPane({
 // The proof signers moved to the BODY: the L0 cluster seals the whole snapshot — NDT's
 // envelope-only heartbeat included — so its line must not depend on any section's contents.
 function PayloadBlock({
+  metaId,
+  ordinal,
   row,
   deep,
   asked,
   decodeGaveUp,
 }: {
+  metaId: string;
+  ordinal: number;
   row: ChannelSnapRow | null;
   deep: ChannelSnapDeep | null;
   /** A deep read for THIS snapshot has been requested and is in flight. Not the same as "pinned":
@@ -518,6 +526,24 @@ function PayloadBlock({
   const stateProof = deep?.stateProof ?? row?.stateProof;
   /** The data section is READ once the exact row states its count, or the deep read has landed. */
   const dataRead = dataTx != null || !!deep;
+  // A TAB PER LAYER THE NETWORK RUNS (user, 2026-11-29, option 3 of `three-questions` C): State always,
+  // Transactions for a currency layer (cL1), Data blocks for a data layer (dL1), as it declares them.
+  useFeedRead(["api-metagraphs"], "MetaSnapPane");
+  const layers = useStore((s) => s.metaList.find((m) => m.id === metaId)?.layers);
+  const tabs = payloadTabs(layers);
+  // The currency blocks: the exact row counts them, their transfers come from the snapshot's block read.
+  const txBlocks = deep?.blocks ?? row?.blocks;
+  const tx = useSnapshotBlocks(metaId, ordinal, tabs.includes("transactions") && (txBlocks ?? 0) > 0);
+  const transfers = tx.blocks ? tx.blocks.reduce((n, b) => n + b.transfers.length, 0) : txBlocks === 0 ? 0 : null;
+  const moved = tx.blocks ? `${compactDag(tx.blocks.reduce((n, b) => n + b.amount, 0))} ${tickerOf(metaId)}` : null;
+  // EACH TAB STATES ITS FIGURE (option 3): what the lane holds — the record's keys, the transfers, the
+  // data updates — so the card answers "what did this snapshot carry" before a click. Unread is no figure.
+  const count: Record<PayloadTab, number | null> = {
+    state: shapeRead ? stateRows.length : null,
+    transactions: transfers,
+    data: dataRead ? (dataTx ?? 0) : null,
+  };
+  const ICON: Record<PayloadTab, typeof LANE_ICONS.state> = { state: LANE_ICONS.state, transactions: REGISTER_ICONS.blocks, data: LANE_ICONS.data };
 
   if (row && !row.decoded && !deep) {
     // An undecodable exact row is a terminal for the whole block (both surfaces apply one
@@ -536,7 +562,8 @@ function PayloadBlock({
 
   return (
     <div className="mt-1.5">
-      {shapeRead && stateRows.length === 0 && !dataTx && !dataBlocks && dataBlockSigners.length === 0 && (deep?.stateBytes ?? row?.stateBytes ?? 0) === 0 && (
+      {/* …and no transaction block either (2026-11-29: a USDC.dag snapshot carrying a transfer read as idle). */}
+      {shapeRead && stateRows.length === 0 && !dataTx && !dataBlocks && !txBlocks && dataBlockSigners.length === 0 && (deep?.stateBytes ?? row?.stateBytes ?? 0) === 0 && (
         // THE IDLE SNAPSHOT, NAMED — and FIRST (user, 2026-08-13: "it should be the 1st thing
         // to read so that the rest of the card is easy to ignore"). Post-read only: idleness is
         // a verified whole-snapshot reading — the anchored bytes are the envelope (chain header
@@ -553,33 +580,108 @@ function PayloadBlock({
           two stacked caps headers, which read as eyebrows with nothing under them until a read. */}
       <Tabs defaultValue="state" className="gap-0">
         <TabsList variant="line" className={CABINET_LIST} aria-label="Which part of the snapshot's payload to read">
-          {/* The raw pane's own lane marks (`LANE_ICONS`): Data blocks wears the register switch's glyph. */}
-          <TabsTrigger value="state" className={cn(CABINET_TRIGGER, "h-7 text-label")}>
-            <LANE_ICONS.state aria-hidden className="size-3.5 flex-none" />
-            {PAYLOAD_LANES.state.name}
-          </TabsTrigger>
-          <TabsTrigger value="data" className={cn(CABINET_TRIGGER, "h-7 text-label")}>
-            <LANE_ICONS.data aria-hidden className="size-3.5 flex-none" />
-            {PAYLOAD_LANES.data.name}
-          </TabsTrigger>
+          {/* The raw pane's own lane marks (`LANE_ICONS`); Data blocks and Transactions wear the register switch's glyphs. */}
+          {tabs.map((t) => {
+            const Icon = ICON[t];
+            return (
+              <TabsTrigger key={t} value={t} className={cn(CABINET_TRIGGER, "h-7 text-label")}>
+                <Icon aria-hidden className="size-3.5 flex-none" />
+                {PAYLOAD_LANES[t].name}
+                {count[t] != null && <span className="tabular-nums font-semibold">{count[t]!.toLocaleString()}</span>}
+              </TabsTrigger>
+            );
+          })}
         </TabsList>
         <div className={cn(CABINET_BODY, "pt-2")}>
           <TabsContent value="state">
             <PayloadSection rows={stateRows} read={shapeRead} pending={pending} lead={STATE_LANE_LEAD} proof={stateProof} />
           </TabsContent>
-          <TabsContent value="data">
-            <PayloadSection
-              rows={[]}
-              read={dataRead}
-              lead={dataLaneLead(dataTx, dataBlocks)}
-              pending={pending}
-              // "Signed by" here as in the body (user, 2026-08-13): the layer word carries the
-              // difference (dL1 vs the body's L0), SIGNER_GROUPS owns the words.
-              signers={dataBlockSigners.length > 0 ? { label: "Signed by", count: dataBlockSigners.length, who: SIGNER_GROUPS.dataBlocks.who } : null}
-            />
-          </TabsContent>
+          {tabs.includes("transactions") && (
+            <TabsContent value="transactions">
+              <TransactionsSection blocks={txBlocks} read={tx.blocks} missed={tx.missed} moved={moved} transfers={transfers} chain={metaId} />
+            </TabsContent>
+          )}
+          {tabs.includes("data") && (
+            <TabsContent value="data">
+              <PayloadSection
+                rows={[]}
+                read={dataRead}
+                lead={dataLaneLead(dataTx, dataBlocks)}
+                pending={pending}
+                // "Signed by" here as in the body (user, 2026-08-13): the layer word carries the
+                // difference (dL1 vs the body's L0), SIGNER_GROUPS owns the words.
+                signers={dataBlockSigners.length > 0 ? { label: "Signed by", count: dataBlockSigners.length, who: SIGNER_GROUPS.dataBlocks.who } : null}
+              />
+            </TabsContent>
+          )}
         </div>
       </Tabs>
+    </div>
+  );
+}
+
+/** THE SNAPSHOT'S CURRENCY BLOCKS, READ ON DEMAND for the Transactions tab: the same token-block read
+ *  the Transaction blocks register makes (`BlockReadsBridge`, `/api/network/<id>/snapshots/<n>/blocks`),
+ *  held in the same `blockReads` under the same key, so either surface reuses the other's read. Asked
+ *  only while the tab stands and the snapshot carried blocks; a failed read is a miss (rule 10: the
+ *  tab then says the blocks were not read, never a count it did not see). */
+function useSnapshotBlocks(chain: string, ordinal: number, want: boolean): { blocks: readonly BlockRead[] | null; missed: boolean } {
+  useFeedRead(["api-blocks"], "MetaSnapPane", want);
+  const key = blockReadKey(chain, ordinal);
+  const held = useStore((s) => s.blockReads[key]);
+  const missed = useStore((s) => s.blockReadMiss[key] != null);
+  useEffect(() => {
+    if (!want || held || missed) return;
+    let dead = false;
+    fetch(`/api/network/${chain}/snapshots/${ordinal}/blocks`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ blocks?: BlockRead[] }>) : null))
+      .then((d) => {
+        if (dead) return;
+        const st = useStore.getState();
+        if (d && Array.isArray(d.blocks)) {
+          reportPoll("api-blocks", true);
+          st.setBlockRead(key, { blocks: d.blocks });
+        } else st.setBlockReadMiss(key);
+      })
+      .catch(() => {
+        if (!dead) useStore.getState().setBlockReadMiss(key);
+      });
+    return () => {
+      dead = true;
+    };
+  }, [want, key, chain, ordinal, held, missed]);
+  return { blocks: held?.blocks ?? null, missed };
+}
+
+/** The Transactions tab: the lane's sentence, then the blocks, one reading per row (the Global snapshot
+ *  card's block rows: the short hash and what it moved, in the chain's own unit). */
+function TransactionsSection({ blocks, read, missed, moved, transfers, chain }: {
+  blocks: number | null | undefined;
+  read: readonly BlockRead[] | null;
+  missed: boolean;
+  moved: string | null;
+  transfers: number | null;
+  chain: string;
+}) {
+  const lead = transactionsLead(blocks, read && transfers != null && moved ? { transfers, moved } : null);
+  const rows = read && read.length > 1 ? read : null;
+  const figures = rows ? rows.map((b) => compactDag(b.amount)) : [];
+  return (
+    <div className="flex flex-col gap-1">
+      <p className={cn("m-0 mb-1 text-label text-muted-foreground", CONTENT_EASE)}>{lead}</p>
+      {missed && !read && (blocks ?? 0) > 0 && <p className="m-0 text-label text-muted-foreground italic">The blocks could not be read just now.</p>}
+      {rows && (
+        <div className={cn(CARD_TABLE, CONTENT_EASE)} style={{ ...figWidth(figures), ...nameWidth(rows.map((b) => shortBlockHash(b.hash))) }}>
+          <TableHead name="Block" figure={tickerOf(chain)} />
+          {rows.map((b, i) => (
+            <div key={b.hash || i} className={cn(CUT_ROW, TABLE_ROW)}>
+              <span className="min-w-0 truncate font-mono tabular-nums text-foreground">{shortBlockHash(b.hash)}</span>
+              <span />
+              <span className={cn(TABLE_FIG, "text-foreground")}>{figures[i]}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

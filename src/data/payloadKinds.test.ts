@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dataLaneLead, kindOf, PAYLOAD_LANES, parsePayload, payloadKinds, STATE_LANE_LEAD, STATE_PROOF_LABEL, stateSchema, unifyFieldKinds } from "./payloadKinds";
+import { dataLaneLead, kindOf, PAYLOAD_LANES, payloadTabs, transactionsLead, parsePayload, payloadKinds, STATE_LANE_LEAD, STATE_PROOF_LABEL, stateSchema, unifyFieldKinds } from "./payloadKinds";
 
 describe("kindOf", () => {
   it("names a single-key wrapper by its key — the shape mainnet actually anchors", () => {
@@ -151,5 +151,37 @@ describe("unifyFieldKinds (user, 2026-08-14 — near-identical shapes stop repea
   it("a single field kind passes through untouched", () => {
     const one = [{ kind: "a · b", fields: ["a", "b"], count: 4 }];
     expect(unifyFieldKinds(one)).toEqual(one);
+  });
+});
+
+describe("payloadTabs — a tab per layer the network runs (user, 2026-11-29, option 3 of three-questions C)", () => {
+  it("states State always, then the layers the network declares, in the flow's order", () => {
+    expect(payloadTabs(["l0", "dl1", "cl1"])).toEqual(["state", "transactions", "data"]);
+    expect(payloadTabs(["l0", "cl1"])).toEqual(["state", "transactions"]);
+    expect(payloadTabs(["l0", "dl1"])).toEqual(["state", "data"]);
+  });
+  it("reads nothing declared as unknown, never a guessed absence: every tab stands", () => {
+    expect(payloadTabs(null)).toEqual(["state", "transactions", "data"]);
+    expect(payloadTabs([])).toEqual(["state", "transactions", "data"]);
+  });
+  it("names the new lane", () => {
+    expect(PAYLOAD_LANES.transactions.name).toBe("Transactions");
+  });
+});
+
+describe("transactionsLead — what the currency layer brought, one sentence", () => {
+  it("says what the lane is while nothing is read", () => {
+    expect(transactionsLead(undefined, null)).toBe("The transfers this snapshot accepted, from its currency layer (cL1).");
+  });
+  it("says none plainly", () => {
+    expect(transactionsLead(0, null)).toBe("This snapshot accepted no transaction blocks.");
+  });
+  it("counts the blocks before their transfers are read", () => {
+    expect(transactionsLead(2, null)).toBe("This snapshot accepted 2 transaction blocks.");
+    expect(transactionsLead(1, null)).toBe("This snapshot accepted 1 transaction block.");
+  });
+  it("counts the transfers and what they moved once read", () => {
+    expect(transactionsLead(2, { transfers: 4, moved: "1.25K PACA" })).toBe("This snapshot accepted 4 transfers in 2 blocks, moving 1.25K PACA.");
+    expect(transactionsLead(1, { transfers: 1, moved: "40 BIOFI" })).toBe("This snapshot accepted 1 transfer in 1 block, moving 40 BIOFI.");
   });
 });

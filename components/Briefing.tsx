@@ -305,10 +305,7 @@ function Tour({ stop, leaving }: { stop: number; leaving: boolean }) {
           {phone ? (
             <div className="absolute inset-x-0 top-0 flex flex-col gap-1 px-3 pt-[calc(env(safe-area-inset-top)+10px)]">
               {bars}
-              <div className="flex items-center justify-between">
-                {site}
-                {skip}
-              </div>
+              {site}
             </div>
           ) : (
             <div className="absolute inset-x-0 top-0 flex items-center gap-3.5 px-[max(16px,3.7vw)] pt-[calc(env(safe-area-inset-top)+24px)]">
@@ -318,7 +315,14 @@ function Tour({ stop, leaving }: { stop: number; leaving: boolean }) {
             </div>
           )}
           <div className="absolute inset-x-0 bottom-0 px-[max(16px,3.7vw)] pb-[calc(env(safe-area-inset-bottom)+22px)]">
-            <div className="mb-1 flex min-h-5 justify-center max-[700px]:justify-start">{who}</div>
+            {/* SKIP SITS IN THE THUMB'S REACH ON A PHONE (user, 2026-11-29, option 2 of `three-questions`
+                B: "move the skip button to the bottom? Easier to reach"): on the caption's own label row,
+                right-aligned, so the caption keeps its full width. The bars and the site name stay at the
+                top as the tour's status; the wider tiers keep Skip beside the bars. */}
+            <div className={cn("flex min-h-5", phone ? "mb-2 items-center gap-3" : "mb-1 justify-center max-[700px]:justify-start")}>
+              {who}
+              {phone && <span className="ml-auto">{skip}</span>}
+            </div>
             <div aria-hidden className="mx-auto min-h-[2.52em] max-w-[79%] text-balance text-center text-briefing font-medium text-foreground max-[700px]:mx-0 max-[700px]:min-h-[3.8em] max-[700px]:max-w-full max-[700px]:text-left max-[700px]:text-wrap">
               <TypedNote key={`${stop}:${words.text}`} text={words.text} always slow={BRIEFING_TYPE_SLOW} />
             </div>
