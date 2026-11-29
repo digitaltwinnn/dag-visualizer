@@ -27,7 +27,7 @@ import { useNodeNames, nodeName } from "@/components/useNodeNames";
 import { POLL } from "@/src/engine/config";
 import { cap, Desc, foldLabel, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, SubmitterTable, CARD_TABLE, type SchedulePart } from "./parts";
 import { statusItems } from "@/src/data/nodeStatus";
-import { compositionGroups, compositionRows, nodeCompositionLabel, parseCompositionKey } from "@/src/data/composition";
+import { compositionGroups, compositionRows, parseCompositionKey } from "@/src/data/composition";
 import { netKeyOf, pickNetId } from "@/src/engine/domain/pickActions";
 import { ladderSlotIds } from "@/components/railCards";
 import type { CohortSel, CompositionSel } from "@/src/engine/domain/focusLadder";
@@ -884,13 +884,7 @@ function GeoLiveNode({ p }: { p: PickOf<"l0" | "l1" | "metanode"> }) {
   // Hosting provider from the node's IP lookup (GeoInfo.isp/asn) — Absent = the lookup didn't
   // know; the line simply doesn't render (honesty: no "Unknown" filler in a facts card).
   const geo = "geo" in p ? p.geo : undefined;
-  // The node's make-up: the composition word + its layer codes as squared pills (RoleChips — the
-  // same rendering the metagraph card's composition rows use; user 2026-07-12: the joined
-  // "L0·cL1" text read as one token). Sentence-cased ("Hybrid" / "Currency") to match the
-  // composition rows' label style — text-label is the UPPERCASE lane (labels), word values at
-  // text-body are sentence case.
-  const compWord = p.node ? nodeCompositionLabel(p.node) : null;
-  const comp = compWord ? compWord.charAt(0).toUpperCase() + compWord.slice(1) : null;
+  // The node's make-up: its layer codes, drawn as the lit cells (`LayerCells`).
   const codes = p.node ? compositionRows([p.node])[0]?.codes : undefined;
   // ARCHIVE — what depth of ITS OWN chain this machine serves (user, 2026-08-14: "I find this
   // info very interesting", then "mention time and/or snapshots... metagraph nodes as well").
@@ -966,7 +960,8 @@ function GeoLiveNode({ p }: { p: PickOf<"l0" | "l1" | "metanode"> }) {
           {/* Only under a LEAD: without one (place and host owned by the cards above) the head's own
               hairline is the division, and a second rule under it drew two lines an inch apart. */}
           {lead && <Separator className="mb-2" />}
-          <SectionLabel label="Runs" total={<span className="font-sans font-normal">{comp}</span>} className="mb-1.5" />
+          {/* NO "Runs" LABEL ROW (user, 2026-11-29: "the visualization right below it already says so"):
+              the lit cells name the layers the node runs, so a row naming them again was the same fact twice. */}
           <LayerCells codes={codes} />
         </>
       )}
@@ -1178,9 +1173,8 @@ export function CountryCard({ cc }: { cc: string }) {
           provider card below it by NETWORK — whose nodes these are: place → host → network down
           the pile, nothing repeated. */}
       <Separator className="mb-2" />
-      {/* The cut is named by the table's column row (option A, 2026-11-09), so the label says "Nodes". */}
-      {/* One provider is a fact line that states the count itself (`RecordLine`), so the label drops it. */}
-      <SectionLabel label="Nodes" total={parts.length > 1 ? rows.length : undefined} className="mb-0.5" />
+      {/* NO "Nodes" LABEL ROW (user, 2026-11-29: "the extra row saying 'nodes' feels redundant"): the
+          table's own column row names the cut, and each row states its nodes. */}
       <ScheduleTable parts={parts} head={{ name: "Provider", figure: "" }} />
     </>
   );
@@ -1242,7 +1236,8 @@ export function CompositionCard({ sel }: { sel: CompositionSel }) {
         regular row, not a breakdown). The group's share is the lead; its status is each node's own. */}
     <FactGroup>
       <Fact label="Nodes">{members.length}</Fact>
-      <Fact label="Network">
+      {/* "Networks" (user, 2026-11-29). */}
+      <Fact label="Networks">
         <span className="inline-flex items-center gap-1.5 min-w-0">
           <IdentityDot hue={hue} />
           <span className="truncate">{cfg?.name || sel.netId}</span>
@@ -1318,7 +1313,7 @@ export function ProviderCard({ sel }: { sel: CohortSel }) {
     {/* THE BREAKDOWN: the cohort's nodes cut by NETWORK — whose nodes these are — the level below
         the country card's cut by provider. */}
     <Separator className="mb-2" />
-    <SectionLabel label="Nodes" total={parts.length > 1 ? members.length : undefined} className="mb-0.5" />
+    {/* NO "Nodes" LABEL ROW, as the Country card (user, 2026-11-29): the table's column row names the cut. */}
     {parts.length > 0 && <ScheduleTable parts={parts} head={{ name: "Network", figure: "" }} />}
     <Separator className="my-2" />
     <FactGroup>

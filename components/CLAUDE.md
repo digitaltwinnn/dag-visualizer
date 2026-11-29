@@ -559,7 +559,7 @@ no other network fetches.
 **The node card states the same facts in every view** (user, 2026-11-23; `GeoLiveNode`): place,
 host and ASN no longer yield to a committed country or provider card. A folded entry shows only its
 name, so under the pile rule the node's city and ASN were on screen nowhere. It is the one subject
-card exempt from that rule (its Runs section already was); every other card still never restates
+card exempt from that rule (its layer cells already were — the "Runs" label row went on 2026-11-29); every other card still never restates
 its ancestors.
 
 **The phone's tour hand-over opens the Explore sheet after the dock bar** (2026-11-23,
