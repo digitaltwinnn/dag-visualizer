@@ -5,7 +5,7 @@ import { SUBMITTERS_ICON } from "@/components/icons";
 import CardHead, { RailPane } from "@/components/CardHead";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import TrendChart from "@/components/docs/TrendChart";
-import { CUT_ROW, Fact, FactGroup, Lead, SectionLabel, TABLE_ROW, TableHead, UnitMarks, figWidth, shareWords } from "@/components/inspector/parts";
+import { Fact, FactGroup, Lead, SubmitterTable, TABLE_ROW } from "@/components/inspector/parts";
 import { countWords, measuredFloor, noSubmitterLine, organisationChart, querySpan, submittersCardState, submittersScope } from "@/components/inspector/trendSubmitters";
 import { SELECTED_ROW, selectionHue } from "@/components/selection";
 import useSubmitters from "@/components/useSubmitters";
@@ -121,21 +121,9 @@ function WindowBody({ org, data, error, hue }: { org: boolean; data: SubmittersW
       {floor && data?.measured && <p className="mt-1 text-label text-muted-foreground">{floor}</p>}
       {data && chart && chart.shares.length > 0 && (
         <div className="mt-2 mb-2">
-          {/* EACH ORGANISATION'S SHARE OF THE RANGE — the chart's own partition, so a row is a band. */}
-          <SectionLabel label="Share of batches" total={chart.shares.reduce((n, r) => n + r.updates, 0).toLocaleString()} className="mb-0.5" />
-          <div className="flex flex-col text-label" style={figWidth(chart.shares.map((r) => pct(r.share)))}>
-            <TableHead name="Name" figure="%" />
-            {chart.shares.map((r) => (
-              <div key={r.key} className={cn(CUT_ROW, TABLE_ROW)}>
-                <span className="min-w-0 inline-flex items-center gap-1.5">
-                  <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full flex-none" style={{ background: r.hue }} />
-                  <span className="min-w-0 truncate text-foreground-dim">{r.label}</span>
-                </span>
-                <UnitMarks count={0} color={r.hue} units={false} frac={r.share} />
-                <span className="font-mono tabular-nums text-right text-foreground">{pct(r.share)}</span>
-              </div>
-            ))}
-          </div>
+          {/* EACH ORGANISATION'S BATCHES OVER THE RANGE — the chart's own partition, so a row is a
+              band; the same table as the Metagraph card's (`SubmitterTable`), counts not shares. */}
+          <SubmitterTable rows={chart.shares} figure="Batches" />
         </div>
       )}
       {data && data.rangeDistinct != null && (
@@ -154,9 +142,6 @@ function WindowBody({ org, data, error, hue }: { org: boolean; data: SubmittersW
     </>
   );
 }
-
-/** A share as the cards print one ("12%", "under 1%"). */
-const pct = (share: number): string => shareWords(share, 1) ?? "—";
 
 /** UNDER ALL: one row per network that names its submitters, its count over the span, the row
  *  bringing its plane forward. Under a filter the stack holds one plane, so a focus could name a

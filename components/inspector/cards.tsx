@@ -25,7 +25,7 @@ import { useMinHold } from "@/components/useMinHold";
 import { useArchive, archiveFactState, archiveReach, archiveSchedule, archiveSummary, fmtSnapCount, fmtReach, useChainSpan } from "@/components/useArchive";
 import { useNodeNames, nodeName } from "@/components/useNodeNames";
 import { POLL } from "@/src/engine/config";
-import { cap, Desc, foldLabel, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, UnitMarks, TableHead, TABLE_ROW, CUT_ROW, figWidth, type SchedulePart } from "./parts";
+import { cap, Desc, foldLabel, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, SubmitterTable, type SchedulePart } from "./parts";
 import { statusItems } from "@/src/data/nodeStatus";
 import { compositionGroups, compositionRows, nodeCompositionLabel, parseCompositionKey } from "@/src/data/composition";
 import { netKeyOf, pickNetId } from "@/src/engine/domain/pickActions";
@@ -546,22 +546,9 @@ function ActiveSubmitters({ id }: { id: string }) {
           {/* OPEN by default (user, 2026-11-29): who submitted is the point of the section, so the
               names show without a tap; the fold stays, as every breakdown's. */}
           <ScheduleGroup label={label} value={figure(count!)} defaultOpen>
-            <div className="flex flex-col text-label" style={figWidth(rows.map((r) => r.updates.toLocaleString()))}>
-              <TableHead name="Name" figure="Batches" />
-              {rows.map((r) => {
-                const color = submitterHudCss(r.id, data.palette);
-                return (
-                  <div key={r.id} className={cn(CUT_ROW, TABLE_ROW)}>
-                    <span className="min-w-0 inline-flex items-center gap-1.5">
-                      <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full flex-none" style={{ background: color }} />
-                      <span className="min-w-0 truncate text-foreground-dim">{r.label}</span>
-                    </span>
-                    <UnitMarks count={0} color={color} units={false} frac={r.share} />
-                    <span className="font-mono tabular-nums text-right text-foreground">{r.updates.toLocaleString()}</span>
-                  </div>
-                );
-              })}
-            </div>
+            {/* The window is the last 24 hours, rolling (user, 2026-11-29: "batches / day?"), so the
+                figure column says so once. */}
+            <SubmitterTable rows={rows.map((r) => ({ key: r.id, label: r.label, hue: submitterHudCss(r.id, data.palette), updates: r.updates, share: r.share }))} figure="Batches in 24 hours" />
           </ScheduleGroup>
         </>
       ) : (

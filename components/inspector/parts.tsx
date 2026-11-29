@@ -774,6 +774,29 @@ export function ScheduleTable({ axis, parts, className, head }: { axis?: string;
   );
 }
 
+/** WHO SUBMITTED, AS A TABLE — the ONE table both submitter cards draw (user, 2026-11-29: "keep it
+ *  consistent with the metagraph dossier and use numbers, re-use same component"): the Metagraph
+ *  card's last 24 hours and History's Data submitters span. A row is an organisation (or History's
+ *  "Other" band): its dot in the hue its band or palette gives it, its name, a bar of its share and
+ *  its batch COUNT — a number, never a percentage; the bar already draws the share. */
+export function SubmitterTable({ rows, figure }: { rows: readonly { key: string; label: string; hue: string; updates: number; share: number }[]; figure: ReactNode }) {
+  return (
+    <div className="flex flex-col text-label" style={figWidth(rows.map((r) => r.updates.toLocaleString()))}>
+      <TableHead name="Name" figure={figure} />
+      {rows.map((r) => (
+        <div key={r.key} className={cn(CUT_ROW, TABLE_ROW)}>
+          <span className="min-w-0 inline-flex items-center gap-1.5">
+            <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full flex-none" style={{ background: r.hue }} />
+            <span className="min-w-0 truncate text-foreground-dim">{r.label}</span>
+          </span>
+          <UnitMarks count={0} color={r.hue} units={false} frac={r.share} />
+          <span className="font-mono tabular-nums text-right text-foreground">{r.updates.toLocaleString()}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** THE METAGRAPH CARD'S ACTIVE ORGANISATIONS (2026-11-27): the last 24 hours' organisations, busiest
  *  first (the read route's own order), each with its share of the window's batches. An unnamed one
  *  reads "Org <first 8 of id>" (`submitterLabel`, the one string everywhere). */
