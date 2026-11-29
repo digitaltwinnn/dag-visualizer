@@ -1425,7 +1425,7 @@ place, the Data block's mark, the Metagraph card's lane (else the snapshot insid
 with no subject card open, the register's live subject — the newest block in Transaction blocks (no
 global is drawn there, D3), the global snapshot in the other two. Its test is the matrix.
 
-**A register the filtered network makes no subject for says so, and stays selectable** (user, 2026-11-19: "what to do when we filter on … UP and are looking at transaction
+**A register the filtered network makes no subject for says so, and is INACTIVE** (user, 2026-11-29, reversing 2026-11-19's "stays selectable"; first asked 2026-11-19: "what to do when we filter on … UP and are looking at transaction
 blocks … or use the switcher?"). A transaction block is a cL1's, a data block a dL1's
 (`viewPolicy.REGISTER_LAYER`); `composition.registerHasSubject` — the ONE question the Engine, the
 follow and the HUD ask — reads the layers the network DECLARES (`MetaInfo.layers`: the directory's layer
@@ -1433,11 +1433,12 @@ URLs for a metagraph, the protocol's own L0 + cL1 for the DAG), never its node r
 failed comes back as no nodes, and an absence inferred from it would state what nobody observed (review
 I1). Nothing declared is UNKNOWN, never a guessed absence. Metagraph snapshots is never gated. Under a
 no-subject register the follow is paused and releases the seat it held under the previous lens (the live
-block or data block). `components/useRegisterScope.ts` is the HUD's reading: the switch's half keeps
-its full strength and stays pressable, its readings "no currency layer (cL1)" / "no data layer (dL1)"
-(user, same day: "don't gray out the switcher … 'no dL1' in the switcher + the hint text is clear
-enough", then "say no currency layer (cL1) and no data layer (dL1)" — `views.layerPhrase`, one home), and opened — or open
-when the filter is set, which never moves it — the line under the switch, the band (one card), the
+block or data block). `components/useRegisterScope.ts` is the HUD's reading: the switch's chip is
+dimmed and not pressable (user, 2026-11-29: "says 'n/a' but it's still clickable, make it inactive";
+from 2026-11-19 it kept its full strength and stayed pressable), its accessible name saying which
+layer is missing (`views.layerPhrase`, one home); entering it under the filter releases the
+snapshot the last register's follow seated (`switchLedgerRegister`), and open when the filter is
+set, which never moves it, the chip stays lit and the line under the switch, the band (one card), the
 explorer and RAW all say ONE sentence
 (`views.registerAbsence`: "UP runs no data layer (dL1), so it makes no data blocks"; the DAG's keeps "The DAG's own
 snapshots carry no data blocks"), and Transaction blocks reads no window for it (`blockWanted`'s

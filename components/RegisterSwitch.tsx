@@ -107,15 +107,18 @@ export default function RegisterSwitch() {
   const register = useStore((s) => s.ledgerRegister);
   const phone = useBreakpoint() === "phone";
   const wide = useFlowWide() && !phone;
-  // The line under the face speaks for the filter (user, 2026-11-19), and a register the filtered
-  // network makes no subject for (`registerRuns`: UP runs no dL1) stays a plain, pressable half whose
-  // readings name the layer it lacks ("no dL1") — not greyed out (user, same day: "the explanation in
-  // the vitals section + 'no dL1' in the switcher + the hint text is clear enough"). Opened, the line,
-  // the band and the explorer say why; a filter never moves the register.
+  // The line under the face speaks for the filter (user, 2026-11-19). A register the filtered network
+  // makes no subject for (`registerRuns`: DED runs no cL1, UP no dL1) is INACTIVE (user, 2026-11-29:
+  // "transaction blocks says 'n/a' but it's still clickable, make it inactive" — reversing the same
+  // day's 2026-11-19 ruling that kept it pressable): dimmed and not pressable, its accessible name
+  // saying which layer the network lacks. A filter never moves the register, so one ALREADY open when
+  // the filter lands stays lit, and the caption, band and explorer say why.
   const { scope: lineScope, runs } = useRegisterScope("RegisterSwitch");
   // The lit register's follow is N/A where the network runs no such layer (`useFollowPaused`): its
   // half's state mark says "n/a", never live.
   const paused = useFollowPaused("RegisterSwitch");
+  // Not pressable where the filtered network makes no subject — unless it is the register open.
+  const inactive = (r: LedgerRegister) => r !== register && !runs(r);
   const filter = useStore((s) => s.filter);
   // THE LIT HALF SAYS LIVE OR PINNED (user, 2026-11-07, design round option 2 "with the 'live' text
   // also"): one live mode per view, read per register — the newest global (and the filtered
@@ -207,12 +210,14 @@ export default function RegisterSwitch() {
               key={r}
               type="button"
               aria-pressed={register === r}
+              disabled={inactive(r)}
               onClick={() => switchLedgerRegister(r)}
               style={wide ? undefined : { gridArea: FOLD_AREA[r] }}
               className={cn(
                 "group flex min-w-0 h-full max-h-8 items-center gap-1.5 rounded-md px-2.5 max-[700px]:px-1.5 cursor-pointer border border-transparent",
                 "text-body max-[700px]:text-label font-semibold leading-none whitespace-nowrap",
-                "bg-transparent text-muted-foreground hover:text-foreground hover:bg-wash-soft",
+                "bg-transparent text-muted-foreground enabled:hover:text-foreground enabled:hover:bg-wash-soft",
+                "disabled:cursor-default disabled:opacity-40",
                 "aria-pressed:bg-[var(--sel-bg)] aria-pressed:text-primary-ink aria-pressed:hover:bg-[var(--sel-bg)] aria-pressed:border-[color-mix(in_oklch,var(--primary)_45%,transparent)]",
                 "focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)] focus-visible:outline-offset-[-2px]",
               )}
@@ -227,6 +232,7 @@ export default function RegisterSwitch() {
                   empty. */}
               <StateMark following={following} na={paused} bare className={cn("font-normal leading-none flex-none", register !== r && "invisible")} />
               {register === r && <span className="sr-only">, {spoken(r)}</span>}
+              {inactive(r) && REGISTER_LAYER[r] && <span className="sr-only">, no {layerPhrase(REGISTER_LAYER[r]!)} under this filter</span>}
             </button>
           );
           // The arrow after a chip: data → snapshots → Global ← blocks (one line), or data → snapshots

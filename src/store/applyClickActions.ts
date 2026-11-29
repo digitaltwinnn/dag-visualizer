@@ -3,6 +3,7 @@
 // actions through here, so an action kind always maps to exactly one store effect. New action
 // kinds get their effect HERE (and a test in applyClickActions.test.ts), never inline in a
 // caller.
+import { registerHasSubject } from "@/src/data/composition";
 import { heldOut } from "@/src/engine/domain/viewNetwork";
 import { useStore } from "./store";
 import { finestRung } from "@/src/engine/domain/focusLadder";
@@ -191,10 +192,17 @@ export function switchLedgerRegister(to: LedgerRegister): void {
   if (st.ledgerRegister === to) return;
   // Whether the held metagraph snapshot is a subject the register entered draws (`REGISTER_SUBJECTS`):
   // judged against the exact read and the block window the store and the window singleton hold.
+  // A register the filtered network makes NO subject for (`registerHasSubject`: DED runs no cL1, so
+  // Transaction blocks has nothing under it) holds no snapshot either — its window is never read, so
+  // the snapshot test would answer "unknown" and keep the one the previous register's follow seated,
+  // and the scene labelled it (user, 2026-11-29: "clicking the transaction blocks button shows a
+  // metagraph anchor").
   const ms = st.metaSnap;
-  const isSubject = ms
-    ? snapshotIsSubject(REGISTER_SUBJECTS[to], ms, st.snapshotExact[ms.globalOrdinal]?.rows.find((r) => r.metaId === ms.metaId && r.ordinal === ms.ordinal), tickBlockSnaps(getBlockWindow(), ms.globalOrdinal))
-    : undefined;
+  const isSubject = !ms
+    ? undefined
+    : !registerHasSubject(to, st.filter, st.metaList)
+      ? false
+      : snapshotIsSubject(REGISTER_SUBJECTS[to], ms, st.snapshotExact[ms.globalOrdinal]?.rows.find((r) => r.metaId === ms.metaId && r.ordinal === ms.ordinal), tickBlockSnaps(getBlockWindow(), ms.globalOrdinal));
   const actions = registerSwitchActions(to, { block: st.block, metaSnap: st.metaSnap, dataBlock: st.dataBlock }, isSubject);
   if (actions.length) applyClickActions(actions);
   // Only Transaction blocks draws a block, so every other register drops its hover preview.
