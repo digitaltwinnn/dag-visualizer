@@ -1,0 +1,33 @@
+import { describe, it, expect } from "vitest";
+import { dayOf, monthOf, slotStartOf, slotEventId, visitorRecordJson, dayValue, totalsOf, SLOT_MS, MONTH_CAP, DAY_KEY_TTL_S } from "./visitors";
+
+describe("visitors", () => {
+  it("pins the constants", () => {
+    expect([SLOT_MS, MONTH_CAP, DAY_KEY_TTL_S]).toEqual([7_200_000, 450, 259_200]);
+  });
+  it("names the UTC day and month", () => {
+    const t = Date.UTC(2026, 10, 29, 23, 59, 59);
+    expect(dayOf(t)).toBe("2026-11-29");
+    expect(monthOf(t)).toBe("2026-11");
+  });
+  it("floors to the two-hour slot", () => {
+    expect(slotStartOf(Date.UTC(2026, 10, 29, 1, 59, 59, 999))).toBe("2026-11-29T00:00:00.000Z");
+    expect(slotStartOf(Date.UTC(2026, 10, 29, 2))).toBe("2026-11-29T02:00:00.000Z");
+  });
+  it("derives a stable v5-shaped event id per slot", () => {
+    const a = slotEventId("2026-11-29T02:00:00.000Z");
+    expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(slotEventId("2026-11-29T02:00:00.000Z")).toBe(a);
+    expect(slotEventId("2026-11-29T04:00:00.000Z")).not.toBe(a);
+  });
+  it("serialises the record in a fixed key order", () => {
+    expect(visitorRecordJson({ viewsAllTime: 6, visitorDays: 5, views: 4, uniques: 3, through: "T", day: "D" })).toBe(
+      '{"day":"D","through":"T","uniques":3,"views":4,"visitorDays":5,"viewsAllTime":6}',
+    );
+  });
+  it("writes and sums day values", () => {
+    expect(dayValue(3, 10)).toBe("3,10");
+    expect(totalsOf({ "2026-11-28": "3,10", "2026-11-29": "2,4", bad: "x" })).toEqual({ visitorDays: 5, views: 14 });
+    expect(totalsOf(null)).toEqual({ visitorDays: 0, views: 0 });
+  });
+});
