@@ -36,10 +36,9 @@ import { NODE_ID_GLYPHS, networkMark } from "@/components/explorer/nodeRow";
 import { IDENT_INK } from "@/components/identInk";
 import { useFeedRead } from "@/components/useFeedRead";
 import useSubmitters from "@/components/useSubmitters";
-import { measuredHoursLine } from "@/components/inspector/trendSubmitters";
+import { countLead } from "@/components/inspector/trendSubmitters";
 import { SUBMITTERS } from "@/src/data/submitters";
 import { submitterHudCss } from "@/src/palette/submitterHue";
-import { utcMonthYear } from "@/src/util/localTime";
 import SubjectNote from "@/components/notes/SubjectNote";
 import { countryNoteReq, providerNoteReq, typeNoteReq } from "@/components/notes/subjectNote";
 import { useNoteScopeNetwork } from "@/components/notes/useAiNote";
@@ -523,9 +522,16 @@ function ActiveSubmitters({ id }: { id: string }) {
   const label = org ? "Active organisations" : "Active devices";
   const count = data?.rangeDistinct ?? null;
   const rows = useMemo(() => (data && org && count != null ? activeSubmitterRows(data) : []), [data, org, count]);
-  // A count over hours not all measured is a FLOOR, and says so under itself (R23).
-  const partial = data ? measuredHoursLine(data) : null;
-  const floorLine = partial && <p className="m-0 mt-0.5 text-label text-muted-foreground tabular-nums">{partial}</p>;
+  // A count over hours not all measured is a FLOOR, and says so in the figure, "at least 6" (R23);
+  // Dor's is a HyperLogLog estimate (R19), "about N".
+  const lead = data ? countLead(data, data.estimate) : "";
+  // The words in the body face, the figure in the mono one — "at least" set in mono read spaced out.
+  const figure = (n: number) => (
+    <>
+      {lead && <span className="text-muted-foreground">{lead}</span>}
+      <b className="font-mono font-bold">{n.toLocaleString()}</b>
+    </>
+  );
   if (!data && error) return null; // a failed read says nothing
   if (!data)
     return (
@@ -537,7 +543,9 @@ function ActiveSubmitters({ id }: { id: string }) {
     <div className="mt-1">
       {org && rows.length > 0 ? (
         <>
-          <ScheduleGroup label={label} value={<b className="font-mono font-bold">{count!.toLocaleString()}</b>}>
+          {/* OPEN by default (user, 2026-11-29): who submitted is the point of the section, so the
+              names show without a tap; the fold stays, as every breakdown's. */}
+          <ScheduleGroup label={label} value={figure(count!)} defaultOpen>
             <div className="flex flex-col text-label" style={figWidth(rows.map((r) => r.updates.toLocaleString()))}>
               <TableHead name="Name" figure="Batches" />
               {rows.map((r) => {
@@ -555,19 +563,9 @@ function ActiveSubmitters({ id }: { id: string }) {
               })}
             </div>
           </ScheduleGroup>
-          {floorLine}
-          {data.seenTotal > 0 && (
-            <p className="m-0 mt-1 text-label text-muted-foreground tabular-nums">
-              {`${data.seenTotal.toLocaleString()} seen${data.firstSeenMs != null ? ` since ${utcMonthYear(data.firstSeenMs)}` : ""}`}
-            </p>
-          )}
         </>
       ) : (
-        // Dor's count is a HyperLogLog estimate (R19), so it reads "about N".
-        <>
-          <Fact label={label}>{count != null ? <b className="font-mono font-bold">{`${data.estimate ? "about " : ""}${count.toLocaleString()}`}</b> : <Empty why="Not measured over the last 24 hours" />}</Fact>
-          {floorLine}
-        </>
+        <Fact label={label}>{count != null ? figure(count) : <Empty why="Not measured over the last 24 hours" />}</Fact>
       )}
     </div>
   );
