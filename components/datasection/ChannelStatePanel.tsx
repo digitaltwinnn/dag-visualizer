@@ -58,10 +58,10 @@ import { metaSnapDeepKey } from "@/src/data/types";
 import { getNetwork, metagraphById, shortHash, SIGNER_GROUPS, SIGNER_UNKNOWN, signerRoster, type SignerRosterRow } from "@/src/data/network";
 import { snapsAtTick } from "@/src/data/anchorLog";
 import { UNLISTED_HUE } from "@/src/data/unlisted";
-import { DATA_LANE_LEAD, PAYLOAD_LANES, STATE_LANE_LEAD, STATE_PROOF_LABEL, parsePayload, payloadKinds, stateSchema, unifyFieldKinds } from "@/src/data/payloadKinds";
+import { DATA_LANE_LEAD, PAYLOAD_LANES, STATE_LANE_LEAD, STATE_PROOF_LABEL, TRANSACTIONS_LANE_LEAD, parsePayload, payloadKinds, payloadTabs, stateSchema, unifyFieldKinds, type PayloadTab } from "@/src/data/payloadKinds";
 import { identityHudCss } from "@/src/palette/identity";
 import { CARD_TABLE, CopyButton, Fact, FactGroup, FootRow, IdentityDot, Lead, TABLE_FIG, TABLE_HEAD, TABLE_ROW, TableHead, TickerChip, figWidth } from "@/components/inspector/parts";
-import { fmtDag, fmtKB, midHash } from "@/src/util/format";
+import { compactDag, fmtDag, fmtKB, midHash, shortBlockHash } from "@/src/util/format";
 import { useBreakpoint } from "@/components/useBreakpoint";
 import { relativeAge } from "@/src/util/relativeAge";
 import JsonTree, { type JsonTreeCmd } from "@/components/datasection/JsonTree";
@@ -71,6 +71,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER, CARD_TAB_PANEL } from "@/components/cabinetTabs";
 import CountTabLabel from "@/components/CountTabLabel";
 import { nodeName, useNodeNames } from "@/components/useNodeNames";
+import { useSnapshotBlocks } from "@/components/useSnapshotBlocks";
+import { unitOf } from "@/components/explorer/nodeRow";
 import { cn } from "@/lib/utils";
 import Stamp from "@/components/Stamp";
 import { useFeedRead } from "@/components/useFeedRead";
@@ -96,7 +98,7 @@ const paneHash = (v: string): string => midHash(v, 46);
 // inside a single minute, so a minute-rounded stamp would print the same value for rows the reader
 // can see are different. An unparsed stamp is the instrument's own absence, never "Invalid Date".
 
-type LaneId = "state" | "data" | "signers";
+type LaneId = PayloadTab | "signers";
 type Lane = { id: LaneId; name: string };
 
 // The schema blocks scroll with the pane (one document since 2026-10-18), so neither carries a
@@ -331,6 +333,43 @@ function RawSection({
   );
 }
 
+/** AN EMPTY TAB SAYS SO (2026-11-30): the tabs are the network's layers now, so a lane can stand over
+ *  nothing — the card's measured `none`, never a blank panel. */
+function LaneNone() {
+  return <p className="m-0 text-label text-foreground-dim">none</p>;
+}
+
+/** THE TRANSACTIONS TAB'S RECORDS (user, 2026-11-30): one row per transfer the snapshot's currency
+ *  blocks carry — from, to, amount, fee and its block — the Block card's transfer table in the card
+ *  table's frame, wider here because the records tier has the room. On a phone the identifying
+ *  columns stay and the measures' fee and block stand down (the anchor log's phone rule). */
+// Fixed figure columns: each row is its own grid, so `auto` would size every row's amount to itself
+// and the figures would not line up down the table.
+const TRANSFER_GRID = "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6.5rem] min-[700px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6.5rem_4rem_minmax(0,0.8fr)] items-baseline gap-x-3";
+function TransferTable({ rows, unit }: { rows: { from?: string | null; to?: string | null; amount: number; fee: number; block: string }[]; unit: string }) {
+  const addr = (a: string | null | undefined) => (a ? midHash(a, 14) : "—");
+  return (
+    <div role="table" aria-label="Transfers in this snapshot" className={CARD_TABLE}>
+      <div role="row" className={cn(TRANSFER_GRID, TABLE_HEAD)}>
+        <span role="columnheader">From</span>
+        <span role="columnheader">To</span>
+        <span role="columnheader" className="text-right normal-case tracking-normal">{unit}</span>
+        <span role="columnheader" className="text-right max-[700px]:hidden">Fee</span>
+        <span role="columnheader" className="max-[700px]:hidden">Block</span>
+      </div>
+      {rows.map((t, i) => (
+        <div role="row" key={`${t.block}:${i}`} className={cn(TRANSFER_GRID, TABLE_ROW)}>
+          <span role="cell" className="min-w-0 truncate font-mono text-foreground">{addr(t.from)}</span>
+          <span role="cell" className="min-w-0 truncate font-mono text-foreground">{addr(t.to)}</span>
+          <span role="cell" className={cn(TABLE_FIG, "whitespace-nowrap text-foreground")}>{compactDag(t.amount)}</span>
+          <span role="cell" className={cn(TABLE_FIG, "whitespace-nowrap text-foreground-dim max-[700px]:hidden")}>{compactDag(t.fee)}</span>
+          <span role="cell" className="min-w-0 truncate font-mono text-foreground-dim max-[700px]:hidden">{shortBlockHash(t.block)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** One signer group — the snapshot's own proof list, or the signers of its data blocks (genuinely
  *  different information: who SEALED the snapshot vs who produced the blocks inside it).
  *
@@ -420,7 +459,7 @@ function SignerRoster({ rows, dataIds, proofIds }: { rows: SignerRosterRow[]; da
 export function ChannelStatePanel() {
   // The raw layer is mounted behind the scene; it reads for the reader only while it is open.
   const rawOpen = useStore((s) => s.section === "data");
-  useFeedRead(["global", "clusters", "api-geo", "exact"], "ChannelStatePanel", rawOpen);
+  useFeedRead(["global", "clusters", "api-geo", "exact", "api-metagraphs"], "ChannelStatePanel", rawOpen);
   const coarse = useTouch(); // the invitation names the gesture — Tap on touch
   const sel = useStore((s) => s.metaSnap);
   // The foot's hash budgets on PHONE: the line is `LABEL  hash  [copy]` in ~290px, so the budget is
@@ -452,29 +491,30 @@ export function ChannelStatePanel() {
   const kinds = useMemo(() => unifyFieldKinds(payloadKinds(dataTx)), [dataTx]);
   const stateRows = useMemo(() => stateSchema(state), [state]);
 
-  // The lanes this snapshot actually has, in a fixed order (payload → payload → proofs) so the bar
-  // never reshuffles between snapshots; only membership changes.
+  // THE CARD'S TABS, THEN SIGNERS (user, 2026-11-30: the raw pane was "missing the data blocks tab;
+  // should it actually be the same component?"). One tab per layer the network runs, from the card's
+  // own rule (`payloadTabs`: State always, Transactions for a cL1, Data blocks for a dL1), so the two
+  // tiers of one snapshot show the same tabs with the same counts — an empty one STANDS and says so,
+  // where until then the raw pane dropped any lane with nothing in it. Signers is the records tier's
+  // own last tab: the card states the signer counts as facts, the list lives here.
+  const layers = useStore((s) => (sel ? s.metaList.find((m) => m.id === sel.metaId)?.layers : undefined));
   const lanes = useMemo<Lane[]>(() => {
     if (!deep) return [];
-    const out: Lane[] = [];
-    // The state lane stands for its PROOF alone too (it moved here from the foot, 2026-11-19).
-    if (deep.stateKeys.length > 0 || nonEmpty(state) || !!deep.stateProof) {
-      out.push({ id: "state", name: PAYLOAD_LANES.state.name });
-    }
-    if (deep.dataTxCount > 0 || nonEmpty(dataTx)) {
-      out.push({ id: "data", name: PAYLOAD_LANES.data.name });
-    }
-    if (deep.signers.length > 0 || deep.dataBlockSigners.length > 0) {
-      out.push({ id: "signers", name: "Signers" });
-    }
+    const out: Lane[] = payloadTabs(layers).map((id) => ({ id, name: PAYLOAD_LANES[id].name }));
+    if (deep.signers.length > 0 || deep.dataBlockSigners.length > 0) out.push({ id: "signers", name: "Signers" });
     return out;
-  }, [deep, state, dataTx]);
+  }, [deep, layers]);
+  // The currency blocks behind the Transactions tab — the card's own read (`useSnapshotBlocks`), asked
+  // only while that tab is open over a snapshot that carried blocks.
 
   // The chosen lane is a REQUEST, not the truth: it falls back to the first available lane whenever
   // it isn't in this snapshot's set, so selecting a snapshot without that lane lands on a real one
   // with no effect and no flash of an empty pane.
   const [want, setWant] = useState<LaneId | null>(null);
   const active = lanes.some((l) => l.id === want) ? want! : (lanes[0]?.id ?? null);
+  const tx = useSnapshotBlocks(sel?.metaId ?? "", sel?.ordinal ?? 0, rawOpen && active === "transactions" && (deep?.blocks ?? 0) > 0, "ChannelStatePanel");
+  // A read cached before transfers were carried lists none, never a guess.
+  const transferRows = useMemo(() => (tx.blocks ?? []).flatMap((b) => (b.transfers ?? []).map((t) => ({ ...t, block: b.hash }))), [tx.blocks]);
   // Pane-level, deliberately: "show me the raw payload" is one request, not a per-lane preference,
   // so switching state↔data keeps the answer. OPEN by default (redesign 2026-08-13): this surface
   // exists for nothing but the payload and arriving took a deliberate depth change — the same
@@ -615,10 +655,10 @@ export function ChannelStatePanel() {
           </FactGroup>
 
           {/* THE IDLE LINE, the card's own remark in the same lead position (user, 2026-08-14):
-              the read landed and neither payload lane exists — the bytes are the envelope and
+              the read landed and no payload lane holds anything — the bytes are the envelope and
               the proofs the SIGNERS tab below lists. Verified, never guessed: the pane always
               decompresses on arrival, so this renders only over a real read. */}
-          {lanes.length > 0 && !lanes.some((l) => l.id === "state" || l.id === "data") && (
+          {deep.blocks === 0 && deep.dataTxCount === 0 && !nonEmpty(dataTx) && stateRows.length === 0 && !nonEmpty(state) && !deep.stateProof && (
             <p className="flex-none text-label text-muted-foreground">
               An idle snapshot: it anchored only its envelope and proofs.
             </p>
@@ -663,7 +703,12 @@ export function ChannelStatePanel() {
                 {lanes.map((l) => (
                   <TabsTrigger key={l.id} value={l.id} className={cn(CABINET_TRIGGER, CABINET_COUNT_TAB)}>
                     <CountTabLabel
-                      count={l.id === "state" ? stateRows.length : l.id === "data" ? (exactRow?.dataBlocks ?? null) : signerRows.length}
+                      count={
+                        l.id === "state" ? stateRows.length
+                        : l.id === "data" ? (exactRow?.dataBlocks ?? (deep.dataTxCount === 0 && !nonEmpty(dataTx) ? 0 : null))
+                        : l.id === "transactions" ? (deep.blocks === 0 ? 0 : tx.blocks ? transferRows.length : null)
+                        : signerRows.length
+                      }
                       name={l.name}
                     />
                   </TabsTrigger>
@@ -705,6 +750,7 @@ export function ChannelStatePanel() {
                       </div>
                     )}
                     {state != null && <RawSection open={raw} onToggle={() => setRaw((o) => !o)} data={state} />}
+                    {stateRows.length === 0 && !nonEmpty(state) && !deep.stateProof && <LaneNone />}
                     {/* THE STATE'S PROOF, under the record it vouches for (it was the foot's "State
                         hash" until 2026-11-19): a fingerprint of the record kept off chain. */}
                     {deep.stateProof && (
@@ -739,6 +785,22 @@ export function ChannelStatePanel() {
                       </div>
                     )}
                     {dataTx != null && <RawSection open={raw} onToggle={() => setRaw((o) => !o)} data={dataTx} />}
+                    {kinds.length === 0 && !nonEmpty(dataTx) && <LaneNone />}
+                </TabsContent>
+                <TabsContent value="transactions" className="min-h-0 flex flex-col gap-2">
+                    <p className="m-0 text-label text-muted-foreground">{TRANSACTIONS_LANE_LEAD}</p>
+                    {deep.blocks === 0 ? (
+                      <LaneNone />
+                    ) : tx.blocks ? (
+                      <>
+                        {transferRows.length > 0 ? <TransferTable rows={transferRows} unit={unitOf(sel.metaId)} /> : <LaneNone />}
+                        <RawSection open={raw} onToggle={() => setRaw((o) => !o)} data={tx.blocks} />
+                      </>
+                    ) : tx.missed ? (
+                      <p className="m-0 text-label text-muted-foreground italic">The blocks could not be read just now.</p>
+                    ) : (
+                      <p className="m-0 text-label text-muted-foreground italic">reading…</p>
+                    )}
                 </TabsContent>
                 <TabsContent value="signers" className="min-h-0 flex flex-col gap-3 overflow-visible">
                     {/* dL1 FIRST, L0 AFTER (user, 2026-08-14): the production order — the data

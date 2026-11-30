@@ -30,8 +30,6 @@ import { currentIdOf } from "@/src/net/lineage";
 import { UNLISTED_HUE } from "@/src/data/unlisted";
 import { snapsAtTick } from "@/src/data/anchorLog";
 import { DATA_LANE_LEAD, PAYLOAD_LANES, STATE_LANE_LEAD, STATE_PROOF_LABEL, TRANSACTIONS_LANE_LEAD, dataLaneRows, payloadTabs, transactionsLaneRows, type LaneRow, type PayloadTab } from "@/src/data/payloadKinds";
-import { blockReadKey } from "@/src/data/blockReads";
-import { reportPoll } from "@/src/data/api";
 import { tickerOf } from "@/components/explorer/nodeRow";
 import type { BlockRead } from "@/src/engine/domain/blockBraid";
 import { compactDag, fmtDagShort, fmtKB, midHash, shortBlockHash } from "@/src/util/format";
@@ -46,6 +44,7 @@ import { netKeyOf } from "@/src/engine/domain/pickActions";
 import { cn } from "@/lib/utils";
 import { selectedRow, selectionHue } from "@/components/selection";
 import { useFeedRead } from "@/components/useFeedRead";
+import { useSnapshotBlocks } from "@/components/useSnapshotBlocks";
 import { readsBlockWindow } from "@/src/engine/domain/viewPolicy";
 
 // The body's row grammar and its three weights live in ./parts (`Fact` / `FactGroup` / `Foot`)
@@ -520,7 +519,7 @@ function PayloadBlock({
   const tabs = payloadTabs(layers);
   // The currency blocks: the exact row counts them, their transfers come from the snapshot's block read.
   const txBlocks = deep?.blocks ?? row?.blocks;
-  const tx = useSnapshotBlocks(metaId, ordinal, tabs.includes("transactions") && (txBlocks ?? 0) > 0);
+  const tx = useSnapshotBlocks(metaId, ordinal, tabs.includes("transactions") && (txBlocks ?? 0) > 0, "MetaSnapPane");
   const transfers = tx.blocks ? tx.blocks.reduce((n, b) => n + b.transfers.length, 0) : txBlocks === 0 ? 0 : null;
   const moved = tx.blocks ? `${compactDag(tx.blocks.reduce((n, b) => n + b.amount, 0))} ${tickerOf(metaId)}` : null;
   // EACH TAB STATES ITS FIGURE (option 3), AND IT IS WHAT THE TAB IS NAMED FOR — the record's keys,
@@ -599,39 +598,6 @@ function PayloadBlock({
       </Tabs>
     </div>
   );
-}
-
-/** THE SNAPSHOT'S CURRENCY BLOCKS, READ ON DEMAND for the Transactions tab: the same token-block read
- *  the Transaction blocks register makes (`BlockReadsBridge`, `/api/network/<id>/snapshots/<n>/blocks`),
- *  held in the same `blockReads` under the same key, so either surface reuses the other's read. Asked
- *  only while the tab stands and the snapshot carried blocks; a failed read is a miss (rule 10: the
- *  tab then says the blocks were not read, never a count it did not see). */
-function useSnapshotBlocks(chain: string, ordinal: number, want: boolean): { blocks: readonly BlockRead[] | null; missed: boolean } {
-  useFeedRead(["api-blocks"], "MetaSnapPane", want);
-  const key = blockReadKey(chain, ordinal);
-  const held = useStore((s) => s.blockReads[key]);
-  const missed = useStore((s) => s.blockReadMiss[key] != null);
-  useEffect(() => {
-    if (!want || held || missed) return;
-    let dead = false;
-    fetch(`/api/network/${chain}/snapshots/${ordinal}/blocks`)
-      .then((r) => (r.ok ? (r.json() as Promise<{ blocks?: BlockRead[] }>) : null))
-      .then((d) => {
-        if (dead) return;
-        const st = useStore.getState();
-        if (d && Array.isArray(d.blocks)) {
-          reportPoll("api-blocks", true);
-          st.setBlockRead(key, { blocks: d.blocks });
-        } else st.setBlockReadMiss(key);
-      })
-      .catch(() => {
-        if (!dead) useStore.getState().setBlockReadMiss(key);
-      });
-    return () => {
-      dead = true;
-    };
-  }, [want, key, chain, ordinal, held, missed]);
-  return { blocks: held?.blocks ?? null, missed };
 }
 
 /** The Transactions tab: the lane's sentence, then the blocks, one reading per row (the Global snapshot
