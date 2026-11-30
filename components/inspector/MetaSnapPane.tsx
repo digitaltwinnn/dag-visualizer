@@ -520,7 +520,7 @@ function PayloadBlock({
   // The currency blocks: the exact row counts them, their transfers come from the snapshot's block read.
   const txBlocks = deep?.blocks ?? row?.blocks;
   const tx = useSnapshotBlocks(metaId, ordinal, tabs.includes("transactions") && (txBlocks ?? 0) > 0, "MetaSnapPane");
-  const transfers = tx.blocks ? tx.blocks.reduce((n, b) => n + b.transfers.length, 0) : txBlocks === 0 ? 0 : null;
+  const transfers = tx.blocks ? tx.blocks.reduce((n, b) => n + (b.transfers ?? []).length, 0) : txBlocks === 0 ? 0 : null;
   const moved = tx.blocks ? `${compactDag(tx.blocks.reduce((n, b) => n + b.amount, 0))} ${tickerOf(metaId)}` : null;
   // EACH TAB STATES ITS FIGURE (option 3), AND IT IS WHAT THE TAB IS NAMED FOR — the record's keys,
   // the transactions (transfers), the DATA BLOCKS. The data tab counted the updates until 2026-11-29

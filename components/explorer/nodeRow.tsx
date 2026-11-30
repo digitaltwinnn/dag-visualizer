@@ -169,15 +169,3 @@ export function nodeRowSpec(args: {
     pair: args.pair,
   };
 }
-
-/** A signer that resolves to no node: the same row, faint, with the honest word for its tag and
- *  no affordance — there is no node to commit. */
-export function unknownNodeRowSpec(args: { key: string; id: string; label: string; hue: string; alias?: string | null }): ExplorerRowSpec {
-  return {
-    key: args.key,
-    name: args.alias ?? midHash(args.id, NODE_ID_GLYPHS),
-    nameMono: !args.alias,
-    tag: <span className="italic">{args.label}</span>,
-    faint: true,
-  };
-}

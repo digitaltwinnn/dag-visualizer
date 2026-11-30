@@ -79,7 +79,12 @@ export default function BlockReadsBridge() {
       const mine = g;
       if (!w) return;
       const st = useStore.getState();
-      st.retainBlockReads(windowBlockKeys(w));
+      // …and the committed metagraph snapshot's own read (review, 2026-11-30): the card's and the raw
+      // pane's Transactions tabs read it on demand (`useSnapshotBlocks`), often outside the window, and
+      // pruning it on every window refresh re-fetched it under the reader.
+      const keep = windowBlockKeys(w);
+      if (st.metaSnap) keep.add(blockReadKey(st.metaSnap.metaId, st.metaSnap.ordinal));
+      st.retainBlockReads(keep);
       mirror();
       const s2 = useStore.getState();
       const wants = wantedBlockReads(w, s2.blockReads, s2.blockReadMiss);

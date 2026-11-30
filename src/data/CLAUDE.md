@@ -98,9 +98,11 @@ meaning), and the raw tree is the last tier, collapsed, its open state living on
 lanes doesn't smuggle a disclosure across. **SIGNERS gets no disclosure**: a signer list is already the
 raw thing.
 
-⚠️ **`table-fixed` on that shape table is load-bearing, not tidiness** (found live 2026-08-09): an
-auto-layout table sizes to its content, so one long field list widened the table past the pane, pushed the
-count column out of view and defeated the cell's own `truncate`.
+⚠️ **The shape table must never size to its content** (found live 2026-08-09, as a `<table>` without
+`table-fixed`): one long field list widened the table past the pane, pushed the count column out of view
+and defeated the cell's own `truncate`. Since 2026-11-30 it is the card table (`CARD_TABLE`, a framed div
+column): its rows are flex lines whose name is `min-w-0 truncate` and whose figure is `flex-none`, so a
+long name truncates and the count keeps the right edge.
 
 **An old pin goes BACK IN TIME** (user, 2026-11-03; `docs/superpowers/specs/2026-11-03-snapshots-past-window-design.md`).
 The live buffer holds the newest 50 global snapshots (`POLL.maxSnapshots`), so a pin older than that (a notable row's

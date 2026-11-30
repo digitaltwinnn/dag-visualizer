@@ -341,31 +341,43 @@ function LaneNone() {
 
 /** THE TRANSACTIONS TAB'S RECORDS (user, 2026-11-30): one row per transfer the snapshot's currency
  *  blocks carry — from, to, amount, fee and its block — the Block card's transfer table in the card
- *  table's frame, wider here because the records tier has the room. On a phone the identifying
- *  columns stay and the measures' fee and block stand down (the anchor log's phone rule). */
+ *  table's frame, wider here because the records tier has the room, paged like the signer roster (a
+ *  batch snapshot can carry thousands). On a phone the identifying columns stay and the fee and the
+ *  block stand down (the anchor log's phone rule) — `TX_PHONE_HIDDEN` on the head and the body alike. */
+const TX_PHONE_HIDDEN = "max-[700px]:hidden";
 // Fixed figure columns: each row is its own grid, so `auto` would size every row's amount to itself
 // and the figures would not line up down the table.
 const TRANSFER_GRID = "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6.5rem] min-[700px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6.5rem_4rem_minmax(0,0.8fr)] items-baseline gap-x-3";
+const TRANSFER_PAGE = 25;
 function TransferTable({ rows, unit }: { rows: { from?: string | null; to?: string | null; amount: number; fee: number; block: string }[]; unit: string }) {
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(rows.length / TRANSFER_PAGE));
+  const p = Math.min(page, pages);
+  const slice = rows.slice((p - 1) * TRANSFER_PAGE, p * TRANSFER_PAGE);
   const addr = (a: string | null | undefined) => (a ? midHash(a, 14) : "—");
   return (
-    <div role="table" aria-label="Transfers in this snapshot" className={CARD_TABLE}>
-      <div role="row" className={cn(TRANSFER_GRID, TABLE_HEAD)}>
-        <span role="columnheader">From</span>
-        <span role="columnheader">To</span>
-        <span role="columnheader" className="text-right normal-case tracking-normal">{unit}</span>
-        <span role="columnheader" className="text-right max-[700px]:hidden">Fee</span>
-        <span role="columnheader" className="max-[700px]:hidden">Block</span>
-      </div>
-      {rows.map((t, i) => (
-        <div role="row" key={`${t.block}:${i}`} className={cn(TRANSFER_GRID, TABLE_ROW)}>
-          <span role="cell" className="min-w-0 truncate font-mono text-foreground">{addr(t.from)}</span>
-          <span role="cell" className="min-w-0 truncate font-mono text-foreground">{addr(t.to)}</span>
-          <span role="cell" className={cn(TABLE_FIG, "whitespace-nowrap text-foreground")}>{compactDag(t.amount)}</span>
-          <span role="cell" className={cn(TABLE_FIG, "whitespace-nowrap text-foreground-dim max-[700px]:hidden")}>{compactDag(t.fee)}</span>
-          <span role="cell" className="min-w-0 truncate font-mono text-foreground-dim max-[700px]:hidden">{shortBlockHash(t.block)}</span>
+    <div className="flex flex-col gap-2">
+      <div role="table" aria-label="Transfers in this snapshot" className={CARD_TABLE}>
+        <div role="row" className={cn(TRANSFER_GRID, TABLE_HEAD)}>
+          <span role="columnheader">From</span>
+          <span role="columnheader">To</span>
+          <span role="columnheader" className="text-right normal-case tracking-normal">{unit}</span>
+          <span role="columnheader" className={cn("text-right", TX_PHONE_HIDDEN)}>Fee</span>
+          <span role="columnheader" className={TX_PHONE_HIDDEN}>Block</span>
         </div>
-      ))}
+        {slice.map((t, i) => (
+          <div role="row" key={`${t.block}:${(p - 1) * TRANSFER_PAGE + i}`} className={cn(TRANSFER_GRID, TABLE_ROW)}>
+            <span role="cell" className="min-w-0 truncate font-mono text-foreground">{addr(t.from)}</span>
+            <span role="cell" className="min-w-0 truncate font-mono text-foreground">{addr(t.to)}</span>
+            <span role="cell" className={cn(TABLE_FIG, "whitespace-nowrap text-foreground")}>{compactDag(t.amount)}</span>
+            <span role="cell" className={cn(TABLE_FIG, "whitespace-nowrap text-foreground-dim", TX_PHONE_HIDDEN)}>{compactDag(t.fee)}</span>
+            <span role="cell" className={cn("min-w-0 truncate font-mono text-foreground-dim", TX_PHONE_HIDDEN)}>{shortBlockHash(t.block)}</span>
+          </div>
+        ))}
+      </div>
+      {pages > 1 && (
+        <TablePager page={p} pages={pages} from={(p - 1) * TRANSFER_PAGE + 1} to={Math.min(p * TRANSFER_PAGE, rows.length)} total={rows.length} onPage={setPage} />
+      )}
     </div>
   );
 }
@@ -512,7 +524,8 @@ export function ChannelStatePanel() {
   // with no effect and no flash of an empty pane.
   const [want, setWant] = useState<LaneId | null>(null);
   const active = lanes.some((l) => l.id === want) ? want! : (lanes[0]?.id ?? null);
-  const tx = useSnapshotBlocks(sel?.metaId ?? "", sel?.ordinal ?? 0, rawOpen && active === "transactions" && (deep?.blocks ?? 0) > 0, "ChannelStatePanel");
+  // Read whenever the tab STANDS, as the card does, so its count is there before it is opened.
+  const tx = useSnapshotBlocks(sel?.metaId ?? "", sel?.ordinal ?? 0, rawOpen && lanes.some((l) => l.id === "transactions") && (deep?.blocks ?? 0) > 0, "ChannelStatePanel");
   // A read cached before transfers were carried lists none, never a guess.
   const transferRows = useMemo(() => (tx.blocks ?? []).flatMap((b) => (b.transfers ?? []).map((t) => ({ ...t, block: b.hash }))), [tx.blocks]);
   // Pane-level, deliberately: "show me the raw payload" is one request, not a per-lane preference,
@@ -658,7 +671,7 @@ export function ChannelStatePanel() {
               the read landed and no payload lane holds anything — the bytes are the envelope and
               the proofs the SIGNERS tab below lists. Verified, never guessed: the pane always
               decompresses on arrival, so this renders only over a real read. */}
-          {deep.blocks === 0 && deep.dataTxCount === 0 && !nonEmpty(dataTx) && stateRows.length === 0 && !nonEmpty(state) && !deep.stateProof && (
+          {deep.blocks === 0 && deep.dataTxCount === 0 && !exactRow?.dataBlocks && deep.dataBlockSigners.length === 0 && !nonEmpty(dataTx) && stateRows.length === 0 && !nonEmpty(state) && !deep.stateProof && deep.stateBytes === 0 && (
             <p className="flex-none text-label text-muted-foreground">
               An idle snapshot: it anchored only its envelope and proofs.
             </p>

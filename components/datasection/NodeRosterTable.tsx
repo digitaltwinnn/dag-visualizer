@@ -172,7 +172,13 @@ export default function NodeRosterTable({ mode }: { mode: "hyper" | "geo" }) {
           // An ALIAS names the node instead (user, 2026-11-30), capped so a long handle cannot widen
           // the column the short id was cut to fit.
           const alias = aliasOf(r);
-          if (alias) return <span className="block max-w-[24ch] truncate text-foreground-dim">{alias}</span>;
+          if (alias)
+            return (
+              <span className="flex items-center min-w-0 text-foreground-dim">
+                <span className="max-w-[24ch] truncate">{alias}</span>
+                {r.ids.length > 1 && <span className="ml-1.5 flex-none text-muted-foreground">+{r.ids.length - 1}</span>}
+              </span>
+            );
         }
         return (
           <span className="font-mono tabular-nums text-foreground-dim">
@@ -351,9 +357,17 @@ export default function NodeRosterTable({ mode }: { mode: "hyper" | "geo" }) {
                           </span>
                         );
                       })()}
-                      <span className="font-mono tabular-nums text-label text-foreground-dim">
-                        {nodeName(nodeNames, own ?? r.node) ?? (hoverId ? `${hoverId.slice(0, 6)}…${hoverId.slice(-4)}` : (own ?? r.node).label)}
-                      </span>
+                      {(() => {
+                        // An ALIAS in the plain face, capped; else the short id in mono (review, 2026-11-30).
+                        const alias = nodeName(nodeNames, own ?? r.node);
+                        return alias ? (
+                          <span className="max-w-[16ch] truncate text-label text-foreground-dim">{alias}</span>
+                        ) : (
+                          <span className="font-mono tabular-nums text-label text-foreground-dim">
+                            {hoverId ? `${hoverId.slice(0, 6)}…${hoverId.slice(-4)}` : (own ?? r.node).label}
+                          </span>
+                        );
+                      })()}
                     </span>
                   </TableCell>
                 ) : geoPhone ? (
