@@ -40,9 +40,9 @@ export interface TrendsStore {
   applyWrites(writes: TrendsWrite[]): Promise<void>;
 }
 
-/** Keys per MGET request. A device sketch is ~5.5 KB stored, but the client's default
- *  `responseEncoding: "base64"` encodes every value again in transit, so it is ~7.3 KB on the wire and
- *  a full chunk ~730 KB. */
+/** Keys per MGET request. A device sketch is ~5.5 KB stored and on the wire, so a full chunk is
+ *  ~550 KB (the client base64-encoded every value again in transit until 1.40.0, ~7.3 KB a sketch;
+ *  its default is plain JSON since). */
 export const MGET_CHUNK = 100;
 
 /** A string value as stored. `automaticDeserialization` stays on (the hashes rely on it): the only
