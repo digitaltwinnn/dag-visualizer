@@ -958,7 +958,8 @@ function StackedLead({ figure, unit, prefix, note, empty = false }: { figure: Re
 
 /** LAST BLOCK: the age as the lead and the network under it — nothing else (user, 2026-11-30: "just
  *  the age, remove the range/longer than usual visualization"). The usual-gap track with its needle
- *  (design A2, 2026-11-20) went with that: the age is the reading this cell exists for. */
+ *  (design A2, 2026-11-20) went with that: the age is the reading this cell exists for, and a lone
+ *  lead centres in its share with no divider (`BandCard`). */
 function LastSubject({ label, ageMs, chainKey }: { label: string; ageMs: number; chainKey: string }) {
   const mark = networkMark(chainKey);
   return (
@@ -972,9 +973,7 @@ function LastSubject({ label, ageMs, chainKey }: { label: string; ageMs: number;
           </span>
         </span>
       }
-    >
-      <span className="sr-only">{`${label}: ${ageWords(ageMs)} ago, ${mark.label}.`}</span>
-    </BandCard>
+    />
   );
 }
 

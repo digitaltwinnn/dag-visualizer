@@ -106,8 +106,10 @@ const FIELD: Record<RosterSortKey, (r: RosterRow) => string | null> = {
 
 // Stable copy-sort; null/empty values sort LAST regardless of direction (an unknown city is
 // not "before A", it's absent).
-export function sortRoster(rows: readonly RosterRow[], key: RosterSortKey, dir: 1 | -1): RosterRow[] {
-  const get = FIELD[key];
+/** `aliasOf` is the node's registered ALIAS where one exists (user, 2026-11-30: an alias names the
+ *  node everywhere), so the Node column sorts what it SHOWS — the alias, else the id. */
+export function sortRoster(rows: readonly RosterRow[], key: RosterSortKey, dir: 1 | -1, aliasOf?: (r: RosterRow) => string | null): RosterRow[] {
+  const get = key === "id" && aliasOf ? (r: RosterRow) => aliasOf(r) ?? FIELD.id(r) : FIELD[key];
   return [...rows].sort((a, b) => {
     const va = get(a);
     const vb = get(b);

@@ -49,29 +49,28 @@
 // survives a lane switch instead of resetting under the user.
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Minus } from "lucide-react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DEEP_GIVE_UP_MS } from "@/components/RawSnapshotBridge";
 import { useStore } from "@/src/store/store";
 import LiveDot from "@/components/LiveDot";
 import { PinnedMark } from "@/components/state/StateAtoms";
 import { useTouch } from "@/components/useTouch";
 import { metaSnapDeepKey } from "@/src/data/types";
-import type { NodeRow } from "@/src/data/types";
-import { getNetwork, metagraphById, shortHash, SIGNER_GROUPS, SIGNER_UNKNOWN, signerRoster } from "@/src/data/network";
+import { getNetwork, metagraphById, shortHash, SIGNER_GROUPS, SIGNER_UNKNOWN, signerRoster, type SignerRosterRow } from "@/src/data/network";
 import { snapsAtTick } from "@/src/data/anchorLog";
 import { UNLISTED_HUE } from "@/src/data/unlisted";
 import { DATA_LANE_LEAD, PAYLOAD_LANES, STATE_LANE_LEAD, STATE_PROOF_LABEL, parsePayload, payloadKinds, stateSchema, unifyFieldKinds } from "@/src/data/payloadKinds";
 import { identityHudCss } from "@/src/palette/identity";
-import { CopyButton, Fact, FactGroup, FootRow, IdentityDot, Lead, TickerChip } from "@/components/inspector/parts";
+import { CARD_TABLE, CopyButton, Fact, FactGroup, FootRow, IdentityDot, Lead, TABLE_FIG, TABLE_HEAD, TABLE_ROW, TableHead, TickerChip, figWidth } from "@/components/inspector/parts";
 import { fmtDag, fmtKB, midHash } from "@/src/util/format";
 import { useBreakpoint } from "@/components/useBreakpoint";
 import { relativeAge } from "@/src/util/relativeAge";
 import JsonTree, { type JsonTreeCmd } from "@/components/datasection/JsonTree";
-import { LANE_ICONS } from "@/components/icons";
 import TablePager from "@/components/datasection/TablePager";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CABINET_BODY, CABINET_LIST, CABINET_TRIGGER } from "@/components/cabinetTabs";
+import { CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER, CARD_TAB_PANEL } from "@/components/cabinetTabs";
+import CountTabLabel from "@/components/CountTabLabel";
+import { nodeName, useNodeNames } from "@/components/useNodeNames";
 import { cn } from "@/lib/utils";
 import Stamp from "@/components/Stamp";
 import { useFeedRead } from "@/components/useFeedRead";
@@ -100,26 +99,8 @@ const paneHash = (v: string): string => midHash(v, 46);
 type LaneId = "state" | "data" | "signers";
 type Lane = { id: LaneId; name: string };
 
-const LANE_HEAD = "text-label uppercase tracking-caps text-muted-foreground font-normal";
-
-/** Which part of a payload lane owns the scroll (2026-08-18). Exactly one of the lane's two parts
- *  may be a scroller, or the box shows two bars for one overflow. With the tree OPEN the well is
- *  it and the schema keeps its natural height — capped at a share of the box so a wide-open schema
- *  can never squeeze the well away; with the tree folded there is no well, so the schema takes the
- *  scroll itself. */
-/*  ⚠️ FOLDED, THE SCHEMA TAKES THE SCROLL BUT NOT THE SPACE (user, 2026-09-01: "the raw JSON when
- *  collapsed drops to the bottom of the section instead of where it is when opened"). It was
- *  `flex-1`, which made it CLAIM the lane's whole height whether or not it had rows to fill —
- *  so the `raw JSON` control sat just under the schema while open and slammed to the bottom of
- *  the pane the moment it closed. A control that moves when you use it is the defect; the empty
- *  column the old note worried about is not.
- *
- *  The default `flex: 0 1 auto` gives both behaviours from one value: a short schema sizes to its
- *  content and the control sits directly beneath it, while a long one shrinks into whatever room
- *  is left and scrolls INSIDE (`min-h-0` is what permits that shrink) — still one scrollbar, still
- *  the chain the note above describes. */
-const schemaBox = (rawOpen: boolean): string =>
-  rawOpen ? "flex-none max-h-[45%] overflow-auto slim-scroll" : "min-h-0 overflow-auto slim-scroll";
+// The schema blocks scroll with the pane (one document since 2026-10-18), so neither carries a
+// scroller of its own — the per-lane scroll owner (`schemaBox`, 2026-08-18) went on 2026-11-30.
 
 /** ONE SCHEMA GRAMMAR, BOTH LANES (user, 2026-08-14 — third pass): a schema row is a
  *  DISCLOSURE — the row carries the name and the record count, and opening it reveals the
@@ -137,12 +118,12 @@ function SchemaRows({
   header: string;
   rows: { label: string; mono?: boolean; count: number; kinds: { kind: string; fields: string[] | null; count: number }[] }[];
 }) {
+  // THE CARD TABLE (user, 2026-11-30: the raw pane's tables "need the same design changed we did
+  // recently on the cards"): the framed, banded block (`CARD_TABLE`, `TABLE_ROW`) under its caps
+  // column row (`TableHead`), figures in the card's semibold digits.
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-2.5">
-        <span className={LANE_HEAD}>{header}</span>
-        <span className={LANE_HEAD}>Records</span>
-      </div>
+    <div className={CARD_TABLE} style={figWidth(rows.map((r) => r.count.toLocaleString()))}>
+      <TableHead name={header} figure="Records" />
       {rows.map((r) => (
         <SchemaRow key={r.label} {...r} />
       ))}
@@ -170,33 +151,36 @@ function SchemaRow({
   const openable = kinds.some((k) => k.fields != null || k.kind !== label);
   const row = (
     <>
-      <span className={cn("min-w-0 truncate text-label", mono && "font-mono")}>
+      <span className={cn("min-w-0 truncate text-foreground", mono && "font-mono")}>
         {label}
       </span>
       <span className="flex-1" />
-      <span className="flex-none text-right tabular-nums text-label">{count.toLocaleString()}</span>
+      <span className={cn("flex-none text-foreground", TABLE_FIG)}>{count.toLocaleString()}</span>
     </>
   );
-  if (!openable) return <div className="flex items-center gap-1.5 py-0.5 pl-[18px]">{row}</div>;
+  // A plain row keeps its name on the folding rows' edge: the chevron's 14px and its 6px gap.
+  if (!openable) return <div className={cn(TABLE_ROW, "flex items-center gap-1.5 pl-[30px]")}>{row}</div>;
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col gap-1">
+    // THE CARD FOLD (2026-11-29): the chevron leads the name, right closed and down open, and what it
+    // opens hangs under the name.
+    <Collapsible open={open} onOpenChange={setOpen} className={cn("flex flex-col gap-1", TABLE_ROW)}>
       <CollapsibleTrigger
         className={cn(
-          "flex items-center gap-1.5 w-full py-0.5 rounded-xs cursor-pointer text-left",
-          "hover:bg-wash-faint focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)]",
+          "group flex items-center gap-1.5 w-full rounded-xs cursor-pointer select-none text-left",
+          "focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)]",
         )}
       >
         <ChevronRight
           aria-hidden
           className={cn(
-            "size-3 flex-none text-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
-            open && "rotate-90",
+            "size-3.5 flex-none transition-transform duration-150 motion-reduce:transition-none",
+            open ? "rotate-90 text-foreground" : "text-muted-foreground group-hover:text-foreground",
           )}
         />
         {row}
       </CollapsibleTrigger>
       <CollapsibleContent className="disclose-panel">
-        <div className="flex flex-col gap-1 pl-[18px]">
+        <div className="flex flex-col gap-1 pl-5 pb-0.5">
           {kinds.map((k) => (
             <FieldChips key={k.kind} fields={k.fields ?? [k.kind]} />
           ))}
@@ -266,7 +250,7 @@ function RawSection({
       onOpenChange={onToggle}
       // ⚠️ FOLDED IT IS `flex-none`, so the CONTROL is the one thing in the column that never
       // shrinks. Now that the schema sizes to its content rather than claiming the lane (see
-      // `schemaBox`), the two compete for a squeezed pane — and a default `flex-shrink: 1` here
+      // its own block), the two compete for a squeezed pane — and a default `flex-shrink: 1` here
       // would let a tall schema compress the `raw JSON` row itself. The schema is the part with
       // somewhere to go: it has its own scroller.
       className="group/copy flex flex-col gap-1 mt-1.5 flex-none"
@@ -334,7 +318,12 @@ function RawSection({
         // whatever its siblings above it don't. So the chain is measured instead: the box no
         // longer scrolls (overflow-hidden, a flex column), the schema block keeps its natural
         // height, and the well takes the rest — one bar, and it belongs to the tree.
-        <div className="min-h-[7rem] flex-none overflow-x-auto slim-scroll rounded-md border border-border/50 bg-[var(--background)] px-2.5 py-2">
+        // ⚠️ SIDEWAYS ONLY, AND THE VERTICAL WHEEL PASSES THROUGH (user, 2026-11-30: the raw JSON "does
+        // not respond to scrolling the whole card up/downwards"). `overflow-x-auto` makes the well a
+        // scroller on both axes, and `.slim-scroll`'s `overscroll-behavior: contain` then held every
+        // vertical wheel over it — a well that cannot scroll down kept the pane from scrolling too.
+        // `overscroll-y-auto` hands the vertical axis back to the pane.
+        <div className="min-h-[7rem] flex-none overflow-x-auto slim-scroll overscroll-y-auto rounded-md border border-border/50 bg-[var(--background)] px-2.5 py-2">
           <JsonTree data={data} cmd={cmd} />
         </div>
       )}
@@ -362,8 +351,9 @@ const SIGNER_PAGE = 10; // rows per page (user, 2026-10-18: "make it 10 per page
  *  and a dash where it did not — one mark style, the column heads are the key. The row is the
  *  NODE ID alone (user, 2026-10-19: "what 'key'? … just show the node id"): a hybrid's dL1 signing
  *  key is not shown under it — `signerRoster`'s note says why. */
-function SignerRoster({ dataIds, proofIds, metaId, selNodes }: { dataIds: string[]; proofIds: string[]; metaId: string; selNodes: NodeRow[] }) {
-  const rows = useMemo(() => signerRoster(selNodes, metaId, dataIds, proofIds), [selNodes, metaId, dataIds, proofIds]);
+function SignerRoster({ rows, dataIds, proofIds }: { rows: SignerRosterRow[]; dataIds: string[]; proofIds: string[] }) {
+  // A node is named by its ALIAS where its operator registered one (user, 2026-11-30), else its id.
+  const nodeNames = useNodeNames().names;
   const [page, setPage] = useState(1);
   const pages = Math.max(1, Math.ceil(rows.length / SIGNER_PAGE));
   const p = Math.min(page, pages);
@@ -372,51 +362,49 @@ function SignerRoster({ dataIds, proofIds, metaId, selNodes }: { dataIds: string
     { id: "data" as const, g: SIGNER_GROUPS.dataBlocks, shown: dataIds.length > 0 },
     { id: "proof" as const, g: SIGNER_GROUPS.proof, shown: proofIds.length > 0 },
   ].filter((l) => l.shown);
+  // THE CARD TABLE (user, 2026-11-30: the raw pane's tables take the cards' design): a framed,
+  // banded block under a caps column row — the node, then a narrow column per layer.
+  const grid = { gridTemplateColumns: `minmax(0,1fr) repeat(${lanes.length}, 3rem)` };
   return (
     <div className="flex flex-col gap-2">
-      <Table className="table-fixed">
-        <TableHeader>
-          <TableRow>
-            <TableHead className={LANE_HEAD}>Node</TableHead>
-            {lanes.map((l) => (
-              <TableHead key={l.id} className={cn(LANE_HEAD, "w-12 text-center normal-case tracking-normal")}>
-                {l.g.who.split(" ")[0]}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {slice.map((r) => {
-            const w = r.res.known ? null : SIGNER_UNKNOWN[r.res.reason];
-            const id = r.res.known ? r.res.row.id : null;
-            return (
-              <TableRow key={r.key} className="touch:h-11">
-                <TableCell className="text-label">
-                  {r.res.known ? (
-                    <span className="group/copy flex items-center gap-1.5 min-w-0">
-                      <span className="min-w-0 flex flex-col">
-                        <span className="font-mono truncate">{id ? shortHash(id) : r.res.row.label}</span>
-                      </span>
-                      {id && <CopyButton value={id} subject="node id" />}
-                    </span>
+      <div role="table" aria-label="Who signed this snapshot" className={CARD_TABLE}>
+        <div role="row" className={cn("grid items-end gap-x-1.5", TABLE_HEAD)} style={grid}>
+          <span role="columnheader" className="min-w-0 truncate">Node</span>
+          {lanes.map((l) => (
+            <span role="columnheader" key={l.id} className="text-center normal-case tracking-normal">
+              {l.g.who.split(" ")[0]}
+            </span>
+          ))}
+        </div>
+        {slice.map((r) => {
+          const w = r.res.known ? null : SIGNER_UNKNOWN[r.res.reason];
+          const id = r.res.known ? r.res.row.id : null;
+          const alias = r.res.known ? nodeName(nodeNames, r.res.row) : null;
+          return (
+            <div role="row" key={r.key} className={cn(TABLE_ROW, "grid items-center gap-x-1.5 touch:min-h-11")} style={grid}>
+              <span role="cell" className="min-w-0">
+                {r.res.known ? (
+                  <span className="group/copy flex items-center gap-1.5 min-w-0">
+                    <span className={cn("min-w-0 truncate text-foreground", !alias && "font-mono")}>{alias ?? (id ? shortHash(id) : r.res.row.label)}</span>
+                    {id && <CopyButton value={id} subject="node id" />}
+                  </span>
+                ) : (
+                  <span className="italic text-muted-foreground">{w!.label}</span>
+                )}
+              </span>
+              {lanes.map((l) => (
+                <span role="cell" key={l.id} className="text-center">
+                  {r[l.id] ? (
+                    <Check aria-label={`signed the ${l.g.label}`} className="inline size-3.5 text-primary-ink" />
                   ) : (
-                    <span className="italic text-muted-foreground">{w!.label}</span>
+                    <Minus aria-label={`did not sign the ${l.g.label}`} className="inline size-3.5 text-muted-foreground/50" />
                   )}
-                </TableCell>
-                {lanes.map((l) => (
-                  <TableCell key={l.id} className="text-center">
-                    {r[l.id] ? (
-                      <Check aria-label={`signed the ${l.g.label}`} className="inline size-3.5 text-primary-ink" />
-                    ) : (
-                      <Minus aria-label={`did not sign the ${l.g.label}`} className="inline size-3.5 text-muted-foreground/50" />
-                    )}
-                  </TableCell>
-                ))}
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+                </span>
+              ))}
+            </div>
+          );
+        })}
+      </div>
       <TablePager
         page={p}
         pages={pages}
@@ -494,6 +482,17 @@ export function ChannelStatePanel() {
   // click contradicted the surface's own contract. The disclosure stays as the way to fold the
   // tree AWAY when the shape table is all you need.
   const [raw, setRaw] = useState(true);
+  // The signer roster's rows — its table, and its tab's count.
+  const signerRows = useMemo(
+    () => (deep ? signerRoster(selNodes, deep.metaId, deep.dataBlockSigners, deep.signers) : []),
+    [deep, selNodes],
+  );
+  // The tick's exact row for this snapshot — the Data blocks tab's count, as on the card.
+  const exactRow = useStore((s) => {
+    const rows = sel ? s.snapshotExact[sel.globalOrdinal]?.rows : undefined;
+    if (!sel || !rows) return null;
+    return rows.find((r) => r.metaId === sel.metaId && r.ordinal === sel.ordinal) ?? rows.find((r) => r.metaId === sel.metaId && r.ordinal === 0) ?? null;
+  });
 
   if (!sel) {
     return (
@@ -644,49 +643,31 @@ export function ChannelStatePanel() {
               // height and its tabs sit flush on the box, so both are overridden here.
               className="flex-none gap-0"
             >
-              {/* The lane axis. Same segmented-control recipe as the command bar's presentation
-                  toggle, one size down; the hairline under it is the tab underline and spans the
-                  pane, because the lane below owns the pane's full width. */}
+              {/* The lane axis: THE CARD'S TABS, one recipe (`components/cabinetTabs.ts`). The metagraph
+                  snapshot card and this pane are the same subject one tier apart, so since 2026-11-30
+                  (user: "the tabs in this raw section also need the same design changed we did recently
+                  on the cards") their lanes are the same control — counted tabs over the underline row,
+                  the open lane's content in the plate below. The counts came back with that: the 2026
+                  cabinet dropped them because a bare number beside a word did not read as a count;
+                  stacked over the name, as on the card, it does. */}
               <TabsList
-                // `line` is the only variant that does not paint a `bg-muted` track behind the
-                // tabs — the file-cabinet look below needs a bare row. Its own active underline
-                // is killed on each trigger (`after:hidden`); this row's hairline is the one in
-                // the className, and the active tab notches THROUGH it.
+                // `line` is the only variant that does not paint a `bg-muted` track behind the tabs.
                 variant="line"
-                // FILE-CABINET TABS (user, 2026-08-13 — "it's not clear the content under those
-                // tabs is related; more like a file cabinet: the tab outline AND the body"). The
-                // segmented-control chips read as free-floating buttons over an unrelated block,
-                // so the active tab now fuses with its body: an outlined rounded-top tab whose
-                // own fill sits OVER the row's underline (the `after:` hairline at z-0, the
-                // active tab at z-1), notching it open exactly under the chosen lane — the
-                // drawer and its label share one contour. The recipe is `components/cabinetTabs.ts`, shared
-                // with the Trends document (2026-09-29: labels hug, the active tab is the accent). The COUNTS are gone (user: "at first
-                // I didn't realise they were counts") — each lane's own note and table state its
-                // weight one line later, where the numbers have labels.
-                // ⚠️ THE HAIRLINE REGISTER, NOT THE WASH LADDER (user, 2026-09-26 — this cabinet took the
-                // Trends document's accent plate for an hour and "looks a bit off"). The raw layer is
-                // the RECORDS register: a table whose committed row wears the accent wash, and a
-                // record pane whose ink is hairlines — the search box, the pager, the foot. Here the
-                // wash means COMMITTED, so a drawer-sized accent plate reads as a selected region
-                // competing with the row it belongs to. The document's cabinet keeps the ladder
-                // because it sits among that page's picker groups, which wear it; this one sits
-                // among records.
                 className={CABINET_LIST}
                 aria-label="Which part of the snapshot to read"
               >
-                {lanes.map((l) => {
-                  const LaneIcon = LANE_ICONS[l.id];
-                  return (
-                    <TabsTrigger
-                      key={l.id}
-                      value={l.id}
-                      className={cn(CABINET_TRIGGER, "h-7 text-label")}
-                    >
-                      <LaneIcon aria-hidden className="size-3.5 flex-none" />
-                      {l.name}
-                    </TabsTrigger>
-                  );
-                })}
+                {/* THE CARDS' COUNTED TABS (user, 2026-11-30: "the tabs in this raw section also need the
+                    same design changed we did recently on the cards"): equal columns, each figure over
+                    its name (`CABINET_COUNT_TAB`, `CountTabLabel`) — the keys of the state, the data
+                    blocks, the nodes that signed. An unknown count holds its line. */}
+                {lanes.map((l) => (
+                  <TabsTrigger key={l.id} value={l.id} className={cn(CABINET_TRIGGER, CABINET_COUNT_TAB)}>
+                    <CountTabLabel
+                      count={l.id === "state" ? stateRows.length : l.id === "data" ? (exactRow?.dataBlocks ?? null) : signerRows.length}
+                      name={l.name}
+                    />
+                  </TabsTrigger>
+                ))}
               </TabsList>
 
               {/* ONE scroll region, and it takes the whole remaining pane — the point of the axis:
@@ -703,7 +684,10 @@ export function ChannelStatePanel() {
                   from the content"), so the active tab visibly opens INTO the bounded panel
                   (its panel-solid fill already bridges the baseline). Same border weight as the
                   tabs' own (border/50); bottom corners pick up the pane radius. */}
-              <div className={cn(CABINET_BODY, "flex-none flex flex-col overflow-visible pt-2 pb-2")}>
+              {/* THE CARD'S TAB PANEL (`CARD_TAB_PANEL`, user 2026-11-30 — the cards' design): the open
+                  tab's content stands in a plate hanging off the tab row, so the references below it
+                  read as the snapshot's own. */}
+              <div className={cn(CARD_TAB_PANEL, "flex-none flex flex-col overflow-visible")}>
                 {/* ⚠️ EVERY LANE'S PANEL MUST CARRY THE FLEX CHAIN THE PLAIN DIV DID. `TabsContent`
                     inserts a layer between the bordered box and the lane body, so `min-h-0 flex
                     flex-col` has to continue through it — the raw-JSON well below sizes against
@@ -713,7 +697,7 @@ export function ChannelStatePanel() {
                     {/* WHAT THE LANE IS, in plain words (user, 2026-11-19 — `payloadKinds`' lane sentences). */}
                     <p className="m-0 text-label text-muted-foreground">{STATE_LANE_LEAD}</p>
                     {stateRows.length > 0 && (
-                      <div className={schemaBox(state != null && raw)}>
+                      <div className="flex-none">
                         <SchemaRows
                           header="Schema"
                           rows={stateRows.map((r) => ({ label: r.key, count: r.count, kinds: r.kinds }))}
@@ -740,7 +724,7 @@ export function ChannelStatePanel() {
                         Without it this lane opened on a bare table header while its two siblings
                         opened on a note — the uniform body's first part, missing. */}
                     {kinds.length > 0 && (
-                      <div className={schemaBox(dataTx != null && raw)}>
+                      <div className="flex-none">
                         <SchemaRows
                           header="Schema"
                           rows={kinds.map((k) => ({
@@ -761,7 +745,7 @@ export function ChannelStatePanel() {
                         blocks are signed by their dL1 producers before the L0 cluster seals the
                         snapshot around them, so the lane reads in the order the signatures were
                         actually made. */}
-                    <SignerRoster key={metaSnapDeepKey(deep.globalOrdinal ?? sel.globalOrdinal, deep.metaId, sel.ordinal)} dataIds={deep.dataBlockSigners} proofIds={deep.signers} metaId={deep.metaId} selNodes={selNodes} />
+                    <SignerRoster key={metaSnapDeepKey(deep.globalOrdinal ?? sel.globalOrdinal, deep.metaId, sel.ordinal)} rows={signerRows} dataIds={deep.dataBlockSigners} proofIds={deep.signers} />
                 </TabsContent>
               </div>
             </Tabs>

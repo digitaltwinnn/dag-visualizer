@@ -693,9 +693,12 @@ export function RecordLine({ name, hue, figure, tone = "plain", className }: {
 /** The caps column row over a `CUT_ROW` table: the name column's noun, the mark column's (usually
  *  none), the figure column's unit — empty for a plain count (user, 2026-11-29: the `#` was "distracting
  *  and adds no value"). Sits inside the element that sets `figWidth`. */
+/** The caps column row's own look — `TableHead`'s, and a table with columns of its own (the raw
+ *  pane's signer roster) lays its grid over it. */
+export const TABLE_HEAD = "px-2.5 pt-1.5 pb-1 border-b border-border tracking-caps uppercase text-muted-foreground [font-size:calc(var(--text-label)*0.86)]";
 export function TableHead({ name, mark, figure, className, style }: { name: ReactNode; mark?: ReactNode; figure: ReactNode; className?: string; style?: CSSProperties }) {
   return (
-    <div aria-hidden style={style} className={cn(CUT_ROW, "px-2.5 pt-1.5 pb-1 border-b border-border tracking-caps uppercase text-muted-foreground [font-size:calc(var(--text-label)*0.86)]", className)}>
+    <div aria-hidden style={style} className={cn(CUT_ROW, TABLE_HEAD, className)}>
       {/* With no mark heading, the name takes the mark column's room too: the name column fits its ROWS'
           names (`nameWidth`), and a longer column noun ("Composition") would truncate in it. */}
       {mark == null ? (

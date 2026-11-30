@@ -21,6 +21,7 @@ import { useBreakpoint } from "@/components/useBreakpoint";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useFeedRead } from "@/components/useFeedRead";
+import { nodeName, useNodeNames } from "@/components/useNodeNames";
 import GroupPlate from "@/components/datasection/GroupToggle";
 
 // The hyper/geo data table (spec 2026-08-01): the NODE ROSTER — a flat, sortable, denser
@@ -79,7 +80,11 @@ export default function NodeRosterTable({ mode }: { mode: "hyper" | "geo" }) {
   // the phone plates' own order (`groupRosterByNetwork`). Stable sorts compose, so the inner order
   // survives the outer one. Geography keeps place first.
   const built = buildRoster(selNodes, metaList);
-  const rows = sortRoster(mode === "hyper" ? [...built].sort((a, b) => compareComposition({ roles: a.roles }, { roles: b.roles })) : built, sort.key, sort.dir);
+  // A node is named by its ALIAS where its operator registered one (user, 2026-11-30), so the Node
+  // column shows and sorts the alias, else the id — matched over every id the row merged.
+  const nodeNames = useNodeNames().names;
+  const aliasOf = (r: RosterRow) => nodeName(nodeNames, { ids: r.recs.flatMap((x) => x.ids?.length ? x.ids : x.id ? [x.id] : []) });
+  const rows = sortRoster(mode === "hyper" ? [...built].sort((a, b) => compareComposition({ roles: a.roles }, { roles: b.roles })) : built, sort.key, sort.dir, aliasOf);
   // GEOGRAPHY ON PHONE IS GROUPED BY COUNTRY, place first (design E1, 2026-10-08): the phone has
   // no column heads to sort by, so the grouping IS its order. Desktop keeps the sortable table.
   // HYPERGRAPH ON PHONE IS GROUPED BY NETWORK, layers first (design F1, same day): a machine on two
@@ -163,6 +168,12 @@ export default function NodeRosterTable({ mode }: { mode: "hyper" | "geo" }) {
         // Phone tightens the short form once more (8…6 → 6…4): still a recognizable handle —
         // the full id stays on the hover title and the node card — and the 29px it frees is what
         // keeps the four surviving columns out of sideways scroll.
+        {
+          // An ALIAS names the node instead (user, 2026-11-30), capped so a long handle cannot widen
+          // the column the short id was cut to fit.
+          const alias = aliasOf(r);
+          if (alias) return <span className="block max-w-[24ch] truncate text-foreground-dim">{alias}</span>;
+        }
         return (
           <span className="font-mono tabular-nums text-foreground-dim">
             {r.node.id ? (
@@ -341,7 +352,7 @@ export default function NodeRosterTable({ mode }: { mode: "hyper" | "geo" }) {
                         );
                       })()}
                       <span className="font-mono tabular-nums text-label text-foreground-dim">
-                        {hoverId ? `${hoverId.slice(0, 6)}…${hoverId.slice(-4)}` : (own ?? r.node).label}
+                        {nodeName(nodeNames, own ?? r.node) ?? (hoverId ? `${hoverId.slice(0, 6)}…${hoverId.slice(-4)}` : (own ?? r.node).label)}
                       </span>
                     </span>
                   </TableCell>

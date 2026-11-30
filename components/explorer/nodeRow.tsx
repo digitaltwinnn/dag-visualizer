@@ -24,7 +24,9 @@ import { IDENT_INK } from "@/components/identInk";
 //             2026-09-29: "remove the colored bullet … color-code the network ticker"; then "left
 //             align the ticker … maybe even 1st column"). Every node level sets `glyphW:
 //             NODE_GLYPH_W`, so the ids start on one edge whatever the ticker's length.
-//   name    · the node id, mono, ONE length everywhere
+//   name    · the node's ALIAS where its operator registered one (user, 2026-11-30: "if alias exist
+//             use that everywhere instead of the id"), in the row's plain face; else the node id,
+//             mono, ONE length everywhere
 //             On EVERY node row (user, 2026-09-29: it showed only where a level mixed networks),
 //             and a CO-LOCATED node shows every network at its IP ("UP should show both DAG and
 //             UP") — `coLocatedNetworks`, the one home the node card's Co-located row reads.
@@ -114,6 +116,8 @@ export function nodeRowSpec(args: {
    *  ALL of it, never a filtered list, so a committed filter cannot hide a co-tenant. */
   metaList: readonly MetaInfo[];
   on: boolean;
+  /** The operator's registered alias (`useNodeNames.nodeName`), named in the id's place. */
+  alias?: string | null;
   /** Absent for a READING row (the Snapshots signer level, 2026-11-08): no door, hover pairing only. */
   onClick?: () => void;
   pair: ExplorerRowSpec["pair"];
@@ -145,8 +149,8 @@ export function nodeRowSpec(args: {
         ))}
       </span>
     ),
-    name: <NodeId id={id} />,
-    nameMono: true,
+    name: args.alias ? <span className="block truncate">{args.alias}</span> : <NodeId id={id} />,
+    nameMono: !args.alias,
     tag: (
       <>
         {codes.length > 0 && <RoleChips codes={codes} tight />}
@@ -168,11 +172,11 @@ export function nodeRowSpec(args: {
 
 /** A signer that resolves to no node: the same row, faint, with the honest word for its tag and
  *  no affordance — there is no node to commit. */
-export function unknownNodeRowSpec(args: { key: string; id: string; label: string; hue: string }): ExplorerRowSpec {
+export function unknownNodeRowSpec(args: { key: string; id: string; label: string; hue: string; alias?: string | null }): ExplorerRowSpec {
   return {
     key: args.key,
-    name: midHash(args.id, NODE_ID_GLYPHS),
-    nameMono: true,
+    name: args.alias ?? midHash(args.id, NODE_ID_GLYPHS),
+    nameMono: !args.alias,
     tag: <span className="italic">{args.label}</span>,
     faint: true,
   };

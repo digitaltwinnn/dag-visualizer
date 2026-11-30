@@ -39,7 +39,14 @@ export interface HoverSubject {
   name: string; // the subject: node id/ip, metagraph name, "Global L0", an ordinal, a country code
   color: string; // identity hue hex (metagraph colour, or core cyan)
   mono?: boolean; // name is a machine hash → render monospace + short
+  /** A node's every LAYER id, for its alias (user, 2026-11-30: a registered alias names the node
+   *  everywhere) — the registry keys on the L0 layer's id, so the match runs over all of them. */
+  nodeIds?: string[];
 }
+
+/** A node pick's layer ids, the primary first — what an alias lookup matches against. */
+const idsOf = (node: { id?: string | null; ids?: string[] } | null | undefined): string[] | undefined =>
+  node?.ids?.length ? node.ids : node?.id ? [node.id] : undefined;
 
 export function tooltipSubject(p: PickDescriptor | null | undefined): HoverSubject | null {
   if (!p) return null;
@@ -51,10 +58,11 @@ export function tooltipSubject(p: PickDescriptor | null | undefined): HoverSubje
         name: p.node?.id || p.node?.ip || "node",
         color: p.meta ? identityHudCss(p.meta.id) : DAG,
         mono: !!p.node?.id,
+        nodeIds: idsOf(p.node),
       };
     case "l0":
     case "l1":
-      return { kind: "node", ident: "DAG", name: p.node?.id || p.node?.ip || "node", color: DAG, mono: !!p.node?.id };
+      return { kind: "node", ident: "DAG", name: p.node?.id || p.node?.ip || "node", color: DAG, mono: !!p.node?.id, nodeIds: idsOf(p.node) };
     case "core":
       return { kind: "network", netId: "dag", ident: "DAG", name: "Global L0", color: DAG, mono: false };
     case "meta":

@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import LiveFoot from "@/components/explorer/LiveFoot";
 import Explorer, { type ExplorerLevelSpec } from "@/components/explorer/Explorer";
 import { NODE_GLYPH_W, nodeRowSpec } from "@/components/explorer/nodeRow";
+import { nodeName, useNodeNames } from "@/components/useNodeNames";
 import { subjectPairing } from "@/components/useSubjectPairing";
 import {
   COHORT_MEASURE_OPTIONS,
@@ -58,6 +59,7 @@ export default function GeoExplore() {
   const filter = useStore(viewNetwork);
   const geoMeasure = useStore((s) => s.geoMeasure);
   const metaList = useStore((s) => s.metaList); // co-location reads the full catalog (nodeRowSpec)
+  const nodeNames = useNodeNames().names; // a node is named by its alias where one is registered
   const setGeoMeasure = useStore((s) => s.setGeoMeasure);
   const setHoverNodeId = useStore((s) => s.setHoverNodeId);
   const setHoverCountry = useStore((s) => s.setHoverCountry);
@@ -239,6 +241,7 @@ export default function GeoExplore() {
           row: r,
           hue,
           on,
+          alias: nodeName(nodeNames, r),
           onClick: () => selectNode(r.pick, on),
           pair: subjectPairing(hoverNodeId, hoverKeyOf(r.pick), setHoverNodeId, hue),
         });

@@ -211,6 +211,12 @@ describe("siblingSet — node rung", () => {
       nodeSelectActions(deB.pick, { mode: "geo", currentFilter: "all", deselect: false, compositionSel: undefined }),
     );
   });
+  it("names a step by the node's registered ALIAS where it has one, else its id (user, 2026-11-30)", () => {
+    const cohort = { cc: "de", city: "Falkenstein", isp: "Hetzner" };
+    const s = base({ mode: "geo", country: "de", cohort, inspect: deA.pick, nodeNames: { [deB.id!]: "Validator B" } });
+    const set = siblingSet("node", s)!;
+    expect(set.items.map((i) => i.label)).toEqual([deA.label, "Validator B"]);
+  });
   it("scopes to the committed COUNTRY when no cohort is committed", () => {
     const s = base({ mode: "geo", country: "de", inspect: deC.pick });
     const set = siblingSet("node", s)!;

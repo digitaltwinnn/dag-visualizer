@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useStore } from "@/src/store/store";
 import { midHash } from "@/src/util/format";
 import { NODE_ID_GLYPHS } from "@/components/explorer/nodeRow";
+import { nodeName, useNodeNames } from "@/components/useNodeNames";
 import { SCENE_GLASS } from "@/components/selection";
 import { TickerChip } from "@/components/inspector/parts";
 import { SceneMark, type SceneMarkSpec } from "@/components/SceneMark";
@@ -40,6 +41,7 @@ export default function Tooltip() {
   useFeedRead(["clusters", "api-metagraphs", "api-geo"], "Tooltip", hover != null);
   const metaList = useStore((s) => s.metaList);
   const selNodes = useStore((s) => s.selNodes);
+  const nodeNames = useNodeNames().names;
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,7 +59,11 @@ export default function Tooltip() {
   if (!hover) return null;
   // A node's id is cut the way its callout, its card and its explorer row cut it (2026-10-03) —
   // the hover used its own shortening at a smaller size, so one node read as two strings.
-  const name = hover.mono ? midHash(hover.name, NODE_ID_GLYPHS) : hover.name;
+  // …unless its operator registered an ALIAS, which names the node in the id's place (user,
+  // 2026-11-30), in the plain face.
+  const alias = hover.kind === "node" ? nodeName(nodeNames, { ids: hover.nodeIds }) : null;
+  const mono = hover.mono && !alias;
+  const name = alias ?? (hover.mono ? midHash(hover.name, NODE_ID_GLYPHS) : hover.name);
   // THE HOVER CARD IS THE NAME OF THE THING, WITH ITS MARK (user, 2026-10-03 — all three of
   // `docs/superpowers/design/2026-10-03-hover-cards`). It wears the mark its subject's card
   // wears, in the hovered object's own colour; a country is named where only its border lit; and
@@ -79,7 +85,7 @@ export default function Tooltip() {
       <span className="self-center inline-flex">
         <SceneMark mark={mark} />
       </span>
-      <span className={cn("text-body font-semibold text-foreground", hover.mono && "font-mono tabular-nums")}>{label}</span>
+      <span className={cn("text-body font-semibold text-foreground", mono && "font-mono tabular-nums")}>{label}</span>
       {/* The ticker beside a name is the one chip (`TickerChip`) — hover and commit are one species. */}
       {hover.ident && <TickerChip text={hover.ident} hue={hover.color} className="self-center" />}
     </div>

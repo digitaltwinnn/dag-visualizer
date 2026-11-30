@@ -15,9 +15,7 @@ import {
   Server,
   Component,
   Database,
-  NotebookText,
   Blocks,
-  Signature,
   Coins,
   CircleHelp,
   Shapes,
@@ -158,17 +156,6 @@ export const PROVIDER_ICON: LucideIcon = Server;
 // distinct from LAYER_ICON (one stratum of the ledger stack), which it would otherwise be
 // confused with, since both talk about layers.
 export const COMPOSITION_ICON: LucideIcon = Component;
-
-/** THE PAYLOAD TABS' MARKS (the metagraph snapshot card's tabs and the raw pane's lanes, one map):
- *  Data blocks wears the REGISTER SWITCH's own glyph (user, 2026-11-19: "in the tabs etc use the same
- *  icon as in the view switcher" — it wore Blocks, which is Transaction blocks' mark, while State wore
- *  the switch's Data blocks glyph, Database); State a notebook, the metagraph's own record; Signers the
- *  signature. */
-export const LANE_ICONS: Record<"state" | "data" | "signers", LucideIcon> = {
-  state: NotebookText,
-  data: Database,
-  signers: Signature,
-};
 
 // The ONE size every card-head/title KIND MARK renders at — About's Info, the tool cards'
 // Compass, the node card's hexagon, the snapshot card's Box (CardHead's panel `icon` + the inspector

@@ -9,8 +9,8 @@
 //   · THE ACTIVE TAB IS UNMISTAKABLE: full-strength ink and a 2px accent rule sitting ON the row's
 //     baseline hairline. The idle tab is muted ink and nothing else. No fill, no outline, no
 //     radius — a wash that size reads as a committed region in this app.
-//   · THE BODY BELONGS TO THE ROW ABOVE IT by adjacency: it starts directly under the baseline and
-//     carries no box of its own.
+//   · THE BODY BELONGS TO THE ROW ABOVE IT: it hangs off the baseline as a plate (`CARD_TAB_PANEL`,
+//     2026-11-29), so where the tab's content ends is drawn.
 //
 // Class strings rather than a component: each surface keeps its own sizes and its own Radix
 // wiring; what cannot drift is the look. The names keep "cabinet" so the three call sites and
@@ -54,9 +54,6 @@ export const CABINET_TRIGGER = [
   "motion-reduce:transition-none!",
 ].join(" ");
 
-/** The body under the row. No box: the baseline hairline above it is the only division. */
-export const CABINET_BODY = "";
-
 /** A CARD'S COUNTED TAB, added to `CABINET_TRIGGER` (user, 2026-11-29: the three caps tabs "don't fit
  *  the card" — 391px of tabs in a 282px card). Each tab takes an equal share of the row and stacks its
  *  figure over its name in plain case, so "Transactions" fits a third of a rail card whatever the
@@ -68,5 +65,6 @@ export const CABINET_COUNT_TAB = "h-auto min-w-0 flex-1 basis-0 flex-col gap-0 p
  *  impossible to see that the 3 L0 have nothing to do with the tab section"). The open tab's content
  *  stands in a plate hanging off the tab row's baseline — the faint plate the explorer's control band
  *  wears, its hairline closing it at the sides and bottom — so where the tab ends is drawn, and the
- *  card's facts below read as the card's. The raw pane's tabs fill their pane and keep `CABINET_BODY`. */
+ *  card's facts below read as the card's. The raw pane's lanes wear it too (user, 2026-11-30: "the tabs
+ *  in this raw section also need the same design"), counted like the card's. */
 export const CARD_TAB_PANEL = "rounded-b-md border border-t-0 border-border bg-[var(--panel-plate)] px-2.5 pt-2 pb-2.5";

@@ -63,6 +63,13 @@ describe("sortRoster", () => {
     const noCity = buildRoster([row({ pick: { kind: "l1" }, city: null, id: "x" }), validator]);
     expect(sortRoster(noCity, "city", 1).map((r) => r.node.city)).toEqual(["Berlin", null]);
   });
+  it("the Node column sorts the DISPLAYED name: a node's alias where it has one, else its id", () => {
+    const a = row({ pick: { kind: "l0" }, id: "aaaa" });
+    const b = row({ pick: { kind: "l0" }, id: "bbbb" });
+    const rows = buildRoster([a, b]);
+    expect(sortRoster(rows, "id", 1).map((r) => r.node.id)).toEqual(["aaaa", "bbbb"]);
+    expect(sortRoster(rows, "id", 1, (r) => (r.node.id === "aaaa" ? "Zulu" : null)).map((r) => r.node.id)).toEqual(["bbbb", "aaaa"]);
+  });
   it("the Network column sorts the DISPLAYED ticker, not the hidden id", () => {
     // A real catalog pair whose two orders disagree: by address Dor (DAG0Cy…) < BioFi (DAG6A8…),
     // by name BioFi < Dor Technologies. Sorting the id ordered hex nobody sees (2026-08-13).

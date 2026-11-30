@@ -562,6 +562,19 @@ name, so under the pile rule the node's city and ASN were on screen nowhere. It 
 card exempt from that rule (its layer cells already were — the "Runs" label row went on 2026-11-29); every other card still never restates
 its ancestors.
 
+**A node is named by its ALIAS wherever one is registered** (user, 2026-11-30: "if alias exist use
+that everywhere instead of the id"): the operator's self-registered handle from the delegated-staking
+registry (`useNodeNames` / `nodeName`, matched over every layer id) titles the node card and the
+callout and names the explorer row, the hover card, the rail pager's steps, the RAW roster (which
+sorts the Node column by what it shows) and the raw pane's signer table — in the plain face, the id's
+mono kept for an id. The node card's Alias row went with it (the title says it); the foot's Node ID
+stays the reference.
+
+**The raw pane's lanes and tables are the card's** (user, 2026-11-30): counted tabs over the underline
+row and the open lane in `CARD_TAB_PANEL`, the schema and signer tables framed and banded
+(`CARD_TABLE`, `TABLE_ROW`, `TABLE_HEAD`). Its JSON well scrolls sideways only — `overscroll-y-auto`
+over `.slim-scroll`'s `contain`, which held the vertical wheel and kept the pane from scrolling.
+
 **The phone's tour hand-over opens the Explore sheet after the dock bar** (2026-11-23,
 `HANDOVER_SHEET_AT_MS`): 700 ms after the tour ends, once the bar has faded back in, on a 1.2 s even
 grow; the phone's pulses wait for the grown sheet. Opened at once it grew out of a half-faded bar
