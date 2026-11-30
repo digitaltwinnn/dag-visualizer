@@ -1171,7 +1171,8 @@ export function CountryCard({ cc }: { cc: string }) {
       <Separator className="mb-2" />
       {/* NO "Nodes" LABEL ROW (user, 2026-11-29: "the extra row saying 'nodes' feels redundant"): the
           table's own column row names the cut, and each row states its nodes. */}
-      <ScheduleTable parts={parts} head={{ name: "Provider", figure: "" }} />
+      {/* …and the counts say they are nodes, as the provider card's (user, 2026-11-30). */}
+      <ScheduleTable parts={parts} head={{ name: "Provider", figure: "Nodes" }} unit="nodes" />
     </>
   );
 }
@@ -1312,7 +1313,9 @@ export function ProviderCard({ sel }: { sel: CohortSel }) {
         the country card's cut by provider. */}
     <Separator className="mb-2" />
     {/* NO "Nodes" LABEL ROW, as the Country card (user, 2026-11-29): the table's column row names the cut. */}
-    {parts.length > 0 && <ScheduleTable parts={parts} head={{ name: "Network", figure: "" }} />}
+    {/* THE COUNTS SAY THEY ARE NODES (user, 2026-11-30: "it just says DAG and a count"): "Nodes" over
+        the figures, and a single network's line reads "DAG nodes". */}
+    {parts.length > 0 && <ScheduleTable parts={parts} head={{ name: "Network", figure: "Nodes" }} unit="nodes" />}
     <Separator className="my-2" />
     <FactGroup>
       {/* ASN — the provider's REFERENCE, in the slot the city vacated when it moved to the head

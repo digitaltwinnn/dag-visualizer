@@ -759,14 +759,24 @@ export const figWidth = (figures: readonly (string | number)[]): CSSProperties =
  *  divided by a hairline, which makes the three cuts read as one table. A zero part is a plain
  *  muted row with no squares (it draws nothing, and is still named). Without an `axis` the table
  *  is the three-column `CUT_ROW` form. */
-export function ScheduleTable({ axis, parts, className, head }: { axis?: string; parts: SchedulePart[]; className?: string; head?: { name: ReactNode; figure: ReactNode } }) {
+export function ScheduleTable({ axis, parts, className, head, unit }: {
+  axis?: string;
+  parts: SchedulePart[];
+  className?: string;
+  head?: { name: ReactNode; figure: ReactNode };
+  /** WHAT THE COUNTS COUNT, as a plural noun (user, 2026-11-30, on the provider card: "make it a bit
+   *  clearer these are DAG (etc) nodes? It just says DAG and a count"). A one-row cut — a fact line
+   *  with no column row over it — names it after the record ("DAG nodes"); a table states it once,
+   *  as the figure column's heading, where the caller passes it. */
+  unit?: string;
+}) {
   const total = parts.reduce((n, p) => n + p.count, 0);
   const units = countable(total);
   // ONE CUT is the card table (option A, 2026-11-09): its column row, then a row per part on the
   // hairline. The multi-cut form keeps its axis column, which already names each cut.
   if (axis == null && parts.length === 0) return null; // no record, no table
   if (axis == null && parts.length === 1)
-    return <RecordLine className={className} name={parts[0]!.label} hue={parts[0]!.color} figure={parts[0]!.count} />;
+    return <RecordLine className={className} name={unit ? `${parts[0]!.label} ${unit}` : parts[0]!.label} hue={parts[0]!.color} figure={parts[0]!.count} />;
   if (axis == null)
     return (
       <div className={cn(CARD_TABLE, className)} style={{ ...figWidth(parts.map((p) => p.count)), ...nameWidth(parts.map((p) => p.label)) }}>
