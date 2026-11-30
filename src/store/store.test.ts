@@ -263,8 +263,8 @@ describe("store.ledgerRegister / block", () => {
     expect(useStore.getState().hoverBlock).toBeNull();
   });
   it("the block measure is a plain setting", () => {
-    useStore.getState().setBlockMeasure("height");
-    expect(useStore.getState().blockMeasure).toBe("height");
+    useStore.getState().setBlockMeasure("fee");
+    expect(useStore.getState().blockMeasure).toBe("fee");
   });
   it("the Data blocks register's measure is its own plain setting, and starts on its data updates (D6)", () => {
     expect(useStore.getInitialState().dataMeasure).toBe("data");

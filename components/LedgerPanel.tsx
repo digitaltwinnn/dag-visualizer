@@ -674,7 +674,7 @@ export default function LedgerPanel() {
   // there states neither (no bar, no figure; `blockMeasureCounts`). Under a filter every row counts.
   // The held window's own network (its provenance, review M1), else the one the filter will read.
   const blockChain = blockWin ? blockWin.chain : blockChainOf(filter);
-  const counts = (b: { chain: string }) => blockMeasureCounts(blockMeasure, b.chain, blockChain);
+  const counts = (b: { chain: string }) => blockMeasureCounts(b.chain, blockChain);
   const blockValues = pagedBlocks.map((b) => {
     const read = blockReadOf(blockReads, b);
     return read && counts(b) ? blockMeasureValue(blockMeasure, read) : null;

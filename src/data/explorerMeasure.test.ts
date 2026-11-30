@@ -52,8 +52,6 @@ describe("showsTileUnit", () => {
   it("a Transaction blocks tile under the USDC.dag filter shows its ticker", () => {
     const tickerOf = (id: string) => METAGRAPHS.find((m) => m.id === id)?.ticker ?? id; // nodeRow.tickerOf's catalog read
     const usdc = METAGRAPHS.find((m) => m.ticker === "USDC.dag")!;
-    expect(showsTileUnit(blockMeasureUnit("amount", usdc.id, tickerOf))).toBe(true);
-    expect(showsTileUnit(blockMeasureUnit("fee", usdc.id, tickerOf))).toBe(true);
-    expect(showsTileUnit(blockMeasureUnit("height", usdc.id, tickerOf))).toBe(false);
+    expect(showsTileUnit(blockMeasureUnit(usdc.id, tickerOf))).toBe(true);
   });
 });

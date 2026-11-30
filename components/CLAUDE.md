@@ -1390,10 +1390,9 @@ the one label-and-hue rule, the unlisted set's neutral included), past four rows
 `bandParts.foldOther` (Geography's regions and Data blocks' BY NETWORK fold through it too), one row under a
 filter; **LAST BLOCK**, the age of the window's newest block in `ageWords` (seconds under a minute) beside
 its network. **Since 2026-11-20 LAST BLOCK leads the band** (user: "move it to the top of the list"; the
-phone sheet's first card, the desktop's leftmost) and reads against the window's USUAL GAP (design A2:
-the middle half of the gaps between its block-bearing ticks, `blockStats.usualGap`, shaded on a track
-with a needle at the age; past it amber, "longer than usual", never "overdue"; under eight gaps no
-range), and BY NETWORK is **NETWORKS TRANSACTING** in the Metagraphs anchoring card's shape — the total on
+phone sheet's first card, the desktop's leftmost) and states the AGE ALONE (user, 2026-11-30: "just
+the age" — the usual-gap track with its needle and "longer than usual", design A2 of 2026-11-20, went),
+and BY NETWORK is **NETWORKS TRANSACTING** in the Metagraphs anchoring card's shape — the total on
 the left, busiest first, the window's reach in its aside. BLOCKS and
 MOVED state the window's reach in the aside, the register switch's own span words (`blockSpanWord`); a
 window pinned around a past time is read as that window (its frame ends at its newest tick), and only

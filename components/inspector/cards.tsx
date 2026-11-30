@@ -1249,7 +1249,6 @@ export function CompositionCard({ sel }: { sel: CompositionSel }) {
         table: "of 3 · 1 makes no sense to a human; remove the status row" — that made Nodes a
         regular row, not a breakdown). The group's share is the lead; its status is each node's own. */}
     <FactGroup>
-      <Fact label="Nodes">{members.length}</Fact>
       {/* "Networks" (user, 2026-11-29). */}
       <Fact label="Networks">
         <span className="inline-flex items-center gap-1.5 min-w-0">
@@ -1257,6 +1256,9 @@ export function CompositionCard({ sel }: { sel: CompositionSel }) {
           <span className="truncate">{cfg?.name || sel.netId}</span>
         </span>
       </Fact>
+      {/* NODES LAST (user, 2026-11-30): the card's child is exactly that — its node — so the count
+          of them stands at the foot, next to the step down into one. */}
+      <Fact label="Nodes">{members.length}</Fact>
     </FactGroup>
     </>
   );

@@ -35,7 +35,6 @@ import {
   Hourglass,
   Network,
   Clock,
-  Ruler,
   Users,
   type LucideIcon,
   Minus,
@@ -267,9 +266,8 @@ export const MEASURE_ICONS: Readonly<Record<MeasureId, LucideIcon>> = {
   // The Data blocks register's lead measure (D6): its register's own mark, what a chain stores.
   data: Database,
   // The Blocks register (`BlockMeasure`): fees above, then the amount a block moved — a move from
-  // one address to another, the transfers' own mark — and its height in its chain.
+  // one address to another, the transfers' own mark.
   amount: ArrowLeftRight,
-  height: Ruler,
 };
 
 /** A measure option's glyph by its id — undefined for an id no vocabulary declares. */
