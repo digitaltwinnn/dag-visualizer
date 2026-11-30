@@ -1225,7 +1225,10 @@ switch's own (`REGISTER_NAMES`; user, 2026-11-19: "Explorer should show the labe
 switch" — the D6 carry ruling had kept the view's axis word "Snapshots" in every register). **The
 register switch is the FLOW since 2026-11-29** (user: "3 flow", `RegisterSwitch.tsx`'s header): one line
 of what flows where — Data blocks → Metagraph snapshots → Global snapshot ← Transaction blocks — the
-Global snapshot a dashed, unpressable stop, drawn arrows between; 40px tall from 1500px wide, folded
+Global snapshot an unpressable stop, drawn arrows between. **FRAMED = PRESSABLE** (user, 2026-11-30:
+"its not very clear that the 'global snapshot' element is inactive"): each register chip wears a
+hairline at rest and Global snapshot is an unframed muted label — it was a dashed chip, and a dashed
+box is this app's ghost slot, so beside unframed chips it read as the one control; 40px tall from 1500px wide, folded
 below that and on the phone into two rows (78px), the Metagraph snapshots' own ↓ into Global between
 them (`useFlowWide`, the one read the motion hint shares). The layered face it replaced is described
 next, for its history: the register
