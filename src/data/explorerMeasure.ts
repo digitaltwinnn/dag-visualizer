@@ -47,9 +47,8 @@ export function listTotal(values: readonly number[]): number | null {
  *  test dropped USDC.dag's unit, the one ticker with a lowercase part. */
 const TILE_UNITS: ReadonlySet<string> = new Set(["$DAG", "KB", ...METAGRAPHS.map((m) => m.ticker)]);
 
-/** Does a measure tile show `unit`? A symbol, or a symbol with "only" (a Transaction blocks list under
- *  All counts the DAG's own blocks alone — `blockMeasure.blockMeasureUnit`'s "DAG only"). */
+/** Does a measure tile show `unit`? A symbol only — a count or a word says nothing more. */
 export function showsTileUnit(unit: string | undefined): boolean {
   if (!unit) return false;
-  return TILE_UNITS.has(unit.endsWith(" only") ? unit.slice(0, -" only".length) : unit);
+  return TILE_UNITS.has(unit);
 }

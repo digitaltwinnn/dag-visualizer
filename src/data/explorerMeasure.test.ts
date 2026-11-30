@@ -40,8 +40,8 @@ describe("showsTileUnit", () => {
     expect(showsTileUnit("USDC.dag")).toBe(true);
     for (const m of METAGRAPHS) expect(showsTileUnit(m.ticker)).toBe(true);
   });
-  it("shows a symbol with 'only', and says nothing more for a count, a word or nothing", () => {
-    expect(showsTileUnit("$DAG only")).toBe(true);
+  it("shows a symbol, and says nothing more for a count, a word or nothing", () => {
+    expect(showsTileUnit("$DAG")).toBe(true);
     expect(showsTileUnit("count")).toBe(false);
     expect(showsTileUnit("nodes")).toBe(false);
     expect(showsTileUnit("height")).toBe(false);

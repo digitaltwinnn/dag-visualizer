@@ -1376,9 +1376,9 @@ slot. **The Blocks level's Amount and Fees count ONE chain** (user, 2026-11-10):
 and fee are in its chain's unit, so the list bars and states only the window's own network's —
 the DAG's under All and the DAG filter, the token's under its filter (`blockMeasure.blockMeasureCounts`,
 the band MOVED's rule, `movedChainOf`); under All a token block's row states neither (no bar, no
-figure) and the two tiles say "DAG only" (`blockMeasureUnit` — the tile grammar's unit symbol takes an
-"only"), the ticker under a filter; the set's row plan is Amount · Fees, then Height
-(`BLOCK_MEASURE_ROWS`), so the tag never cuts a name. The explorer's Blocks level states its one FLOOR on the heading row ("The DAG and the listed
+figure) and the two tiles say "$DAG" (`blockMeasureUnit`; "DAG only" until 2026-11-30 — user: "why
+say $DAG only? Just $DAG"), the ticker under a filter; the set is Amount · Fees on one row
+(`BLOCK_MEASURE_ROWS` — Height left the explorer on 2026-11-30), so the tag never cuts a name. The explorer's Blocks level states its one FLOOR on the heading row ("The DAG and the listed
 networks; unlisted networks' blocks are not read" — the trail reads the listed transfer lists only),
 and under it, where a token chain's walk was cut by its page cap (`BlockWindow.partial`), the blocks
 not reached ("Older DOR blocks are not reached"). Under a network filter the window is that

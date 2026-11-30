@@ -23,11 +23,11 @@ describe("blockMeasure", () => {
     }
   });
   // ONE UNIT PER LIST (user, 2026-11-10): an amount or a fee is in its chain's unit, so the list
-  // counts the window's own chain only — the DAG's under All, said on the tile as "DAG only".
-  it("under All counts the DAG's own blocks' amounts and fees alone, and the tile says DAG only", () => {
+  // counts the window's own chain only — the DAG's under All, the tile saying "$DAG" (user, 2026-11-30).
+  it("under All counts the DAG's own blocks' amounts and fees alone, and the tile says $DAG", () => {
     expect(blockMeasureCounts("dag", null)).toBe(true);
     expect(blockMeasureCounts("dor", null)).toBe(false);
-    expect(blockMeasureUnit(null, ticker)).toBe("$DAG only");
+    expect(blockMeasureUnit(null, ticker)).toBe("$DAG");
   });
   it("under a filter the window's own chain counts, in its ticker", () => {
     expect(blockMeasureCounts("dag", "dag")).toBe(true);
@@ -36,7 +36,7 @@ describe("blockMeasure", () => {
     expect(blockMeasureCounts("dag", "dor")).toBe(false);
     expect(blockMeasureUnit("dor", ticker)).toBe("DOR");
     expect(blockMeasureOptions("dor", ticker).map((o) => o.unit)).toEqual(["DOR", "DOR"]);
-    // The two tiles share a half-width row, so "Amount  DAG only" is whole.
+    // The two tiles share a half-width row, so "Amount  $DAG" is whole.
     expect(BLOCK_MEASURE_ROWS).toEqual([2]);
   });
 });

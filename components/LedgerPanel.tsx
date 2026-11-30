@@ -670,7 +670,7 @@ export default function LedgerPanel() {
   const bPage = Math.min(blockPage, blockPages);
   const pagedBlocks = allBlocks.slice((bPage - 1) * pageSize, bPage * pageSize);
   // ONE UNIT PER LIST (user, 2026-11-10): an amount or a fee is in its chain's unit, so the list counts
-  // the window's own chain alone — the DAG's under All, the tile saying "DAG only" — and a token block
+  // the window's own chain alone — the DAG's under All, the tile saying "$DAG" — and a token block
   // there states neither (no bar, no figure; `blockMeasureCounts`). Under a filter every row counts.
   // The held window's own network (its provenance, review M1), else the one the filter will read.
   const blockChain = blockWin ? blockWin.chain : blockChainOf(filter);

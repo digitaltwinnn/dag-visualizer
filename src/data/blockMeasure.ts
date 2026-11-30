@@ -30,15 +30,16 @@ export function blockMeasureCounts(blockChain: string, windowChain: string | nul
   return blockChain === movedChainOf(windowChain);
 }
 
-/** The measure tile's UNIT SYMBOL (the explorer's tile grammar): "DAG only" under All — the list
- *  mixes chains and counts the DAG's alone, so the tile says so — the chain's ticker under a filter
- *  ("DAG" for the DAG's). The same for both measures. */
+/** The measure tile's UNIT SYMBOL (the explorer's tile grammar): "$DAG" under All and the DAG filter —
+ *  under All the list counts the DAG's own blocks alone, and the token rows' empty figures say the rest
+ *  (user, 2026-11-30: "why say $DAG only? Just $DAG"; it said "DAG only" from 2026-11-10) — the chain's
+ *  ticker under a metagraph's filter. The same for both measures. */
 export function blockMeasureUnit(windowChain: string | null, ticker: (id: string) => string): string {
-  return windowChain == null ? "$DAG only" : windowChain === "dag" ? "$DAG" : ticker(windowChain);
+  return windowChain == null || windowChain === "dag" ? "$DAG" : ticker(windowChain);
 }
 
 /** THE TILES' ROW PLAN (`tileRows.planFor`): the two measures on one half-width row — three in a row
- *  cut "Amount" to "A…" beside "DAG only" (2026-11-10). */
+ *  cut "Amount" to "A…" beside its unit (2026-11-10). */
 export const BLOCK_MEASURE_ROWS: readonly number[] = [2];
 
 /** The level's measure tiles, in order, each with its unit for this window. */
