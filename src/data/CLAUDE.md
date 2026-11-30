@@ -73,10 +73,13 @@ Decompress and no `/channel/` request (`components/inspector/metaSnapDataCount.t
 serves the payload, the state's shape and the dL1 signers. Arriving here IS that gesture, so the pane reads its
 own subject's payload on arrival (the surface gate, in `src/engine/scene/CLAUDE.md`). Its shape is
 **ONE LANE AXIS** (2026-08-09): the
-snapshot's facts stay pinned at the top, and the payload sits behind `STATE · DATA BLOCKS · SIGNERS` tabs whose
-labels carry their own counts. **An empty lane gets no tab** — a tab that opens onto "nothing here" is
-chrome pretending to be data — and the first available lane opens by default, so the pane is never
-parked on a chooser.
+snapshot's facts stay pinned at the top, and the payload sits behind THE CARD'S TABS, THEN SIGNERS
+(user, 2026-11-30: the pane was "missing the data blocks tab; should it actually be the same
+component?"): one counted tab per layer the network runs (`payloadKinds.payloadTabs` — State, then
+Transactions for a cL1, Data blocks for a dL1), the card's own set and counts, and Signers last, the
+records tier's own. **An empty tab stands and says `none`** (it was dropped until then), so the card
+and the pane show one snapshot the same way. Transactions lists the snapshot's transfers (from, to,
+amount, fee, block) off the card's own block read (`components/useSnapshotBlocks.ts`).
 
 ⚠️ **An empty state must name a gesture available on ITS OWN surface.** The pane's read invitation said
 "pin this snapshot", a gesture whose control lives in the HUD — which the raw layer has marked `inert`,
@@ -95,9 +98,11 @@ meaning), and the raw tree is the last tier, collapsed, its open state living on
 lanes doesn't smuggle a disclosure across. **SIGNERS gets no disclosure**: a signer list is already the
 raw thing.
 
-⚠️ **`table-fixed` on that shape table is load-bearing, not tidiness** (found live 2026-08-09): an
-auto-layout table sizes to its content, so one long field list widened the table past the pane, pushed the
-count column out of view and defeated the cell's own `truncate`.
+⚠️ **The shape table must never size to its content** (found live 2026-08-09, as a `<table>` without
+`table-fixed`): one long field list widened the table past the pane, pushed the count column out of view
+and defeated the cell's own `truncate`. Since 2026-11-30 it is the card table (`CARD_TABLE`, a framed div
+column): its rows are flex lines whose name is `min-w-0 truncate` and whose figure is `flex-none`, so a
+long name truncates and the count keeps the right edge.
 
 **An old pin goes BACK IN TIME** (user, 2026-11-03; `docs/superpowers/specs/2026-11-03-snapshots-past-window-design.md`).
 The live buffer holds the newest 50 global snapshots (`POLL.maxSnapshots`), so a pin older than that (a notable row's

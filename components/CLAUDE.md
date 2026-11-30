@@ -562,6 +562,19 @@ name, so under the pile rule the node's city and ASN were on screen nowhere. It 
 card exempt from that rule (its layer cells already were — the "Runs" label row went on 2026-11-29); every other card still never restates
 its ancestors.
 
+**A node is named by its ALIAS wherever one is registered** (user, 2026-11-30: "if alias exist use
+that everywhere instead of the id"): the operator's self-registered handle from the delegated-staking
+registry (`useNodeNames` / `nodeName`, matched over every layer id) titles the node card and the
+callout and names the explorer row, the hover card, the rail pager's steps, the RAW roster (which
+sorts the Node column by what it shows) and the raw pane's signer table — in the plain face, the id's
+mono kept for an id. The node card's Alias row went with it (the title says it); the foot's Node ID
+stays the reference.
+
+**The raw pane's lanes and tables are the card's** (user, 2026-11-30): counted tabs over the underline
+row and the open lane in `CARD_TAB_PANEL`, the schema and signer tables framed and banded
+(`CARD_TABLE`, `TABLE_ROW`, `TABLE_HEAD`). Its JSON well scrolls sideways only — `overscroll-y-auto`
+over `.slim-scroll`'s `contain`, which held the vertical wheel and kept the pane from scrolling.
+
 **The phone's tour hand-over opens the Explore sheet after the dock bar** (2026-11-23,
 `HANDOVER_SHEET_AT_MS`): 700 ms after the tour ends, once the bar has faded back in, on a 1.2 s even
 grow; the phone's pulses wait for the grown sheet. Opened at once it grew out of a half-faded bar
@@ -1212,7 +1225,10 @@ switch's own (`REGISTER_NAMES`; user, 2026-11-19: "Explorer should show the labe
 switch" — the D6 carry ruling had kept the view's axis word "Snapshots" in every register). **The
 register switch is the FLOW since 2026-11-29** (user: "3 flow", `RegisterSwitch.tsx`'s header): one line
 of what flows where — Data blocks → Metagraph snapshots → Global snapshot ← Transaction blocks — the
-Global snapshot a dashed, unpressable stop, drawn arrows between; 40px tall from 1500px wide, folded
+Global snapshot an unpressable stop, drawn arrows between. **FRAMED = PRESSABLE** (user, 2026-11-30:
+"its not very clear that the 'global snapshot' element is inactive"): each register chip wears a
+hairline at rest and Global snapshot is an unframed muted label — it was a dashed chip, and a dashed
+box is this app's ghost slot, so beside unframed chips it read as the one control; 40px tall from 1500px wide, folded
 below that and on the phone into two rows (78px), the Metagraph snapshots' own ↓ into Global between
 them (`useFlowWide`, the one read the motion hint shares). The layered face it replaced is described
 next, for its history: the register
@@ -1363,9 +1379,9 @@ slot. **The Blocks level's Amount and Fees count ONE chain** (user, 2026-11-10):
 and fee are in its chain's unit, so the list bars and states only the window's own network's —
 the DAG's under All and the DAG filter, the token's under its filter (`blockMeasure.blockMeasureCounts`,
 the band MOVED's rule, `movedChainOf`); under All a token block's row states neither (no bar, no
-figure) and the two tiles say "DAG only" (`blockMeasureUnit` — the tile grammar's unit symbol takes an
-"only"), the ticker under a filter; the set's row plan is Amount · Fees, then Height
-(`BLOCK_MEASURE_ROWS`), so the tag never cuts a name. The explorer's Blocks level states its one FLOOR on the heading row ("The DAG and the listed
+figure) and the two tiles say "$DAG" (`blockMeasureUnit`; "DAG only" until 2026-11-30 — user: "why
+say $DAG only? Just $DAG"), the ticker under a filter; the set is Amount · Fees on one row
+(`BLOCK_MEASURE_ROWS` — Height left the explorer on 2026-11-30), so the tag never cuts a name. The explorer's Blocks level states its one FLOOR on the heading row ("The DAG and the listed
 networks; unlisted networks' blocks are not read" — the trail reads the listed transfer lists only),
 and under it, where a token chain's walk was cut by its page cap (`BlockWindow.partial`), the blocks
 not reached ("Older DOR blocks are not reached"). Under a network filter the window is that
@@ -1390,10 +1406,9 @@ the one label-and-hue rule, the unlisted set's neutral included), past four rows
 `bandParts.foldOther` (Geography's regions and Data blocks' BY NETWORK fold through it too), one row under a
 filter; **LAST BLOCK**, the age of the window's newest block in `ageWords` (seconds under a minute) beside
 its network. **Since 2026-11-20 LAST BLOCK leads the band** (user: "move it to the top of the list"; the
-phone sheet's first card, the desktop's leftmost) and reads against the window's USUAL GAP (design A2:
-the middle half of the gaps between its block-bearing ticks, `blockStats.usualGap`, shaded on a track
-with a needle at the age; past it amber, "longer than usual", never "overdue"; under eight gaps no
-range), and BY NETWORK is **NETWORKS TRANSACTING** in the Metagraphs anchoring card's shape — the total on
+phone sheet's first card, the desktop's leftmost) and states the AGE ALONE (user, 2026-11-30: "just
+the age" — the usual-gap track with its needle and "longer than usual", design A2 of 2026-11-20, went),
+and BY NETWORK is **NETWORKS TRANSACTING** in the Metagraphs anchoring card's shape — the total on
 the left, busiest first, the window's reach in its aside. BLOCKS and
 MOVED state the window's reach in the aside, the register switch's own span words (`blockSpanWord`); a
 window pinned around a past time is read as that window (its frame ends at its newest tick), and only

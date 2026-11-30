@@ -182,8 +182,9 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   searchParams keeps it per-request, `public, s-maxage=300, stale-while-revalidate=600`, the read-only
   token, 503 `no-store` when the store is down. **What a range costs** (ruling R24, 2026-11-28): each
   hash it needs read once (at the daily tier the window's hashes are the year hashes the palette reads,
-  so the union is read once), and for Dor one ~7.3 KB sketch per measured bucket on the wire — about
-  2.7 MB for an uncached year at the daily tier, cached per URL. There is no monthly sketch tier: if Dor
+  so the union is read once), and for Dor one ~5.5 KB sketch per measured bucket on the wire (7.3 KB
+  until `@upstash/redis` 1.40 stopped base64-encoding responses) — about 2 MB for an uncached year at
+  the daily tier, cached per URL. There is no monthly sketch tier: if Dor
   ranges get heavy, the lever is a `sketch:1mo:YYYY-MM` written by the day recompute (additive, read as
   12 sketches plus the edges' days), not a cap on the range. **It needs only HGETALL and MGET** on that token
   (probed 2026-11-28 — GET and MGET answer, PFCOUNT is refused `NOPERM`, Redis classing it a write,

@@ -6,6 +6,7 @@ import LiveFoot from "@/components/explorer/LiveFoot";
 import { listTotal } from "@/src/data/explorerMeasure";
 import Explorer, { type ExplorerLevelSpec } from "@/components/explorer/Explorer";
 import { NODE_GLYPH_W, nodeRowSpec } from "@/components/explorer/nodeRow";
+import { nodeName, useNodeNames } from "@/components/useNodeNames";
 import { IdentityDot, RoleChips } from "@/components/inspector/parts";
 import { subjectPairing } from "@/components/useSubjectPairing";
 import { compositionClause, compositionGroups } from "@/src/data/composition";
@@ -41,6 +42,7 @@ export default function HyperExplore() {
   useFeedRead(["clusters", "api-metagraphs", "api-geo"], "HyperExplore");
   const dead = useNoSignal();
   const metaList = useStore((s) => s.metaList);
+  const nodeNames = useNodeNames().names; // a node is named by its alias where one is registered
   // WHAT IT READS is the network the view stands on; only a row's own commit reads the real filter.
   const appFilter = useStore((s) => s.filter);
   const railNet = useStore((s) => s.railNet);
@@ -206,6 +208,7 @@ export default function HyperExplore() {
           row: r,
           hue,
           on,
+          alias: nodeName(nodeNames, r),
           onClick: () => selectNode(r.pick, on, openGroup.key),
           pair: subjectPairing(hoverNodeId, hoverKeyOf(r.pick), setHoverNodeId, hue),
         });

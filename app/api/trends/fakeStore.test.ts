@@ -22,17 +22,27 @@ const RAW: Record<string, string> = {
 const FIELDS = Object.keys(RAW);
 
 const b64 = (s: string) => Buffer.from(s).toString("base64");
-/** The client's default `responseEncoding: "base64"`: each string element base64-encoded. */
-const encode = (result: unknown) => (Array.isArray(result) ? result.map((v) => (typeof v === "string" ? b64(v) : v)) : typeof result === "string" ? b64(result) : result);
+/** Upstash's REST answer, as the server sends it: base64-encoded string elements ONLY when the request
+ *  carries `Upstash-Encoding: base64` — the client's default before 1.40.0, off since (its
+ *  troubleshooting doc). Following the header keeps this stub true to whichever default the installed
+ *  client has. */
+const encode = (result: unknown, base64: boolean) =>
+  !base64 ? result : Array.isArray(result) ? result.map((v) => (typeof v === "string" ? b64(v) : v)) : typeof result === "string" ? b64(result) : result;
+/** Whether a request asked for base64 (`fetch`'s headers may be a plain object or a `Headers`). */
+const asksBase64 = (headers: unknown): boolean => {
+  const h = headers instanceof Headers ? headers : new Headers(headers as Record<string, string> | undefined);
+  return h.get("upstash-encoding") === "base64";
+};
 
 /** The real store over a stubbed REST endpoint: `answer` is Redis's reply to one command. The client
  *  auto-pipelines, so a request body is one command or a list of them. */
 function realStore(answer: (cmd: string[]) => unknown) {
   vi.stubEnv("UPSTASH_KV_REST_API_URL", "https://fake.upstash.io");
   vi.stubEnv("UPSTASH_KV_REST_API_TOKEN", "t");
-  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string }) => {
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: { body: string; headers?: unknown }) => {
     const body = JSON.parse(init.body) as string[] | string[][];
-    const out = Array.isArray(body[0]) ? (body as string[][]).map((c) => ({ result: encode(answer(c)) })) : { result: encode(answer(body as string[])) };
+    const b = asksBase64(init.headers);
+    const out = Array.isArray(body[0]) ? (body as string[][]).map((c) => ({ result: encode(answer(c), b) })) : { result: encode(answer(body as string[]), b) };
     return new Response(JSON.stringify(out), { status: 200, headers: { "content-type": "application/json" } });
   }));
   return writeStore();

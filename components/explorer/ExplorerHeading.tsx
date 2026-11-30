@@ -104,6 +104,11 @@ export function MeasureTiles({ measure }: { measure: MeasureControl }) {
               // last row, left the corners square): the first cell, the end of the first row, the
               // start of the last row, the last cell.
               SPAN[c.rowSize],
+              // A HALF- OR FULL-WIDTH CELL HAS ROOM TO BREATHE (user, 2026-11-30, the Transaction blocks
+              // tiles: "the $DAG only sits too close to the borders"). The 4px inset is the three-column
+              // cell's budget; a wider cell takes the button's own 8px, so its unit stands clear of the
+              // frame and of the lit cell's ring.
+              c.rowSize <= 2 && "gap-1.5 px-2",
               c.row === 0 && c.first && "rounded-tl-btn!",
               c.row === 0 && c.last && "rounded-tr-btn!",
               c.row === c.rows - 1 && c.first && "rounded-bl-btn!",
@@ -129,9 +134,7 @@ export function MeasureTiles({ measure }: { measure: MeasureControl }) {
                 just the number"): the rows state bare figures and the tile is their one heading, so a
                 measure in a real unit — a ticker or bytes (`explorerMeasure.showsTileUnit`) — shows it, small and
                 muted, at the tile's RIGHT edge (user, same day: "right align the kb / dag element"), so
-                the units line up down the column as the figures do; a count says nothing more. A
-                symbol may carry "only" (user, 2026-11-10: "DAG only" — a Transaction blocks list under
-                All counts the DAG's own blocks' amounts alone, `blockMeasure.blockMeasureUnit`).
+                the units line up down the column as the figures do; a count says nothing more.
                 Its size is what sets it back: at 70% opacity as well, a 10px symbol on an
                 unselected tile measured 3.2:1 on dark and 3.7:1 on paper (2026-11-22). */}
             {showsTileUnit(o.unit) && <span className="ml-auto flex-none pl-1 text-[0.85em] tabular-nums whitespace-nowrap">{o.unit}</span>}

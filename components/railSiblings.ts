@@ -27,6 +27,7 @@ import { ledgerNetwork } from "@/src/engine/domain/tickNet";
 import { blockSelectActions, dataBlockSelectActions, globalPick, tickContextOf, blockInPlace } from "@/src/engine/domain/pickActions";
 import { shortBlockHash } from "@/src/util/format";
 import { tickerOf } from "@/components/explorer/nodeRow";
+import { nodeName } from "@/components/useNodeNames";
 import type { BlockSel, DataBlockSel, TickNetSel } from "@/src/data/types";
 import type { CohortSel, CompositionSel } from "@/src/engine/domain/focusLadder";
 import type {
@@ -95,6 +96,9 @@ export interface SiblingState {
   exactRows: ChannelSnapRow[] | null;
   /** The network the rail is browsing (`domain/viewNetwork.ts`). */
   railNet?: string | null;
+  /** The node-name registry (`useNodeNames`): a node step is named by its ALIAS where one is
+   *  registered (user, 2026-11-30), else its id. Absent (tests), the id. */
+  nodeNames?: Record<string, string> | null;
   /** store.following — a followed chain has no pin, which is what `pinnedOrdinal` must say. */
   following: boolean;
   /** The retained global tick window, OLDEST→NEWEST (the LiveStrip's own buffer and order), each
@@ -236,7 +240,7 @@ const compositionItem = (g: CompGroup, s: SiblingState): SiblingStep => ({
 // already scopes, and the top bar stays the one place to commit a network.
 const nodeItem = (r: NodeRow, s: SiblingState, compositionSel?: CompositionSel | null): SiblingStep => ({
   key: hoverKeyOf(r.pick) ?? r.label,
-  label: r.label,
+  label: nodeName(s.nodeNames ?? null, r) ?? r.label,
   actions: nodeSelectActions(r.pick, {
     mode: s.mode,
     currentFilter: s.filter,

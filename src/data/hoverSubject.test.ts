@@ -29,13 +29,15 @@ describe("tooltipSubject", () => {
     const s = tooltipSubject({ kind: "metanode", node: { id: "9c2f", ip: "1.2.3.4" }, meta: { id: "ded", symbol: "DED", color: 0x36e29a } } as never);
     expect(s?.ident).toBe("DED");
     expect(s?.name).toBe("9c2f");
+    expect(s?.nodeIds).toEqual(["9c2f"]); // what the hover's alias lookup matches
     expect(s?.mono).toBe(true);
     expect(s?.color).toMatch(/^oklch\(var\(--ident-l\)/);
     expect(s?.color).not.toBe(CORE);
   });
   it("labels a DAG validator as DAG in the DAG's own hue — never the accent the All filter wears", () => {
-    const s = tooltipSubject({ kind: "l1", node: { id: "abcd" } } as never);
+    const s = tooltipSubject({ kind: "l1", node: { id: "abcd", ids: ["abcd", "ef01"] } } as never);
     expect(s?.ident).toBe("DAG");
+    expect(s?.nodeIds).toEqual(["abcd", "ef01"]); // every layer id, for the alias
     expect(s?.color).toBe(DAG);
     expect(s?.color).not.toBe(CORE);
     expect(s?.mono).toBe(true);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useNodeNames } from "@/components/useNodeNames";
 import { useMemo, useSyncExternalStore } from "react";
 import { useStore } from "@/src/store/store";
 import type { SiblingState } from "@/components/railSiblings";
@@ -46,6 +47,7 @@ export function useSiblingState(slot: RailCardKind | null): SiblingState {
   const railNet = useStore((s) => s.railNet);
   const selNodes = useStore((s) => s.selNodes);
   const metaList = useStore((s) => s.metaList);
+  const nodeNames = useNodeNames().names;
   const leaderboard = useStore((s) => s.leaderboard);
   const snapshotExact = useStore((s) => s.snapshotExact);
   const ledgerRegister = useStore((s) => s.ledgerRegister);
@@ -120,6 +122,7 @@ export function useSiblingState(slot: RailCardKind | null): SiblingState {
       tickBlocks,
       selNodes,
       metaList,
+      nodeNames,
       isListed: (id: string) => LISTED_IDS.has(id),
       countries: leaderboard?.countries ?? [],
       // The metaSnap rung reads its committed pair's rows; the snap slot reads its own tick's.
@@ -138,5 +141,5 @@ export function useSiblingState(slot: RailCardKind | null): SiblingState {
       trendCursorMs,
       trendWindow,
     };
-  }, [slot, mode, filter, country, cohort, composition, inspect, snap, tickNet, railNet, metaSnap, block, selNodes, metaList, leaderboard, snapshotExact, ledgerRegister, blockWin, dataBlock, following, snapsForTicks, source, geoMeasure, hyperMeasure, allNodes, trendRange, trendCursorMs, trendWindow]);
+  }, [slot, mode, filter, country, cohort, composition, inspect, snap, tickNet, railNet, metaSnap, block, selNodes, metaList, nodeNames, leaderboard, snapshotExact, ledgerRegister, blockWin, dataBlock, following, snapsForTicks, source, geoMeasure, hyperMeasure, allNodes, trendRange, trendCursorMs, trendWindow]);
 }

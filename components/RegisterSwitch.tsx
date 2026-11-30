@@ -56,7 +56,7 @@ import { useBreakpoint } from "@/components/useBreakpoint";
 /** THE FLOW (user, 2026-11-29, option 3 of `register-switch`: "3 flow"). The layered face (2026-11-19)
  *  drew the protocol as a stack 100px tall over the scene; the flow keeps the same hierarchy as one
  *  line of what flows where — Data blocks → Metagraph snapshots → Global ← Transaction blocks — the
- *  Global snapshot drawn and never pressable (dashed: every register's subject lands in it). One line
+ *  Global snapshot drawn and never pressable (an unframed label: every register's subject lands in it). One line
  *  needs ~600px, which the desktop's scene band holds only from `FLOW_WIDE_PX`; narrower, and on the
  *  phone, it folds into two short rows, the Metagraph snapshots' own ↓ into Global between them. */
 const FLOW_WIDE_PX = 1500;
@@ -85,13 +85,16 @@ const FOLD_AREA: Readonly<Record<LedgerRegister, string>> = { data: "d", snapsho
 /** The flow's reading order, whatever order the view lists its registers in. */
 const FLOW_ORDER: readonly LedgerRegister[] = ["data", "snapshots", "blocks"];
 
-/** THE GROUND every register's subject lands in: drawn, never pressed — a dashed chip, its name in the
- *  muted ink (the layered face's ruled "Global snapshot" base, as a stop on the flow). */
+/** THE GROUND every register's subject lands in: drawn, never pressed — a LABEL, not a chip (user,
+ *  2026-11-30: "its not very clear that the 'global snapshot' element is inactive"). It was a dashed
+ *  chip, and a dashed box is this app's ghost slot, the card you click to open; beside unframed register
+ *  chips it read as the one control. Now the registers carry the frame and this carries none: its name
+ *  in the muted ink at the regular weight, the arrows pointing into it. */
 function GlobalMark({ wide }: { wide: boolean }) {
   return (
     <span
       style={wide ? undefined : { gridArea: "g" }}
-      className="flex h-full max-h-8 items-center gap-1.5 rounded-md border border-dashed border-border px-2.5 text-body max-[700px]:text-label text-muted-foreground leading-none whitespace-nowrap select-none"
+      className="flex h-full max-h-8 items-center gap-1.5 px-1 text-body max-[700px]:text-label text-muted-foreground leading-none whitespace-nowrap select-none cursor-default"
     >
       <GLOBAL_ICON aria-hidden className="size-3.5 flex-none max-[399px]:hidden" />
       Global snapshot
@@ -214,7 +217,9 @@ export default function RegisterSwitch() {
               onClick={() => switchLedgerRegister(r)}
               style={wide ? undefined : { gridArea: FOLD_AREA[r] }}
               className={cn(
-                "group flex min-w-0 h-full max-h-8 items-center gap-1.5 rounded-md px-2.5 max-[700px]:px-1.5 cursor-pointer border border-transparent",
+                // FRAMED = PRESSABLE (user, 2026-11-30): every register chip wears a hairline at rest, so
+                // the three read as one control species and the unframed Global snapshot as a label.
+                "group flex min-w-0 h-full max-h-8 items-center gap-1.5 rounded-md px-2.5 max-[700px]:px-1.5 cursor-pointer border border-border",
                 "text-body max-[700px]:text-label font-semibold leading-none whitespace-nowrap",
                 "bg-transparent text-muted-foreground enabled:hover:text-foreground enabled:hover:bg-wash-soft",
                 "disabled:cursor-default disabled:opacity-40",

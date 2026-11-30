@@ -191,6 +191,7 @@ function useSignedSelected(
 // (a new node in the same city still rolls).
 export function GeoLiveTitle() {
   const inspect = useStore((s) => s.inspect);
+  const nodeNames = useNodeNames().names;
   const node = inspectedNode(inspect);
   if (!node) return null;
   // TITLED BY THE NODE, NOT ITS CITY (user, 2026-09-29): the explorer's node row names a node by
@@ -198,13 +199,16 @@ export function GeoLiveTitle() {
   // says a card never restates an ancestor. The id, shown exactly as the row shows it, is what
   // tells a node from its siblings; the city is a body fact that yields to the provider card.
   const id = node.node?.id;
-  const title = id ? midHash(id, NODE_ID_GLYPHS) : node.node?.ip || "Node";
+  // …BY ITS ALIAS where the operator registered one (user, 2026-11-30: "if alias exist use that
+  // everywhere instead of the id"), in the plain face; the id stays the foot's Node ID.
+  const alias = nodeName(nodeNames, node.node);
+  const title = alias ?? (id ? midHash(id, NODE_ID_GLYPHS) : node.node?.ip || "Node");
   const color = node.kind === "metanode" ? (node.meta ? identityHudCss(node.meta.id) : undefined) : identityHudCss("dag");
   const Mark = NODE_ICON; // the node's one mark (icons.tsx) — it read the Geography VIEW's globe until 2026-10-24, so the open card disagreed with its own folded head
   return (
     <span className="inline-flex items-center gap-2 min-w-0">
       {color && <Mark className={KIND_MARK_CLASS} style={{ color }} aria-hidden />}
-      <span key={id ?? title} className="min-w-0 roll-in font-mono tabular-nums">{title}</span>
+      <span key={id ?? title} className={cn("min-w-0 roll-in", !alias && "font-mono tabular-nums")}>{title}</span>
     </span>
   );
 }
@@ -885,16 +889,6 @@ function GeoLiveNode({ p }: { p: PickOf<"l0" | "l1" | "metanode"> }) {
   // head normally carries moves down here as the first body row, so no fact is lost, only
   // redistributed (the pile rule's redistribution idea, applied within one card).
   const signed = useSignedSelected(p.node, pickNetId(p));
-  // The operator's self-registered ALIAS from the delegated-staking registry (user,
-  // 2026-08-16 — "those names look informal often": a content attribute, never the title; and
-  // "alias" is the user-facing word, "nickname" stays the internal register). The registry
-  // keys on a PEER ID, so the name names a keypair — and a host that reuses one keypair
-  // across networks (the Upsider pattern) carries it on its metagraph record too, which is
-  // why the match runs for every node kind (user, 2026-08-16: "keep it actual"). The row is
-  // ALWAYS stated, a dash when nothing resolves. (The registry's other reading — the
-  // delegated-staking opt-in — had a row under it until 2026-10-02; see the note in the body.)
-  const nickState = useNodeNames();
-  const nickname = nodeName(nickState.names, p.node);
   // Hosting provider from the node's IP lookup (GeoInfo.isp/asn) — Absent = the lookup didn't
   // know; the line simply doesn't render (honesty: no "Unknown" filler in a facts card).
   const geo = "geo" in p ? p.geo : undefined;
@@ -1020,20 +1014,8 @@ function GeoLiveNode({ p }: { p: PickOf<"l0" | "l1" | "metanode"> }) {
       )}
       <Separator className="mt-2.5 mb-2" />
       <FactGroup>
-        {/* ALIAS — the operator's informal self-registered handle (see the note above). The row
-            is ALWAYS stated (user, 2026-08-16: "if it's missing just say so, don't hide the
-            attribute" — and "alias" over "nickname"): a name, stars while the registry loads,
-            "not known" when the loaded registry has none for this node's keys, "not available"
-            when the registry itself couldn't be read. */}
-        <Fact label="Alias">
-          {nickname ?? (!nickState.settled ? (
-            <NodeStars count={4} />
-          ) : nickState.names ? (
-            <Empty why="No display name is registered for this node's keys in the Global L0's delegated-staking registry." />
-          ) : (
-            <Empty why="The delegated-staking registry could not be read — retried on the next visit." />
-          ))}
-        </Fact>
+        {/* No ALIAS row (user, 2026-11-30): a registered alias is the card's TITLE now, as it is every
+            node's name, so a row repeating it said the same fact twice. */}
         {/* The "Delegated staking · Yes/No" row is REMOVED for now (user, 2026-10-02: "what does it
             represent? Remove it for now"). It read the Global L0 registry's opt-in — whether the
             operator REGISTERED as a candidate DAG holders can delegate to — and "Yes" was too easy
@@ -1189,7 +1171,8 @@ export function CountryCard({ cc }: { cc: string }) {
       <Separator className="mb-2" />
       {/* NO "Nodes" LABEL ROW (user, 2026-11-29: "the extra row saying 'nodes' feels redundant"): the
           table's own column row names the cut, and each row states its nodes. */}
-      <ScheduleTable parts={parts} head={{ name: "Provider", figure: "" }} />
+      {/* …and the counts say they are nodes, as the provider card's (user, 2026-11-30). */}
+      <ScheduleTable parts={parts} head={{ name: "Provider", figure: "Nodes" }} unit="nodes" />
     </>
   );
 }
@@ -1249,7 +1232,6 @@ export function CompositionCard({ sel }: { sel: CompositionSel }) {
         table: "of 3 · 1 makes no sense to a human; remove the status row" — that made Nodes a
         regular row, not a breakdown). The group's share is the lead; its status is each node's own. */}
     <FactGroup>
-      <Fact label="Nodes">{members.length}</Fact>
       {/* "Networks" (user, 2026-11-29). */}
       <Fact label="Networks">
         <span className="inline-flex items-center gap-1.5 min-w-0">
@@ -1257,6 +1239,9 @@ export function CompositionCard({ sel }: { sel: CompositionSel }) {
           <span className="truncate">{cfg?.name || sel.netId}</span>
         </span>
       </Fact>
+      {/* NODES LAST (user, 2026-11-30): the card's child is exactly that — its node — so the count
+          of them stands at the foot, next to the step down into one. */}
+      <Fact label="Nodes">{members.length}</Fact>
     </FactGroup>
     </>
   );
@@ -1328,7 +1313,9 @@ export function ProviderCard({ sel }: { sel: CohortSel }) {
         the country card's cut by provider. */}
     <Separator className="mb-2" />
     {/* NO "Nodes" LABEL ROW, as the Country card (user, 2026-11-29): the table's column row names the cut. */}
-    {parts.length > 0 && <ScheduleTable parts={parts} head={{ name: "Network", figure: "" }} />}
+    {/* THE COUNTS SAY THEY ARE NODES (user, 2026-11-30: "it just says DAG and a count"): "Nodes" over
+        the figures, and a single network's line reads "DAG nodes". */}
+    {parts.length > 0 && <ScheduleTable parts={parts} head={{ name: "Network", figure: "Nodes" }} unit="nodes" />}
     <Separator className="my-2" />
     <FactGroup>
       {/* ASN — the provider's REFERENCE, in the slot the city vacated when it moved to the head

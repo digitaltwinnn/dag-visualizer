@@ -59,6 +59,7 @@ import { SceneMark, type SceneMarkSpec } from "@/components/SceneMark";
 import Odometer from "@/components/Odometer";
 import { netKeyOf } from "@/src/engine/domain/pickActions";
 import { NODE_ID_GLYPHS } from "@/components/explorer/nodeRow";
+import { nodeName, useNodeNames } from "@/components/useNodeNames";
 import { SCENE_GLASS } from "@/components/selection";
 import { QualifierChip, RoleChips, TickerChip } from "@/components/inspector/parts";
 // The lead line's codes come from the composition vocabulary's ONE home, rendered by the cards'
@@ -358,6 +359,7 @@ export default function SceneCallout() {
   // so the same metagraph's label in another view stands; the value is the closed label's subject
   // key, so a new selection (a new key) brings it back.
   const [dismissed, setDismissed] = useState<Partial<Record<string, string>>>({});
+  const nodeNames = useNodeNames().names;
   if (!VIEW_POLICIES[mode].callout || section !== "scene") return null;
 
   // The committed NODE's model — shared by hyper and geo (user, 2026-08-15: in hyper too, "the
@@ -373,6 +375,7 @@ export default function SceneCallout() {
     const nnet = displayNetwork(netId);
     const codes = layerCodesOf([{ roles: nodePick.roles }]);
     const id = (nodePick as { node?: { id?: string } }).node?.id;
+    const alias = nodeName(nodeNames, (nodePick as { node?: { id?: string; ids?: string[] } }).node);
     // CO-LOCATION — the same reading the node card's own Co-located fact takes, from the one
     // home (`coLocatedNetworks`) and behind the same `coloReady` gate: both cluster sides must
     // be live, or a machine that simply hasn't been polled yet would read as single-tenant.
@@ -386,11 +389,11 @@ export default function SceneCallout() {
     return {
       key: `node|${id ?? `${g?.lat},${g?.lon}`}`,
       eyebrow: "Node",
-      // Titled by the node's id like the node card and the explorer row (user, 2026-09-29 — it was
-      // city-first). Nickname stays a CARD attribute (user, 2026-08-16: the registry handles are
-      // informal, a content fact rather than the subject's name).
-      title: id ? midHash(id, NODE_ID_GLYPHS) : g?.city ?? "Node",
-      titleMono: !!id,
+      // Titled like the node card and the explorer row (user, 2026-09-29 — it was city-first): by the
+      // operator's registered ALIAS where there is one (user, 2026-11-30: "if alias exist use that
+      // everywhere instead of the id" — it was a card attribute only since 2026-08-16), else the id.
+      title: alias ?? (id ? midHash(id, NODE_ID_GLYPHS) : g?.city ?? "Node"),
+      titleMono: !alias && !!id,
       // Its own network first, then the co-tenants — co-tenancy is MEASURED: the builder passes
       // nothing while both cluster sides aren't live, so the callout never guesses one.
       tags: [...(nnet ? [{ text: nnet.ticker, hue: nnet.hue }] : []), ...also],

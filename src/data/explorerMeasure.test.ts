@@ -40,8 +40,8 @@ describe("showsTileUnit", () => {
     expect(showsTileUnit("USDC.dag")).toBe(true);
     for (const m of METAGRAPHS) expect(showsTileUnit(m.ticker)).toBe(true);
   });
-  it("shows a symbol with 'only', and says nothing more for a count, a word or nothing", () => {
-    expect(showsTileUnit("$DAG only")).toBe(true);
+  it("shows a symbol, and says nothing more for a count, a word or nothing", () => {
+    expect(showsTileUnit("$DAG")).toBe(true);
     expect(showsTileUnit("count")).toBe(false);
     expect(showsTileUnit("nodes")).toBe(false);
     expect(showsTileUnit("height")).toBe(false);
@@ -52,8 +52,6 @@ describe("showsTileUnit", () => {
   it("a Transaction blocks tile under the USDC.dag filter shows its ticker", () => {
     const tickerOf = (id: string) => METAGRAPHS.find((m) => m.id === id)?.ticker ?? id; // nodeRow.tickerOf's catalog read
     const usdc = METAGRAPHS.find((m) => m.ticker === "USDC.dag")!;
-    expect(showsTileUnit(blockMeasureUnit("amount", usdc.id, tickerOf))).toBe(true);
-    expect(showsTileUnit(blockMeasureUnit("fee", usdc.id, tickerOf))).toBe(true);
-    expect(showsTileUnit(blockMeasureUnit("height", usdc.id, tickerOf))).toBe(false);
+    expect(showsTileUnit(blockMeasureUnit(usdc.id, tickerOf))).toBe(true);
   });
 });

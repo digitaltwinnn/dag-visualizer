@@ -36,7 +36,7 @@ import { unlistedUnmeasured } from "@/src/data/trendSeries";
 import { nodesBySubregion } from "@/src/data/subregions";
 import { useFeedRead } from "@/components/useFeedRead";
 import { getBlockWindow, onBlockWindow } from "@/src/data/pastWindow";
-import { blockScopeOf, blockTickTimes, blocksByNetwork, blocksInWindow, blocksPerHourBins, lastBlockAt, movedChainOf, movedInWindow, movedPerHourBins, usualGap, usualGapWords } from "@/src/data/blockStats";
+import { blockScopeOf, blocksByNetwork, blocksInWindow, blocksPerHourBins, lastBlockAt, movedChainOf, movedInWindow, movedPerHourBins } from "@/src/data/blockStats";
 import { blockAbsence, blockSpanWord, snapshotSpanWord } from "@/src/data/ledgerSpan";
 import { compactDag } from "@/src/util/format";
 import { networkMark, unitOf } from "@/components/explorer/nodeRow";
@@ -956,22 +956,15 @@ function StackedLead({ figure, unit, prefix, note, empty = false }: { figure: Re
 }
 
 
-/** LAST BLOCK, AGAINST THE USUAL GAP (user, 2026-11-20, design A2 of the round): the age as the lead,
- *  the network under it, and a track with the window's USUAL RANGE shaded — the middle half of its own
- *  gaps (`blockStats.usualGap`) — and a needle at the age. Inside or under the range the needle wears
- *  the band's accent; past it, the warning amber and the words "longer than usual" (never "overdue": a
- *  block exists only when someone transacts). The track runs to twice the range's top, and an age past
- *  that pins the needle to the end. With too few gaps there is no range: the age and the network alone. */
-function LastSubject({ label, ageMs, chainKey, range, accent }: { label: string; ageMs: number; chainKey: string; range: { lo: number; hi: number } | null; accent: string }) {
+/** LAST BLOCK: the age as the lead and the network under it — nothing else (user, 2026-11-30: "just
+ *  the age, remove the range/longer than usual visualization"). The usual-gap track with its needle
+ *  (design A2, 2026-11-20) went with that: the age is the reading this cell exists for, and a lone
+ *  lead centres in its share with no divider (`BandCard`). */
+function LastSubject({ label, ageMs, chainKey }: { label: string; ageMs: number; chainKey: string }) {
   const mark = networkMark(chainKey);
-  const longer = range != null && ageMs > range.hi;
-  const max = range ? range.hi * 2 : 1;
-  const at = (ms: number) => `${Math.min(100, (ms / max) * 100)}%`;
-  const ink = longer ? "var(--warn-soft)" : accent;
   return (
     <BandCard
       label={label}
-      aside={range ? <span className={cn(longer && "text-[var(--warn-soft)]")}>{longer ? "longer than usual" : `usual ${usualGapWords(range)}`}</span> : undefined}
       lead={
         <span className="flex flex-col items-start">
           <span className={cn(STACKED_LEAD, "text-foreground")}>{ageWords(ageMs)}</span>
@@ -980,22 +973,7 @@ function LastSubject({ label, ageMs, chainKey, range, accent }: { label: string;
           </span>
         </span>
       }
-    >
-      {range ? (
-        <span className="relative flex-1 min-w-0 self-center h-7" aria-hidden>
-          <span className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-[var(--border)]" />
-          <span
-            className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded-sm"
-            style={{ left: at(range.lo), width: `calc(${at(range.hi)} - ${at(range.lo)})`, background: `color-mix(in oklch, ${accent} 28%, transparent)` }}
-          />
-          <span className="absolute top-0.5 bottom-0.5 w-0.5 -translate-x-1/2 rounded-full" style={{ left: at(ageMs), background: ink }} />
-        </span>
-      ) : null}
-      <span className="sr-only">
-        {`${label}: ${ageWords(ageMs)} ago, ${mark.label}.`}
-        {range ? ` The usual gap is ${usualGapWords(range)}${longer ? "; this one is longer than usual" : ""}.` : ""}
-      </span>
-    </BandCard>
+    />
   );
 }
 
@@ -1055,7 +1033,7 @@ export function BlocksCells({ accent }: { accent: string }) {
   return (
     <>
       {!pinned && last ? (
-        <LastSubject label="Last block" ageMs={Math.max(0, now - Date.parse(last.ts))} chainKey={last.chain} range={usualGap(blockTickTimes(ticks, scope.chain))} accent={accent} />
+        <LastSubject label="Last block" ageMs={Math.max(0, now - Date.parse(last.ts))} chainKey={last.chain} />
       ) : (
         <BandCard label="Last block">{pinned ? stateLine(BLOCK_PINNED) : stateLine(win ? "No block in the window" : absent)}</BandCard>
       )}

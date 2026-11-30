@@ -15,9 +15,7 @@ import {
   Server,
   Component,
   Database,
-  NotebookText,
   Blocks,
-  Signature,
   Coins,
   CircleHelp,
   Shapes,
@@ -35,7 +33,6 @@ import {
   Hourglass,
   Network,
   Clock,
-  Ruler,
   Users,
   type LucideIcon,
   Minus,
@@ -160,17 +157,6 @@ export const PROVIDER_ICON: LucideIcon = Server;
 // confused with, since both talk about layers.
 export const COMPOSITION_ICON: LucideIcon = Component;
 
-/** THE PAYLOAD TABS' MARKS (the metagraph snapshot card's tabs and the raw pane's lanes, one map):
- *  Data blocks wears the REGISTER SWITCH's own glyph (user, 2026-11-19: "in the tabs etc use the same
- *  icon as in the view switcher" — it wore Blocks, which is Transaction blocks' mark, while State wore
- *  the switch's Data blocks glyph, Database); State a notebook, the metagraph's own record; Signers the
- *  signature. */
-export const LANE_ICONS: Record<"state" | "data" | "signers", LucideIcon> = {
-  state: NotebookText,
-  data: Database,
-  signers: Signature,
-};
-
 // The ONE size every card-head/title KIND MARK renders at — About's Info, the tool cards'
 // Compass, the node card's hexagon, the snapshot card's Box (CardHead's panel `icon` + the inspector
 // titles in inspector/cards.tsx). 16px (`size-4`): the old 14px read timid next to the 15px
@@ -267,9 +253,8 @@ export const MEASURE_ICONS: Readonly<Record<MeasureId, LucideIcon>> = {
   // The Data blocks register's lead measure (D6): its register's own mark, what a chain stores.
   data: Database,
   // The Blocks register (`BlockMeasure`): fees above, then the amount a block moved — a move from
-  // one address to another, the transfers' own mark — and its height in its chain.
+  // one address to another, the transfers' own mark.
   amount: ArrowLeftRight,
-  height: Ruler,
 };
 
 /** A measure option's glyph by its id — undefined for an id no vocabulary declares. */
