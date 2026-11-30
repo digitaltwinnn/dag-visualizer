@@ -8,8 +8,9 @@
 // tab a rounded, filled, outlined shape notched into a body with the same outline. UNDERLINE tabs from
 // 2026-10-02 (user: "I don't like the rounded corners with color — looks like a card, but this is a
 // simple control"). A plate under the row since 2026-11-29 (`CARD_TAB_PANEL`). The rules now:
-//   · THE OPEN TAB IS DRAWN, NOT FILLED: a faint hairline on its top and sides, rounded at the top,
-//     and NO fill — the plate below is the body's; a fill on the tab made a second surface.
+//   · THE OPEN TAB IS DRAWN, AND FILLED LESS THAN ITS BODY: a faint hairline on its top and sides,
+//     rounded at the top, over HALF the body's plate (user, same day: "subtle fill in header?") — the
+//     same material, one step quieter, so the tab reads as the body's head and not a second surface.
 //   · THE ACCENT RULE STAYS ON THE BASELINE: 2px of the accent along the open tab's bottom edge, over
 //     the row's hairline, and full-strength ink. A closed tab is muted ink and nothing else.
 //   · THE BODY HANGS OFF THE BASELINE as its plate, so where the tab's content ends is drawn.
@@ -36,11 +37,12 @@ export const CABINET_TRIGGER = [
   "text-muted-foreground hover:text-foreground",
   "after:hidden focus-visible:ring-0 shadow-none!",
   "focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--primary)] focus-visible:outline-offset-[-2px]",
-  // No fill in any state; a closed tab's border is there but clear, so opening one moves nothing.
+  // A closed tab has no fill, and its border is there but clear, so opening one moves nothing.
   "rounded-none! rounded-t-md! bg-transparent! border! border-transparent!",
   // OPEN: the faint hairline on the top and sides (the bottom is the accent rule's).
   "data-[state=active]:z-[1] data-[state=active]:text-foreground!",
   "data-[state=active]:border-[color-mix(in_oklch,var(--border)_70%,transparent)]! data-[state=active]:border-b-transparent!",
+  "data-[state=active]:bg-[color-mix(in_oklch,var(--panel-plate)_50%,transparent)]!",
   // THE ACCENT RULE, a 2px background along the BOTTOM from the border box's edge, so it sits on the
   // row's baseline. ⚠️ A BACKGROUND, NOT AN INSET SHADOW (test pass, 2026-10-03): a tab's box is a
   // fractional width, and at a 3x pixel ratio an inset shadow leaked a one-pixel hairline down its edge.
