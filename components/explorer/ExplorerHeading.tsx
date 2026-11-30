@@ -104,6 +104,11 @@ export function MeasureTiles({ measure }: { measure: MeasureControl }) {
               // last row, left the corners square): the first cell, the end of the first row, the
               // start of the last row, the last cell.
               SPAN[c.rowSize],
+              // A HALF- OR FULL-WIDTH CELL HAS ROOM TO BREATHE (user, 2026-11-30, the Transaction blocks
+              // tiles: "the $DAG only sits too close to the borders"). The 4px inset is the three-column
+              // cell's budget; a wider cell takes the button's own 8px, so its unit stands clear of the
+              // frame and of the lit cell's ring.
+              c.rowSize <= 2 && "gap-1.5 px-2",
               c.row === 0 && c.first && "rounded-tl-btn!",
               c.row === 0 && c.last && "rounded-tr-btn!",
               c.row === c.rows - 1 && c.first && "rounded-bl-btn!",
