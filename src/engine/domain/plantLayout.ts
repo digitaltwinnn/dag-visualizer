@@ -7,7 +7,7 @@
  */
 import type { HolderGroup, LiquidTank, MintClass } from "@/src/data/supplyFacts";
 
-type Vec3 = readonly [number, number, number];
+export type Vec3 = readonly [number, number, number];
 
 export type BracketId = "deck" | HolderGroup | "locked" | "bus";
 export type PartId =
@@ -63,6 +63,9 @@ const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, valida
 const MANIFOLD_X = DROP_X.validators;
 const MINT_X0 = -28;
 const BURN_X0 = 9, FLARE_X = 28;
+/** The fee lines' lanes: each runs this far in front of the burn header (world z), first to last,
+ *  after a lift of `FEE_LIFT` off its tank's top. Inside the deck frame's half-depth (1.5). */
+const FEE_DZ_MIN = 0.3, FEE_DZ_MAX = 1.2, FEE_LIFT = 0.5;
 
 export const PARTS_OF: Record<BracketId, readonly PartId[]> = {
   deck: [...MINT_CLASSES.map((c): PartId => `drop.${c}`), "manifold"],
@@ -170,13 +173,20 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   anchors.set("manifold", [MANIFOLD_X, LANE_Y, DECK_Z]);
   for (const c of MINT_CLASSES) anchors.set(`drop.${c}`, pipes.get(`drop.${c}`)!.at(-1)!);
 
-  // The deck: outflow. Each fee line starts on its tank's anchor and ends on the burn header.
+  // The deck: outflow. Each fee line starts on its tank's anchor and ends on the burn header. Every
+  // line runs on its OWN lane, `dz` in front of the header: a short slanted lift off the tank top
+  // (one direction per lane, so no two lines share a segment where they leave the tank), a riser,
+  // a run beside the header, and a step back onto it. Collinear lines would draw as one, and the
+  // beads of two networks would ride the same track.
   const nets = [...feeNets, "transfers"];
   const span = FLARE_X - 2 - (BURN_X0 + 1);
   nets.forEach((net, i) => {
     const start = net === "transfers" ? anchors.get("liq.community")! : anchors.get("liq.metagraphs")!;
     const ex = BURN_X0 + 1 + (nets.length > 1 ? (span * i) / (nets.length - 1) : 0);
-    pipes.set(`fee.${net}`, [[...start], [start[0], DECK_Y, DECK_Z], [ex, DECK_Y, DECK_Z]]);
+    const z = DECK_Z + FEE_DZ_MIN + (nets.length > 1 ? ((FEE_DZ_MAX - FEE_DZ_MIN) * i) / (nets.length - 1) : 0);
+    pipes.set(`fee.${net}`, [
+      [...start], [start[0], start[1] + FEE_LIFT, z], [start[0], DECK_Y, z], [ex, DECK_Y, z], [ex, DECK_Y, DECK_Z],
+    ]);
     anchors.set(`fee.${net}`, start);
   });
   pipes.set("burn.header", [[BURN_X0, DECK_Y, DECK_Z], [FLARE_X, DECK_Y, DECK_Z]]);

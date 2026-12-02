@@ -19,6 +19,7 @@ import { HyperView, type MetaHubRec } from "./scene/views/HyperView";
 import { Globe } from "./scene/Globe";
 import { LedgerView } from "./scene/views/LedgerView";
 import { TrendsView } from "./scene/views/TrendsView";
+import { SupplyView } from "./scene/views/SupplyView";
 import { UNLISTED_KEY } from "./domain/ledgerBands";
 
 import { StageLight } from "./scene/objects/StageLight";
@@ -57,6 +58,9 @@ import { auditInstances, findingKey, type InstanceFinding } from "./scene/instan
 import { CalloutSync, type CalloutState } from "./CalloutSync";
 import { Picking } from "./Picking";
 import { TrendStackSync, type TrendStackState } from "./TrendStackSync";
+import { PlantLabelSync, type PlantLabelRect } from "./PlantLabelSync";
+import type { PlantId } from "./domain/plantLayout";
+import { tankReadings, type SupplyStocks } from "@/src/data/supplyStocks";
 import { fitDistance, focusDepth, stackPoses, windowCount } from "./domain/trendStack";
 import { stackRoster } from "@/src/data/trendScope";
 import { DevTunePanel } from "./DevTunePanel";
@@ -137,6 +141,10 @@ export class Engine {
   private ledger: LedgerView;
   /** The trends view's WebGL half — its ground grid, and nothing else (scene/views/TrendsView). */
   private trends: TrendsView;
+  /** The Supply view's plant — tanks, bracket frames, scale lines (scene/views/SupplyView). */
+  private plant: SupplyView;
+  /** The plant's DOM readouts, projected per frame — see PlantLabelSync. */
+  private readonly plantLabels = new PlantLabelSync();
   // THE stage light — one shared SpotLight the focused view CLAIMS per frame (scene/objects/
   // StageLight). Constructed after the scene exists, so it is assigned in the constructor.
   private _stageLight!: StageLight;
@@ -641,6 +649,10 @@ export class Engine {
     // The trends GROUND — static furniture, built once. It takes no identity map and no stage light:
     // the view draws no per-network geometry and stages no light (StagedView excludes it).
     this.trends = new TrendsView(this.ctx.scene, colors);
+    // The Supply view's PLANT — built once; its levels arrive with the stocks (`_onSupply`), and
+    // until the first reading lands its read tanks stand empty, acquiring (rule 10).
+    this.plant = new SupplyView(this.ctx.scene, colors);
+    this.plant.setLevels(Engine._plantShares(null));
 
     const engineSelf = this;
     // Bound ONCE (rule 5: nothing per frame). The host carries the stable view refs plus getters
@@ -651,6 +663,7 @@ export class Engine {
       globe: this.globe,
       layers: this.layers,
       ledger: this.ledger,
+      supply: this.plant,
       get mode() { return engineSelf.mode; },
       get filter() { return engineSelf.filter; },
       get morph() { return engineSelf.morph; },
@@ -1098,6 +1111,15 @@ export class Engine {
         // all, so a node click there was the one commit the camera never acknowledged. An
         // allow-list, per convention 7 — the flat views have no camera to move.
         if (st.inspect !== prev.inspect && VIEW_POLICIES[st.mode].canvas) this._resolveFocus();
+        // THE PLANT'S COMMIT AND HOVER. Both reach the plant's emphasis (the hover previews, never
+        // commits — convention 9); a commit also re-resolves the camera, which holds the plant's one
+        // pose and answers with the same-pose nudge (the ladder's `supplyOverview`).
+        if (st.plantBracket !== prev.plantBracket || st.plantPart !== prev.plantPart || st.hoverPlant !== prev.hoverPlant) {
+          this.plant.setEmphasis(st.plantPart ?? st.plantBracket, st.hoverPlant, viewNetwork(st));
+          if ((st.plantBracket !== prev.plantBracket || st.plantPart !== prev.plantPart) && VIEW_POLICIES[st.mode].show.supplyPlant) {
+            this._resolveFocus();
+          }
+        }
         // THE LEDGER'S OWN NETWORK (2026-10-02): the one committed inside the pinned tick, else the
         // filter. It changes when that commit does or when the tick on screen does (the commit is
         // honoured only in its own tick), and the chamber answers exactly as it does to a filter:
@@ -1281,6 +1303,13 @@ export class Engine {
     };
     net?.on("global", onGlobal);
     this.unsub.push(() => net?.off("global", onGlobal));
+    // THE SUPPLY STOCKS → the plant's levels. Event-time: a level moves only when a reading lands
+    // (rule 10). Seeded from the singleton, which may already hold a reading this Engine missed.
+    const onSupply = (stocks: SupplyStocks) => this.plant.setLevels(Engine._plantShares(stocks));
+    net?.on("supply", onSupply);
+    this.unsub.push(() => net?.off("supply", onSupply));
+    const held = net?.supply() ?? null;
+    if (held) onSupply(held);
 
     // Validator geo seed (instant plot); merged, not replaced, so it doesn't clobber
     // the metagraph IP geo that arrives from /api/metagraphs.
@@ -1341,6 +1370,8 @@ export class Engine {
     // `_colorConsumers` member: that list's contract is both setters, and the grid names no
     // network, so a no-op `setSceneColors` would be ceremony standing in for a fact.
     this.trends.setColors(this._colors);
+    // The plant likewise: structural ink only, no network of its own until the fee lines (Task 10).
+    this.plant.setColors(this._colors);
     this._bloomMul = theme === "light" ? LIGHT_LOOK.bloomMul : 1;
   }
 
@@ -2490,6 +2521,9 @@ export class Engine {
     // the room like hyper's hoops and the chamber's labels.
     const trendAlpha = this.transition.furnitureAlpha("trend");
     this.trends.setViewAlpha(trendAlpha);
+    // The plant is furniture too: it builds and tears down with the room.
+    const plantAlpha = this.transition.furnitureAlpha("supply");
+    this.plant.setViewAlpha(plantAlpha);
     // The floor follows the deck: its height rides the stagger of the cards that are there (a
     // no-op while that holds still, and skipped while the view is dark).
     if (trendAlpha > 0.001) {
@@ -2586,6 +2620,13 @@ export class Engine {
     const trendActive = this._policy.show.trendGround ||
       (this.transition.active() && (groundSide(this.transition.from) || groundSide(this.transition.to)));
     this.trends.group.visible = trendActive && trendAlpha > 0.001;
+    // The Supply plant, on the trends ground's rule exactly (rule 6: the Engine owns `visible`, the
+    // view its alpha), from `show.supplyPlant` on either side of a transition (convention 7).
+    const plantSide = (m: Mode | null) => m != null && VIEW_POLICIES[m].show.supplyPlant;
+    const plantActive = this._policy.show.supplyPlant ||
+      (this.transition.active() && (plantSide(this.transition.from) || plantSide(this.transition.to)));
+    this.plant.group.visible = plantActive && plantAlpha > 0.001;
+    if (this.plant.group.visible) this.plant.update(dt);
     if (ledgerActive) {
       if (this._ledgerDirty) this._refreshLedger();
       this.ledger.setStill(this._reduceMotion.matches);
@@ -2648,6 +2689,8 @@ export class Engine {
     // The chart planes ride the SETTLED camera, so they are placed here in the scene-write phase —
     // last, beside the callout, for the same reason: both project this frame's final pose.
     this._syncTrendStack();
+    // The plant's readouts ride the same settled camera.
+    this._syncPlantLabels();
     this._syncBraidHint();
     if (AUDIT_ON) this._auditPass();
   }
@@ -2808,6 +2851,47 @@ export class Engine {
     this.trendStack.sync(t);
   }
 
+  // ---- the plant's readouts ---------------------------------------------------------------------
+  /** The read tanks' shares of the ledger supply, for `SupplyView.setLevels` — the one reading
+   *  (`tankReadings`) the HUD's readouts state as numbers. Event-time. */
+  private static _plantShares(stocks: SupplyStocks | null): Map<PlantId, number | null> {
+    const out = new Map<PlantId, number | null>();
+    for (const [id, r] of tankReadings(stocks)) out.set(id, r ? r.share : null);
+    return out;
+  }
+  /** The `#plant-labels` root and its labels by id, cached the `[data-plane]` way: re-resolved
+   *  (event-time) when the root leaves the document or its label count changes — React remounts the
+   *  layer with the view, and a new reading never adds a label, only a new tank set does. The map
+   *  is REPLACED on a rebuild, which is `PlantLabelSync`'s change signal. */
+  private _plantRootEl: HTMLElement | null = null;
+  private _plantEls: Map<PlantId, HTMLElement> = new Map();
+  private _plantElCount = -1;
+  private readonly _plantRect: PlantLabelRect = { left: 0, top: 0, width: 0, height: 0 };
+  private _syncPlantLabels(): void {
+    let root = this._plantRootEl;
+    if (!root || !root.isConnected) {
+      root = this._plantRootEl = document.getElementById("plant-labels"); // event-time
+      this._plantElCount = -1;
+    }
+    if (!root) return;
+    // Convention 7: the policy flag, and the callout's judgement — a plant still building under a
+    // camera in flight has no place for a label yet. The layer fades on this one attribute.
+    const on = this._policy.show.supplyPlant && is3D(this.mode) && this.transition.furnitureAlpha(this.mode) > 0.999;
+    const flag = on ? "1" : "0";
+    if (root.dataset.on !== flag) root.dataset.on = flag;
+    if (!on) return;
+    if (root.childElementCount !== this._plantElCount) {
+      const els = new Map<PlantId, HTMLElement>(); // event-time
+      for (const el of root.querySelectorAll<HTMLElement>("[data-plant-anchor]")) els.set(el.dataset.plantAnchor as PlantId, el);
+      this._plantEls = els;
+      this._plantElCount = root.childElementCount;
+    }
+    const r = this.ctx.renderer.domElement.getBoundingClientRect();
+    const rect = this._plantRect;
+    rect.left = r.left; rect.top = r.top; rect.width = r.width; rect.height = r.height;
+    this.plantLabels.write(this.ctx.camera, rect, this.plant.labelAnchors(), this._plantEls);
+  }
+
   // The `[data-plane]` anchors, cached per network id. React mounts a plane a COMMIT after the store
   // change that asks for it and remounts the set when the roster moves, so the cache re-resolves
   // whenever its element has left the document — the `#callout` getElementById discipline, one level
@@ -2863,6 +2947,7 @@ export class Engine {
     if (useStore.getState().cameraFlying) useStore.getState().setCameraFlying(false);
     this.stats?.dom.remove();
     this.trends.dispose();
+    this.plant.dispose();
     this.ledger.dispose(); // the chamber's pools (two block tiers, the marks) go with the engine
     this.devTune.dispose();
     this.unsub.forEach((u) => u());

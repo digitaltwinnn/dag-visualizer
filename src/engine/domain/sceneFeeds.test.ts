@@ -22,6 +22,10 @@ describe("sceneFeeds (the feeds a 3D view draws, from its own policy flags)", ()
   it("History parks the fleet and draws no feed in the scene (its charts are HUD readers)", () => {
     expect(sceneFeeds(VIEW_POLICIES.trend)).toEqual([]);
   });
+  it("Supply draws the plant from the live stocks, and no other view does", () => {
+    expect(sceneFeeds(VIEW_POLICIES.supply)).toEqual(["api-supply"]);
+    for (const m of ["hyper", "geo", "ledger", "trend", "soon"] as const) expect(sceneFeeds(VIEW_POLICIES[m])).not.toContain("api-supply");
+  });
   it("the placeholder view draws nothing", () => {
     expect(sceneFeeds(VIEW_POLICIES.soon)).toEqual([]);
   });

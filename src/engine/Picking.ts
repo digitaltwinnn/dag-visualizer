@@ -15,6 +15,7 @@ import type { SceneCtx } from "./scene/SceneContext";
 import type { Globe } from "./scene/Globe";
 import type { HyperView } from "./scene/views/HyperView";
 import type { LedgerView } from "./scene/views/LedgerView";
+import type { SupplyView } from "./scene/views/SupplyView";
 
 // PICKING — the raycast, the hover channels and the click's decision table (split out of Engine.ts
 // on 2026-10-24, the way CalloutSync and TrendStackSync were: ~250 lines that shared no state with
@@ -36,6 +37,8 @@ export interface PickHost {
   globe: Globe;
   layers: HyperView;
   ledger: LedgerView;
+  /** The Supply view's plant: its shown tanks and its brackets' floors. */
+  supply: SupplyView;
   mode: Mode;
   filter: string;
   /** The hyper→geo morph; country hover and drill resolve only on the settled globe (> 0.9). */
@@ -73,6 +76,7 @@ export class Picking {
       else if (src === "baseRing") out.push(...this.h.globe.baseRing.pickables);
       else if (src === "layers") out.push(...this.h.layers.pickables);
       else if (src === "ledger") out.push(...this.h.ledger.pickables);
+      else if (src === "supply") out.push(...this.h.supply.pickables());
     }
     return out;
   }
@@ -170,6 +174,9 @@ export class Picking {
     // A BLOCK (the Blocks register) hovers on its own channel, by hash: one block, not its tick.
     const blockHash = p?.kind === "block" ? p.sel.hash : null;
     const metaId = p?.kind === "meta" ? p.cfg?.id ?? null : null;    // hub → metagraph dim preview
+    // A part or bracket of the Supply view's plant hovers on its own channel (convention 9: a
+    // preview, never a commit — the click's table commits it).
+    const plantId = p?.kind === "plant" ? p.id : null;
     // Country under the cursor (policy-gated): the SCENE side of the bidirectional country
     // pairing — writes the same hoverCountry channel the explorer rows use, so the border
     // preview + the row wash light from either end. Hovering a NODE hovers its country too
@@ -188,6 +195,7 @@ export class Picking {
     if (snapOrd !== st.hoverSnapOrd) st.setHoverSnapOrd(snapOrd);
     if (metaSnapKey !== st.hoverMetaSnap) st.setHoverMetaSnap(metaSnapKey);
     if (blockHash !== st.hoverBlock) st.setHoverBlock(blockHash);
+    if (plantId !== st.hoverPlant) st.setHoverPlant(plantId);
     if (metaId !== st.hoverFilter) st.setHoverFilter(metaId);
     if (countryCc !== st.hoverCountry) st.setHoverCountry(countryCc);
 

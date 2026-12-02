@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   FILM_MIN, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, cardKindOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength,
-  type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame,
+  type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
 describe("plantLayout", () => {
@@ -73,6 +73,30 @@ describe("plantLayout", () => {
     expect(L.pipes.get("drop.validators")!.at(-1)).toEqual(L.anchors.get("liq.community"));
     for (const p of L.pipes.values()) for (const [x, y, z] of p) {
       expect(Math.abs(x)).toBeLessThanOrEqual(30); expect(y).toBeGreaterThanOrEqual(0); expect(y).toBeLessThanOrEqual(16); expect(Math.abs(z)).toBeLessThanOrEqual(8);
+    }
+  });
+  it("every fee line ends on the burn header, each on its own lane", () => {
+    const L = layoutPlant(["dor", "ded", "pacaswap"]);
+    const [b0, b1] = L.pipes.get("burn.header")!;
+    const onBurn = ([x, y, z]: Vec3) =>
+      y === b0[1] && z === b0[2] && x >= Math.min(b0[0], b1[0]) && x <= Math.max(b0[0], b1[0]);
+    const fees = ["dor", "ded", "pacaswap", "transfers"].map((n) => L.pipes.get(`fee.${n}`)!);
+    for (const f of fees) expect(onBurn(f.at(-1)!)).toBe(true);
+    // No two fee lines share a segment's direction where they leave, nor a lane along the run, and
+    // no run lies along the burn header itself.
+    const leave = fees.map((f) => [f[1][0] - f[0][0], f[1][1] - f[0][1], f[1][2] - f[0][2]].join(","));
+    expect(new Set(leave).size).toBe(fees.length);
+    const lanes = fees.map((f) => f.at(-2)![2]);
+    expect(new Set(lanes).size).toBe(fees.length);
+    for (const z of lanes) expect(z).not.toBe(b0[2]);
+  });
+  it("a column's lock valve runs down and its payout is the same run reversed", () => {
+    const L = layoutPlant([]);
+    for (const g of ["team", "exchanges", "bridge", "metagraphs", "community"] as const) {
+      const lock = L.pipes.get(`lock.${g}`)!, pay = L.pipes.get(`payout.${g}`)!;
+      expect(lock[0][1]).toBeGreaterThan(lock.at(-1)![1]);
+      expect(pay.map((p) => p[1])).toEqual(lock.map((p) => p[1]).reverse());
+      expect(pay[0][1]).toBeLessThan(pay.at(-1)![1]);
     }
   });
   it("pipeLength sums the polyline's segments", () => {
