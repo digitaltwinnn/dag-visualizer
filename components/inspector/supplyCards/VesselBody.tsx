@@ -5,7 +5,7 @@ import { Empty, Fact, FactGroup } from "@/components/inspector/parts";
 import { NodeStars } from "@/components/state/StateAtoms";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { LOCKED_ADDRESSES, STRANDED_STARDUST } from "@/src/data/supplyFacts";
-import { READ_TANKS, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
+import { HOLDER_TANKS, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
 import type { PlantId } from "@/src/engine/domain/plantLayout";
 import { compactDag } from "@/src/util/format";
 
@@ -18,7 +18,7 @@ import { compactDag } from "@/src/util/format";
 // The manifold holds no balance of its own (the spec: "the manifold: none").
 
 const NOT_READ = "Not read yet";
-const SOURCED: ReadonlySet<PlantId> = new Set(READ_TANKS);
+const SOURCED: ReadonlySet<PlantId> = new Set(HOLDER_TANKS);
 
 // LOCKED'S TWO KINDS (the spec's words): the stranded Stardust address has no key behind it at all,
 // the other six are wallets the protocol freezes. Their amounts arrive with the wallet balances.
@@ -28,7 +28,7 @@ const wallets = (n: number) => `${n} ${n === 1 ? "wallet" : "wallets"}`;
 
 export default function VesselBody({ id }: { id: PlantId }) {
   const sourced = SOURCED.has(id);
-  const stocks = useSupplyStocks("Vessel card", sourced);
+  const supply = useSupplyStocks("Vessel card", sourced);
   if (id === "manifold") {
     return (
       <FactGroup>
@@ -36,8 +36,11 @@ export default function VesselBody({ id }: { id: PlantId }) {
       </FactGroup>
     );
   }
-  const r = sourced ? (tankReadings(stocks).get(id) ?? null) : null;
-  const reading = (say: (r: TankReading) => ReactNode): ReactNode => (!sourced ? <Empty why={NOT_READ} /> : r ? say(r) : <NodeStars count={3} />);
+  const readings = sourced ? tankReadings(supply?.stocks ?? null, supply?.holders ?? null) : null;
+  // A tank the readings do not name is off the stage: not read (yet), never a 0.
+  const listed = readings?.has(id) ?? false;
+  const r = readings?.get(id) ?? null;
+  const reading = (say: (r: TankReading) => ReactNode): ReactNode => (!listed ? <Empty why={NOT_READ} /> : r ? say(r) : <NodeStars count={3} />);
   return (
     <>
       <FactGroup>

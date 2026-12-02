@@ -4,7 +4,7 @@
 // responds again (`live` reflects this).
 
 import { dataTime } from "./liveAge";
-import type { SupplyStocks } from "./supplyStocks";
+import type { HolderPartition, SupplyReading } from "./holderGroups";
 import { META_CATCHUP_MAX, chainNeedsCatchUp, chainToRecord, globalsToAppend, missedGlobals, nextCatchUpLimit } from "./liveMerge";
 import type { LiveAnswer } from "@/src/data/types";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
@@ -181,7 +181,7 @@ export interface NetworkEvents {
   status: { live: boolean; lastGoodAt: number | null };
   cluster: { l0: ClusterNode[]; l1: ClusterNode[]; dag: DagCore };
   anchor: { metaId: string; timestamps: string[]; seed: boolean };
-  supply: SupplyStocks;
+  supply: SupplyReading;
 }
 
 // One record in a metagraph's rolling snapshot buffer (metaSnaps).
@@ -302,8 +302,9 @@ export class NetworkData {
   }
   private _timer: ReturnType<typeof setInterval> | null;
   private _clusterTimer: ReturnType<typeof setInterval> | null = null;
-  /** The supply stocks, null until a read lands; the poll runs only while `api-supply` is held. */
-  private _supply: SupplyStocks | null = null;
+  /** The supply stocks and their holder groups, null until a read lands; the poll runs only while
+   *  `api-supply` is held. */
+  private _supply: SupplyReading | null = null;
   private _supplyTimer: ReturnType<typeof setInterval> | null = null;
   private _unsubSupply: (() => void) | null = null;
   /** Whether anything holds `api-supply`, and how to hear that change. Injected (`gateSupply`),
@@ -465,8 +466,9 @@ export class NetworkData {
     this._unsubSupply = g.subscribe(() => this._syncSupplyPoll());
     this._syncSupplyPoll();
   }
-  /** The supply stocks, or null before the first read lands (never a placeholder number). */
-  supply(): SupplyStocks | null {
+  /** The supply stocks and their holder groups (null when the holder reads failed), or null before
+   *  the first read lands (never a placeholder number). */
+  supply(): SupplyReading | null {
     return this._supply;
   }
   /** Start or stop the supply poll to match whether anything holds `api-supply`. A fresh hold
@@ -486,7 +488,11 @@ export class NetworkData {
       const { json, at } = await this._fetchLive("/api/live/supply");
       const s = json?.stocks;
       if (s && [s.ledger, s.total, s.circulated, s.delegated].every((n) => typeof n === "number" && Number.isFinite(n))) {
-        this._supply = s as SupplyStocks;
+        // The holder groups ride beside the stocks; a body without a well-formed partition reads as
+        // none (the plant then stands on the stocks alone), never as a half-read one.
+        const h = json?.holders;
+        const holders = h && typeof h === "object" && h.liquid && h.staked && h.unread && Array.isArray(h.wallets) ? (h as HolderPartition) : null;
+        this._supply = { stocks: s, holders };
         this._emit("supply", this._supply);
         reportPoll("api-supply", true, at);
         return;

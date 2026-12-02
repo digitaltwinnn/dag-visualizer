@@ -1,0 +1,190 @@
+// WHO HOLDS THE SUPPLY (2026-12-02, the Supply view's holder groups): one rule placing a wallet in
+// ONE group, and the one partition that cuts the stocks into the plant's tanks so every $DAG is
+// counted exactly once. Pure: the reads live in `app/api/supply/labels.ts` and `wallets.ts`.
+//
+// ONE WALLET, ONE GROUP (the spec's order, so a wallet two sources name is counted once):
+//   1. the protocol's locked set → no group (Locked stands outside every bracket);
+//   2. the protocol's own team list (`TEAM_WALLETS`) → team, its named tank;
+//   3. a listed metagraph's owner or staking wallet (first-party, its own snapshot records) → Metagraphs;
+//   4. its one DAGScan label through `LABEL_GROUPS` → Exchanges, Bridge, or Team Foundation;
+//   5. anything else — an unknown label or none → Community.
+//
+// THE PARTITION. A named tank holds its wallets' LIQUID balances; Community's liquid tank is circulated
+// supply less every named one (the remainder, so the liquid tanks sum to circulated by construction).
+// Each group's STAKED tank holds its wallets' stake principal, accrued rewards and unbonding
+// withdrawals (L0 `/delegated-stakes/{a}/info`); Community staked is the staked plane less the others.
+// Rule 10 throughout:
+//   · readings taken a moment apart can disagree — Community never goes negative; the excess is
+//     stated as `mismatch`;
+//   · a wallet whose read failed is LEFT OUT of its tank's sum and counted in `unread`, so that tank
+//     is a floor ("at least") and the card says how many wallets it could not read;
+//   · Locked's two kinds are null (unknown, never 0) unless every wallet of that kind was read;
+//   · when DAGScan's labels cannot be read (`labelsOk` false) no label is trusted: exchanges, the
+//     bridge and Team Foundation fold back into Community, and the reader leaves their tanks off the
+//     stage. The team's protocol-named tanks and the Metagraphs tank still stand.
+import type { HolderGroup, LiquidTank } from "./supplyFacts";
+import { LOCKED_ADDRESSES, STRANDED_STARDUST, TEAM_WALLETS } from "./supplyFacts";
+import { stockPlanes, type SupplyStocks } from "./supplyStocks";
+
+/**
+ * DAGScan's labels, one table (the spec's "one table with a test"). The strings are DAGScan's own,
+ * read from `https://api.dagscan.io/wallets?q=<term>` on 2026-12-02:
+ *   exchanges  "Kucoin Exchange" ×6, "Gate Exchange", "MEXC Exchange", "BitForex Exchange",
+ *              "Uphold Exchange" (10 wallets; no CoinEx label exists today)
+ *   bridge     "Bridge Cold Wallet", "Bridge Hot Wallet" ×2
+ *   foundation "Team Foundation" ×7 (`DAG1ZieM…` holds all but 7.7 $DAG of it)
+ * Other labels the searches return — "Treasury" and "Stardust Collective" (the protocol's own team
+ * wallets, placed by rule 2 before any label), "Lattice Treasury" (an ecosystem project's wallet:
+ * Community, by the spec's ruling) — match no row.
+ */
+export const LABEL_GROUPS: readonly { match: RegExp; group: "exchanges" | "bridge" | "foundation" }[] = [
+  { match: /\bexchange$/i, group: "exchanges" },
+  { match: /^bridge\b/i, group: "bridge" },
+  { match: /^team foundation$/i, group: "foundation" },
+];
+
+/** A listed metagraph's wallet, from its newest snapshot record on the block explorer. */
+export type MetagraphWallet = { netId: string; role: "owner" | "staking"; address: string };
+
+const LOCKED: ReadonlySet<string> = new Set(LOCKED_ADDRESSES);
+const TEAM_TANK: ReadonlyMap<string, LiquidTank> = new Map(TEAM_WALLETS.map((w) => [w.address, w.tank]));
+const NO_META: ReadonlyMap<string, MetagraphWallet> = new Map();
+
+/** The group and liquid tank a wallet counts in, by the spec's precedence; null for the locked set. */
+export function groupOf(
+  address: string,
+  label: string | null,
+  metaWallets: ReadonlyMap<string, MetagraphWallet> = NO_META,
+): { group: HolderGroup; tank: LiquidTank } | null {
+  if (LOCKED.has(address)) return null;
+  const team = TEAM_TANK.get(address);
+  if (team) return { group: "team", tank: team };
+  if (metaWallets.has(address)) return { group: "metagraphs", tank: "metagraphs" };
+  const row = label ? LABEL_GROUPS.find((g) => g.match.test(label)) : undefined;
+  if (row?.group === "foundation") return { group: "team", tank: "foundation" };
+  if (row) return { group: row.group, tank: row.group };
+  return { group: "community", tank: "community" };
+}
+
+/** One wallet as read: its label (DAGScan's, or null), its metagraph role (or null), its liquid
+ *  balance and its stake, in $DAG. A null amount was NOT read (the read failed, or — for the stake —
+ *  was never asked: a locked or Community wallet's stake is no tank's). */
+export type WalletReading = {
+  address: string;
+  label: string | null;
+  meta: MetagraphWallet | null;
+  liquid: number | null;
+  staked: number | null;
+  accrued: number | null;
+  unbonding: number | null;
+};
+
+const LIQUID_TANKS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
+const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
+
+const zeros = <K extends string>(keys: readonly K[]): Record<K, number> =>
+  Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
+
+/** The stocks cut into the plant's tanks. Amounts in $DAG. */
+export type HolderPartition = {
+  liquid: Record<LiquidTank, number>;
+  staked: Record<HolderGroup, number>;
+  /** Locked's two kinds: the address no key can sign for, and the six the protocol freezes. Null
+   *  when a wallet of that kind was not read. */
+  locked: { noKey: number | null; frozen: number | null };
+  labelsOk: boolean;
+  /** How far the named liquid tanks exceed circulated supply (readings a moment apart), else null. */
+  mismatch: number | null;
+  wallets: WalletReading[];
+  /** Wallets DAGScan labels that no group claims: Community's "labelled, not grouped". */
+  ungrouped: { address: string; label: string }[];
+  /** Wallets with a failed read, per tank (a tank with any is a floor) and in all. */
+  unread: { liquid: Record<LiquidTank, number>; staked: Record<HolderGroup, number>; wallets: number };
+  /** Every listed metagraph's wallets by role, as its newest record names them (one address may
+   *  hold both roles; it is one wallet in `wallets`). */
+  metagraphs: MetagraphWallet[];
+  /** Listed networks whose record could not be read: their wallets are unknown, so Metagraphs is a
+   *  floor. */
+  unreadNets: string[];
+  /** Some read did not land: a tank, or Locked, is a floor or unknown. */
+  partial: boolean;
+};
+
+/** What the supply feed answers: the stocks, and the holder groups cut from them (null while the
+ *  holder reads have not landed or failed wholesale — the plant then stands as `READ_TANKS`). */
+export type SupplyReading = { stocks: SupplyStocks; holders: HolderPartition | null };
+
+/** What the reads add beside the wallets: every metagraph wallet by role, and the networks whose
+ *  record could not be read. */
+export type MetagraphReads = { metagraphs?: readonly MetagraphWallet[]; unreadNets?: readonly string[] };
+
+/** Cut the stocks into the tanks, every $DAG once (see the header for the rules). */
+export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletReading[], labelsOk: boolean, reads: MetagraphReads = {}): HolderPartition {
+  const metas = new Map<string, MetagraphWallet>();
+  for (const w of wallets) if (w.meta) metas.set(w.address, w.meta);
+  const liquid = zeros(LIQUID_TANKS);
+  const staked = zeros(GROUPS);
+  const unread = { liquid: zeros(LIQUID_TANKS), staked: zeros(GROUPS), wallets: 0 };
+  const ungrouped: { address: string; label: string }[] = [];
+  let noKey: number | null = null;
+  let frozen: number | null = 0;
+  let frozenSeen = 0;
+
+  for (const w of wallets) {
+    const label = labelsOk ? w.label : null;
+    const at = groupOf(w.address, label, metas);
+    if (!at) {
+      // The locked set: Locked's two kinds, never a group's.
+      if (w.address === STRANDED_STARDUST) noKey = w.liquid;
+      else {
+        frozenSeen++;
+        frozen = frozen == null || w.liquid == null ? null : frozen + w.liquid;
+      }
+      if (w.liquid == null) unread.wallets++;
+      continue;
+    }
+    if (at.group === "community") {
+      if (label) ungrouped.push({ address: w.address, label });
+      continue; // counted by the remainder
+    }
+    let missed = false;
+    if (w.liquid == null) { unread.liquid[at.tank]++; missed = true; } else liquid[at.tank] += w.liquid;
+    if (w.staked == null || w.accrued == null || w.unbonding == null) { unread.staked[at.group]++; missed = true; }
+    else staked[at.group] += w.staked + w.accrued + w.unbonding;
+    if (missed) unread.wallets++;
+  }
+  // A frozen wallet missing from the list is as unread as one whose read failed.
+  if (frozenSeen < LOCKED_ADDRESSES.length - 1) frozen = null;
+
+  let named = 0;
+  for (const t of LIQUID_TANKS) if (t !== "community") named += liquid[t];
+  liquid.community = Math.max(0, stocks.circulated - named);
+  let namedStake = 0;
+  for (const g of GROUPS) if (g !== "community") namedStake += staked[g];
+  staked.community = Math.max(0, stockPlanes(stocks).staked - namedStake);
+
+  return {
+    liquid,
+    staked,
+    locked: { noKey, frozen },
+    labelsOk,
+    mismatch: named > stocks.circulated ? named - stocks.circulated : null,
+    wallets: [...wallets],
+    ungrouped,
+    unread,
+    metagraphs: reads.metagraphs ? [...reads.metagraphs] : [...metas.values()],
+    unreadNets: [...(reads.unreadNets ?? [])],
+    partial: unread.wallets > 0 || noKey == null || frozen == null || (reads.unreadNets?.length ?? 0) > 0,
+  };
+}
+
+/** An exchange as DAGScan names it, less the word "Exchange" ("Kucoin Exchange" → "Kucoin"). */
+export function exchangeName(label: string): string {
+  return label.replace(/\s+exchange$/i, "").trim() || label;
+}
+
+/** The share of a metagraph's snapshot fee its staking balance takes off: the fee rule charges
+ *  `1 ÷ (1 + balance × 2e-7)` of the base fee, so the discount is one minus that (0..1). */
+export function feeDiscount(stakingBalance: number): number {
+  return 1 - 1 / (1 + Math.max(0, stakingBalance) * 2e-7);
+}

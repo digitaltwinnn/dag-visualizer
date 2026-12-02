@@ -29,7 +29,7 @@ import { useStore } from "@/src/store/store";
 // its own id, and a fee line — which IS a network — also on `hoverFilter`; none of it commits.
 
 export default function SupplyExplore() {
-  const stocks = useSupplyStocks("SupplyExplore");
+  const supply = useSupplyStocks("SupplyExplore");
   const plantBracket = useStore((s) => s.plantBracket);
   const plantPart = useStore((s) => s.plantPart);
   const hoverPlant = useStore((s) => s.hoverPlant);
@@ -37,7 +37,7 @@ export default function SupplyExplore() {
   const hoverFilter = useStore((s) => s.hoverFilter);
   const setHoverFilter = useStore((s) => s.setHoverFilter);
 
-  const readings = useMemo(() => tankReadings(stocks), [stocks]);
+  const readings = useMemo(() => tankReadings(supply?.stocks ?? null, supply?.holders ?? null), [supply]);
   const current = { bracket: plantBracket, part: plantPart };
 
   const dress = (r: PlantRow, rung: "bracket" | "part", on: boolean): ExplorerRowSpec => {

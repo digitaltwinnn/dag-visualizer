@@ -10,13 +10,17 @@
 // with a CLOSED LID. Colour stays neutral: in a plant, colour is for what moves (the ISA-101
 // principle the spec maps onto the app's tokens), and nothing moves here yet.
 //
-// ⚠️ A TANK WITH NO READING SOURCE IS NOT ON THE STAGE. Until the holder groups are read (Task 13)
-// only three tanks have one — Community (all of circulated supply), Community staked (the whole
-// staked plane) and Locked — and `setLevels` is the one door: a tank absent from its map is hidden,
+// ⚠️ A TANK WITH NO READING SOURCE IS NOT ON THE STAGE. With the holder groups read every tank has
+// one; without them (their reads failed wholesale) only three do — Community (all of circulated
+// supply), Community staked (the whole staked plane) and Locked — and with DAGScan's labels
+// unavailable the label-borne tanks (Exchanges, Bridge, Team Foundation) fold into Community and
+// leave the stage. `setLevels` is the one door: a tank absent from its map is hidden,
 // unpickable and unlabelled; a tank present with `null` stands EMPTY, its shell only, while its
 // reading is acquired (rule 10: never a number it does not have). A tank whose reading is a measured
-// ZERO is a PLATE: its film drawn muted, so it never looks like a tank not yet read. A level moves only when a
-// reading lands — it is set, never eased toward a value nobody measured.
+// ZERO is a PLATE: its film drawn muted, so it never looks like a tank not yet read — and a staked
+// plate's valve pair stands DIM (idle, `PLANT_LOOK.idle`), never removed, until its group stakes
+// something (`valveTankOf`). A level moves only when a reading lands — it is set, never eased toward a
+// value nobody measured.
 //
 // The brackets and the scale lines are drawn for every column from the start: they are the plant's
 // frame, and they say where the groups will stand.
@@ -45,7 +49,7 @@ import * as THREE from "three";
 import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { BeadFlow, BeadRemainders } from "../../domain/beads";
 import {
-  FILM_MIN, bracketOf, feeLineOfNet, feeNetOf, isBracketId, layoutPlant, levelOf, pipeLength, pipeSubject,
+  FILM_MIN, bracketOf, feeLineOfNet, feeNetOf, isBracketId, layoutPlant, levelOf, pipeLength, pipeSubject, valveTankOf,
   type BracketFrame, type BracketId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -66,13 +70,15 @@ import type { SceneView } from "./SceneView";
 export const PLANT_LOOK: Readonly<{
   shell: number; frostShell: number; fill: number; frost: number; edge: number; lid: number;
   bracket: number; scale: number; emissive: number; inset: number; plate: number;
-  pipe: number; machine: number; pick: number;
+  pipe: number; machine: number; pick: number; idle: number;
 }> = {
   shell: 0.06, frostShell: 0.16, fill: 0.8, frost: 0.4, edge: 0.6, lid: 0.55,
   bracket: 0.35, scale: 0.2, emissive: 0.45, inset: 0.92, plate: 0.35,
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
   pipe: 0.5, machine: 0.5, pick: 0.45,
+  // `idle` the gain an idle valve pair's lines take (its group's staked tank is a plate).
+  idle: 0.35,
 };
 
 /** Settled-enough for an eased emphasis value: below it the value snaps and `update` can skip. */
@@ -127,6 +133,8 @@ interface Pipe extends Unit {
   fee: boolean;
   /** Off-filter multiplier (1, or the row's surviving `1 − dim`). */
   filterMul: number;
+  /** A valve pair's run whose staked tank is a plate: drawn at `PLANT_LOOK.idle`. */
+  idle: boolean;
   /** The bead and line colour (event-time: a theme flip, the identity map). */
   hue: number;
 }
@@ -332,7 +340,7 @@ export class SupplyView implements SceneView {
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: Pipe = {
       id, bracket, pipe, line, mat, proxies, pts: new Float32Array(flat), cum, len: pipeLength(path), // event-time
-      fee: feeNetOf(id) != null, filterMul: 1, hue: 0,
+      fee: feeNetOf(id) != null, filterMul: 1, idle: false, hue: 0,
       presence: 1, presenceT: 1, focus: 0, focusT: 0,
     };
     this._pipes.push(unit);
@@ -394,6 +402,12 @@ export class SupplyView implements SceneView {
       const level = share == null ? 0 : plate ? FILM_MIN : levelOf(share);
       t.fill.visible = shown && level > 0;
       t.fill.scale.y = Math.max(level, 1e-4) * t.slot.h;
+    }
+    // A valve pair idles while its group's staked tank is a plate (a measured zero).
+    for (const p of this._pipes) {
+      const tank = valveTankOf(p.id);
+      const idle = tank != null && shares.get(tank) === 0;
+      if (idle !== p.idle) { p.idle = idle; this._dirty = true; }
     }
     // A tank newly shown has never had its materials written: the next `update` writes them.
     if (changed) this._dirty = true;
@@ -511,7 +525,8 @@ export class SupplyView implements SceneView {
       if (t.lidMat) t.lidMat.opacity = PLANT_LOOK.lid * p;
     }
     for (const f of this._frames) f.mat.opacity = Math.min(1, PLANT_LOOK.bracket * (f.presence + boost * f.focus)) * a;
-    for (const p of this._pipes) p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a;
+    const idle = PLANT_LOOK.idle;
+    for (const p of this._pipes) p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a * (p.idle ? idle : 1);
     for (const m of this._machines) m.mat.opacity = Math.min(1, PLANT_LOOK.machine * (m.presence + boost * m.focus)) * a;
   }
 

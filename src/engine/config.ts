@@ -28,6 +28,10 @@ export const HOSTS: Hosts = {
   directory: "https://production.dagexplorer-api.constellationnetwork.net/mainnet",
 };
 
+/** DAGScan's public API (a community explorer, third-party): the wallet labels the Supply view's
+ *  holder groups read. Labels only — every balance is read from `HOSTS.be`. */
+export const DAGSCAN_API = "https://api.dagscan.io";
+
 // The STATIC mirror of the structural colour tokens in app/globals.css (`:root`). These three values
 // equal --primary / --core / --background respectively.
 //

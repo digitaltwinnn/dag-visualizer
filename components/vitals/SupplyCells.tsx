@@ -22,7 +22,7 @@ const state = (text: string) => <span className="flex items-center self-stretch 
 
 export default function SupplyCells({ accent }: { accent: string }) {
   const { ticks, exact, w } = useSupplyWindow("SupplyCells");
-  const stocks = useSupplyStocks("SupplyCells");
+  const stocks = useSupplyStocks("SupplyCells")?.stocks ?? null;
 
   const landed = w.read > 0 && w.since != null;
   const floor = landed && !w.complete ? "at least" : undefined;

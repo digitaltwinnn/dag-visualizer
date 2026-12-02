@@ -148,6 +148,14 @@ export function cardKindOf(id: PlantId): "vessel" | "flow" | "deck" {
   return "vessel";
 }
 
+/** THE STAKED TANK A VALVE SERVES: a valve pair's `stk.<group>`, null for every other id. A valve
+ *  whose staked tank is a PLATE (a measured zero — nothing of that group is staked) stands DIM, idle,
+ *  never removed, so every column has the same parts; a lock there wakes it. */
+export function valveTankOf(id: PlantId): PlantId | null {
+  if (familyOf(id) !== "valve") return null;
+  return `stk.${id.slice(id.indexOf(".") + 1) as HolderGroup}`;
+}
+
 /** Share of the ledger supply as a fraction of tank height: 0 for a plate, else at least the film. */
 export function levelOf(share: number): number {
   if (!(share > 0)) return 0;

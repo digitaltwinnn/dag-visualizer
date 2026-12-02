@@ -346,13 +346,24 @@ describe("NetworkData supply feed", () => {
     held = true; ping();
     await vi.advanceTimersByTimeAsync(0);
     expect(f).toHaveBeenCalledTimes(1);
-    expect(nd.supply()).toEqual(stocks);
+    expect(nd.supply()).toEqual({ stocks, holders: null });
     held = false; ping();
     await vi.advanceTimersByTimeAsync(120_000);
     expect(f.mock.calls.filter((c) => String(c[0]).includes("/api/live/supply")).length).toBe(1);
-    expect(nd.supply()).toEqual(stocks);
+    expect(nd.supply()).toEqual({ stocks, holders: null });
     nd.stop();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+  it("carries the holder groups beside the stocks, and a malformed partition as none", async () => {
+    const stocks = { ledger: 4, total: 3, circulated: 2, delegated: 1, at: 0 };
+    const holders = { liquid: {}, staked: {}, unread: {}, wallets: [] };
+    for (const [body, want] of [[holders, holders], [{ liquid: {} }, null]] as const) {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ stocks, holders: body, memoAgeMs: 0 }))));
+      const nd = new NetworkData();
+      await nd._fetchSupply();
+      expect(nd.supply()).toEqual({ stocks, holders: want });
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -1,0 +1,171 @@
+import { describe, expect, it } from "vitest";
+import { LOCKED_ADDRESSES, STRANDED_STARDUST } from "./supplyFacts";
+import { stockPlanes, type SupplyStocks } from "./supplyStocks";
+import {
+  LABEL_GROUPS, exchangeName, feeDiscount, groupOf, partitionHolders,
+  type MetagraphWallet, type WalletReading,
+} from "./holderGroups";
+
+const STOCKS: SupplyStocks = { ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, at: 0 };
+
+const DOR = "DAG0CyySf35ftDQDQBnd1bdQ9aPyUdacMghpnCuM";
+const DOR_OWNER = "DAG0o6WSyvc7XfzujwJB1e25mfyzgXoLYDD6wqnk";
+const SWAP = "DAG7X5idd4aLfp4XC6WQdG1eDfR3LGPVEwtUUB2W";
+const SWAP_STAKING = "DAG6w5m3bBG1VQKRyJdULzTGWT3azidb5w7eoHrb";
+const ADDR = "DAG4nBMH7KwFAnpfB6VaFRaKEwACNSidzeMuPtgV";
+const META = new Map<string, MetagraphWallet>([
+  [DOR_OWNER, { netId: DOR, role: "owner", address: DOR_OWNER }],
+  [SWAP_STAKING, { netId: SWAP, role: "staking", address: SWAP_STAKING }],
+]);
+
+const w = (address: string, label: string | null, liquid: number | null, stake: [number, number, number] | null = [0, 0, 0], meta: MetagraphWallet | null = null): WalletReading => ({
+  address, label, meta, liquid,
+  staked: stake ? stake[0] : null, accrued: stake ? stake[1] : null, unbonding: stake ? stake[2] : null,
+});
+
+// The 2026-12-01 picture, rounded: DAGScan's labels, the protocol's team list, two metagraph wallets
+// and the locked set.
+const FROZEN_SIX = LOCKED_ADDRESSES.filter((a) => a !== STRANDED_STARDUST);
+const WALLETS: WalletReading[] = [
+  w("DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", "Treasury", 10.9e6),
+  w("DAG1nw5WkZdQf96Df3PkrjLxeHj2EV3oLkWPZQcD", "Treasury", 21.9e6),
+  w("DAG8vD8BUhCpTnYXEadQVGhHjgxEZZiafbzwmKKh", "Stardust Collective", 7.23e6),
+  w("DAG8VT7bxjs1XXBAzJGYJDaeyNxuThikHeUTp9XY", "Stardust Collective", 2.31e6),
+  w("DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U", "Team Foundation", 9.0e6, [16.0e6, 2.87e6, 0]),
+  w("DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2", "Kucoin Exchange", 500.1e6),
+  w("DAG4TETUwraLYX1mYdC8ymUxxWsoNZPffUpDf4Ar", "Gate Exchange", 83.3e6),
+  w("DAG471pakWWz3ZAFvX5uhA7uyufSkv7E41Lh77Ge", "Bridge Cold Wallet", 423.7e6),
+  w("DAG7R9cHuBgWS7w2tybcJHrTHFxtMdNB6523JAMQ", "Bridge Hot Wallet", 10.0e6),
+  w(DOR_OWNER, null, 0.2e6, [0, 0, 0], META.get(DOR_OWNER)!),
+  w(SWAP_STAKING, null, 5.0e6, [1.0e6, 0.1e6, 0.05e6], META.get(SWAP_STAKING)!),
+  w(ADDR, "Lattice Treasury", 1.43e6, null),
+  w(STRANDED_STARDUST, "Stardust Collective", 43_430_294.88, null),
+  ...FROZEN_SIX.map((a) => w(a, null, 40.6e6 / 6, null)),
+];
+
+const sum = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
+
+describe("groupOf — one wallet, one group", () => {
+  it("no locked-set wallet is in a group", () => {
+    expect(groupOf(STRANDED_STARDUST, "Stardust Collective")).toBeNull();
+    for (const a of LOCKED_ADDRESSES) expect(groupOf(a, "Kucoin Exchange", META)).toBeNull();
+  });
+  it("a wallet both sources name counts once, as the protocol's list says (Review Focus 4)", () => {
+    expect(groupOf("DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", "Treasury")).toEqual({ group: "team", tank: "treasury" });
+    expect(groupOf("DAG8vD8BUhCpTnYXEadQVGhHjgxEZZiafbzwmKKh", "Stardust Collective")).toEqual({ group: "team", tank: "stardust" });
+    expect(groupOf("DAG8vD8BUhCpTnYXEadQVGhHjgxEZZiafbzwmKKh", "Kucoin Exchange")).toEqual({ group: "team", tank: "stardust" });
+  });
+  it("a metagraph's owner and staking wallets are the Metagraphs tank, first-party", () => {
+    expect(groupOf(DOR_OWNER, null, META)).toEqual({ group: "metagraphs", tank: "metagraphs" });
+    expect(groupOf(SWAP_STAKING, "Kucoin Exchange", META)).toEqual({ group: "metagraphs", tank: "metagraphs" });
+  });
+  it("DAGScan's labels place exchanges, the bridge and Team Foundation through the one table", () => {
+    expect(groupOf("DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2", "Kucoin Exchange")).toEqual({ group: "exchanges", tank: "exchanges" });
+    expect(groupOf("DAG471pakWWz3ZAFvX5uhA7uyufSkv7E41Lh77Ge", "Bridge Cold Wallet")).toEqual({ group: "bridge", tank: "bridge" });
+    expect(groupOf("DAG7R9cHuBgWS7w2tybcJHrTHFxtMdNB6523JAMQ", "Bridge Hot Wallet")).toEqual({ group: "bridge", tank: "bridge" });
+    expect(groupOf("DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U", "Team Foundation")).toEqual({ group: "team", tank: "foundation" });
+    expect(LABEL_GROUPS.map((g) => g.group)).toEqual(["exchanges", "bridge", "foundation"]);
+  });
+  it("an unknown label falls to Community, and so does no label", () => {
+    expect(groupOf(ADDR, "Some Project")?.group).toBe("community");
+    expect(groupOf(ADDR, "Lattice Treasury")).toEqual({ group: "community", tank: "community" });
+    expect(groupOf(ADDR, null)).toEqual({ group: "community", tank: "community" });
+  });
+});
+
+describe("partitionHolders — every $DAG counted once", () => {
+  it("sum of the liquid tanks is circulated supply (Community is the remainder)", () => {
+    const p = partitionHolders(STOCKS, WALLETS, true);
+    expect(sum(p.liquid)).toBeCloseTo(STOCKS.circulated, 0);
+    expect(p.liquid.exchanges).toBeCloseTo(583.4e6, 0);
+    expect(p.liquid.bridge).toBeCloseTo(433.7e6, 0);
+    expect(p.liquid.treasury).toBeCloseTo(32.8e6, 0);
+    expect(p.liquid.stardust).toBeCloseTo(9.54e6, 0);
+    expect(p.liquid.foundation).toBeCloseTo(9.0e6, 0);
+    expect(p.liquid.metagraphs).toBeCloseTo(5.2e6, 0);
+    expect(p.mismatch).toBeNull();
+  });
+  it("sum of the staked tanks is the staked plane (Community staked is the remainder)", () => {
+    const p = partitionHolders(STOCKS, WALLETS, true);
+    expect(sum(p.staked)).toBeCloseTo(stockPlanes(STOCKS).staked, 0);
+    expect(p.staked.team).toBeCloseTo(18.87e6, 0);
+    expect(p.staked.metagraphs).toBeCloseTo(1.15e6, 0);
+    expect(p.staked.exchanges).toBe(0);
+    expect(p.staked.bridge).toBe(0);
+  });
+  it("the stranded address is noKey, the other six are frozen, and neither is in a group", () => {
+    const p = partitionHolders(STOCKS, WALLETS, true);
+    expect(p.locked.noKey).toBeCloseTo(43_430_294.88, 2);
+    expect(p.locked.frozen).toBeCloseTo(40.6e6, 0);
+    expect(p.liquid.stardust).toBeCloseTo(9.54e6, 0); // the stranded 43.4M is not the team's
+  });
+  it("a locked wallet that was not read leaves its kind unknown, never 0", () => {
+    const noStranded = WALLETS.map((x) => (x.address === STRANDED_STARDUST ? { ...x, liquid: null } : x));
+    expect(partitionHolders(STOCKS, noStranded, true).locked).toEqual({ noKey: null, frozen: expect.closeTo(40.6e6, 0) });
+    const oneFrozen = WALLETS.map((x) => (x.address === FROZEN_SIX[2] ? { ...x, liquid: null } : x));
+    expect(partitionHolders(STOCKS, oneFrozen, true).locked.frozen).toBeNull();
+    expect(partitionHolders(STOCKS, WALLETS.filter((x) => x.address !== FROZEN_SIX[0]), true).locked.frozen).toBeNull();
+  });
+  it("a metagraph's wallets stand when labels fail", () => {
+    expect(partitionHolders(STOCKS, WALLETS, false).liquid.metagraphs).toBeGreaterThan(0);
+  });
+  it("when labels fail, exchanges, the bridge and Team Foundation fold into Community; the protocol's team still stands", () => {
+    const p = partitionHolders(STOCKS, WALLETS, false);
+    expect(p.labelsOk).toBe(false);
+    expect(p.liquid.exchanges).toBe(0);
+    expect(p.liquid.bridge).toBe(0);
+    expect(p.liquid.foundation).toBe(0);
+    expect(p.staked.team).toBe(0); // Team Foundation's stake was the team's only stake
+    expect(p.liquid.treasury).toBeGreaterThan(0);
+    expect(sum(p.liquid)).toBeCloseTo(STOCKS.circulated, 0);
+    expect(p.ungrouped).toEqual([]); // no label is trusted, so none is listed
+  });
+  it("readings that disagree never draw a negative Community; the mismatch is stated (Review Focus 2)", () => {
+    const p = partitionHolders({ ...STOCKS, circulated: 1e6 }, WALLETS, true);
+    expect(p.liquid.community).toBe(0);
+    expect(p.mismatch).toBeGreaterThan(0);
+    expect(p.mismatch).toBeCloseTo(sum(p.liquid) - 1e6, 0);
+  });
+  it("a labelled wallet no group claims counts in Community and is listed", () => {
+    const p = partitionHolders(STOCKS, WALLETS, true);
+    expect(p.ungrouped).toEqual([{ address: ADDR, label: "Lattice Treasury" }]);
+  });
+  it("a wallet whose read failed is left out of its tank's sum and counted, so the tank is a floor", () => {
+    const failed = WALLETS.map((x) =>
+      x.address === "DAG4TETUwraLYX1mYdC8ymUxxWsoNZPffUpDf4Ar" ? { ...x, liquid: null }
+        : x.address === "DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U" ? { ...x, staked: null, accrued: null, unbonding: null }
+          : x,
+    );
+    const p = partitionHolders(STOCKS, failed, true);
+    expect(p.partial).toBe(true);
+    expect(p.unread.wallets).toBe(2);
+    expect(p.unread.liquid.exchanges).toBe(1);
+    expect(p.unread.staked.team).toBe(1);
+    expect(p.unread.liquid.treasury).toBe(0);
+    expect(p.liquid.exchanges).toBeCloseTo(500.1e6, 0);
+    expect(p.liquid.foundation).toBeCloseTo(9.0e6, 0); // its balance landed; only its stake did not
+    expect(p.staked.team).toBe(0);
+    expect(partitionHolders(STOCKS, WALLETS, true).partial).toBe(false);
+  });
+  it("carries every metagraph wallet by role, and a network whose record was not read makes it partial", () => {
+    const both: MetagraphWallet[] = [...META.values(), { netId: DOR, role: "staking", address: DOR_OWNER }];
+    const p = partitionHolders(STOCKS, WALLETS, true, { metagraphs: both, unreadNets: [SWAP] });
+    expect(p.metagraphs).toEqual(both);
+    expect(p.unreadNets).toEqual([SWAP]);
+    expect(p.partial).toBe(true);
+    expect(partitionHolders(STOCKS, WALLETS, true).metagraphs).toEqual([...META.values()]);
+  });
+});
+
+describe("the vocabulary the cards state", () => {
+  it("an exchange is named as DAGScan names it, less the word", () => {
+    expect(exchangeName("Kucoin Exchange")).toBe("Kucoin");
+    expect(exchangeName("MEXC Exchange")).toBe("MEXC");
+    expect(exchangeName("Exchange")).toBe("Exchange");
+  });
+  it("a staking balance earns the fee rule's discount, 1 ÷ (1 + balance × 2e-7) of the fee", () => {
+    expect(feeDiscount(0)).toBe(0);
+    expect(feeDiscount(5e6)).toBeCloseTo(0.5, 9);
+    expect(feeDiscount(15e6)).toBeCloseTo(0.75, 9);
+  });
+});

@@ -1,8 +1,9 @@
 "use client";
 
 import { useStore } from "@/src/store/store";
-import { READ_TANKS, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
-import type { BracketId } from "@/src/engine/domain/plantLayout";
+import { sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
+import { bracketShare } from "@/src/data/supplyRows";
+import type { BracketId, PlantId } from "@/src/engine/domain/plantLayout";
 import { plantName } from "@/src/data/plantNames";
 import { VIEW_POLICIES } from "@/src/engine/domain/viewPolicy";
 import { compactDag } from "@/src/util/format";
@@ -16,9 +17,12 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 //
 // The readout is the tank's amount and its share of the ledger supply ("2.9B · 72.4%"), from the
 // same reading the scene's level is drawn from (`tankReadings`); "reading…" before the first reading
-// lands (rule 10, never a number), and "0" on a measured zero.
+// lands (rule 10, never a number), "at least" on a sum some of whose wallets were not read, and "0"
+// on a measured zero — a staked plate says "none staked" under its name. A bracket's foot states its
+// share beside its name ("TEAM 1.7%"), the sum of its tanks' (`bracketShare`, the explorer's own).
 //
-// Only the tanks with a reading source are labelled until the holder groups are read (Task 13).
+// Every tank `tankReadings` names is labelled: the whole plant once the holder groups are read,
+// the three stock tanks while they are not; a tank it does not name is off the stage.
 
 /** The brackets that carry a foot name, in plant order (their words are `plantName`'s, the one home
  *  the cards read too). The deck's two frames are one subject, one name. */
@@ -26,16 +30,20 @@ const NAMED_BRACKETS: readonly BracketId[] = ["deck", "team", "exchanges", "brid
 
 function readout(r: TankReading | null | undefined): string {
   if (!r) return "reading…";
-  if (r.amount === 0) return "0";
-  return `${compactDag(r.amount)} · ${sharePercent(r.share)}`;
+  if (r.amount === 0) return r.floor ? "at least 0" : "0";
+  return `${r.floor ? "at least " : ""}${compactDag(r.amount)} · ${sharePercent(r.share)}`;
 }
+
+/** A staked tank's measured zero: a plate, named so under the tank's name. */
+const isStakedPlate = (id: PlantId, r: TankReading | null | undefined): boolean =>
+  r != null && r.amount === 0 && !r.floor && id.slice(0, 4) === "stk.";
 
 export default function PlantLabels() {
   // Convention 7: the view this layer is FOR, read from the allow-list.
   const on = useStore((s) => VIEW_POLICIES[s.mode].show.supplyPlant);
-  const stocks = useSupplyStocks("PlantLabels", on);
+  const supply = useSupplyStocks("PlantLabels", on);
   if (!on) return null;
-  const readings = tankReadings(stocks);
+  const readings = tankReadings(supply?.stocks ?? null, supply?.holders ?? null);
 
   return (
     // A HUD layer over the canvas, under the rails (z-[4], the trend stack's). Each label is placed
@@ -46,21 +54,26 @@ export default function PlantLabels() {
       data-on="0"
       className="absolute inset-0 z-[4] pointer-events-none select-none opacity-0 data-[on=1]:opacity-100 transition-opacity duration-200 motion-reduce:transition-none"
     >
-      {READ_TANKS.map((id) => (
+      {[...readings].map(([id, r]) => (
         <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
           <div className="-translate-x-1/2 -translate-y-full pb-1.5 text-center whitespace-nowrap leading-tight">
             <div className="text-label text-muted-foreground">{plantName(id)}</div>
-            <div className="text-label text-foreground tabular-nums">{readout(readings.get(id))}</div>
+            {isStakedPlate(id, r) && <div className="text-label text-muted-foreground">none staked</div>}
+            <div className="text-label text-foreground tabular-nums">{readout(r)}</div>
           </div>
         </div>
       ))}
-      {NAMED_BRACKETS.map((id) => (
-        <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
-          <div className="-translate-x-1/2 pt-1.5 whitespace-nowrap text-label tracking-caps uppercase text-muted-foreground">
-            {plantName(id)}
+      {NAMED_BRACKETS.map((id) => {
+        const share = id === "deck" ? null : bracketShare(id, readings);
+        return (
+          <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
+            <div className="-translate-x-1/2 pt-1.5 whitespace-nowrap text-label tracking-caps uppercase text-muted-foreground">
+              {plantName(id)}
+              {share != null && <span className="ml-1.5 normal-case tracking-normal tabular-nums text-foreground">{sharePercent(share)}</span>}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

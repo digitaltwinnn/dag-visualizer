@@ -1,38 +1,102 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cacheControl, cacheWindow } from "../windows";
 
-// The route calls `connection()` to stay per-request; a test calls it outside any request scope.
-vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), connection: async () => {} }));
+// The route calls `connection()` to stay per-request and `after()` to let a slow holder pass land;
+// a test calls both outside any request scope.
+const pending: (() => unknown)[] = [];
+vi.mock("next/server", async (orig) => ({
+  ...(await orig<typeof import("next/server")>()),
+  connection: async () => {},
+  after: (fn: () => unknown) => { pending.push(fn); },
+}));
+vi.mock("next/cache", () => ({ unstable_cache: (fn: () => unknown) => fn }));
 
 let GET: () => Promise<Response>;
-const answers: Record<string, unknown> = {
+const stocksAnswers: Record<string, unknown> = {
   "/dag/total-supply": { total: 395600000000000000 },
   "/dag/circulated-supply": { circulated: 292470000000000000 },
   "/delegated-stakes/rewards-info": { totalDagAmount: 404000000000000000, totalDelegatedAmount: 100000000000000000 },
 };
+const KUCOIN = "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2";
+
+/** The whole upstream: the stocks, DAGScan (one exchange wallet), the explorer and the stake reads. */
+function upstream(over: { stocksDown?: boolean; dagscanDown?: boolean; balancesDown?: boolean; slowMs?: number } = {}) {
+  return vi.fn(async (u: string) => {
+    const url = new URL(u);
+    if (over.slowMs && !stocksAnswers[url.pathname]) await new Promise((r) => setTimeout(r, over.slowMs));
+    if (stocksAnswers[url.pathname]) {
+      return over.stocksDown && url.pathname.includes("circulated") ? new Response("", { status: 503 }) : new Response(JSON.stringify(stocksAnswers[url.pathname]));
+    }
+    if (url.host === "api.dagscan.io") {
+      if (over.dagscanDown) return new Response("", { status: 503 });
+      const q = url.searchParams.get("q");
+      return new Response(JSON.stringify(q === "exchange" ? { matchCount: 1, holders: [{ address: KUCOIN, label: "Kucoin Exchange", frozen: false }] } : { matchCount: 0, holders: [] }));
+    }
+    if (url.pathname.startsWith("/currency/")) return new Response("", { status: 404 });
+    if (url.pathname.endsWith("/balance")) {
+      if (over.balancesDown) return new Response("", { status: 503 });
+      return new Response(JSON.stringify({ data: { balance: url.pathname.includes(KUCOIN) ? "50000000000000000" : 100000000000000 } }));
+    }
+    if (url.pathname.startsWith("/delegated-stakes/")) return new Response(JSON.stringify({ activeDelegatedStakes: [], pendingWithdrawals: [] }));
+    return new Response("", { status: 404 });
+  });
+}
 
 beforeEach(async () => {
   vi.resetModules(); // a fresh memo per test
+  pending.length = 0;
   ({ GET } = await import("./route"));
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe("/api/live/supply", () => {
-  it("answers the stocks under the 60 s window's Cache-Control", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (u: string) => new Response(JSON.stringify(answers[new URL(u).pathname]))));
+  it("answers the stocks and the holder groups under the 60 s window's Cache-Control", async () => {
+    vi.stubGlobal("fetch", upstream());
     const res = await GET();
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe(cacheControl(cacheWindow(60_000)));
     const body = await res.json();
     expect(body.stocks).toMatchObject({ ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9 });
     expect(body.memoAgeMs).toBe(0);
+    expect(body.holders.labelsOk).toBe(true);
+    expect(body.holders.liquid.exchanges).toBe(500e6);
+    expect(body.holders.liquid.treasury).toBe(7e6); // the team list's seven treasury-tank wallets, 1M each
+    const liquid = Object.values(body.holders.liquid as Record<string, number>).reduce((a, b) => a + b, 0);
+    expect(liquid).toBeCloseTo(2.9247e9, 0);
+    expect(body.holders.locked).toEqual({ noKey: 1e6, frozen: 6e6 });
   });
-  it("is a 503 with no-store when a read fails", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (u: string) => (u.includes("circulated") ? new Response("", { status: 503 }) : new Response(JSON.stringify(answers[new URL(u).pathname])))));
+  it("folds the labelled groups into Community when DAGScan is down, and says so", async () => {
+    vi.stubGlobal("fetch", upstream({ dagscanDown: true }));
+    const body = await (await GET()).json();
+    expect(body.holders.labelsOk).toBe(false);
+    expect(body.holders.liquid.exchanges).toBe(0);
+    expect(body.holders.liquid.treasury).toBe(7e6);
+  });
+  it("serves the stocks with holders null when no wallet could be read", async () => {
+    vi.stubGlobal("fetch", upstream({ balancesDown: true }));
+    const res = await GET();
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.stocks.ledger).toBe(4.04e9);
+    expect(body.holders).toBeNull();
+  });
+  it("answers without the holders when their pass outlasts the budget, and lets the pass land", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", upstream({ slowMs: 10_000 }));
+    const res = GET();
+    await vi.advanceTimersByTimeAsync(7000);
+    const body = await (await res).json();
+    expect(body.stocks.ledger).toBe(4.04e9);
+    expect(body.holders).toBeNull();
+    expect(pending.length).toBe(1);
+  });
+  it("is a 503 with no-store when a stocks read fails", async () => {
+    vi.stubGlobal("fetch", upstream({ stocksDown: true }));
     const res = await GET();
     expect(res.status).toBe(503);
     expect(res.headers.get("Cache-Control")).toBe("no-store");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, feeLineOfNet, feeNetOf, pipeSubject, cardKindOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength,
+  FILM_MIN, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, feeLineOfNet, feeNetOf, pipeSubject, cardKindOf, valveTankOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -152,5 +152,14 @@ describe("plantLayout", () => {
     for (const b of Object.keys(PARTS_OF) as BracketId[]) expect(isBracketId(b)).toBe(true);
     for (const id of ["deck", "team", "exchanges", "bridge", "metagraphs", "community", "locked", "bus"] as const) expect(isBracketId(id)).toBe(true);
     for (const id of ["liq.treasury", "stk.team", "manifold", "drop.protocol", "fee.dor", "fee.transfers", "valve.bridge"] as const) expect(isBracketId(id)).toBe(false);
+  });
+});
+
+describe("valveTankOf", () => {
+  it("a valve pair serves its group's staked tank; nothing else is a valve", () => {
+    expect(valveTankOf("valve.exchanges")).toBe("stk.exchanges");
+    expect(valveTankOf(pipeSubject("lock.bridge"))).toBe("stk.bridge");
+    expect(valveTankOf(pipeSubject("payout.team"))).toBe("stk.team");
+    for (const id of ["stk.team", "liq.bridge", "fee.dor", "bus", "team"] as PlantId[]) expect(valveTankOf(id)).toBeNull();
   });
 });

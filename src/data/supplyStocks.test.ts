@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { READ_TANKS, sharePercent, stockPlanes, tankReadings, type SupplyStocks } from "./supplyStocks";
+import { HOLDER_TANKS, READ_TANKS, sharePercent, stockPlanes, tankReadings, type SupplyStocks } from "./supplyStocks";
+import { partitionHolders, type WalletReading } from "./holderGroups";
 
 const S: SupplyStocks = { ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, at: 0 };
 
@@ -35,6 +36,57 @@ describe("tankReadings", () => {
   });
   it("a measured zero stays a reading (a plate), not an absence", () => {
     expect(tankReadings({ ...S, total: 4.1e9 }).get("locked")).toEqual({ amount: 0, share: 0 });
+  });
+});
+
+describe("tankReadings with the holder groups", () => {
+  const w = (address: string, label: string | null, liquid: number | null, staked: number | null = 0): WalletReading =>
+    ({ address, label, meta: null, liquid, staked, accrued: staked == null ? null : 0, unbonding: staked == null ? null : 0 });
+  const WALLETS = [
+    w("DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", null, 10e6),
+    w("DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U", "Team Foundation", 9e6, 16e6),
+    w("DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2", "Kucoin Exchange", 500e6),
+    w("DAG471pakWWz3ZAFvX5uhA7uyufSkv7E41Lh77Ge", "Bridge Cold Wallet", 400e6),
+  ];
+  const H = partitionHolders(S, WALLETS, true);
+
+  it("reads every tank of the plant, in its order, each share of the ledger", () => {
+    const r = tankReadings(S, H);
+    expect([...r.keys()]).toEqual([...HOLDER_TANKS]);
+    expect(r.get("liq.exchanges")).toEqual({ amount: 500e6, share: 500e6 / S.ledger });
+    expect(r.get("stk.team")!.amount).toBe(16e6);
+    expect(r.get("liq.community")!.amount).toBeCloseTo(S.circulated - 919e6, 0);
+    expect(r.get("locked")!.amount).toBeCloseTo(stockPlanes(S).locked, 0);
+  });
+  it("the liquid tanks sum to circulated supply and the staked ones to the staked plane", () => {
+    const r = tankReadings(S, H);
+    let liq = 0, stk = 0;
+    for (const [id, v] of r) { if (id.slice(0, 4) === "liq.") liq += v!.amount; else if (id.slice(0, 4) === "stk.") stk += v!.amount; }
+    expect(liq).toBeCloseTo(S.circulated, 0);
+    expect(stk).toBeCloseTo(stockPlanes(S).staked, 0);
+  });
+  it("a group with nothing staked is a measured zero, a plate", () => {
+    expect(tankReadings(S, H).get("stk.exchanges")).toEqual({ amount: 0, share: 0 });
+    expect(tankReadings(S, H).get("stk.bridge")).toEqual({ amount: 0, share: 0 });
+  });
+  it("without labels the label-borne tanks are absent, not zero, and Community holds them", () => {
+    const r = tankReadings(S, partitionHolders(S, WALLETS, false));
+    for (const id of ["liq.exchanges", "liq.bridge", "liq.foundation", "stk.exchanges", "stk.bridge"] as const) expect(r.has(id)).toBe(false);
+    expect(r.get("liq.treasury")!.amount).toBe(10e6);
+    expect(r.get("liq.community")!.amount).toBeCloseTo(S.circulated - 10e6, 0);
+  });
+  it("a tank with a wallet not read is a floor; a network not read floors Metagraphs", () => {
+    const r = tankReadings(S, partitionHolders(S, WALLETS.map((x) => (x.label === "Kucoin Exchange" ? { ...x, liquid: null } : x)), true));
+    expect(r.get("liq.exchanges")).toEqual({ amount: 0, share: 0, floor: true });
+    expect(r.get("liq.bridge")!.floor).toBeUndefined();
+    const nets = tankReadings(S, partitionHolders(S, WALLETS, true, { unreadNets: ["n"] }));
+    expect(nets.get("liq.metagraphs")!.floor).toBe(true);
+    expect(nets.get("stk.metagraphs")!.floor).toBe(true);
+  });
+  it("before the stocks land every tank is unread, the holder set included", () => {
+    const r = tankReadings(null, H);
+    expect([...r.keys()]).toEqual([...HOLDER_TANKS]);
+    for (const v of r.values()) expect(v).toBeNull();
   });
 });
 

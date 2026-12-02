@@ -60,7 +60,8 @@ import { Picking } from "./Picking";
 import { TrendStackSync, type TrendStackState } from "./TrendStackSync";
 import { PlantLabelSync, type PlantLabelRect } from "./PlantLabelSync";
 import { feeLineOfNet, type PlantId } from "./domain/plantLayout";
-import { tankReadings, type SupplyStocks } from "@/src/data/supplyStocks";
+import { tankReadings } from "@/src/data/supplyStocks";
+import type { SupplyReading } from "@/src/data/holderGroups";
 import { supplyEvents } from "@/src/data/supplyEvents";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { fitDistance, focusDepth, stackPoses, windowCount } from "./domain/trendStack";
@@ -1326,7 +1327,7 @@ export class Engine {
     this.unsub.push(() => net?.off("global", onGlobal));
     // THE SUPPLY STOCKS → the plant's levels. Event-time: a level moves only when a reading lands
     // (rule 10). Seeded from the singleton, which may already hold a reading this Engine missed.
-    const onSupply = (stocks: SupplyStocks) => this.plant.setLevels(Engine._plantShares(stocks));
+    const onSupply = (supply: SupplyReading) => this.plant.setLevels(Engine._plantShares(supply));
     net?.on("supply", onSupply);
     this.unsub.push(() => net?.off("supply", onSupply));
     const held = net?.supply() ?? null;
@@ -2912,9 +2913,9 @@ export class Engine {
   // ---- the plant's readouts ---------------------------------------------------------------------
   /** The read tanks' shares of the ledger supply, for `SupplyView.setLevels` — the one reading
    *  (`tankReadings`) the HUD's readouts state as numbers. Event-time. */
-  private static _plantShares(stocks: SupplyStocks | null): Map<PlantId, number | null> {
+  private static _plantShares(supply: SupplyReading | null): Map<PlantId, number | null> {
     const out = new Map<PlantId, number | null>();
-    for (const [id, r] of tankReadings(stocks)) out.set(id, r ? r.share : null);
+    for (const [id, r] of tankReadings(supply?.stocks ?? null, supply?.holders ?? null)) out.set(id, r ? r.share : null);
     return out;
   }
   /** The `#plant-labels` root and its labels by id, cached the `[data-plane]` way: re-resolved

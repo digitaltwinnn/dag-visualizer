@@ -26,7 +26,7 @@ import { compactDag } from "@/src/util/format";
 const MINT_RULE = `${MINT_RATE * 100}% a year of supply, since ${MINT_SINCE}`;
 
 export default function SupplyPane({ collapsed, onToggle }: { collapsed?: boolean; onToggle?: () => void }) {
-  const stocks = useSupplyStocks("Supply card");
+  const stocks = useSupplyStocks("Supply card")?.stocks ?? null;
   const pulseKey = useEdgePulse("supply");
   // A ledger that reads nothing has no share to take: unread, as before the first reading.
   const read = stocks && stocks.ledger > 0 ? stocks : null;

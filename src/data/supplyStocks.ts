@@ -8,6 +8,7 @@
 //   delegated  — the $DAG delegated to validators (`totalDelegatedAmount`)
 //   at         — ms epoch the four were read
 import type { PlantId } from "@/src/engine/domain/plantLayout";
+import type { HolderGroup, LiquidTank } from "./supplyFacts";
 
 export type SupplyStocks = { ledger: number; total: number; circulated: number; delegated: number; at: number };
 
@@ -26,32 +27,75 @@ export function stockPlanes(s: SupplyStocks): StockPlanes {
   };
 }
 
-/** The tanks that have a reading source before the holder groups are read: the liquid plane is ONE
- *  tank (Community, all of circulated supply), the staked plane one (Community staked, the whole
- *  staked plane), and Locked. The holder groups split the first two (Task 13); every other tank of
- *  the layout stays off the stage until then. In this order, which is the plant's left to right. */
+/** What a holder partition gives the tanks (`holderGroups.HolderPartition` is one): each tank's
+ *  amount, whether DAGScan's labels were read, and the wallets and networks not read. Stated here, not
+ *  imported, so this module stays a leaf the partition builds on. */
+export type HolderLevels = {
+  liquid: Readonly<Record<LiquidTank, number>>;
+  staked: Readonly<Record<HolderGroup, number>>;
+  labelsOk: boolean;
+  unread: { liquid: Readonly<Record<LiquidTank, number>>; staked: Readonly<Record<HolderGroup, number>> };
+  unreadNets: readonly string[];
+};
+
+/** The tanks that have a reading source WITHOUT the holder groups: the liquid plane as ONE tank
+ *  (Community, all of circulated supply), the staked plane as one (Community staked, the whole
+ *  staked plane), and Locked. In this order, which is the plant's left to right. */
 export const READ_TANKS = ["liq.community", "stk.community", "locked"] as const satisfies readonly PlantId[];
 
-/** One tank's reading: its amount in $DAG and its share of the LEDGER supply (0..1). */
-export type TankReading = { amount: number; share: number };
+const LIQUID_ORDER: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
+const GROUP_ORDER: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
 
-/** Each read tank's reading, or null where there is none yet: before the first reading lands, and
- *  on a ledger that reads nothing (no share can be taken of it). One home for the scene's levels
- *  and the HUD's readouts, so a level and its number can never disagree. A measured zero is a
- *  reading of 0, never null (rule 10: a plate, not an omission). */
-export function tankReadings(s: SupplyStocks | null): Map<PlantId, TankReading | null> {
+/** Every tank the holder groups read, in the plant's order: the seven liquid tanks, the five staked
+ *  ones, Locked. */
+export const HOLDER_TANKS: readonly PlantId[] = [
+  ...LIQUID_ORDER.map((t): PlantId => `liq.${t}`),
+  ...GROUP_ORDER.map((g): PlantId => `stk.${g}`),
+  "locked",
+];
+
+/** The tanks whose membership rests on DAGScan's labels alone: off the stage when the labels cannot
+ *  be read (folded into Community, never drawn as a zero). */
+const LABEL_TANKS: ReadonlySet<PlantId> = new Set<PlantId>(["liq.exchanges", "liq.bridge", "liq.foundation", "stk.exchanges", "stk.bridge"]);
+
+/** One tank's reading: its amount in $DAG and its share of the LEDGER supply (0..1). `floor` marks a
+ *  sum some of whose wallets were not read: it is "at least" that. */
+export type TankReading = { amount: number; share: number; floor?: true };
+
+/** Each tank's reading, or null where there is none yet: before the first reading lands, and on a
+ *  ledger that reads nothing (no share can be taken of it). THE ONE SOURCE of every tank's amount
+ *  and share — the scene's levels, the labels' readouts, the cards and the explorer rows — so a level
+ *  and its number can never disagree. With the holder groups: every tank of the plant (the
+ *  label-borne ones absent when the labels could not be read); without: `READ_TANKS`, the others
+ *  absent. A tank ABSENT from the map is not on the stage; a measured zero is a reading of 0, never
+ *  null (rule 10: a plate, not an omission). */
+export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | null = null): Map<PlantId, TankReading | null> {
   const out = new Map<PlantId, TankReading | null>();
+  const ids = holders ? HOLDER_TANKS.filter((id) => holders.labelsOk || !LABEL_TANKS.has(id)) : READ_TANKS;
   if (!s || !(s.ledger > 0)) {
-    for (const id of READ_TANKS) out.set(id, null);
+    for (const id of ids) out.set(id, null);
     return out;
   }
   const p = stockPlanes(s);
-  const amount: Record<(typeof READ_TANKS)[number], number> = {
-    "liq.community": p.liquid,
-    "stk.community": p.staked,
-    locked: p.locked,
-  };
-  for (const id of READ_TANKS) out.set(id, { amount: amount[id], share: amount[id] / s.ledger });
+  const read = (amount: number, unread = 0): TankReading =>
+    unread > 0 ? { amount, share: amount / s.ledger, floor: true } : { amount, share: amount / s.ledger };
+  if (!holders) {
+    out.set("liq.community", read(p.liquid));
+    out.set("stk.community", read(p.staked));
+    out.set("locked", read(p.locked));
+    return out;
+  }
+  // A network whose record was not read hides its wallets: Metagraphs is then a floor on both planes.
+  const nets = holders.unreadNets.length;
+  for (const id of ids) {
+    if (id === "locked") { out.set(id, read(p.locked)); continue; }
+    const dot = id.indexOf(".");
+    const name = id.slice(dot + 1);
+    if (name === "community") { out.set(id, read(id.slice(0, dot) === "liq" ? holders.liquid.community : holders.staked.community)); continue; }
+    const extra = name === "metagraphs" ? nets : 0;
+    if (id.slice(0, dot) === "liq") out.set(id, read(holders.liquid[name as LiquidTank], holders.unread.liquid[name as LiquidTank] + extra));
+    else out.set(id, read(holders.staked[name as HolderGroup], holders.unread.staked[name as HolderGroup] + extra));
+  }
   return out;
 }
 

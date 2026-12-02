@@ -4,17 +4,17 @@
 // order and whether a figure exists. Pure: plain values in, plain rows out.
 //
 // HONESTY (rule 10): a subject with no reading source carries NO share — not 0. The deck and the bus
-// are flows, never a share of anything. A bracket's share is the sum of its read tanks, and only when
-// every one of them has landed (a half-read Community would state a share that is not its own).
-import type { BracketId, PartId, PlantId } from "@/src/engine/domain/plantLayout";
+// are flows, never a share of anything. A bracket's share is the sum of its tanks' readings
+// (`tankReadings`, the one source): a tank ABSENT from the readings is not on the stage (folded into
+// Community) and adds nothing; a tank present but unread makes the bracket unread (a half-read
+// Community would state a share that is not its own); a bracket none of whose tanks is read has none.
+import { PARTS_OF, cardKindOf, type BracketId, type PartId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { PLANT_BRACKETS, plantPartsLevel } from "./ladderLevels";
 import type { TankReading } from "./supplyStocks";
 
-/** The tanks whose readings make up a bracket's share; a bracket not listed has no reading source. */
-const BRACKET_TANKS: Partial<Record<BracketId, readonly PlantId[]>> = {
-  community: ["liq.community", "stk.community"],
-  locked: ["locked"],
-};
+/** A bracket's tanks: its vessel parts (the manifold holds none), or Locked itself. */
+const tanksOf = (bracket: BracketId): readonly PlantId[] =>
+  bracket === "locked" ? ["locked"] : PARTS_OF[bracket].filter((id) => id !== "manifold" && cardKindOf(id) === "vessel");
 
 export type PlantRow = { id: PlantId; share: number | null };
 
@@ -22,15 +22,15 @@ type Readings = ReadonlyMap<PlantId, TankReading | null>;
 
 /** A bracket's share of the ledger supply (0..1), or null where it has no reading (yet). */
 export function bracketShare(bracket: BracketId, readings: Readings): number | null {
-  const tanks = BRACKET_TANKS[bracket];
-  if (!tanks) return null;
-  let sum = 0;
-  for (const t of tanks) {
+  let sum = 0, seen = 0;
+  for (const t of tanksOf(bracket)) {
+    if (!readings.has(t)) continue;
     const r = readings.get(t);
     if (!r) return null;
     sum += r.share;
+    seen++;
   }
-  return sum;
+  return seen ? sum : null;
 }
 
 /** THE BRACKET LEVEL: every bracket in plant order, with the share it can state. */
