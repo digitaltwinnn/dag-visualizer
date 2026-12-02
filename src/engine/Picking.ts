@@ -137,6 +137,7 @@ export class Picking {
     if (st.hoverSnapOrd != null) st.setHoverSnapOrd(null);
     if (st.hoverMetaSnap != null) st.setHoverMetaSnap(null);
     if (st.hoverBlock != null) st.setHoverBlock(null);
+    if (st.hoverPlant != null) st.setHoverPlant(null);
     if (st.hoverDataBlock != null) st.setHoverDataBlock(null);
     if (st.hoverSubmitter != null) st.setHoverSubmitter(null);
     if (st.hoverFilter != null) st.setHoverFilter(null);
@@ -268,6 +269,8 @@ export class Picking {
           country: st.country,
           hasInspect: !!st.inspect,
           cohort: this.h.cohortSel,
+          plantBracket: st.plantBracket,
+          plantPart: st.plantPart,
           ...tickContextOf(st),
         },
       }),

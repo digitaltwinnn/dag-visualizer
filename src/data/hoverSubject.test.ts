@@ -110,3 +110,14 @@ describe("tooltipSubject — a block (the Transaction blocks register, 2026-11-0
     expect(tok.ident).toMatch(/…$/); // an uncataloged chain: its short address
   });
 });
+
+// THE SUPPLY VIEW'S PLANT (2026-12-02): a bracket or a part of the plant hovers as itself. Its
+// names come with the cards (Task 7); until then the hover names the id, in the structural accent
+// — a plant subject belongs to no network.
+describe("a plant subject", () => {
+  it("hovers as a plant subject named by its id, keyed by no node", () => {
+    const s = tooltipSubject({ kind: "plant", id: "liq.treasury" });
+    expect(s).toEqual({ kind: "plant", ident: "", name: "liq.treasury", color: CORE, mono: false });
+    expect(hoverKeyOf({ kind: "plant", id: "team" })).toBeNull();
+  });
+});

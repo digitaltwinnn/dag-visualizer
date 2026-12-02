@@ -1,5 +1,6 @@
 // Shapes coming off the data layer (src/data/api.ts, typed). Loose where the source is loose.
 import type { BlockRead } from "@/src/engine/domain/blockBraid";
+import type { PlantId } from "@/src/engine/domain/plantLayout";
 
 /** The full decode of ONE anchored metagraph snapshot (spec §7.3). Fetched only on a deliberate
  *  gesture — it re-downloads the ~2.5 MB global to reach one entry. */
@@ -349,7 +350,10 @@ export type PickDescriptor =
   // …and, for a TOKEN block, the metagraph snapshot that accepted it (user, 2026-11-07: a block click
   // also commits its snapshot, so the rail reads Metagraph → Metagraph snapshot → Block); absent on a
   // DAG block, whose accepting snapshot is the global itself.
-  | (PickBase & { kind: "block"; sel: BlockSel; global: Extract<PickDescriptor, { kind: "snapshot" }>; snap?: MetaSnapSel });
+  | (PickBase & { kind: "block"; sel: BlockSel; global: Extract<PickDescriptor, { kind: "snapshot" }>; snap?: MetaSnapSel })
+  // A bracket or a part of the Supply view's PLANT (2026-12-02) — the id names it, and the layout
+  // (`domain/plantLayout.ts`) says which bracket a part sits in, so the pick carries nothing more.
+  | (PickBase & { kind: "plant"; id: PlantId });
 
 /** One block the Blocks register has selected: `chain` is "dag" or a metagraph id, `ordinal` the
  *  accepting snapshot's own, `anchorOrd` the global tick that carries it. Homed here beside the pick

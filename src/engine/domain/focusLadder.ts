@@ -5,8 +5,11 @@
 // are NAMED here but IMPLEMENTED as Engine methods — they carry real scene side effects
 // (globe lean/spin, autoRotate) that don't belong in domain/. viewPolicy's sibling idiom.
 import type { View3D } from "./viewTransition";
+import type { BracketId, PartId } from "./plantLayout";
 
-export type FocusLevel = "node" | "cohort" | "composition" | "country" | "network" | "all";
+// `bracket` and `part` are the Supply view's plant (2026-12-02): a bracket of the plant, and a tank
+// or pipe inside one.
+export type FocusLevel = "node" | "cohort" | "composition" | "country" | "network" | "bracket" | "part" | "all";
 
 // The committed cohort (city × provider) selection — geo-only, country-scoped. Matches
 // GeoExplore's cohort key fields; internal name stays `cohort`, user-facing copy says
@@ -28,6 +31,9 @@ export interface SelectionSnapshot {
   composition: CompositionSel | null;
   country: string | null;
   filter: string; // "all" | "dag" | metagraph id
+  // The Supply view's committed plant: a bracket, and the part inside it (null when none).
+  plantBracket: BracketId | null;
+  plantPart: PartId | null;
 }
 
 export type ResolverKey =
@@ -81,8 +87,16 @@ export const LADDERS: Record<View3D, Rung[]> = {
     { level: "network", active: (s) => s.filter !== "all", resolver: "trendNetwork" },
     { level: "all",     active: () => true,                resolver: "trendOverview" },
   ],
-  // The supply ladder: one rung for now (Task 5 adds the finer ones).
-  supply: [{ level: "all", active: () => true, resolver: "supplyOverview" }],
+  // The supply ladder: the plant's PART inside its BRACKET, and a node carried in (the manifold's
+  // card names validators) — over the resting plant. The plant has ONE pose (camera principle 2), so
+  // every rung resolves to it and a commit is answered by the same-pose nudge; the rungs still drive
+  // the deselect stepping, the carry policy and the rail's lane.
+  supply: [
+    { level: "node",    active: (s) => s.inspectIsNode,         resolver: "supplyOverview" },
+    { level: "part",    active: (s) => s.plantPart != null,     resolver: "supplyOverview" },
+    { level: "bracket", active: (s) => s.plantBracket != null,  resolver: "supplyOverview" },
+    { level: "all",     active: () => true,                     resolver: "supplyOverview" },
+  ],
 };
 
 // Cross-view carry (spec Part 2): a rung that exists in only one view clears when leaving
@@ -94,6 +108,9 @@ export const LEVEL_CARRY: Record<Exclude<FocusLevel, "all">, "always" | "view-sc
   cohort: "view-scoped",
   composition: "view-scoped",
   country: "view-scoped",
+  // The plant exists in the Supply view alone; leaving clears both (the store's `setMode`).
+  bracket: "view-scoped",
+  part: "view-scoped",
 };
 
 // The levels FINER than `level` in this view's ladder — the deselect-stepping data

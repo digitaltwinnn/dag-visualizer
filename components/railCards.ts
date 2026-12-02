@@ -3,7 +3,7 @@ import { ledgerCardNetwork } from "@/src/engine/domain/tickNet";
 import { pickNetId, blockInPlace } from "@/src/engine/domain/pickActions";
 import { cardNetwork } from "@/src/engine/domain/trendStack";
 import type { TickNetSel } from "@/src/data/types";
-import { AI_NOTES_ICON, BLOCK_ICON, EXPLORE_ICON, INSTANT_ICON, RANGE_ICON, SUBMITTERS_ICON, iconForPick } from "@/components/icons";
+import { AI_NOTES_ICON, BLOCK_ICON, BRACKET_ICON, EXPLORE_ICON, INSTANT_ICON, PART_ICON, RANGE_ICON, SUBMITTERS_ICON, SUPPLY_ICON, iconForPick } from "@/components/icons";
 import { hoverKeyOf } from "@/src/data/hoverSubject";
 import type { Mode } from "@/src/store/store";
 import { VIEW_POLICIES, drawsDataBlocks, readsBlockWindow, registerOf } from "@/src/engine/domain/viewPolicy";
@@ -14,6 +14,7 @@ import { REGISTER_REST, REGISTER_SEAT } from "@/src/store/mode";
 // LADDERS is plain DATA (the domain focus-ladder rung tables) — importing it keeps this module
 // data-only; CohortSel rides along type-only (the store mirrors the same import).
 import { type FocusLevel, type CohortSel, type CompositionSel } from "@/src/engine/domain/focusLadder";
+import type { BracketId, PartId } from "@/src/engine/domain/plantLayout";
 // The ONE "is this Mode one of the 3D views" predicate, from the module that owns the type it
 // narrows to (convention 8). It is pure arithmetic over a string, so it keeps this module
 // data-only exactly as LADDERS does — and hand-rolling it here is the deny-list growth convention
@@ -36,7 +37,7 @@ import { is3D } from "@/src/engine/domain/viewTransition";
 // Hue + active-flag stay with the tray builders (per-rail presentation), not here.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
-export type RailCardKind = "tool" | "context" | "range" | "submitters" | "instant" | "metaSnap" | "block" | "dataBlock" | "country" | "cohort" | "composition" | "node" | "snap" | "notes";
+export type RailCardKind = "tool" | "context" | "range" | "submitters" | "instant" | "metaSnap" | "block" | "dataBlock" | "country" | "cohort" | "composition" | "node" | "snap" | "notes" | "supply" | "bracket" | "part";
 
 // ── The rail LADDER lane (Inspector's descent spine, variant-A redesign 2026-07-19) ──────────
 // Which facts-rail slot stands for each FOCUS-LADDER rung. The lane's ORDER lives in
@@ -53,6 +54,8 @@ const LADDER_SLOT: Partial<Record<FocusLevel, string>> = {
   cohort: "cohort",
   composition: "composition",
   node: "node",
+  bracket: "bracket",
+  part: "part",
 };
 // The inverse read of the table above: which ladder RUNG does this slot stand for (null = the slot
 // is not a rung — the ledger's two snapshot slots, About, the tool card). The camera's "frame the
@@ -141,6 +144,10 @@ const DISPLAY_LANE: Partial<Record<Mode, readonly string[]>> = {
   // Moment card reads. A card slot with no rung, always present in History; its next ghost is the
   // Range's own (the span's first moment, `CHILD_OF.trend.submitters`).
   trend: ["notes", "context", "range", "submitters", "instant"],
+  // THE SUPPLY VIEW (2026-12-02): the view's own card on top — the plant read whole, a slot with no
+  // rung that always stands — then the plant's two rungs coarse→fine (a bracket, a part inside it),
+  // then a node carried in (the manifold's card names validators).
+  supply: ["supply", "bracket", "part", "node"],
 };
 
 export function ladderSlotIds(mode: Mode): string[] {
@@ -171,7 +178,7 @@ export function isSubjectSlot(id: string): boolean {
  *  inputs (which can't change a slot's presence). */
 export type LadderState = Pick<
   RailManifestState,
-  "mode" | "filter" | "railNet" | "tickNet" | "tickHasFilter" | "inspect" | "snap" | "metaSnap" | "ledgerRegister" | "block" | "dataBlock" | "country" | "cohort" | "composition" | "trendCursorMs" | "trendRange" | "trendFocus" | "noteAbsent"
+  "mode" | "filter" | "railNet" | "tickNet" | "tickHasFilter" | "inspect" | "snap" | "metaSnap" | "ledgerRegister" | "block" | "dataBlock" | "country" | "cohort" | "composition" | "trendCursorMs" | "trendRange" | "trendFocus" | "noteAbsent" | "plantBracket" | "plantPart"
 > & {
   /** The store's selection recency (most-recent-FIRST) — the collapse rule reads it (item 8):
    *  the most recently selected present card is the ACTIVE one; the rest rest collapsed. */
@@ -231,8 +238,8 @@ export function focusSlotId(s: LadderState): string | null {
 /** THE CARD A VIEW RESTS ON when no note stands and nothing is chosen — the subject the lane is about,
  *  where the finest present card is a reading of it rather than its subject (History: the Range, not
  *  the Data submitters card under it, which always stands). The Snapshots view's rest is per register
- *  (`REGISTER_REST`). */
-const LANE_REST: Partial<Record<Mode, string>> = { trend: "range" };
+ *  (`REGISTER_REST`). The Supply view rests on its own top card, the plant read whole. */
+export const LANE_REST: Partial<Record<Mode, string>> = { trend: "range", supply: "supply" };
 
 export interface RailCard {
   /** Stable id within the rail (also the tray-icon key + the render-map key). */
@@ -311,6 +318,10 @@ export interface RailManifestState {
   block?: BlockSel | null;
   /** The committed data block (`store.dataBlock`) — the Data blocks register's own card slot, no rung. */
   dataBlock?: DataBlockSel | null;
+  /** The Supply view's committed plant (`store.plantBracket` / `store.plantPart`) — its two rungs.
+   *  Optional: no other view produces their cards. */
+  plantBracket?: BracketId | null;
+  plantPart?: PartId | null;
   /** THE AI NOTE IS ABSENT (2026-10-27): the view's subject has no note (`noteSubjectOf` answered
    *  null — the unlisted network) or the server answered `none` (not mainnet). The note itself is
    *  fetched in React (`useNote`), so the caller states the answer (`noteCardAbsent`), as it states
@@ -412,6 +423,9 @@ function nodeHint(s: RailManifestState): string | null {
     // gesture with no visible affordance: nothing in the scene says a still press previews.
     return s.coarse ? "Tap one in a stack — or press and hold to preview it." : "Click one in a stack.";
   }
+  // The Supply view reaches a node through the manifold's card, which names the validators the
+  // mint pays — the plant draws no node of its own.
+  if (VIEW_POLICIES[s.mode].show.supplyPlant) return "Pick a validator on the manifold's card.";
   return null; // Snapshots holds no node slot (its lane); History none either
 }
 function snapHint(s: RailManifestState): string | null {
@@ -477,6 +491,18 @@ const inData = (s: Pick<RailManifestState, "mode" | "ledgerRegister">): boolean 
 // data block (`railSiblings.dataBlockStep`), so the hint names the snapshot it needs.
 function dataBlockHint(s: RailManifestState): string | null {
   return inData(s) ? `${CLICK(s)} a metagraph snapshot that carried data.` : null;
+}
+/** Does the view on screen hold this slot in its lane? The plant's ghosts invite only where the
+ *  plant is drawn, and the lane is where a view says so — never a `mode` compare. */
+const laneHolds = (s: Pick<RailManifestState, "mode">, id: string): boolean => (DISPLAY_LANE[s.mode] ?? []).includes(id);
+// The Supply view's two rungs (2026-12-02). The bracket's gesture names no bracket — its eyebrow
+// does (rule 1) — so it says "one", the house device; the part names the objects it is made of and
+// the bracket that holds them, the containment the lane shows.
+function bracketHint(s: RailManifestState): string | null {
+  return laneHolds(s, "bracket") ? `${CLICK(s)} one in the plant.` : null;
+}
+function partHint(s: RailManifestState): string | null {
+  return laneHolds(s, "part") ? `${CLICK(s)} a tank or a pipe inside a bracket.` : null;
 }
 
 // RIGHT rail (Details): FIXED slots in a stable order — the Context dossier, then country,
@@ -703,6 +729,33 @@ export function detailsCards(s: RailManifestState): RailCard[] {
     present: !!s.snap,
     hint: snapHint(s),
   };
+  // THE SUPPLY VIEW'S CARDS (2026-12-02). The view's own top card is the plant read whole: always
+  // present where the lane holds it, never a ghost, keyed on the view so it never reads as updated.
+  // The plant's two rungs stand when committed, keyed on their ids, else ghost with their gesture.
+  const supply: RailCard = {
+    id: "supply",
+    kind: "supply",
+    icon: SUPPLY_ICON,
+    subjectKey: "supply",
+    present: laneHolds(s, "supply"),
+    hint: null,
+  };
+  const bracket: RailCard = {
+    id: "bracket",
+    kind: "bracket",
+    icon: BRACKET_ICON,
+    subjectKey: s.plantBracket ?? null,
+    present: s.plantBracket != null,
+    hint: bracketHint(s),
+  };
+  const part: RailCard = {
+    id: "part",
+    kind: "part",
+    icon: PART_ICON,
+    subjectKey: s.plantPart ?? null,
+    present: s.plantPart != null,
+    hint: partHint(s),
+  };
   // THE AI NOTES CARD (2026-10-27) — written context about the view's subject, not a subject of
   // its own: the TOP slot of the lane (R57), no ladder rung, no ghost (an absent note is no card
   // at all). Gated on the view it is FOR (`aiNotes`, convention 7).
@@ -727,7 +780,7 @@ export function detailsCards(s: RailManifestState): RailCard[] {
   // running off the rail). The SELECTION IS UNTOUCHED, the placeholder views' own rule above: this
   // only stops the view speaking for it, so going back restores the card in place.
   const lane = ladderSlotIds(s.mode);
-  const cards = [notes, snap, context, range, submitters, instant, country, cohort, composition, metaSnap, block, dataBlock, node].map((c) =>
+  const cards = [notes, snap, context, range, submitters, instant, country, cohort, composition, metaSnap, block, dataBlock, supply, bracket, part, node].map((c) =>
     c.present && !lane.includes(c.id) ? { ...c, present: false } : c,
   );
   // …and a lane's FOOT is the manifest's last card too (review, 2026-11-20: the tray and the flat

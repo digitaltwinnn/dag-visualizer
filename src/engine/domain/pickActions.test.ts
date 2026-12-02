@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
-import { blockInPlace, metaSnapClearActions, netKeyOf, tickNetSelectActions, tickNetClearActions, viewEntryActions, clickActions, cohortToggleActions, compositionToggleActions, countryToggleActions, countryClearActions, cohortStepActions, countryStepActions, filterToggleActions, followToggleActions, nodeSelectActions, sameCohort, sameComposition, snapshotSelectActions, pickActive, pickNetId, metaSnapSelectActions, metaSnapArrivalActions, bandSelectActions, sameMetaSnap, trendPlaneActions, railNetActions, noteCohortActions, noteDayActions, snapshotClearActions, blockSelectActions, blockClearActions, blockFollowActions, dataBlockSelectActions, dataBlockClearActions, sameDataBlock, registerSwitchActions, globalPick, tickContextOf, type ClickAction } from "./pickActions";
+import { blockInPlace, metaSnapClearActions, netKeyOf, tickNetSelectActions, tickNetClearActions, viewEntryActions, clickActions, cohortToggleActions, compositionToggleActions, countryToggleActions, countryClearActions, cohortStepActions, countryStepActions, filterToggleActions, followToggleActions, nodeSelectActions, sameCohort, sameComposition, snapshotSelectActions, pickActive, pickNetId, metaSnapSelectActions, metaSnapArrivalActions, bandSelectActions, sameMetaSnap, trendPlaneActions, railNetActions, noteCohortActions, noteDayActions, snapshotClearActions, blockSelectActions, blockClearActions, blockFollowActions, dataBlockSelectActions, dataBlockClearActions, sameDataBlock, registerSwitchActions, globalPick, tickContextOf, plantSelectActions, type ClickAction } from "./pickActions";
 import { finerLevels } from "./focusLadder";
 import { METAGRAPHS } from "@/src/engine/config";
 import type { PickDescriptor, MetaSnapSel, BlockSel } from "@/src/data/types";
@@ -1154,5 +1154,54 @@ describe("no Snapshots builder releases the node (a carried node holds)", () => 
       const body = src.slice(start, src.indexOf("\nexport ", start + 10));
       expect(body, fn).not.toMatch(/kind: "inspect"/);
     }
+  });
+});
+
+// THE SUPPLY VIEW'S PLANT (2026-12-02): a bracket and the part inside it are the view's two rungs.
+// A part commits its bracket with it (full ancestry), a re-click steps back one rung, and nothing
+// in the plant writes the filter — a fee line is a network's pipe, read, never a lens.
+describe("plantSelectActions (a bracket or a part of the Supply view's plant)", () => {
+  const none = { bracket: null, part: null };
+  it("a part commits itself and its bracket", () => {
+    expect(plantSelectActions("liq.treasury", none)).toEqual([{ kind: "plant", bracket: "team", part: "liq.treasury" }]);
+  });
+  it("re-clicking the committed part steps back to its bracket", () => {
+    expect(plantSelectActions("liq.treasury", { bracket: "team", part: "liq.treasury" }))
+      .toEqual([{ kind: "plant", bracket: "team", part: null }]);
+  });
+  it("another part replaces the committed one, its own bracket with it", () => {
+    expect(plantSelectActions("stk.exchanges", { bracket: "team", part: "liq.treasury" }))
+      .toEqual([{ kind: "plant", bracket: "exchanges", part: "stk.exchanges" }]);
+  });
+  it("a bracket commits alone; re-clicking it releases", () => {
+    expect(plantSelectActions("exchanges", none)).toEqual([{ kind: "plant", bracket: "exchanges", part: null }]);
+    expect(plantSelectActions("exchanges", { bracket: "exchanges", part: null })).toEqual([{ kind: "plant", bracket: null, part: null }]);
+  });
+  it("a click on the bracket of a held part steps up to the bracket, never releases it", () => {
+    expect(plantSelectActions("team", { bracket: "team", part: "liq.treasury" })).toEqual([{ kind: "plant", bracket: "team", part: null }]);
+  });
+  it("Locked and the bus are bracket-rung subjects with no parts", () => {
+    expect(plantSelectActions("locked", none)).toEqual([{ kind: "plant", bracket: "locked", part: null }]);
+    expect(plantSelectActions("bus", none)).toEqual([{ kind: "plant", bracket: "bus", part: null }]);
+  });
+  it("a fee line and a drop are the deck's parts", () => {
+    expect(plantSelectActions("fee.dor", none)).toEqual([{ kind: "plant", bracket: "deck", part: "fee.dor" }]);
+    expect(plantSelectActions("drop.validators", none)).toEqual([{ kind: "plant", bracket: "deck", part: "drop.validators" }]);
+  });
+  it("a fee line never writes the filter", () => {
+    const a = clickActions({ mode: "supply", pick: { kind: "plant", id: "fee.dor" }, countryCc: null, compositionSel: null, current: state() });
+    expect(a).toEqual([{ kind: "plant", bracket: "deck", part: "fee.dor" }]);
+    expect(a.some((x) => x.kind === "filter")).toBe(false);
+  });
+  it("the scene click reads the committed plant from `current`, so a re-click steps back like the builder", () => {
+    const a = clickActions({ mode: "supply", pick: { kind: "plant", id: "liq.treasury" }, countryCc: null, current: { ...state(), plantBracket: "team", plantPart: "liq.treasury" } });
+    expect(a).toEqual([{ kind: "plant", bracket: "team", part: null }]);
+  });
+  it("a plant pick commits nothing in a view whose ladder has no plant rung (the table gates itself)", () => {
+    for (const mode of ["hyper", "geo", "ledger", "trend", "soon"] as const)
+      expect(clickActions({ mode, pick: { kind: "plant", id: "team" }, countryCc: null, current: state() })).toEqual([]);
+  });
+  it("the plant's deselect stepping is the ladder's: a bracket's finer level is the part (and the node)", () => {
+    expect(finerLevels("supply", "bracket")).toEqual(["node", "part"]);
   });
 });

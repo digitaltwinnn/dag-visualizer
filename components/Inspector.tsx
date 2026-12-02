@@ -294,6 +294,19 @@ function CompositionPaneView({ sel, onClose, collapsed, onToggle }: { sel: Compo
   );
 }
 
+// THE SUPPLY VIEW'S CARDS, STANDING IN (2026-12-02): the view's top card and the plant's two rungs
+// have no body yet — the card frame with its eyebrow and the subject's id as the title, until the
+// cards' own panes land. No × here: the plant is released through the scene (a re-click steps back).
+function PlantPlaceholderPaneView({ eyebrow, name, collapsed, onToggle }: { eyebrow: string; name: string; collapsed: boolean; onToggle: () => void }) {
+  const pulseKey = useEdgePulse(name);
+  return (
+    <RailPane entry={collapsed}>
+      <CardHead eyebrow={eyebrow} title={name} titleKey={name} collapsed={collapsed} onToggle={onToggle} />
+      <PulseEdge pulseKey={pulseKey} rail="right" off={collapsed} />
+    </RailPane>
+  );
+}
+
 // ── EVERY CARD IS MEMOISED (2026-11-29) ─────────────────────────────────────────────────────────
 // The lane re-renders on every open, fold and step: it reads the selection, the overrides and the
 // manifest. Without a memo each of those re-rendered EVERY card in it — the dossier's tables, the
@@ -314,6 +327,7 @@ const TrendRangePane = memo(TrendRangePaneView);
 const TrendSubmittersPane = memo(TrendSubmittersPaneView);
 const TrendInstantPane = memo(TrendInstantPaneView);
 const NotesCard = memo(NotesCardView);
+const PlantPlaceholderPane = memo(PlantPlaceholderPaneView);
 // The node card's pick is a constant: an inline literal is a new object per render, which a memo
 // reads as a new subject.
 const NODE_PICK: PickDescriptor = { kind: "geoLive" };
@@ -351,6 +365,7 @@ function useStableHandlers() {
 const GHOST_EYEBROW: Record<string, string> = {
   context: "Metagraph", country: "Country", cohort: "Provider", composition: "Composition", node: "Node", snap: "Global snapshot",
   metaSnap: "Metagraph snapshot", block: "Transaction block", dataBlock: "Data block", range: "Range", submitters: "Data submitters", instant: "Moment",
+  supply: "Supply", bracket: "Bracket", part: "Part",
 };
 /** An EMPTY RUNG, drawn as a card like every other (user, 2026-10-04 — option A of
  *  `docs/superpowers/design/2026-10-04-ghost-cards`, with "like any other card it can be expanded
@@ -454,6 +469,8 @@ export default function Inspector() {
   const ledgerRegister = useStore((s) => s.ledgerRegister);
   const block = useStore((s) => s.block);
   const dataBlock = useStore((s) => s.dataBlock);
+  const plantBracket = useStore((s) => s.plantBracket);
+  const plantPart = useStore((s) => s.plantPart);
   const tickNet = useStore((s) => s.tickNet);
   const country = useStore((s) => s.country);
   const cohort = useStore((s) => s.cohort);
@@ -498,7 +515,7 @@ export default function Inspector() {
   const aiNote = useAiNote();
   const noteAbsent = noteCardAbsent(aiNote.req != null);
   const manifest = detailsCards({
-    mode, filter, railNet, tickNet, tickHasFilter, inspect, snap, country, cohort, composition, metaSnap, ledgerRegister, block, dataBlock, coarse, trendCursorMs, trendRange, trendFocus, trendFront, trendWindow,
+    mode, filter, railNet, tickNet, tickHasFilter, inspect, snap, country, cohort, composition, metaSnap, ledgerRegister, block, dataBlock, plantBracket, plantPart, coarse, trendCursorMs, trendRange, trendFocus, trendFront, trendWindow,
     noteAbsent,
     selNodesCount: selNodes.length,
     filterLabel: displayNetwork(railNet ?? filter)?.ticker ?? null, // one lookup — catalog + the unlisted pseudo-network
@@ -775,6 +792,11 @@ export default function Inspector() {
     dataBlock: dataBlock ? (
       <DataBlockPane key="dataBlock" onClose={stable("close:dataBlock", () => applyClickActions(dataBlockClearActions({ dataBlock: useStore.getState().dataBlock })))} {...cx("dataBlock")} />
     ) : null,
+    // THE SUPPLY VIEW'S CARDS — placeholders through the card frame until their bodies land: the
+    // view's own top card (always standing in its lane), then a committed bracket and part.
+    supply: <PlantPlaceholderPane key="supply" eyebrow={GHOST_EYEBROW.supply} name="Supply" {...cx("supply")} />,
+    bracket: plantBracket ? <PlantPlaceholderPane key="bracket" eyebrow={GHOST_EYEBROW.bracket} name={plantBracket} {...cx("bracket")} /> : null,
+    part: plantPart ? <PlantPlaceholderPane key="part" eyebrow={GHOST_EYEBROW.part} name={plantPart} {...cx("part")} /> : null,
     // The AI notes card: the lane's top slot, no rung, no ×, no ghost — it renders while the
     // manifest says a note stands.
     notes: <NotesCard key="notes" {...cx("notes")} />,

@@ -96,7 +96,8 @@ export const SCENE_RIG: Readonly<Record<View3D, Readonly<RigRow>>> = {
     fillAz: 0.3, fillEl: 0.15, fillInt: 0.42, fillTemp: -0.95,
     rimAz: 2.7, rimEl: 0.5, rimInt: 0.7, rimTemp: -0.9,
     ambInt: 0.42, ambTemp: -1,
-  },  // supply — the ledger's row verbatim (History's precedent); the plant's own light is Phase 2.
+  },
+  // supply — the ledger's row verbatim (History's precedent); the plant's own light is Phase 2.
   supply: {
     keyAz: 0.8, keyEl: 0.6, keyInt: 1.45, keyTemp: -0.2,
     fillAz: 0.3, fillEl: 0.15, fillInt: 0.42, fillTemp: -0.95,

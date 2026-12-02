@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, cardKindOf, layoutPlant, levelOf, partsOf, pipeLength,
+  FILM_MIN, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, cardKindOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame,
 } from "./plantLayout";
 
@@ -78,5 +78,10 @@ describe("plantLayout", () => {
   it("pipeLength sums the polyline's segments", () => {
     expect(pipeLength([[0, 0, 0], [3, 4, 0], [3, 4, 12]])).toBeCloseTo(17);
     expect(pipeLength([[1, 1, 1]])).toBe(0);
+  });
+  it("isBracketId tells a bracket from a part, by the bracket table rather than a spelling", () => {
+    for (const b of Object.keys(PARTS_OF) as BracketId[]) expect(isBracketId(b)).toBe(true);
+    for (const id of ["deck", "team", "exchanges", "bridge", "metagraphs", "community", "locked", "bus"] as const) expect(isBracketId(id)).toBe(true);
+    for (const id of ["liq.treasury", "stk.team", "manifold", "drop.protocol", "fee.dor", "fee.transfers", "valve.bridge"] as const) expect(isBracketId(id)).toBe(false);
   });
 });

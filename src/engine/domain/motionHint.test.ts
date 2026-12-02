@@ -70,6 +70,12 @@ describe("motionHint", () => {
     expect(motionHint({ kind: "block", on: false }, "ledger", NAMES)).toBe("Back to the global snapshot");
   });
 
+  it("a plant commit frames its rung; a release shows the whole plant", () => {
+    expect(motionHint({ kind: "plant", level: "part" }, "supply", NAMES)).toBe("Framing the part");
+    expect(motionHint({ kind: "plant", level: "bracket" }, "supply", NAMES)).toBe("Framing the bracket");
+    expect(motionHint({ kind: "plant", level: null }, "supply", NAMES)).toBe("Showing the whole plant");
+  });
+
   it("a drag is the reader's own hand and needs no words", () => {
     expect(motionHint({ kind: "orbit" }, "hyper", NAMES)).toBeNull();
   });
@@ -81,6 +87,7 @@ describe("motionHint", () => {
       { kind: "cohort", on: true }, { kind: "cohort", on: false }, { kind: "composition", on: true }, { kind: "composition", on: false },
       { kind: "range", span: null }, { kind: "window", id: "1h" }, { kind: "measure", id: "nodes" }, { kind: "page" }, { kind: "orbit" },
       { kind: "rung", level: "all" }, { kind: "register", id: "blocks" }, { kind: "block", on: false },
+      { kind: "plant", level: null }, { kind: "rung", level: "bracket" },
     ];
     for (const c of causes) {
       const out = motionHint(c, "trend", NAMES);

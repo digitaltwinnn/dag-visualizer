@@ -32,7 +32,7 @@ export interface HoverSubject {
   /** WHAT the pointer is on — the hover card wears that kind's mark, the one its card wears
    *  (2026-10-03). Before it, a global snapshot and a metagraph snapshot both hovered as a bare
    *  number, and the global one borrowed an "L0" chip that read as a layer. */
-  kind: "node" | "network" | "snapshot" | "metaSnap" | "block" | "country";
+  kind: "node" | "network" | "snapshot" | "metaSnap" | "block" | "country" | "plant";
   /** The network whose logo a `network` hover draws. */
   netId?: string;
   ident: string; // identity ticker: a metagraph symbol or "DAG"; "" where the subject has none
@@ -86,6 +86,10 @@ export function tooltipSubject(p: PickDescriptor | null | undefined): HoverSubje
       // card"): its chain's ticker as the identity in the chain's hue, its short hash as the subject —
       // the Transaction block card's own head. The DAG's blocks hover in the DAG's hue, as its nodes do.
       return { kind: "block", ident: p.sel.chain === "dag" ? "DAG" : (METAGRAPHS.find((m) => m.id === p.sel.chain)?.ticker ?? p.sel.chain.slice(0, 6) + "…"), name: shortBlockHash(p.sel.hash), color: p.sel.chain === "dag" ? DAG : identityHudCss(p.sel.chain), mono: true };
+    case "plant":
+      // A bracket or a part of the Supply view's plant (2026-12-02). It belongs to no network, so it
+      // hovers in the structural accent; it is named by its id until its card's names land.
+      return { kind: "plant", ident: "", name: p.id, color: CORE, mono: false };
     default:
       return null; // geoLive is a rail-only proxy, never a 3D-hover subject
   }

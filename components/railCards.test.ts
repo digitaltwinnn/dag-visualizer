@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cardOnDagBlock, exploreCards, detailsCards, isSubjectSlot, metagraphCardNetwork, noteCardAbsent, parentHolds, focusSlotId, ladderLevelOfSlot, ladderSlotIds, type RailManifestState } from "@/components/railCards";
+import { LANE_REST, cardOnDagBlock, exploreCards, detailsCards, isSubjectSlot, metagraphCardNetwork, noteCardAbsent, parentHolds, focusSlotId, ladderLevelOfSlot, ladderSlotIds, type RailManifestState } from "@/components/railCards";
 import { LADDERS } from "@/src/engine/domain/focusLadder";
 import type { PickDescriptor } from "@/src/data/types";
 
@@ -66,7 +66,7 @@ describe("detailsCards — RIGHT rail (Details): fixed slots + ghost hints", () 
     // and the tray icons, so the two can never disagree.
     const ids = detailsCards(details({ filter: "dor", inspect: nodePick, snap: snapPick })).map((c) => c.id);
     // …with Snapshots' Metagraph card at the FOOT, as its lane draws it (2026-11-20).
-    expect(ids).toEqual(["notes", "snap", "range", "submitters", "instant", "country", "cohort", "composition", "metaSnap", "block", "dataBlock", "node", "context"]);
+    expect(ids).toEqual(["notes", "snap", "range", "submitters", "instant", "country", "cohort", "composition", "metaSnap", "block", "dataBlock", "supply", "bracket", "part", "node", "context"]);
     expect(detailsCards(details({ mode: "geo", filter: "dor" })).map((c) => c.id)[1]).toBe("snap"); // no foot elsewhere: the fixed order
   });
   // THE AI NOTES CARD (2026-10-27): its own card, first, in every view whose policy opts in
@@ -435,7 +435,7 @@ describe("ladderSlotIds — the descent-spine lane (display order = reversed run
   });
   it("every ladder slot id exists in the details manifest (the lane can't invent a slot)", () => {
     const ids = detailsCards(details({ mode: "geo" })).map((c) => c.id);
-    for (const view of ["geo", "hyper", "ledger", "trend"] as const)
+    for (const view of ["geo", "hyper", "ledger", "trend", "supply"] as const)
       for (const slot of ladderSlotIds(view)) expect(ids).toContain(slot);
   });
 });
@@ -447,6 +447,8 @@ describe("ladderLevelOfSlot — the inverse read (which RUNG does a slot stand f
     expect(ladderLevelOfSlot("cohort")).toBe("cohort");
     expect(ladderLevelOfSlot("composition")).toBe("composition");
     expect(ladderLevelOfSlot("node")).toBe("node");
+    expect(ladderLevelOfSlot("bracket")).toBe("bracket");
+    expect(ladderLevelOfSlot("part")).toBe("part");
   });
   it("slots that are NOT rungs answer null — the camera can only be asked for a real pose", () => {
     // The two snapshot slots ride the lane without being focus rungs, and the tool card isn't
@@ -455,14 +457,16 @@ describe("ladderLevelOfSlot — the inverse read (which RUNG does a slot stand f
     expect(ladderLevelOfSlot("metaSnap")).toBeNull();
     expect(ladderLevelOfSlot("block")).toBeNull();
     expect(ladderLevelOfSlot("tool")).toBeNull();
+    // The Supply view's top card is the view itself, read whole: no rung, no pose of its own.
+    expect(ladderLevelOfSlot("supply")).toBeNull();
     // …and the AI notes card, which tops the lane without being a subject: opening it asks no pose.
     expect(ladderLevelOfSlot("notes")).toBeNull();
   });
   it("every lane slot either names a rung or is a known non-rung slot", () => {
-    for (const view of ["geo", "hyper", "ledger", "trend"] as const)
+    for (const view of ["geo", "hyper", "ledger", "trend", "supply"] as const)
       for (const slot of ladderSlotIds(view)) {
         const level = ladderLevelOfSlot(slot);
-        if (!level) expect(["notes", "snap", "metaSnap", "block", "dataBlock", "range", "submitters", "instant"]).toContain(slot);
+        if (!level) expect(["notes", "snap", "metaSnap", "block", "dataBlock", "range", "submitters", "instant", "supply"]).toContain(slot);
         else expect(LADDERS[view].some((r) => r.level === level)).toBe(true);
       }
   });
@@ -525,7 +529,7 @@ describe("focusSlotId — the focus rung both rails read", () => {
 describe("ghost hints — the copy rule", () => {
   // Every STACK a reader can see: each view, and the Snapshots view's Blocks register (2026-11-05),
   // whose block ghost exists in no other stack — a sweep of the default register alone never saw it.
-  const VIEWS = ["hyper", "geo", "ledger", "ledger/blocks", "trend"] as const;
+  const VIEWS = ["hyper", "geo", "ledger", "ledger/blocks", "trend", "supply"] as const;
   const stack = (v: (typeof VIEWS)[number]): Partial<RailManifestState> =>
     v === "ledger/blocks" ? { mode: "ledger", ledgerRegister: "blocks" } : { mode: v };
   // The noun each slot's own eyebrow already carries. A hint that repeats it has spent its one
@@ -534,6 +538,7 @@ describe("ghost hints — the copy rule", () => {
     context: "network", country: "country", cohort: "provider",
     composition: "composition", snap: "snapshot", metaSnap: "snapshot", node: "node",
     instant: "instant", range: "range", block: "block",
+    supply: "supply", bracket: "bracket", part: "part",
   };
   const hintsIn = (mode: (typeof VIEWS)[number]) =>
     detailsCards(details(stack(mode))).filter((c) => !c.present && c.hint).map((c) => ({ id: c.id, hint: c.hint! }));
@@ -694,7 +699,7 @@ describe("a card leaves the rail in a view that can't show it", () => {
     expect(focusSlotId({ mode: "trend", filter: "all", inspect: nodePick, trendWindow: "30d", ...stack } as Parameters<typeof focusSlotId>[0])).not.toBe("node");
   });
   it("no present card is ever off its view's lane", () => {
-    for (const mode of ["hyper", "geo", "ledger", "trend"] as const) {
+    for (const mode of ["hyper", "geo", "ledger", "trend", "supply"] as const) {
       const full = cards(mode, { snap: snapPick, country: "DE", composition: { netId: "dag", key: "k" } } as Partial<RailManifestState>);
       for (const c of full.filter((x) => x.present)) expect(ladderSlotIds(mode)).toContain(c.id);
     }
@@ -803,5 +808,48 @@ describe("metagraphCardNetwork — a DAG block names the DAG", () => {
   });
   it("a filter keeps its own card", () => {
     expect(metagraphCardNetwork({ mode: "ledger", filter: "dor", snap, block: dagBlock })).toBe("dor");
+  });
+});
+
+// THE SUPPLY VIEW'S LANE (2026-12-02): the view's own card on top, then the plant's two rungs, then
+// a carried node. The bracket and part cards stand as ghosts until their bodies land (Task 7).
+describe("the Supply view's lane", () => {
+  const plant = (over: Partial<RailManifestState> = {}) => detailsCards(details({ mode: "supply", ...over }));
+  const card = (id: string, over: Partial<RailManifestState> = {}) => plant(over).find((c) => c.id === id)!;
+  it("runs supply → bracket → part → node, and rests on the Supply card", () => {
+    expect(ladderSlotIds("supply")).toEqual(["supply", "bracket", "part", "node"]);
+    expect(LANE_REST.supply).toBe("supply");
+  });
+  it("the Supply card always stands, never a ghost, keyed on the view", () => {
+    const c = card("supply");
+    expect(c.present).toBe(true);
+    expect(c.hint).toBeNull();
+    expect(c.subjectKey).toBe("supply");
+    // …and no other view's lane holds it.
+    for (const mode of ["hyper", "geo", "ledger", "trend"] as const) expect(detailsCards(details({ mode })).find((x) => x.id === "supply")!.present).toBe(false);
+  });
+  it("a bracket and a part stand when committed, keyed on their ids, else ghost with their gesture", () => {
+    expect(card("bracket").present).toBe(false);
+    expect(card("part").present).toBe(false);
+    expect(ghostIds(plant())).toEqual(expect.arrayContaining(["bracket", "part", "node"]));
+    const held = { plantBracket: "team", plantPart: "liq.treasury" } as Partial<RailManifestState>;
+    expect(card("bracket", held)).toMatchObject({ present: true, subjectKey: "team" });
+    expect(card("part", held)).toMatchObject({ present: true, subjectKey: "liq.treasury" });
+    // The bracket's gesture names no bracket: its eyebrow already says it (the copy rule below).
+    expect(card("bracket").hint).toBe("Click one in the plant.");
+    expect(card("part").hint).toBe("Click a tank or a pipe inside a bracket.");
+    expect(card("node").hint).toBe("Pick a validator on the manifold's card.");
+  });
+  it("the plant's ghosts stand only in the view that draws the plant", () => {
+    for (const mode of ["hyper", "geo", "ledger", "trend"] as const) {
+      const ids = ghostIds(detailsCards(details({ mode })));
+      expect(ids).not.toContain("bracket");
+      expect(ids).not.toContain("part");
+    }
+  });
+  it("the focus is the Supply card at rest, the newest plant commit once chosen", () => {
+    expect(focusSlotId(details({ mode: "supply" }))).toBe("supply");
+    expect(focusSlotId({ ...details({ mode: "supply", plantBracket: "team", plantPart: "liq.treasury" }), selStack: ["part", "bracket"] })).toBe("part");
+    expect(focusSlotId({ ...details({ mode: "supply", plantBracket: "team" }), selStack: ["bracket"] })).toBe("bracket");
   });
 });

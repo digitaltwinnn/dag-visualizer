@@ -35,6 +35,8 @@ import {
   Network,
   Clock,
   Users,
+  Group,
+  Cylinder,
   type LucideIcon,
   Minus,
   Plus,
@@ -104,6 +106,12 @@ export const METASNAP_ICON: LucideIcon = Boxes;
 // History view's Blocks measure wears — one subject, one mark. Not the cubes: Box is the global
 // snapshot's, Boxes the metagraph snapshot's, and both stand in the same rail.
 export const BLOCK_ICON: LucideIcon = Blocks;
+
+/** THE SUPPLY VIEW'S CARDS (2026-12-02): the view's own top card wears the view's gauge, a BRACKET of
+ *  the plant the group mark (a frame around what it holds), a PART the tank. */
+export const SUPPLY_ICON: LucideIcon = Gauge;
+export const BRACKET_ICON: LucideIcon = Group;
+export const PART_ICON: LucideIcon = Cylinder;
 
 /** THE SNAPSHOTS VIEW'S THREE REGISTERS, one mark each (the register switch on the scene): Metagraph
  *  snapshots wears the metagraph snapshot's cubes, Transaction blocks the block's mark, Data blocks the
@@ -200,6 +208,8 @@ export function iconForPick(
       return PROVIDER_ICON; // the geo city×provider rung (see its constant above); user copy "provider"
     case "composition":
       return COMPOSITION_ICON; // hyper's make-up rung (see its constant above)
+    case "plant":
+      return SUPPLY_ICON; // a bracket or a part of the Supply view's plant (its cards wear their own)
 
     case "geoLive":
     case "l0":

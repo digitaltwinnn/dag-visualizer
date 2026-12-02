@@ -280,3 +280,26 @@ describe("store.ledgerRegister / block", () => {
     expect(useStore.getState().blockWindowStatus).toBeNull();
   });
 });
+
+// The plant's two rungs and its hover channel are the Supply view's own (LEVEL_CARRY view-scoped):
+// leaving the view clears them, and their ranks with them.
+describe("leaving the Supply view", () => {
+  it("clears plantBracket, plantPart and hoverPlant, and drops their slots", () => {
+    useStore.setState({ mode: "supply", plantBracket: "team", plantPart: "liq.treasury", hoverPlant: "liq.stardust", selStack: ["part", "bracket", "node"] });
+    useStore.getState().setMode("hyper");
+    const s = useStore.getState();
+    expect(s.plantBracket).toBeNull();
+    expect(s.plantPart).toBeNull();
+    expect(s.hoverPlant).toBeNull();
+    expect(s.selStack).toEqual(["node"]);
+  });
+  it("the hover channel previews only: it writes no selection", () => {
+    useStore.setState({ mode: "supply", plantBracket: null, plantPart: null, selStack: [] });
+    useStore.getState().setHoverPlant("exchanges");
+    const s = useStore.getState();
+    expect(s.hoverPlant).toBe("exchanges");
+    expect(s.plantBracket).toBeNull();
+    expect(s.selStack).toEqual([]);
+    useStore.getState().setHoverPlant(null);
+  });
+});

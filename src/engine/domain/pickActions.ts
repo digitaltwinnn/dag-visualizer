@@ -22,6 +22,7 @@ import { hasLevel, type CohortSel, type CompositionSel } from "./focusLadder";
 import { is3D } from "./viewTransition";
 import { UNLISTED_KEY } from "./ledgerBands";
 import { VIEW_POLICIES, drawsDataBlocks, readsBlockWindow } from "./viewPolicy";
+import { bracketOf, isBracketId, type BracketId, type PartId, type PlantId } from "./plantLayout";
 
 export type ClickAction =
   | { kind: "filter"; id: string }                                             // commit the network filter
@@ -47,7 +48,10 @@ export type ClickAction =
   | { kind: "trendFocus"; id: string | null }
   // Move History's time cursor — the Moment card's ‹ › through the moments of a committed Range
   // (2026-10-07). Like `trendFocus`, a view-local subject, not a ladder rung: no pose, no cascade.
-  | { kind: "trendCursor"; ms: number | null };
+  | { kind: "trendCursor"; ms: number | null }
+  // Commit the Supply view's plant: a bracket and the part inside it, written together (a part
+  // never stands without its bracket) — or both null, the release. See `plantSelectActions`.
+  | { kind: "plant"; bracket: BracketId | null; part: PartId | null };
 
 /** A BLOCK'S PLACE IN THE RAIL (2026-11-08 — user: a DAG block reached under a DED metagraph snapshot,
  *  "this must be much more structurally sound"). A DAG block is the global's own: Global → Block, no
@@ -845,6 +849,22 @@ export function followToggleActions(
   return out;
 }
 
+/** A CLICK ON THE SUPPLY VIEW'S PLANT (2026-12-02) — a bracket, or a tank or pipe inside one. The
+ *  full-ancestry rule: a part commits its bracket with it, so a deselect steps back predictably. A
+ *  re-click steps back ONE rung (the committed part → its bracket, the bracket alone → released);
+ *  a click on the bracket of a held part steps UP to the bracket, never past it (the country's rule,
+ *  2026-11-03). Locked and the bus are bracket-rung subjects with no parts. Nothing in the plant
+ *  writes the filter: a fee line is its network's pipe, read, never a lens. One builder for the
+ *  scene and the explorer's rows alike. */
+export function plantSelectActions(id: PlantId, current: { bracket: BracketId | null; part: PartId | null }): ClickAction[] {
+  if (isBracketId(id)) {
+    const release = current.bracket === id && current.part == null;
+    return [{ kind: "plant", bracket: release ? null : id, part: null }];
+  }
+  const bracket = bracketOf(id);
+  return [{ kind: "plant", bracket, part: current.part === id ? null : id }];
+}
+
 export function clickActions(input: {
   mode: Mode;
   // The raycast pick (already drag-suppressed + pickActive-gated by the Engine), or null.
@@ -867,6 +887,8 @@ export function clickActions(input: {
     block?: BlockSel | null;
     // …and whether the view is following, which turns a click on the LIVE block into its pin (D3).
     following?: boolean;
+    // Supply: the committed plant, which a re-click steps back from (omitted = nothing committed).
+    plantBracket?: BracketId | null; plantPart?: PartId | null;
   };
 }): ClickAction[] {
   const { mode, pick: p, countryCc, current } = input;
@@ -899,6 +921,13 @@ export function clickActions(input: {
       tickNet: current.tickNet,
       following: current.following,
     }, p.snap ?? null);
+
+  // A bracket or a part of the Supply view's plant — in a view whose ladder has the plant's rungs (the
+  // table gates itself, as it does the node below).
+  if (p.kind === "plant")
+    return is3D(mode) && hasLevel(mode, "bracket")
+      ? plantSelectActions(p.id, { bracket: current.plantBracket ?? null, part: current.plantPart ?? null })
+      : [];
 
   // A node, in a view whose ladder HAS a node rung (user, 2026-11-08: the Snapshots view lost its
   // node card and rung — a tray chip there previews on hover and commits nothing; the signer rows

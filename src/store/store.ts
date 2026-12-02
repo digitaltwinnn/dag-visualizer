@@ -6,6 +6,7 @@ import type { HoverSubject } from "@/src/data/hoverSubject";
 // Type-only — the store may not import domain VALUES (layerBoundaries rule), but a type-only
 // import of a domain type is legal and keeps CohortSel defined in exactly one place.
 import type { CohortSel, CompositionSel, FocusLevel } from "@/src/engine/domain/focusLadder";
+import type { BracketId, PartId, PlantId } from "@/src/engine/domain/plantLayout";
 import type { ThemePref, Theme } from "@/src/theme/resolve";
 // Type-only, like the domain imports above: the window vocabulary has ONE home
 // (src/data/trendWindow.ts, read by the document's picker and by the stack), and a type-only
@@ -49,6 +50,8 @@ export type MotionCause =
   // A block in the Blocks register — a slot under its tick, so the cause says only on or off.
   | { kind: "block"; on: boolean }
   | { kind: "dataBlock"; on: boolean }
+  // The Supply view's plant: the finest rung the commit left standing (null = released).
+  | { kind: "plant"; level: "bracket" | "part" | null }
   | { kind: "country"; cc: string | null }
   | { kind: "cohort"; on: boolean }
   | { kind: "composition"; on: boolean }
@@ -69,7 +72,7 @@ export type { BlockSel, DataBlockSel } from "@/src/data/types";
 export type TrendMetric = "snapshots" | "globals" | "blocks" | "fees" | "kb" | "nodes" | "continuity" | "transfers";
 
 // One slot in the right-rail card stack (extend with future card types — e.g. "tx").
-export type SelSlot = "network" | "node" | "snap" | "metaSnap" | "block" | "dataBlock" | "country" | "cohort" | "composition" | "range" | "instant";
+export type SelSlot = "network" | "node" | "snap" | "metaSnap" | "block" | "dataBlock" | "country" | "cohort" | "composition" | "range" | "instant" | "bracket" | "part";
 
 // Move `slot` to the FRONT of the recency stack when it becomes active, or drop it when cleared.
 //
@@ -434,6 +437,13 @@ interface AppState {
   dataBlock: DataBlockSel | null;
   // The block the cursor is hovering (its hash) — a hover channel: previews, never commits.
   hoverBlock: string | null;
+  // THE SUPPLY VIEW'S PLANT (2026-12-02) — a SELECTION written by the click executor only: a bracket
+  // of the plant, and the part inside it (a part never stands without its bracket). Cleared on
+  // leaving the view (`setMode`), as the plant exists nowhere else.
+  plantBracket: BracketId | null;
+  plantPart: PartId | null;
+  // The bracket or part the cursor is hovering — a hover channel: previews, never commits.
+  hoverPlant: PlantId | null;
   // The DATA BLOCK the cursor is hovering (`dataBlockHoverKey`) — its own channel (2026-11-09): the
   // Data block card hovered its snapshot's, so the snapshot lit for a data block.
   hoverDataBlock: string | null;
@@ -593,6 +603,9 @@ interface AppState {
    *  the live snapshot's first data block arriving is no reader's pick (2026-11-08). */
   advanceDataBlock: (b: DataBlockSel | null) => void;
   setHoverBlock: (hash: string | null) => void;
+  /** Commit the plant's bracket and part together (the executor's `plant` action — rule 2). */
+  setPlant: (bracket: BracketId | null, part: PartId | null) => void;
+  setHoverPlant: (id: PlantId | null) => void;
   setHoverDataBlock: (key: string | null) => void;
   setHoverSubmitter: (id: string | null) => void;
   /** Publish the organisation palette (see `submitterPalette`). Pass a fresh array only on a
@@ -732,6 +745,9 @@ export const useStore = create<AppState>((set) => ({
   block: null,
   dataBlock: null,
   hoverBlock: null,
+  plantBracket: null,
+  plantPart: null,
+  hoverPlant: null,
   hoverDataBlock: null,
   hoverSubmitter: null,
   submitterPalette: [],
@@ -789,8 +805,9 @@ export const useStore = create<AppState>((set) => ({
       if (mode === s.mode) return nav;
       // The block leaves with its view, and its recency rank with it (the way `setBlock(null)` drops
       // it) — the focus patch reads the stack it is handed, so it is handed the stack without it.
-      const selStack = bumpStack(bumpStack(s.selStack, "block", false), "dataBlock", false);
-      return { ...nav, block: null, dataBlock: null, hoverBlock: null, hoverDataBlock: null, hoverSubmitter: null, trendRotation: 0, trendScroll: 0, ...focusPatch({ ...s, selStack }, entryFocus(VIEW_POLICIES[mode].entryPlane, s.filter), false) };
+      // …and so does the Supply view's plant, which exists in that view alone (LEVEL_CARRY view-scoped).
+      const selStack = (["block", "dataBlock", "bracket", "part"] as const).reduce((st, slot) => bumpStack(st, slot, false), s.selStack);
+      return { ...nav, block: null, dataBlock: null, hoverBlock: null, hoverDataBlock: null, hoverSubmitter: null, plantBracket: null, plantPart: null, hoverPlant: null, trendRotation: 0, trendScroll: 0, ...focusPatch({ ...s, selStack }, entryFocus(VIEW_POLICIES[mode].entryPlane, s.filter), false) };
     }),
   // Opening a doc also SURFACES THE SCENE POSE: the overlay sits at z-8, under the raw layer's
   // z-9 — a doc opened from the RAW pose rendered beneath the still-interactive table, with the
@@ -1064,6 +1081,17 @@ export const useStore = create<AppState>((set) => ({
       selStack: !dataBlock ? s.selStack.filter((x) => x !== "dataBlock") : s.selStack,
     })),
   setHoverBlock: (hoverBlock) => set({ hoverBlock }),
+  // The plant's two rungs in one write: the finest committed one ranks (its card is the box), a part
+  // released drops its slot, and a release drops both.
+  setPlant: (plantBracket, plantPart) =>
+    set((s) => ({
+      plantBracket,
+      plantPart,
+      selStack: plantPart
+        ? bumpStack(s.selStack, "part", true)
+        : bumpStack(bumpStack(s.selStack, "part", false), "bracket", plantBracket != null),
+    })),
+  setHoverPlant: (hoverPlant) => set({ hoverPlant }),
   setHoverDataBlock: (hoverDataBlock) => set({ hoverDataBlock }),
   setHoverSubmitter: (hoverSubmitter) => set({ hoverSubmitter }),
   publishSubmitterPalette: (submitterPalette) => set({ submitterPalette }),

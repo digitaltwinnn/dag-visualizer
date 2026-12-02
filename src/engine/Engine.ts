@@ -1988,11 +1988,6 @@ export class Engine {
     // rung has no pose of its own and inherits its parent's (camera principle 2): with a filter
     // committed the stack holds a single plane, which `stackPoses` already CENTRES, so there is
     // nothing left for a camera to say about it.
-    // The supply plant has ONE pose; `focus` takes the same-pose nudge, as the other views do.
-    supplyOverview: () => {
-      this.cam.focus("supply");
-      return true;
-    },
     trendNetwork: () => this._resolvers.trendOverview(),
     trendOverview: () => {
       // The lean is keyed on the committed FOCUS, like the ledger's tilt is keyed on the filter, so
@@ -2026,6 +2021,11 @@ export class Engine {
       this.cam.tweenTo(this.cam.out.pos, this.cam.out.target, false);
       return true;
     },
+    // The supply plant has ONE pose; `focus` takes the same-pose nudge, as the other views do.
+    supplyOverview: () => {
+      this.cam.focus("supply");
+      return true;
+    },
   };
 
 
@@ -2054,6 +2054,8 @@ export class Engine {
       composition: st.composition,
       country: this.country,
       filter: this.filter,
+      plantBracket: st.plantBracket,
+      plantPart: st.plantPart,
     };
     const rungs = LADDERS[this.mode];
     const start = from ? rungs.findIndex((r) => r.level === from) : 0;

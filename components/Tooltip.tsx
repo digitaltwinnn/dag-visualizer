@@ -111,6 +111,8 @@ function markOf(h: HoverSubject, liveLogo: string | undefined): SceneMarkSpec {
       return { icon: iconForPick("block"), hue: h.color };
     case "country":
       return { icon: iconForPick("country"), hue: h.color };
+    case "plant":
+      return { icon: iconForPick("plant"), hue: h.color };
     case "snapshot":
     default:
       return { icon: iconForPick("snapshot"), hue: h.color };

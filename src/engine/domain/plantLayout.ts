@@ -75,6 +75,13 @@ export const PARTS_OF: Record<BracketId, readonly PartId[]> = {
   bus: [],
 };
 
+/** The bracket ids, read off the bracket table itself so a new bracket joins by construction. */
+const BRACKETS: ReadonlySet<string> = new Set(Object.keys(PARTS_OF));
+/** Is this plant id a BRACKET (else a part)? Asked of the table, never of the id's spelling. */
+export function isBracketId(id: PlantId): id is BracketId {
+  return BRACKETS.has(id);
+}
+
 /** A bracket's parts; the deck gains one fee line per network, then the transfers' line. */
 export function partsOf(bracket: BracketId, feeNets: readonly string[]): readonly PartId[] {
   if (bracket !== "deck") return PARTS_OF[bracket];
