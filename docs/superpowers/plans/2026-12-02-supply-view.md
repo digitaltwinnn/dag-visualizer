@@ -6,7 +6,7 @@
 
 **Architecture:** A new `Mode` (`supply`) joins `View3D` and opts in through its own `viewPolicy` row (convention 7). The plant is pure layout data (`domain/plantLayout.ts`), drawn by one scene adapter (`scene/views/SupplyView.ts`). Its text (readouts, share bars) is DOM, projected by an engine-layer sync, the way `TrendStackSync` places History's planes. The stocks come from a new shared live route. The flows come from the exact read of each global, extended to decode rewards, staking and fee payers. Bead trains are a pure accounting module plus one instanced pool. Selection is a new pair of store fields (`plantBracket`, `plantPart`) written only through the decision table and the one executor.
 
-**Tech Stack:** Next.js 16 App Router (server routes, `connection()`, `unstable_cache`), React + Zustand, vanilla Three.js (`InstancedMesh`, plain materials in Phase 1), vitest, Upstash Redis (Phase 1b only).
+**Tech Stack:** Next.js 16 App Router (server routes, `connection()`, `unstable_cache`), React + Zustand, vanilla Three.js (`InstancedMesh`, plain materials in Phase 1), vitest, Upstash Redis (Phase 4, the trace, only).
 
 **Spec:** `docs/superpowers/specs/2026-12-01-supply-view-design.md`
 
@@ -68,7 +68,7 @@ These are the inputs most likely to bite a reader that no feature test would oth
 1. **One stock endpoint fails while the others answer** (e.g. `rewards-info` 503, `circulated-supply` OK). The planes must never be computed from readings of different fetches. The route holds the last complete reading with its age, or answers 503, and the plant says NO SIGNAL. Pinned in Task 3 (`readStocks` all-or-nothing).
 2. **Readings that disagree because they were taken moments apart**: the labelled balances sum to more than circulated supply, so Community's remainder would be negative. No level is drawn below zero. The partition flags `mismatch`, and Community's card says the readings disagree by N. Pinned in Task 13 (`partitionHolders` mismatch case).
 3. **The live window holds globals whose exact read failed or has not landed, or the view is left and re-entered mid-read.** The totals count each ordinal once, start at the oldest LANDED read, and say "at least" while any is missing. Pinned in Task 8 (`foldWindow` idempotence and floor cases).
-4. **One wallet carries two labels** (team by protocol table, exchange by DAGScan), or a locked-set wallet carries a label. It is counted once, by precedence team (first-party) > bridge > exchange, and a locked-set wallet is in no group. Pinned in Task 13 (`groupOf` precedence).
+4. **Two sources name the same wallet**: the protocol's own team list and DAGScan both name the protocol and Stardust wallets ("Treasury", "Stardust Collective"), or a locked-set wallet carries a DAGScan label. It is counted once: the protocol's list wins over a DAGScan label for the same address, and a locked-set wallet is in no group. Pinned in Task 13 (`groupOf` precedence).
 5. **A burst bigger than the bead pool** (an 850K transfer next to a mint train and a withdrawal payout). Trains queue rather than drop, the totals stay exact, and the queue drains in release order. Pinned in Task 9 (`BeadFlow` saturation case).
 
 ---
@@ -112,7 +112,7 @@ These are the inputs most likely to bite a reader that no feature test would oth
 - `src/data/api.ts` (FEEDS), `src/data/types.ts` (`SnapshotExact`, `PickDescriptor`), `src/data/hoverSubject.ts`.
 - `app/api/snapshot/cachedExact.ts`.
 
-**Phase 1b, new:**
+**Phase 4 (the trace), new:**
 - `app/api/supply/trace/keys.ts`, `trace.ts`, `runTrace.ts`, `route.ts`, `sample/route.ts`.
 - `src/data/traceAttribution.ts`.
 - `components/inspector/supplyCards/WhereItWent.tsx`.
@@ -914,7 +914,7 @@ The cells hold `["exact", "api-supply"]` through `useFeedRead`. Before the first
   - `groupOf(address: string, label: string | null): { group: HolderGroup; tank: LiquidTank } | null`. Precedence:
     - locked set → `null`;
     - `TEAM_WALLETS` → team;
-    - then the label table: bridge, then exchange, then "Team Foundation" → team / foundation;
+    - else its one DAGScan label through the table (exchange, bridge, or "Team Foundation" → team / foundation). DAGScan gives an address one label; if the label read ever returns two for one address, `readLabels` keeps the first and logs it;
     - an unknown label → community, listed on its card.
   - `type WalletReading = { address: string; label: string | null; liquid: number; staked: number; accrued: number; unbonding: number }`.
   - `type HolderPartition = { liquid: Record<LiquidTank, number>; staked: Record<HolderGroup, number>; locked: { noKey: number; frozen: number }; labelsOk: boolean; mismatch: number | null; wallets: WalletReading[] }`.
@@ -941,8 +941,9 @@ it("no locked-set wallet is in a group; the stranded address is noKey", () => {
   expect(groupOf(STRANDED_STARDUST, "Stardust Collective")).toBeNull();
   expect(partitionHolders(STOCKS, WALLETS, true).locked.noKey).toBeCloseTo(43_430_294.88, 2);
 });
-it("a wallet labelled twice counts once, team first (Review Focus 4)", () => {
-  expect(groupOf("DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", "KuCoin 3")?.group).toBe("team");
+it("a wallet both sources name counts once, as the protocol's list says (Review Focus 4)", () => {
+  expect(groupOf("DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", "Treasury")).toEqual({ group: "team", tank: "treasury" });
+  expect(groupOf("DAG8vD8BUhCpTnYXEadQVGhHjgxEZZiafbzwmKKh", "Stardust Collective")).toEqual({ group: "team", tank: "stardust" });
 });
 it("an unknown label falls to Community", () => { expect(groupOf(ADDR, "Some Project")?.group).toBe("community"); });
 it("when labels fail, exchanges and bridge fold into Community; team still stands", () => {
@@ -1239,11 +1240,72 @@ Under a DOR filter, only `fee.dor` stays lit and the tanks are unchanged. The ch
 
 ---
 
-# Phase 1b — the team trace
+# Phase 2 — design rounds, live
 
-Reader first (spec; root CLAUDE.md "a change to WHAT IS STORED ships reader first"). Task 22 ships and deploys the reader before Task 23 writes.
+These are not tasks in the TDD sense. Per the repo's design workflow, each round is brainstormed on the running component, agreed with the user, then implemented immediately, with no spec document per round.
 
-### Task 22: The trace family's keys and its reader
+Each round's gate:
+- `npm run typecheck && npm test`;
+- a targeted visual check on both grounds;
+- a `progress.md` entry with the user's ruling;
+- a commit.
+
+Options are shown in the visual companion, never as variant switches in the app.
+
+The expected rounds, in the order the spec lists them (the list is not fixed):
+
+1. **The plant's look and materials**, both grounds. This round joins `supply` to `StagedView` with a `STAGE_LIGHTS.supply` row (`intensityPaper` higher than `intensity`, per the lamp rule). It replaces `SCENE_RIG.supply`'s copied row with its own and feeds the rig and stage light a supply presence: `SceneRig.update` and `StageLight.setPresence` take a presence per view instead of three positional arguments (one change, both callers).
+2. Vessel shape and the scale lines; where the bracket share bars stand in 3D (the one scale is fixed).
+3. Bead size, speed and pitch; the denomination legend.
+4. The flare; the parts' labels (plain names, no instrument codes — user, 2026-12-02).
+5. Camera framing (one pose; any per-part framing held to "one pose with one state-keyed variation").
+6. Card layouts: Supply, Inflow and outflow, Vessel, Flow, the team cards.
+7. The vitals cells' design.
+8. **The Gate AI note** — a real code task when its turn comes, specified here because it touches the store:
+   - `NoteView` gains `"supply"`;
+   - `PROMPTS.supply`, `VIEW_SOURCES.supply` (facts from `foldWindow` and `partitionHolders`, spelled-out units, "$DAG");
+   - `app/api/notes/params.ts` `VIEWS`, `briefingNote.ts` `PLAIN`;
+   - `viewPolicy.supply.aiNotes = true`;
+   - `DISPLAY_LANE.supply` leads with `"notes"`;
+   - the `NOTES_VERSION` bump.
+
+   Production writes the notes, as for every view.
+9. Phone and tablet layout.
+10. Reduced motion: the beads hold still and the counters stay live.
+
+# Phase 3 — the finishing pass
+
+### Task 22: Full verification and whole-branch review
+
+- [ ] **Step 1: Production build**
+
+Stop the dev server, then run `next build`. Expected: clean; `/supply` is static; the supply routes are `ƒ`.
+
+- [ ] **Step 2: Screenshot suite**
+
+Capture `/supply` on dark and light, at desktop 1600×950, tablet 1024×1366 and phone 390×844, with `?slowmo` as needed (SwiftShader frame-rate trap).
+
+- [ ] **Step 3: Reduced-motion pass**
+
+Expected: no bead moves, the counters update, and the levels change on readings.
+
+- [ ] **Step 4: Tablet and phone re-verification**
+
+Check the sheets, the docks, the switch face and RAW grouping.
+
+- [ ] **Step 5: Whole-branch review**
+
+Use superpowers:requesting-code-review over `master..feat/supply-view`. Fix what it confirms, then record it in `progress.md`.
+
+- [ ] **Step 6: Commit and hand over** — the PR is the user's to open and merge.
+
+---
+
+# Phase 4 — the team trace (a bonus, last)
+
+Last, after the finishing pass (user, 2026-12-02: "basically a bonus to see if we can actually trace it consistently and correctly but might get complicated if amounts are split and obfuscated"). It is an experiment with its own review: if the attribution cannot be made consistent on real wallets, it stops at a written finding and nothing ships. Reader first (spec; root CLAUDE.md "a change to WHAT IS STORED ships reader first"). Task 23 ships and deploys the reader before Task 24 writes.
+
+### Task 23: The trace family's keys and its reader
 
 **Files:**
 - Create:
@@ -1279,7 +1341,7 @@ Nothing traced changes a tank.
 
 Stop here until the user merges or deploys the reader to production. Record it in `progress.md`.
 
-### Task 23: The trace job
+### Task 24: The trace job
 
 **Files:**
 - Create:
@@ -1311,67 +1373,12 @@ it("fails closed without CRON_SECRET, even for 'Bearer undefined'", async () => 
 - [ ] **Step 2: Run, expect FAIL.** Then implement.
 - [ ] **Step 3: Run, expect PASS**; `npm test && npm run typecheck`.
 - [ ] **Step 4: Commit** — `feat(supply): the team trace job (cron, fails closed)`
-- [ ] **Step 5: Production**
+- [ ] **Step 5: Its own review**
+
+Run superpowers:requesting-code-review over the trace commits. Check the attribution by hand on the spec's two-hop example (≈300M treasury DAG via one wallet to KuCoin; 125M + 30M via two wallets to Gate). Record in `progress.md` whether the paths reproduce.
+
+- [ ] **Step 6: Production**
 
 After the merge, confirm the first cron run in the Vercel logs, then check the cards on production.
 
 ---
-
-# Phase 2 — design rounds, live
-
-These are not tasks in the TDD sense. Per the repo's design workflow, each round is brainstormed on the running component, agreed with the user, then implemented immediately, with no spec document per round.
-
-Each round's gate:
-- `npm run typecheck && npm test`;
-- a targeted visual check on both grounds;
-- a `progress.md` entry with the user's ruling;
-- a commit.
-
-Options are shown in the visual companion, never as variant switches in the app.
-
-The expected rounds, in the order the spec lists them (the list is not fixed):
-
-1. **The plant's look and materials**, both grounds. This round joins `supply` to `StagedView` with a `STAGE_LIGHTS.supply` row (`intensityPaper` higher than `intensity`, per the lamp rule). It replaces `SCENE_RIG.supply`'s copied row with its own and feeds the rig and stage light a supply presence: `SceneRig.update` and `StageLight.setPresence` take a presence per view instead of three positional arguments (one change, both callers).
-2. Vessel shape and the scale lines; where the bracket share bars stand in 3D (the one scale is fixed).
-3. Bead size, speed and pitch; the denomination legend.
-4. The flare; the instrument tags' wording.
-5. Camera framing (one pose; any per-part framing held to "one pose with one state-keyed variation").
-6. Card layouts: Supply, Inflow and outflow, Vessel, Flow, the team cards.
-7. The vitals cells' design.
-8. **The Gate AI note** — a real code task when its turn comes, specified here because it touches the store:
-   - `NoteView` gains `"supply"`;
-   - `PROMPTS.supply`, `VIEW_SOURCES.supply` (facts from `foldWindow` and `partitionHolders`, spelled-out units, "$DAG");
-   - `app/api/notes/params.ts` `VIEWS`, `briefingNote.ts` `PLAIN`;
-   - `viewPolicy.supply.aiNotes = true`;
-   - `DISPLAY_LANE.supply` leads with `"notes"`;
-   - the `NOTES_VERSION` bump.
-
-   Production writes the notes, as for every view.
-9. Phone and tablet layout.
-10. Reduced motion: the beads hold still and the counters stay live.
-
-# Phase 3 — the finishing pass
-
-### Task 24: Full verification and whole-branch review
-
-- [ ] **Step 1: Production build**
-
-Stop the dev server, then run `next build`. Expected: clean; `/supply` is static; the supply routes are `ƒ`.
-
-- [ ] **Step 2: Screenshot suite**
-
-Capture `/supply` on dark and light, at desktop 1600×950, tablet 1024×1366 and phone 390×844, with `?slowmo` as needed (SwiftShader frame-rate trap).
-
-- [ ] **Step 3: Reduced-motion pass**
-
-Expected: no bead moves, the counters update, and the levels change on readings.
-
-- [ ] **Step 4: Tablet and phone re-verification**
-
-Check the sheets, the docks, the switch face and RAW grouping.
-
-- [ ] **Step 5: Whole-branch review**
-
-Use superpowers:requesting-code-review over `master..feat/supply-view`. Fix what it confirms, then record it in `progress.md`.
-
-- [ ] **Step 6: Commit and hand over** — the PR is the user's to open and merge.

@@ -134,7 +134,7 @@ Scale problem every encoding must face: burn per day : mint per day : supply ≈
 Visual directions explored in the companion (`.superpowers/brainstorm/…/basin-variants-v2.html`,
 `plant-3d.html`): a reservoir cross-section, a lake-and-glacier water cycle, a lake seen from above,
 and **D, the machine (tanks and pipes, MONIAC-inspired) — chosen**, extended with PLC/SCADA
-instrument language (tags, totalizers, a flare stack for the burn). For the in-vs-out comparison:
+instrument language (totalizers, a flare stack for the burn; its tag codes were dropped on 2026-12-02). For the in-vs-out comparison:
 twin log meters, twin measuring glasses with a lens, a balance with counted blocks, a time dial,
 and **equal pipes with counted beads — chosen**, with the totalizers moved to the vitals band.
 For the plant's layout (2026-12-02, `plant-levels-v4.html`): three levels (a flow deck over a liquid
@@ -149,20 +149,20 @@ drawn side by side; log scale and a magnified inset were rejected in words.
 ```
  LEVEL 3 · FLOW DECK (top) — flows only, no stock
  ┌ INFLOW ──────────────────────────────────────────────────────┐ ┌ OUTFLOW ──────────────────────┐
- │ P-100 MINT ══●●══ mint header ══╦ 30% ╦ 25% ╦ 13.5% ╦ 31.5%  │ │ fee lines ──●──► burn header  │
+ │ MINT ═══════●●══ mint header ══╦ 30% ╦ 25% ╦ 13.5% ╦ 31.5%  │ │ fee lines ──●──► burn header  │
  │                                 ║     ║     ║ manifold  ║     │ │ (one per metagraph) ──► FLARE │
  └─────────────────────────────────╫─────╫─────╫───────╫───────┘ └───────────────▲───────────────┘
  LEVEL 2 · LIQUID PLANE (back, raised)       ▼                     fee lines rise from the payer's tank
  ┌ TEAM ───────────────────────────┐ ┌ EXCHANGES ┐ ┌ BRIDGE ┐ ┌ COMMUNITY ┐
- │ T-210 Treasury  T-220 Stardust  │ │ T-240     │ │ T-250  │ │ T-260     │
- │ T-230 Foundation                │ │           │ │        │ │           │
+ │ Treasury   Stardust             │ │ Exchanges │ │ Bridge │ │ Community │
+ │ Foundation                      │ │           │ │        │ │           │
  │   ◄══ transfer bus: beads only when DAG crosses from one bracket to another ══►           │
- │   XV lock ↓ / payout ↑, one valve pair per column (idle valves dim)                       │
+ │   lock ↓ / payout ↑, one valve pair per column (idle valves dim)                       │
  LEVEL 1 · STAKED PLANE (front, floor)        delegators' 31.5% lands here, whole
- │ T-310 Team staked               │ │ T-340     │ │ T-350  │ │ T-360 Community staked      │
+ │ Team staked                     │ │ Exchanges │ │ Bridge │ │ Community staked            │
  │                                 │ │ none      │ │ none   │ │ [principal | unbonding]     │
  └─────────────────────────────────┘ └ staked ───┘ └ staked ┘ └─────────────────────────────┘
-                                                                   ▣ T-400 Locked (outside every bracket)
+                                                                   ▣ Locked (outside every bracket)
 ```
 
 - **Three levels** (user, 2026-12-02: "mint (in) on the left and flare (out) on the right … on a 3rd
@@ -185,7 +185,7 @@ drawn side by side; log scale and a magnified inset were rejected in words.
     spend** (the liquid plane).
 
   **Locked stands outside every bracket**: nobody can move it, so it belongs to no holder.
-- **P-100 Mint pump**: fixed speed, labelled with its rule (2%/yr of supply).
+- **Mint pump**: fixed speed, labelled with its rule (2%/yr of supply).
 - **Mint header** splitting into four drops by share. The 30% protocol drop ends in the Treasury
   tank (the protocol wallet is a Treasury wallet), the 25% drop in the Stardust tank, the 13.5%
   validators' drop (10% plus the 3.5% commission) runs through the manifold into Community, and the
@@ -209,7 +209,7 @@ drawn side by side; log scale and a magnified inset were rejected in words.
       ecosystem project's wallet, counts here (my call: not the team).
 
     A liquid tank holds only its wallets' **liquid** balances; each group's staked DAG is the
-    staked plane's (below). The stranded Stardust address is in T-400 and is never the team's. The
+    staked plane's (below). The stranded Stardust address is in Locked and is never the team's. The
     invariants are pinned by tests: `sum(liquid tanks) = circulated supply` holds by construction
     (Community is the remainder), `sum(staked tanks) = the staked whole` likewise (Community staked
     is the remainder), and no locked-set wallet belongs to a group.
@@ -218,16 +218,16 @@ drawn side by side; log scale and a magnified inset were rejected in words.
     passed through and the active facilitators. No per-node balance reads.
   - **The staked plane** = ledger supply − liquid − locked (≈ 1.03B), split into one staked tank per
     holder bracket, under that bracket's liquid tank(s) (frosted: "frozen" liquidity):
-    - **T-310 Team staked** (user, 2026-12-01: "show staked team wallets also separately from the
+    - **Team staked** (user, 2026-12-01: "show staked team wallets also separately from the
       staked regular wallets otherwise we can't see how much they really own"): the team wallets'
       stake principal, accrued rewards and unbonding, read first-party from L0
       `/delegated-stakes/{address}/info` per team wallet (today: Team Foundation's 16.0M + 2.87M).
-    - **T-340 Exchanges staked** and **T-350 Bridge staked**, read the same way per labelled
+    - **Exchanges staked** and **Bridge staked**, read the same way per labelled
       wallet. Today both are zero, so each stands as a **"none staked" plate**: an empty footprint
       with its tag, a measured zero rather than a missing tank (rule 10). A plate becomes a tank
       the moment its reading is above zero. A plate's lock and payout valves stand **dim** (idle),
       not removed, so every column has the same parts.
-    - **T-360 Community staked** = the staked whole − the three above: delegated principal
+    - **Community staked** = the staked whole − the three above: delegated principal
       (`totalDelegatedAmount` less the labelled groups', ≈ 1.00B) as a marked line inside it, an
       **unbonding** compartment (the pending withdrawals' principal, ≈ 24.8M less the labelled
       groups'), and the rest (delegators' accrued rewards, undelegated token locks and node
@@ -238,7 +238,7 @@ drawn side by side; log scale and a magnified inset were rejected in words.
     **owns** = liquid + staked + accrued + unbonding (the team: ≈ 70M today) and what it **can
     spend** = liquid. A wallet's lock and payout run its beads between its own bracket's two
     planes.
-  - **T-400 locked** (sealed, padlocked) = ledger supply − total supply: the seven wallets of the
+  - **Locked** (sealed, padlocked) = ledger supply − total supply: the seven wallets of the
     protocol's `addresses.locked` list, on which every node rejects transfers, token locks and
     allow-spends. Its card tells two kinds apart, because they are not the same fact:
     - **No key exists** (1 wallet, 43.4M): the old Stardust name-address. A key-derived address is
@@ -278,8 +278,10 @@ drawn side by side; log scale and a magnified inset were rejected in words.
   builder classifies by payer address where the snapshot names one; where it does not, the line
   rises from Community, and the Flow card says that the payer is not known.
 - **Flare stack**, at the deck's right end: the burn. What arrives there leaves the supply.
-- Instrument tags in the PLC idiom (P-100, T-200, FT-101, XV-210 …) — final wording is a design-round
-  call; colour only where something moves (the ISA-101 principle, mapped onto the app's own tokens).
+- **No instrument codes** (user, 2026-12-02: "remove the 'T-xxx' codes for the objects/subjects;
+  perhaps in PLC is relevant but in our case we just care about the visualization it represents"):
+  every part is named by what it is (Treasury, Team staked, Mint pump). Colour only where something
+  moves (the ISA-101 principle, mapped onto the app's own tokens).
 
 ### Beads: the direct comparison
 
@@ -394,10 +396,10 @@ The Vessel card's own facts, per part:
 - **TEAM bracket**: answers "how much can the team spend, and is it spending?" (user,
   2026-12-01).
   - **Can spend**: the team's liquid tanks summed, against Community's.
-  - **Owns**: can spend + T-310 (staked, accrued, unbonding).
+  - **Owns**: can spend + Team staked (staked, accrued, unbonding).
   - **Is spending**: everything the team's wallets sent to wallets outside the team over the last 30
     days, by destination group ("to exchanges 1.2M, to community 0.4M"), plus the live window's
-    crossings, and from Phase 1b **where it went**, the trace (below).
+    crossings, and, once the last phase lands, **where it went**, the trace (below).
   - The stranded Stardust address is named as stranded and re-minted, never as owned.
 - **A team tank**: the same three lines for its own wallets, and its **sent transfers as a list**:
   date, amount, destination (with its label where it has one), and whether it stays inside the team.
@@ -510,9 +512,24 @@ extensions, the explorer description, the four vitals cells, RAW. Plain material
 the counted-once invariants pinned by tests. Gate: tests, typecheck, build, and a live look in the
 running app.
 
-**Phase 1b: the team trace** (user, 2026-12-01: "Own step after the basics"; asked as "what if [the]
-team directs it via several other wallets to an exchange, any way to track that?"). It comes after
-the basics and before the design rounds:
+Phase 1 is now larger than first drawn (the holder groups, the transfer pipes and the staking flows
+all moved into it on 2026-12-01). The plan should order it so the plant with stocks and the mint /
+burn comparison stands first, then the groups, then the staking valves. Each step is a working
+state.
+
+**Phase 2 — design rounds, live** (the repo's design workflow: component by component against the
+running app, no separate spec per round). Expected topics, not a fixed list: the plant's look and
+materials on both grounds, vessel shape and the scale question, bead size / speed / pitch, the
+flare, the parts' labels, the stage light and rig row, camera framing, card layouts,
+vitals cell design, the Gate AI note's facts, phone and tablet layout, reduced motion (beads still,
+counters live).
+
+**Phase 3 — the finishing pass.** Prod build, screenshot suite, reduced-motion, tablet and phone
+re-verification, whole-branch review.
+
+**Phase 4 — the team trace, last** (user, 2026-12-02: "move phase 1b last, its basically a bonus to see if we can actually trace it consistently and correctly but might get complicated if amounts are split and obfuscated"; first asked 2026-12-01 as "what if [the]
+team directs it via several other wallets to an exchange, any way to track that?"). It is an experiment: if the attribution cannot be made consistent on
+real wallets, it ends at a written finding and nothing ships. It comes after the finishing pass:
 
 - **A scheduled server job** (a Vercel cron beside the trends sampler, under `CRON_SECRET`, failing
   closed on previews). It walks each team wallet's sent transfers (`be-mainnet`
@@ -534,21 +551,6 @@ the basics and before the design rounds:
   words are "reached KuCoin within 2 hops", never "sold".
 - Its cards say how far back the trace reaches and when it last ran. A trace that has not run yet
   is "not traced yet" (rule 10).
-
-Phase 1 is now larger than first drawn (the holder groups, the transfer pipes and the staking flows
-all moved into it on 2026-12-01). The plan should order it so the plant with stocks and the mint /
-burn comparison stands first, then the groups, then the staking valves. Each step is a working
-state.
-
-**Phase 2 — design rounds, live** (the repo's design workflow: component by component against the
-running app, no separate spec per round). Expected topics, not a fixed list: the plant's look and
-materials on both grounds, vessel shape and the scale question, bead size / speed / pitch, the
-flare, instrument tags and labels, the stage light and rig row, camera framing, card layouts,
-vitals cell design, the Gate AI note's facts, phone and tablet layout, reduced motion (beads still,
-counters live).
-
-**Phase 3 — the finishing pass.** Prod build, screenshot suite, reduced-motion, tablet and phone
-re-verification, whole-branch review.
 
 ## Left to the builder
 
