@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { burnSharePercent, burnedOf, foldWindow, ratePerHour } from "./supplyWindow";
+import { burnShare, burnSharePercent, burnedOf, foldWindow, ratePerHour } from "./supplyWindow";
 import type { SnapshotExact } from "./types";
 
 const ex = (ordinal: number, totalFee: number, blockFee: number[], mint?: number): SnapshotExact =>
@@ -57,6 +57,15 @@ describe("foldWindow", () => {
     const t = foldWindow([], {});
     expect(t.since).toBeNull();
     expect(t.complete).toBe(false);
+  });
+});
+
+describe("burnShare", () => {
+  const T = { minted: 0, burned: { snapshots: 0, transfers: 0 } };
+  it("burn share is burned over minted, and null before any mint", () => {
+    expect(burnShare({ ...T, minted: 1000, burned: { snapshots: 1.5, transfers: 0.5 } })).toBeCloseTo(0.002);
+    expect(burnShare({ ...T, minted: 0 })).toBeNull();
+    expect(burnShare({ ...T, minted: 100 })).toBe(0);
   });
 });
 

@@ -33,6 +33,7 @@ import { NoSignalDot } from "@/components/state/StateAtoms";
 import { useSceneYield } from "@/components/RailShade";
 import { cn } from "@/lib/utils";
 import { HyperCells, GeoCells, LedgerCells, BlocksCells, DataCells } from "@/components/vitals/viewCells";
+import SupplyCells from "@/components/vitals/SupplyCells";
 import TrendTimeline from "@/components/TrendTimeline";
 import { QualifierChip } from "@/components/inspector/parts";
 import { spanPhrase } from "@/src/data/trendWindow";
@@ -66,6 +67,7 @@ function ViewCells({ cells, accent, filter, paused = false }: { cells: CellsKey;
       {mode === "hyper" && <HyperCells accent={accent} />}
       {mode === "geo" && <GeoCells accent={accent} />}
       {mode === "ledger" && <LedgerCells accent={accent} filter={filter} paused={paused} />}
+      {mode === "supply" && <SupplyCells accent={accent} />}
     </>
   );
 }

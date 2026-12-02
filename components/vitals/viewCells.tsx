@@ -944,7 +944,7 @@ const CATALOG_ORDER: string[] = METAGRAPHS.map((m) => m.id);
 
 /** A stacked lead: the figure over its muted unit — the rate cards' own shape — with an optional
  *  floor line under the unit ("12 of 30 blocks read"). */
-function StackedLead({ figure, unit, prefix, note, empty = false }: { figure: React.ReactNode; unit: string; /** A floor says so ("at least"), in words. */ prefix?: string; note?: string; empty?: boolean }) {
+export function StackedLead({ figure, unit, prefix, note, empty = false }: { figure: React.ReactNode; unit: string; /** A floor says so ("at least"), in words. */ prefix?: string; note?: string; empty?: boolean }) {
   return (
     <span className="flex flex-col items-start">
       {prefix && !empty && <span className="text-label font-normal text-muted-foreground leading-none">{prefix}</span>}

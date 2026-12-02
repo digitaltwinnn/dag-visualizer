@@ -54,12 +54,20 @@ export function foldWindow(
   };
 }
 
+/** THE BURN AS A FRACTION OF THE MINT: burned ÷ minted, the one home of the ratio (the deck card's
+ *  words and the band's bar both read it). Null when nothing was minted: a ratio over no mint is no
+ *  reading, never 0 or ∞ (rule 10). A burn of exactly 0 against a mint is a measured 0. */
+export function burnShare(t: Pick<SupplyWindowTotals, "minted" | "burned">): number | null {
+  return t.minted > 0 ? burnedOf(t) / t.minted : null;
+}
+
 /** THE BURN AS A SHARE OF THE MINT ("fees ÷ mint"), in words with two significant digits so a small
  *  share is never "0%" ("0.18%", "12%"). Null when nothing was minted: a ratio over no mint is no
  *  reading, never "0%" or "∞" (rule 10). A burn of exactly 0 against a mint is a measured "0%". */
 export function burnSharePercent(t: Pick<SupplyWindowTotals, "minted" | "burned">): string | null {
-  if (!(t.minted > 0)) return null;
-  const pct = (burnedOf(t) / t.minted) * 100;
+  const share = burnShare(t);
+  if (share == null) return null;
+  const pct = share * 100;
   if (pct === 0) return "0%";
   return `${Number(pct.toPrecision(2)).toLocaleString("en-US", { maximumSignificantDigits: 2 })}%`;
 }

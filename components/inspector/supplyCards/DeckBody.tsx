@@ -6,18 +6,15 @@ import { CARD_TABLE, CUT_ROW, Empty, Fact, FactGroup, Lead, SectionLabel, TABLE_
 import RecordsDoor from "@/components/inspector/RecordsDoor";
 import Stamp from "@/components/Stamp";
 import { NodeStars } from "@/components/state/StateAtoms";
-import { useFeedRead } from "@/components/useFeedRead";
-import { useSnapshotFeed } from "@/components/useSnapshotFeed";
+import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { cn } from "@/lib/utils";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantRowName } from "@/src/data/plantNames";
 import { feesByLine } from "@/src/data/supplyEvents";
 import { MINT_RATE, MINT_SPLIT, type MintClass } from "@/src/data/supplyFacts";
-import { burnSharePercent, burnedOf, foldWindow, ratePerHour } from "@/src/data/supplyWindow";
-import { POLL } from "@/src/engine/config";
+import { burnSharePercent, burnedOf, ratePerHour } from "@/src/data/supplyWindow";
 import { UNLISTED_FEE_LINE, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { identityHudCss } from "@/src/palette/identity";
-import { useStore } from "@/src/store/store";
 import { compactDag } from "@/src/util/format";
 import { stampParts } from "@/src/util/localTime";
 
@@ -43,11 +40,7 @@ const sharePct = (f: number): string => `${Number((f * 100).toFixed(1))}%`;
 const dag = (v: number): string => `${compactDag(v)} $DAG`;
 
 export default function DeckBody({ id: _id }: { id: PlantId }) {
-  useFeedRead(["global", "exact"], "Inflow and outflow card");
-  const { snaps } = useSnapshotFeed(POLL.maxSnapshots);
-  const exact = useStore((s) => s.snapshotExact);
-  const ticks = useMemo(() => snaps.map((g) => ({ ordinal: g.ordinal, ts: Date.parse(g.timestamp) })), [snaps]);
-  const w = useMemo(() => foldWindow(ticks, exact), [ticks, exact]);
+  const { ticks, exact, w } = useSupplyWindow("Inflow and outflow card");
   const lines = useMemo(() => feesByLine(ticks, exact, { feeNets: PLANT_FEE_NETS }), [ticks, exact]);
 
   if (w.read === 0 || w.since == null) {
