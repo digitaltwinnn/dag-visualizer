@@ -34,7 +34,7 @@ export type ResolverKey =
   | "geoNode" | "geoCohort" | "geoCountry" | "geoNetwork" | "geoOverview"
   | "hyperNode" | "hyperComposition" | "hyperNetwork" | "hyperOverview"
   | "ledgerNetwork" | "ledgerOverview"
-  | "trendNetwork" | "trendOverview";
+  | "trendNetwork" | "trendOverview" | "supplyOverview";
 
 export interface Rung {
   level: FocusLevel;
@@ -81,6 +81,8 @@ export const LADDERS: Record<View3D, Rung[]> = {
     { level: "network", active: (s) => s.filter !== "all", resolver: "trendNetwork" },
     { level: "all",     active: () => true,                resolver: "trendOverview" },
   ],
+  // The supply ladder: one rung for now (Task 5 adds the finer ones).
+  supply: [{ level: "all", active: () => true, resolver: "supplyOverview" }],
 };
 
 // Cross-view carry (spec Part 2): a rung that exists in only one view clears when leaving

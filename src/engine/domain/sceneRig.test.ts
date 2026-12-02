@@ -11,7 +11,7 @@ import {
 
 describe("scene rig", () => {
   it("stages every 3D view", () => {
-    expect(Object.keys(SCENE_RIG).sort()).toEqual(["geo", "hyper", "ledger", "trend"]);
+    expect(Object.keys(SCENE_RIG).sort()).toEqual(["geo", "hyper", "ledger", "supply", "trend"]);
   });
 
   it("keeps the sculpt ratio in every view: key > fill > 0, and ambient never out-ranks the key", () => {

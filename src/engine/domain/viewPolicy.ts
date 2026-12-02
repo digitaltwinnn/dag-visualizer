@@ -40,10 +40,10 @@ export interface ViewPolicy {
   //                    view has to be TOLD it is on, and this allow-list is where a fifth view
   //                    would answer the same question for itself (convention 7).
   // (There is no skydome/starfield — the scene's solid clear colour + fog are the whole backdrop.)
-  show: { hyperFurniture: boolean; globeSurface: boolean; ledger: boolean; trendGround: boolean };
+  show: { hyperFurniture: boolean; globeSurface: boolean; ledger: boolean; trendGround: boolean; supplyPlant: boolean };
   // Which mesh pools this view raycasts — resolved to `THREE.Object3D[]` by `Picking.pickablesFor`.
   // Unlisted = pick nothing. Order is immaterial (the raycaster sorts hits by distance).
-  pickSources: Array<"globe" | "baseRing" | "layers" | "ledger">;
+  pickSources: Array<"globe" | "baseRing" | "layers" | "ledger" | "supply">;
   // May depth-of-field run here at all? (Still ANDs with a single metagraph being selected +
   // the morph window.) Only hyper.
   dofEligible: boolean;
@@ -87,7 +87,7 @@ export interface ViewPolicy {
   // network — and each view names its subject here. `railCards.metagraphCardNetwork` resolves
   // it; the card's × and the slot's hint read the same row.
   // A network the rail is browsing outranks it (`viewNetwork.ts`).
-  metagraphCard: "filter" | "node" | "tickNet" | "plane";
+  metagraphCard: "filter" | "node" | "tickNet" | "plane" | "feeLine";
   // Does this view publish the selection's flat node list (`store.selNodes`) for its explorer
   // card? geo (Country breakdown) + hyper (Network breakdown); elsewhere the list empties so the
   // browsers stay quiet.
@@ -186,6 +186,9 @@ export interface ViewPolicy {
   // Does this view mount the DOM chart-plane stack (`components/TrendStack.tsx` gates on this —
   // convention 7: gate on the view a behaviour is FOR, never `mode === "x"`)?
   chartStack: boolean;
+  // Does this view read the WHOLE live window's exact reads on arrival (rather than one tick's)?
+  // The supply view's plant reads every exact balance it draws, so it asks for the window up front.
+  exactWindow: boolean;
   // The PLANE a chart-stack view brings forward ON ARRIVAL, as its plane focus (user, 2026-10-26:
   // "when we enter the view, set DAG the default in explorer (and thereby also the charts, cards
   // etc)"). History opens on the hypergraph's own chart — the whole network, the reading that
@@ -231,7 +234,7 @@ const FLAT: ViewPolicy = {
   canvas: false,
   morph: "toHyper",
   sims: { arcs: false, hubOrbits: false, globeSpin: false },
-  show: { hyperFurniture: false, globeSurface: false, ledger: false, trendGround: false },
+  show: { hyperFurniture: false, globeSurface: false, ledger: false, trendGround: false, supplyPlant: false },
   pickSources: [],
   dofEligible: false,
   countryHover: false,
@@ -257,6 +260,7 @@ const FLAT: ViewPolicy = {
   railBrowses: false,
   explorerDepth: "follow",
   chartStack: false,
+  exactWindow: false,
   entryPlane: null,
   // Never read today — a flat view PARKS the fleet and applies no destination layout, so it is
   // the only row nothing consults. It keeps the value the old `mode !== "geo"` line would have
@@ -276,7 +280,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     // the unrotated frame) — an idle group spin would rotate the nodes off them. The camera
     // autoRotate provides the motion instead.
     sims: { arcs: false, hubOrbits: true, globeSpin: false },
-    show: { hyperFurniture: true, globeSurface: true, ledger: false, trendGround: false },
+    show: { hyperFurniture: true, globeSurface: true, ledger: false, trendGround: false, supplyPlant: false },
     pickSources: ["globe", "layers"],
     // ⚠️ DoF IS BACK (user, 2026-09-13: "add background blur effect again to hyper when a
     // metagraph is selected"). It was dropped on 2026-07-17 because "the bokeh read as FUZZ on
@@ -315,6 +319,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     railBrowses: true,
     explorerDepth: "follow",
     chartStack: false,
+    exactWindow: false,
     entryPlane: null,
     // TRUE, which is what the old `mode !== "geo"` line gave it — and it stays the row's answer
     // even though hyper's camera does not in fact idle-orbit today: `CameraDirector.focusFilter`
@@ -330,7 +335,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     canvas: true,
     morph: "toGeo",
     sims: { arcs: true, hubOrbits: false, globeSpin: true },
-    show: { hyperFurniture: true, globeSurface: true, ledger: false, trendGround: false },
+    show: { hyperFurniture: true, globeSurface: true, ledger: false, trendGround: false, supplyPlant: false },
     pickSources: ["globe", "baseRing"], // the rings under the globe pick only where they are drawn (the raycaster ignores `visible`)
     dofEligible: false,
     countryHover: true, // pointer over a drillable country previews its border (pairs both ways)
@@ -366,6 +371,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     railBrowses: true,
     explorerDepth: "follow",
     chartStack: false,
+    exactWindow: false,
     entryPlane: null,
     // OFF: the globe does its own spinning (sims.globeSpin) and it turns to face a selection —
     // a camera orbiting a spinning globe is two rotations fighting over one subject.
@@ -380,7 +386,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     canvas: true,
     morph: "frozen",
     sims: { arcs: false, hubOrbits: false, globeSpin: false },
-    show: { hyperFurniture: false, globeSurface: true, ledger: true, trendGround: false },
+    show: { hyperFurniture: false, globeSurface: true, ledger: true, trendGround: false, supplyPlant: false },
     pickSources: ["ledger", "globe"],
     dofEligible: false,
     countryHover: false,
@@ -408,6 +414,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     railBrowses: false,
     explorerDepth: "axis",
     chartStack: false,
+    exactWindow: false,
     entryPlane: null,
     // OFF, and it always was: the chamber's branch in `_applyDestLayout` returns before the
     // generic line, so `mode !== "geo"` never reached it. The trail reads as a TIME axis running
@@ -429,7 +436,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     // The ONE thing shown: the ground grid TrendsView draws, so the DOM chart planes recede over
     // a visible depth axis instead of floating in a void. Nothing SHARED is shown — no nodes, no
     // hubs, no chamber.
-    show: { hyperFurniture: false, globeSurface: false, ledger: false, trendGround: true },
+    show: { hyperFurniture: false, globeSurface: false, ledger: false, trendGround: true, supplyPlant: false },
     pickSources: [],
     dofEligible: false,
     countryHover: false,
@@ -459,11 +466,51 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     railBrowses: false,
     explorerDepth: "follow",
     chartStack: true,
+    exactWindow: false,
     entryPlane: "dag",
     // ⚠️ OFF, and this row is why the field exists (2026-09-18). The planes are TEXT — a chart you
     // are reading has to hold still, and an idle orbit slid the whole stack sideways forever. It
     // also defeats `TrendStackSync`'s idle skip outright: a camera that never stops moving means
     // five DOM style writes every frame, in the one view that already runs five composited layers.
+    autoRotate: false,
+    nodeCommitsNetwork: false,
+    entryColumn: "7.1em",
+  },
+  // The SUPPLY view: the plant, drawn by `SupplyView` (WebGL; the cards are DOM). Parks the fleet like
+  // History and shows nothing shared; the plant is the one thing drawn, and it is the one view that
+  // reads the whole live window's exact reads on arrival.
+  supply: {
+    canvas: true,
+    morph: "frozen",
+    sims: { arcs: false, hubOrbits: false, globeSpin: false },
+    show: { hyperFurniture: false, globeSurface: false, ledger: false, trendGround: false, supplyPlant: true },
+    pickSources: ["supply"],
+    dofEligible: false,
+    countryHover: false,
+    minCamDist: 12,
+    minCamAlt: null,
+    minPolarAngle: 0.25,
+    rotate: true,
+    dragOrbitsSubject: false,
+    metagraphCard: "feeLine",
+    nodeList: false,
+    vitalsLane: true,
+    bandContent: "vitals",
+    bandWindow: null,
+    callout: false,
+    bloom: BLOOM_CALM,
+    chipEnv: 1,
+    fleet: "parked",
+    rawSurface: "records",
+    registers: ["snapshots"],
+    aiNotes: false,
+    noteScope: "network",
+    tickScoped: false,
+    railBrowses: false,
+    explorerDepth: "follow",
+    chartStack: false,
+    exactWindow: true,
+    entryPlane: null,
     autoRotate: false,
     nodeCommitsNetwork: false,
     entryColumn: "7.1em",

@@ -90,6 +90,8 @@ export const FOCI = {
   // view altogether (`viewPolicy.rotate`, same day), so what the pivot serves now is the ZOOM: a
   // wheel or a pinch dollies toward the target, and the target is the card being read.
   trend: { pos: new THREE.Vector3(0, 2.5, 54), target: new THREE.Vector3(0, -0.5, 0) },
+  // The supply plant's resting pose (Task 1 placeholder; Phase 2 tunes it).
+  supply: { pos: new THREE.Vector3(0, 16, 48), target: new THREE.Vector3(0, 3, 0) },
 } satisfies Record<string, CameraFraming>;
 /** A pose that exists. Every caller of `focus()` names one of these, checked. */
 export type FocusName = keyof typeof FOCI;
@@ -139,7 +141,7 @@ export function dollyBack(pos: THREE.Vector3, target: THREE.Vector3, outPos: THR
 export const RAILS_HIDDEN_DOLLY = 0.86;
 // The resting pose each view's lean is measured against — the user's "scene starting position".
 // Read out of FOCI rather than restated, so re-tuning a resting pose re-tunes the ramp with it.
-const REST_POSE: Record<View3D, FocusName> = { hyper: "overview", geo: "geo", ledger: "ledger", trend: "trend" };
+const REST_POSE: Record<View3D, FocusName> = { hyper: "overview", geo: "geo", ledger: "ledger", trend: "trend", supply: "supply" };
 export function restOrbit(view: View3D): number {
   const f = FOCI[REST_POSE[view]];
   return f.pos.distanceTo(f.target);

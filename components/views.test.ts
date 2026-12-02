@@ -61,9 +61,16 @@ describe("the Snapshots view's register URLs", () => {
   });
 });
 
+describe("the Supply view's route", () => {
+  it("routes /supply to the supply mode", () => {
+    expect(modeForPath("/supply")).toBe("supply");
+    expect(pathFor("supply", "snapshots")).toBe("/supply");
+  });
+});
+
 describe("PAGE_VIEW_PATHS — the paths a view beacon may name", () => {
   it("lists every routed view, register page and doc page, and the root", () => {
-    for (const p of ["/", "/geography", "/hypergraph", "/snapshots", "/trends", "/blocks", "/data-blocks", "/about", "/soon"]) {
+    for (const p of ["/", "/geography", "/hypergraph", "/snapshots", "/trends", "/supply", "/blocks", "/data-blocks", "/about", "/soon"]) {
       expect(PAGE_VIEW_PATHS).toContain(p);
     }
   });

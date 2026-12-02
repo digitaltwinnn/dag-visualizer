@@ -4,16 +4,35 @@ import type { LedgerRegister } from "@/src/store/mode";
 import { DEFAULT_REGISTER, REGISTER_DATA_BLOCKS, REGISTER_LAYER, REGISTER_SOURCE, VIEW_POLICIES, drawsDataBlocks, readsBlockWindow, registerOf, registerRuns } from "./viewPolicy";
 import { is3D } from "./viewTransition";
 
-const MODES: Mode[] = ["hyper", "geo", "ledger", "trend", "soon"];
-const CANVAS_MODES: Mode[] = ["hyper", "geo", "ledger", "trend"];
+const MODES: Mode[] = ["hyper", "geo", "ledger", "trend", "supply", "soon"];
+const CANVAS_MODES: Mode[] = ["hyper", "geo", "ledger", "trend", "supply"];
 const FLAT_MODES: Mode[] = ["soon"];
 
 describe("VIEW_POLICIES", () => {
-  it("defines exactly the five modes", () => {
+  it("the supply row parks the fleet, draws the plant, picks the plant", () => {
+    const p = VIEW_POLICIES.supply;
+    expect(p.canvas).toBe(true);
+    expect(p.fleet).toBe("parked");
+    expect(p.show.supplyPlant).toBe(true);
+    expect(p.pickSources).toEqual(["supply"]);
+    expect(p.rawSurface).toBe("records");
+    expect(p.bandContent).toBe("vitals");
+    expect(p.aiNotes).toBe(false);
+    expect(p.metagraphCard).toBe("feeLine");
+    expect(p.exactWindow).toBe(true);
+  });
+  it("no other view draws the plant or reads the exact window", () => {
+    for (const m of MODES.filter((m) => m !== "supply")) {
+      expect(VIEW_POLICIES[m].show.supplyPlant).toBe(false);
+      expect(VIEW_POLICIES[m].exactWindow).toBe(false);
+    }
+  });
+
+  it("defines exactly the six modes", () => {
     expect(Object.keys(VIEW_POLICIES).sort()).toEqual([...MODES].sort());
   });
 
-  it("gives canvas ONLY to the four 3D modes", () => {
+  it("gives canvas ONLY to the five 3D modes", () => {
     for (const m of CANVAS_MODES) expect(VIEW_POLICIES[m].canvas).toBe(true);
     for (const m of FLAT_MODES) expect(VIEW_POLICIES[m].canvas).toBe(false);
   });
@@ -126,7 +145,7 @@ describe("the trends view is registered and inert", () => {
   it("shows no shared geometry and picks nothing", () => {
     const p = VIEW_POLICIES.trend;
     expect(p.canvas).toBe(true);
-    expect(p.show).toEqual({ hyperFurniture: false, globeSurface: false, ledger: false, trendGround: true });
+    expect(p.show).toEqual({ hyperFurniture: false, globeSurface: false, ledger: false, trendGround: true, supplyPlant: false });
     expect(p.pickSources).toEqual([]);
     expect(p.sims).toEqual({ arcs: false, hubOrbits: false, globeSpin: false });
   });

@@ -266,6 +266,9 @@ export const FOCUS_ROWS: Readonly<Record<View3D, Readonly<FocusRow>>> = {
   // practice but required to compile — ledger's row COPIED VERBATIM as the starting point
   // (2026-09-18), same as sceneRig's trend row.
   trend: { dim: 0.67, hide: 0, elem: 0, back: 0.55, boost: 0.7, grow: 0.24, rest: 0.45 },
+  // supply: no shared nodes reach this view either (the fleet parks) — trend's row copied
+  // verbatim to keep the record well-formed; the plant's own emphasis is Phase 2.
+  supply: { dim: 0.67, hide: 0, elem: 0, back: 0.55, boost: 0.7, grow: 0.24, rest: 0.45 },
 };
 
 // Measured, not guessed (2026-09-01): the bar rests at 0.12 and the ledger's boost is 0.7, so a

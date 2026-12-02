@@ -332,6 +332,12 @@ export const ABOUT: Record<Mode, { title: string; eyebrow: string; text: string;
     text:
       "Every network's own measured record of its snapshots, fees, size and nodes, set out as one chart per network, so you can see how each one has changed and compare them all at the same moment, back to where the record begins.",
   },
+  supply: {
+    eyebrow: "Supply",
+    title: "How much $DAG there is",
+    text:
+      "New $DAG is minted every epoch at a yearly rate set against the supply that exists, and some of what the network earns from fees is locked away by the protocol for good. This view reads both sides of that: what comes in, what goes out, and who holds what is left, so you can see whether the network's use is keeping pace with its inflation.",
+  },
   soon: {
     title: "What is coming next",
     eyebrow: "About",

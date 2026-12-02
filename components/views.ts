@@ -60,6 +60,12 @@ export const VIEWS: readonly ViewDef[] = [
       "The Constellation Network's measured history in 3D: one chart per metagraph, stacked " +
       "through time, with a shared cursor reading every chain at the same moment.",
   },
+  {
+    id: "supply",
+    name: "Supply",
+    slug: "supply",
+    desc: "How much $DAG there is, what the mint adds and the burn removes, and who holds it.",
+  },
   // ONE consolidated entry (user, 2026-09-04): three dimmed dead buttons spent bar width saying
   // the same nothing — the generic soon view's Blueprint gallery names what is coming instead.
   {

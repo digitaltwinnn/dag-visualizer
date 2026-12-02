@@ -38,7 +38,7 @@ const ghostIds = (cards: { id: string; present: boolean; hint: string | null }[]
 describe("exploreCards — LEFT rail (Explore)", () => {
   // The About orientation card left the rail on 2026-09-28 (the command bar's ABOUT row is its
   // door now), so every 3D view hosts exactly its tool card and the placeholder hosts nothing.
-  it.each(["hyper", "geo", "ledger", "trend"] as const)("%s hosts its one tool card", (mode) => {
+  it.each(["hyper", "geo", "ledger", "trend", "supply"] as const)("%s hosts its one tool card", (mode) => {
     expect(presentKinds(exploreCards({ mode }))).toEqual(["tool"]);
   });
   it.each(["soon"] as const)("placeholder %s hosts no card", (mode) => {

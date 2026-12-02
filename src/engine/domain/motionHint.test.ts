@@ -4,7 +4,7 @@ import { motionHint, type HintNames, type MotionCause } from "./motionHint";
 // The motion hint's copy (2026-09-26): one sentence per cause, names resolved by the caller.
 
 const NAMES: HintNames = {
-  view: (m) => ({ hyper: "Hypergraph", geo: "Geography", ledger: "Snapshots", trend: "History", soon: "Coming soon" })[m],
+  view: (m) => ({ hyper: "Hypergraph", geo: "Geography", ledger: "Snapshots", trend: "History", supply: "Supply", soon: "Coming soon" })[m],
   network: (id) => (id === "dor" ? "Dor Technologies" : id),
   country: (cc) => (cc === "DE" ? "Germany" : cc),
   window: (id) => id.toUpperCase(),
