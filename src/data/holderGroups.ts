@@ -101,6 +101,8 @@ export type HolderPartition = {
   labelsOk: boolean;
   /** How far the named liquid tanks exceed circulated supply (readings a moment apart), else null. */
   mismatch: number | null;
+  /** How far the named staked tanks exceed the staked plane, else null (the mirror of `mismatch`). */
+  stakedMismatch: number | null;
   wallets: WalletReading[];
   /** Wallets DAGScan labels that no group claims: Community's "labelled, not grouped". */
   ungrouped: { address: string; label: string }[];
@@ -110,6 +112,11 @@ export type HolderPartition = {
   read: { liquid: Record<LiquidTank, number>; staked: Record<HolderGroup, number> };
   /** When the oldest stake reading the staked tanks sum was made (ms epoch); null when none was. */
   stakeAt: number | null;
+  /** The same, per group: the oldest stake reading that group's staked tank sums. */
+  stakeAtOf: Record<HolderGroup, number | null>;
+  /** When the wallets' balances were read (ms epoch); null when not stated. A partition served from
+   *  an earlier pass says so by this. */
+  holdersAt: number | null;
   /** Every listed metagraph's wallets by role, as its newest record names them (one address may
    *  hold both roles; it is one wallet in `wallets`). */
   metagraphs: MetagraphWallet[];
@@ -126,7 +133,7 @@ export type SupplyReading = { stocks: SupplyStocks; holders: HolderPartition | n
 
 /** What the reads add beside the wallets: every metagraph wallet by role, and the networks whose
  *  record could not be read. */
-export type MetagraphReads = { metagraphs?: readonly MetagraphWallet[]; unreadNets?: readonly string[] };
+export type MetagraphReads = { metagraphs?: readonly MetagraphWallet[]; unreadNets?: readonly string[]; at?: number | null };
 
 /** Cut the stocks into the tanks, every $DAG once (see the header for the rules). */
 export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletReading[], labelsOk: boolean, reads: MetagraphReads = {}): HolderPartition {
@@ -137,6 +144,7 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
   const unread = { liquid: zeros(LIQUID_TANKS), staked: zeros(GROUPS), wallets: 0 };
   const read = { liquid: zeros(LIQUID_TANKS), staked: zeros(GROUPS) };
   let stakeAt: number | null = null;
+  const stakeAtOf: Record<HolderGroup, number | null> = { team: null, exchanges: null, bridge: null, metagraphs: null, community: null };
   const ungrouped: { address: string; label: string }[] = [];
   let noKey: number | null = null;
   let frozen: number | null = 0;
@@ -165,7 +173,11 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
     else {
       staked[at.group] += w.staked + w.accrued + w.unbonding;
       read.staked[at.group]++;
-      if (w.stakeAt != null) stakeAt = stakeAt == null ? w.stakeAt : Math.min(stakeAt, w.stakeAt);
+      if (w.stakeAt != null) {
+        stakeAt = stakeAt == null ? w.stakeAt : Math.min(stakeAt, w.stakeAt);
+        const g = stakeAtOf[at.group];
+        stakeAtOf[at.group] = g == null ? w.stakeAt : Math.min(g, w.stakeAt);
+      }
     }
     if (missed) unread.wallets++;
   }
@@ -177,7 +189,8 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
   liquid.community = Math.max(0, stocks.circulated - named);
   let namedStake = 0;
   for (const g of GROUPS) if (g !== "community") namedStake += staked[g];
-  staked.community = Math.max(0, stockPlanes(stocks).staked - namedStake);
+  const plane = stockPlanes(stocks).staked;
+  staked.community = Math.max(0, plane - namedStake);
 
   return {
     liquid,
@@ -185,15 +198,44 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
     locked: { noKey, frozen },
     labelsOk,
     mismatch: named > stocks.circulated ? named - stocks.circulated : null,
+    stakedMismatch: namedStake > plane ? namedStake - plane : null,
     wallets: [...wallets],
     ungrouped,
     unread,
     read,
     stakeAt,
+    stakeAtOf,
+    holdersAt: reads.at ?? null,
     metagraphs: reads.metagraphs ? [...reads.metagraphs] : [...metas.values()],
     unreadNets: [...(reads.unreadNets ?? [])],
     partial: unread.wallets > 0 || noKey == null || frozen == null || (reads.unreadNets?.length ?? 0) > 0,
   };
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => v != null && typeof v === "object";
+const numbersAt = (v: unknown, keys: readonly string[]): boolean =>
+  isObj(v) && keys.every((k) => typeof v[k] === "number" && Number.isFinite(v[k]));
+const numberOrNull = (v: unknown): boolean => v === null || (typeof v === "number" && Number.isFinite(v));
+
+/** Is this a partition every reader can use — everything `tankReadings`, the scene and the cards
+ *  dereference? A body that is not is read as no partition (`holders: null`), never half-used. */
+export function isHolderPartition(v: unknown): v is HolderPartition {
+  if (!isObj(v)) return false;
+  const { unread, read, locked } = v;
+  return numbersAt(v.liquid, LIQUID_TANKS) && numbersAt(v.staked, GROUPS)
+    && isObj(unread) && numbersAt(unread.liquid, LIQUID_TANKS) && numbersAt(unread.staked, GROUPS) && typeof unread.wallets === "number"
+    && isObj(read) && numbersAt(read.liquid, LIQUID_TANKS) && numbersAt(read.staked, GROUPS)
+    && isObj(locked) && numberOrNull(locked.noKey) && numberOrNull(locked.frozen)
+    && typeof v.labelsOk === "boolean" && typeof v.partial === "boolean"
+    && numberOrNull(v.mismatch) && numberOrNull(v.stakedMismatch) && numberOrNull(v.stakeAt) && numberOrNull(v.holdersAt)
+    && isObj(v.stakeAtOf) && GROUPS.every((g) => numberOrNull((v.stakeAtOf as Record<string, unknown>)[g]))
+    && Array.isArray(v.wallets) && Array.isArray(v.ungrouped) && Array.isArray(v.metagraphs) && Array.isArray(v.unreadNets);
+}
+
+/** The partition's wallets cut again against fresher stocks — how a reading of the wallets that is
+ *  older than the stocks is kept (the remainders follow the stocks; the named tanks keep their read). */
+export function repartition(stocks: SupplyStocks, h: HolderPartition): HolderPartition {
+  return partitionHolders(stocks, h.wallets, h.labelsOk, { metagraphs: h.metagraphs, unreadNets: h.unreadNets, at: h.holdersAt });
 }
 
 /** An exchange as DAGScan names it, less the word "Exchange" ("Kucoin Exchange" → "Kucoin"). */

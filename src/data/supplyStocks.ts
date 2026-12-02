@@ -37,6 +37,8 @@ export type HolderLevels = {
   unread: { liquid: Readonly<Record<LiquidTank, number>>; staked: Readonly<Record<HolderGroup, number>> };
   read: { liquid: Readonly<Record<LiquidTank, number>>; staked: Readonly<Record<HolderGroup, number>> };
   unreadNets: readonly string[];
+  mismatch: number | null;
+  stakedMismatch: number | null;
 };
 
 /** The tanks that have a reading source WITHOUT the holder groups: the liquid plane as ONE tank
@@ -60,8 +62,22 @@ export const HOLDER_TANKS: readonly PlantId[] = [
 const LABEL_TANKS: ReadonlySet<PlantId> = new Set<PlantId>(["liq.exchanges", "liq.bridge", "liq.foundation", "stk.exchanges", "stk.bridge"]);
 
 /** One tank's reading: its amount in $DAG and its share of the LEDGER supply (0..1). `floor` marks a
- *  sum some of whose wallets were not read: it is "at least" that. */
-export type TankReading = { amount: number; share: number; floor?: true };
+ *  sum some of whose wallets were not read: it is "at least" that. `ceiling` marks a REMAINDER some of
+ *  whose named wallets were not read — they are still in it, so it is "at most" that. `disagree` marks
+ *  a remainder the readings drove below zero (the named tanks exceed the whole): it is clamped, no
+ *  level to draw, and the card states by how much. */
+export type TankReading = { amount: number; share: number; floor?: true; ceiling?: true; disagree?: true };
+
+/** A reading's amount as words: "at least …" for a floor, "at most …" for a ceiling. */
+export function boundWords(r: { floor?: boolean; ceiling?: boolean }, figure: string): string {
+  return `${r.floor ? "at least " : r.ceiling ? "at most " : ""}${figure}`;
+}
+
+const sumNamed = (r: Readonly<Record<string, number>>): number => {
+  let n = 0;
+  for (const k in r) if (k !== "community") n += r[k]!;
+  return n;
+};
 
 /** Each tank's reading, or null where there is none yet: before the first reading lands, and on a
  *  ledger that reads nothing (no share can be taken of it). THE ONE SOURCE of every tank's amount
@@ -96,7 +112,16 @@ export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | nul
     if (id === "locked") { out.set(id, reading(p.locked)); continue; }
     const dot = id.indexOf(".");
     const name = id.slice(dot + 1);
-    if (name === "community") { out.set(id, reading(id.slice(0, dot) === "liq" ? holders.liquid.community : holders.staked.community)); continue; }
+    if (name === "community") {
+      // The remainder: a ceiling while any named wallet (or network) it subtracts was not read.
+      const liq = id.slice(0, dot) === "liq";
+      const missing = nets + sumNamed(liq ? holders.unread.liquid : holders.unread.staked);
+      const r = reading(liq ? holders.liquid.community : holders.staked.community);
+      if (missing > 0) r.ceiling = true;
+      if ((liq ? holders.mismatch : holders.stakedMismatch) != null) r.disagree = true;
+      out.set(id, r);
+      continue;
+    }
     const extra = name === "metagraphs" ? nets : 0;
     if (id.slice(0, dot) === "liq") {
       const t = name as LiquidTank;

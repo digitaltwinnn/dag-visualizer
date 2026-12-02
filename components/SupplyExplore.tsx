@@ -11,7 +11,7 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantName } from "@/src/data/plantNames";
 import { supplyBracketRows, supplyPartRows, type PlantRow } from "@/src/data/supplyRows";
-import { sharePercent, tankReadings } from "@/src/data/supplyStocks";
+import { boundWords, sharePercent, tankReadings } from "@/src/data/supplyStocks";
 import { plantClearActions, plantSelectActions } from "@/src/engine/domain/pickActions";
 import { feeNetOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import { applyClickActions } from "@/src/store/applyClickActions";
@@ -51,13 +51,18 @@ export default function SupplyExplore() {
       name: plantName(r.id),
       hue,
       // No share, no figure and no bar: an absent reading is not a 0.
-      ...(r.share != null ? { share: r.share, figure: sharePercent(r.share) } : {}),
+      // A floor or a ceiling says so in its figure ("at least 1.7%", "at most 43.3%"), as the plant does.
+      ...(r.share != null ? { share: r.share, figure: boundWords(r, sharePercent(r.share)) } : {}),
       on,
       rung,
       onClick: () => applyClickActions(plantSelectActions(r.id, current)),
       pair: net ? bothPairings(plantPair, subjectPairing<string>(hoverFilter, net, setHoverFilter, hue)) : plantPair,
     };
   };
+
+  // The figure column fits a bound's words when a row carries one ("at most 43.3%"), else the bare share.
+  const figW = (rows: readonly PlantRow[]) => (rows.some((r) => r.share != null && (r.floor || r.ceiling)) ? 96 : 48);
+  const bracketRows = supplyBracketRows(readings);
 
   const levels: ExplorerLevelSpec[] = [
     {
@@ -67,9 +72,9 @@ export default function SupplyExplore() {
       // One measure, so no control: the heading names the unit and the figures are bare.
       measure: { label: "Share of supply" },
       hasFigure: true,
-      figureW: 48,
+      figureW: figW(bracketRows),
       pager: <LiveFoot />,
-      rows: supplyBracketRows(readings).map((r) => dress(r, "bracket", plantBracket === r.id)),
+      rows: bracketRows.map((r) => dress(r, "bracket", plantBracket === r.id)),
     },
   ];
 
@@ -82,7 +87,7 @@ export default function SupplyExplore() {
         crumb: { label: plantName(plantBracket), onRelease: () => applyClickActions(plantClearActions("part", current)) },
         measure: { label: "Share of supply" },
         hasFigure: true,
-        figureW: 48,
+        figureW: figW(parts),
         pager: <LiveFoot />,
         rows: parts.map((r) => dress(r, "part", plantPart === r.id)),
       });

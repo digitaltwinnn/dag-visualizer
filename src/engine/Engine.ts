@@ -2915,7 +2915,8 @@ export class Engine {
    *  (`tankReadings`) the HUD's readouts state as numbers. Event-time. */
   private static _plantShares(supply: SupplyReading | null): Map<PlantId, number | null> {
     const out = new Map<PlantId, number | null>();
-    for (const [id, r] of tankReadings(supply?.stocks ?? null, supply?.holders ?? null)) out.set(id, r ? r.share : null);
+    // A remainder the readings drove below zero has no level to draw: its shell stands, as unread.
+    for (const [id, r] of tankReadings(supply?.stocks ?? null, supply?.holders ?? null)) out.set(id, r && !r.disagree ? r.share : null);
     return out;
   }
   /** The `#plant-labels` root and its labels by id, cached the `[data-plane]` way: re-resolved

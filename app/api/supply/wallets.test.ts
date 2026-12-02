@@ -16,7 +16,7 @@ vi.mock("next/cache", () => ({
 
 import { LOCKED_ADDRESSES, TEAM_WALLETS } from "@/src/data/supplyFacts";
 import type { MetagraphWallet } from "@/src/data/holderGroups";
-import { POOL, STAKE_GAP_MS, STAKE_RETRY_MS, STAKE_TTL_MS, StakeBook, datumOf, pooled, readHolderWallets, readMetagraphWallets, readWallets, stakeWanted, walletSeeds, withStakes } from "./wallets";
+import { POOL, STAKE_BATCH, STAKE_GAP_MS, STAKE_RETRY_MS, STAKE_TTL_MS, StakeBook, datumOf, pooled, readHolderWallets, readMetagraphWallets, readWallets, stakeWanted, walletSeeds, withStakes } from "./wallets";
 
 beforeEach(() => { cache.clear(); cacheKeys.length = 0; });
 
@@ -204,6 +204,44 @@ describe("StakeBook — the stake, read rarely and gently", () => {
     expect(book.get(KUCOIN)).toEqual({ staked: 0, accrued: 0, unbonding: 0, at: 1_000_000 + STAKE_GAP_MS }); // the last value stands
     expect(book.refresh(A, ok, L0)).toBeNull(); // and the next waits its turn
     vi.restoreAllMocks();
+  });
+  it("a failure other than a limiter's is cached for the bucket as unread: not asked again until it turns", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = vi.fn(async (u: string) => { throw new Error(`500 ${u}`); });
+    const book = new StakeBook();
+    const run = book.refresh([KUCOIN], broken, L0)!;
+    await vi.runAllTimersAsync();
+    await run;
+    expect(book.get(KUCOIN)).toBeNull(); // unread, never a zero
+    expect(book.due([KUCOIN])).toEqual([]); // not due again in this bucket
+    expect(cache.get(["stake-info-v1", KUCOIN, String(Math.floor(1_000_000 / STAKE_TTL_MS))].join("|"))).toMatchObject({ unread: true });
+    // Another instance hits the cached failure: no request.
+    const other = new StakeBook();
+    await other.refresh([KUCOIN], broken, L0);
+    expect(broken).toHaveBeenCalledTimes(1);
+    // A limiter's refusal is not cached: the next bucket's book asks again.
+    const limited = vi.fn(async (u: string) => { throw new Error(`429 ${u}`); });
+    vi.setSystemTime(STAKE_TTL_MS * 3);
+    await new StakeBook().refresh([KUCOIN], limited, L0);
+    expect([...cache.values()].filter((v) => (v as { unread?: true }).unread).length).toBe(1);
+    vi.restoreAllMocks();
+  });
+  it("makes at most STAKE_BATCH requests a refresh: a cold book fills over several refreshes", async () => {
+    const many = Array.from({ length: STAKE_BATCH + 5 }, (_, i) => `DAG${String(i).padStart(37, "w")}`);
+    const getJson = vi.fn(async () => noStake);
+    const book = new StakeBook();
+    const first = book.refresh(many, getJson, L0)!;
+    await vi.runAllTimersAsync();
+    await first;
+    expect(getJson).toHaveBeenCalledTimes(STAKE_BATCH);
+    expect(book.due(many).length).toBe(5);
+    expect(book.refresh(many, getJson, L0)).toBeNull(); // the next waits the retry gap
+    vi.setSystemTime(Date.now() + STAKE_RETRY_MS);
+    const second = book.refresh(many, getJson, L0)!;
+    await vi.runAllTimersAsync();
+    await second;
+    expect(getJson).toHaveBeenCalledTimes(STAKE_BATCH + 5);
+    expect(book.due(many)).toEqual([]);
   });
   it("a wallet with no reading and a failed read stays unread", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});

@@ -165,17 +165,30 @@ export function withStakes(wallets: readonly WalletReading[], wanted: readonly s
 //     `stake-info-v1` + the address + the 6-hour bucket, so an entry never goes stale-while-
 //     revalidating behind our back — a new bucket is a plain miss this loop paces);
 //   · a refresh reads ONE wallet at a time, `STAKE_GAP_MS` after the previous REQUEST (a cache hit
-//     costs no request and no wait), at most one refresh in flight per instance and at most one
-//     started per `STAKE_RETRY_MS`; a 403 or 429 ends it at once;
+//     costs no request and no wait), at most `STAKE_BATCH` requests, at most one refresh in flight per
+//     instance and at most one started per `STAKE_RETRY_MS` — so a cold book fills over several
+//     refreshes, by design; a 403 or 429 ends it at once and is never cached;
+//   · any other failure is cached for the bucket as UNREAD (never a zero), so a wallet that keeps
+//     failing is asked once per 6 hours, not once per refresh on every instance;
 //   · it never runs in a request's path: the route serves what the book holds and asks for a refresh
 //     in `after()`;
 //   · a failed read keeps the wallet's last reading; with none, its stake is unread.
 export const STAKE_TTL_MS = 6 * 3_600_000;
 export const STAKE_GAP_MS = 300;
 export const STAKE_RETRY_MS = 15 * 60_000;
+/** At most this many stake REQUESTS a refresh makes (cache hits are free): a cold book fills over
+ *  several refreshes, `STAKE_RETRY_MS` apart, by design. */
+export const STAKE_BATCH = 12;
+const LIMITED = /^(403|429) /;
+
+/** A cached stake answer: a reading, or a read that failed (cached as unread for its bucket — never
+ *  confused with a measured zero). */
+type CachedStake = StakeReading | { unread: true; at: number };
 
 export class StakeBook {
   private readonly held = new Map<string, StakeReading>();
+  /** Wallets whose read failed in a bucket: not due again until it turns. */
+  private readonly unreadIn = new Map<string, number>();
   private inflight: Promise<void> | null = null;
   private lastStart = -Infinity;
 
@@ -192,7 +205,9 @@ export class StakeBook {
   /** The wallets among `addresses` with no reading, or one older than `STAKE_TTL_MS`. */
   due(addresses: readonly string[]): string[] {
     const t = this.now();
+    const bucket = Math.floor(t / STAKE_TTL_MS);
     return addresses.filter((a) => {
+      if (this.unreadIn.get(a) === bucket) return false;
       const h = this.held.get(a);
       return !h || t - h.at >= STAKE_TTL_MS;
     });
@@ -212,22 +227,32 @@ export class StakeBook {
   }
 
   private async run(addresses: readonly string[], getJson: GetJson, l0: string): Promise<void> {
-    let requested = false;
+    let requested = false, requests = 0;
     for (const a of addresses) {
       if (requested) await this.sleep(STAKE_GAP_MS);
+      if (requests >= STAKE_BATCH) break; // the rest wait for the next refresh
       requested = false;
       const bucket = Math.floor(this.now() / STAKE_TTL_MS);
-      const read = async (): Promise<StakeReading> => {
+      const read = async (): Promise<CachedStake> => {
         requested = true;
-        return { ...stakeOf(await getJson(`${l0}/delegated-stakes/${a}/info`)), at: this.now() };
+        requests++;
+        try {
+          return { ...stakeOf(await getJson(`${l0}/delegated-stakes/${a}/info`)), at: this.now() };
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : "";
+          if (LIMITED.test(msg)) throw e; // a limiter's refusal is not this wallet's answer: never cached
+          console.error(`supply/stake: ${a} unread`, msg);
+          return { unread: true, at: this.now() }; // cached for the bucket: not asked again until it turns
+        }
       };
       try {
-        this.held.set(a, await unstable_cache(read, ["stake-info-v1", a, String(bucket)], { revalidate: STAKE_TTL_MS / 1000 })());
+        const got = await unstable_cache(read, ["stake-info-v1", a, String(bucket)], { revalidate: STAKE_TTL_MS / 1000 })();
+        if ("unread" in got) this.unreadIn.set(a, bucket); // the last reading, if any, stands
+        else { this.held.set(a, got); this.unreadIn.delete(a); }
       } catch (e) {
-        // The last reading stands. A limiter's refusal ends the refresh: the next waits its turn.
-        const msg = e instanceof Error ? e.message : "";
-        console.error(`supply/stake: ${a} unread`, msg);
-        if (/^(403|429) /.test(msg)) break;
+        // A limiter's refusal ends the refresh; the last reading stands and the next waits its turn.
+        console.error(`supply/stake: refresh stopped at ${a}`, e instanceof Error ? e.message : "");
+        break;
       }
     }
   }

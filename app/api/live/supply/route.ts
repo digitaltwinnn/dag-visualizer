@@ -11,12 +11,15 @@ import { cacheControl, cacheWindow } from "../windows";
 // groups cut from them (`partitionHolders`: DAGScan's labels, the protocol's team list, each listed
 // metagraph's wallets, every balance from the block explorer). Memoised and edge-cached for the
 // client's 60 s poll. A failed STOCKS read is a 503, never cached; the holders failing, slow or
-// throwing is `holders: null` beside the stocks — never a 503.
+// throwing never make one.
 //
-// ONE HOLDER PASS PER WINDOW: the balance reads (~40, 8 in flight, on the block explorer) run under
+// ONE HOLDER PASS PER WINDOW: the balance reads (~50, 8 in flight, on the block explorer) run under
 // their own memo, as long as the edge window, so one pass serves every tab, and an answer waits
-// `HOLDER_BUDGET_MS` for it. A pass slower than that answers `holders: null` this once and keeps
-// running (`after`), and the next poll is served from its memo.
+// `HOLDER_BUDGET_MS` for it. A pass slower than that, or one that fails, is answered with the LAST pass
+// that landed on this instance, re-partitioned against the fresh stocks and dated (`holdersAt`); the
+// slow pass keeps running (`after`) and the next poll is served from its memo. `holders: null` only
+// when no pass has ever landed here. The stocks are read first and alone decide a 503, which is
+// answered before any holder work is scheduled.
 //
 // ⚠️ THE STAKE IS NEVER READ IN THIS REQUEST'S PATH. L0's `/delegated-stakes/*` is rate-limited by
 // path at its CDN, and the stocks read itself needs one of those requests (`rewards-info`). The
@@ -39,35 +42,56 @@ const within = <T>(p: Promise<T>, ms: number): Promise<T | null> =>
     p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
   });
 
-/** The holder partition for these stocks, or null — it never throws, so nothing on the holder side
- *  can turn a good stocks read into a 503. */
-async function holdersFor(pass: Promise<{ value: Awaited<ReturnType<typeof readHolderWallets>> }>, stocks: Promise<SupplyStocks>): Promise<HolderPartition | null> {
+type Pass = Awaited<ReturnType<typeof readHolderWallets>>;
+
+/** The last wallet pass that LANDED on this instance, and when (ms epoch). A level moves only when a
+ *  reading lands (rule 10): while a new pass runs, or after one fails, the answer re-partitions this
+ *  one against the fresh stocks and says how old it is (`holdersAt`) — never `holders: null`, which
+ *  would fold every named tank into Community with no reading behind the move. */
+let lastPass: { value: Pass; at: number } | null = null;
+const remember = (value: Pass, at: number) => {
+  if (!lastPass || at >= lastPass.at) lastPass = { value, at };
+};
+
+/** The wallet pass this answer stands on: this window's if it lands within the budget, else the last
+ *  one that landed, else null. It never throws, so nothing on the holder side can turn a good stocks
+ *  read into a 503. */
+async function passFor(pass: Promise<{ value: Pass; ageMs: number }>, deadline: number): Promise<{ value: Pass; at: number } | null> {
   try {
-    const read = await within(pass, HOLDER_BUDGET_MS);
-    if (!read) return null;
-    const r = read.value;
-    // Ask for the stake the book lacks, after the answer has gone (at most one refresh per instance).
-    after(() => stakeBook.refresh(r.stakeWanted, getJson) ?? undefined);
-    return partitionHolders(await stocks, withStakes(r.wallets, r.stakeWanted, stakeBook), r.labelsOk, { metagraphs: r.metagraphs, unreadNets: r.unreadNets });
+    const read = await within(pass, Math.max(0, deadline - Date.now()));
+    if (read) remember(read.value, Date.now() - read.ageMs);
   } catch (e) {
-    console.error("live/supply: holder reads failed", e);
-    return null;
+    console.error("live/supply: holder reads failed; serving the last pass", e);
   }
+  return lastPass;
 }
 
 export async function GET() {
   // Per request, never prerendered: the CDN caches the answer by its own Cache-Control.
   await connection();
+  const deadline = Date.now() + HOLDER_BUDGET_MS; // the pass runs beside the stocks, from now
   const pass = memo("supply-holders", HOLDERS_MS, () => readHolderWallets(sampledIds(), getJson));
-  after(() => pass.then(() => {}, () => {})); // a pass past the budget still lands in the memo
+  // A pass past the budget still lands — in the memo, and as the instance's last pass.
+  after(() => pass.then((r) => remember(r.value, Date.now() - r.ageMs), () => {}));
   const stocksRead = memo(`supply`, WINDOW.memoMs, () => readStocks(getJson));
-  const stocksValue = stocksRead.then((s) => s.value);
-  stocksValue.catch(() => {}); // its failure is the 503 below, answered once
+  let stocks: SupplyStocks, ageMs: number;
   try {
-    const [{ value: stocks, ageMs }, holders] = await Promise.all([stocksRead, holdersFor(pass, stocksValue)]);
-    return NextResponse.json({ stocks, holders, memoAgeMs: ageMs }, { headers: { "Cache-Control": cacheControl(WINDOW) } });
+    ({ value: stocks, ageMs } = await stocksRead);
   } catch (e) {
     console.error("live/supply: read failed", e);
     return NextResponse.json({ error: "live feed unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
+  const used = await passFor(pass, deadline);
+  let holders: HolderPartition | null = null;
+  if (used) {
+    const r = used.value;
+    try {
+      holders = partitionHolders(stocks, withStakes(r.wallets, r.stakeWanted, stakeBook), r.labelsOk, { metagraphs: r.metagraphs, unreadNets: r.unreadNets, at: used.at });
+      // Ask for the stake the book lacks, after the answer has gone (at most one refresh per instance).
+      after(() => stakeBook.refresh(r.stakeWanted, getJson) ?? undefined);
+    } catch (e) {
+      console.error("live/supply: holder partition failed", e);
+    }
+  }
+  return NextResponse.json({ stocks, holders, memoAgeMs: ageMs }, { headers: { "Cache-Control": cacheControl(WINDOW) } });
 }

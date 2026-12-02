@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { partitionHolders } from "./holderGroups";
 import { staleTickKeys, isGlobalActivityScope, shortHash, fanOut, cycleOk, touchPoll, reportPoll, pollHealthRows, BEAT_CAP, BEAT_KEEP_MS, NetworkData, metaSnapRecord, blockHashesOf } from "./api";
 import { vi, afterEach } from "vitest";
 
@@ -355,10 +356,11 @@ describe("NetworkData supply feed", () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
-  it("carries the holder groups beside the stocks, and a malformed partition as none", async () => {
-    const stocks = { ledger: 4, total: 3, circulated: 2, delegated: 1, at: 0 };
-    const holders = { liquid: {}, staked: {}, unread: {}, wallets: [] };
-    for (const [body, want] of [[holders, holders], [{ liquid: {} }, null]] as const) {
+  it("carries the holder groups beside the stocks; a malformed partition reads as none", async () => {
+    const stocks = { ledger: 4e9, total: 3.9e9, circulated: 2.9e9, delegated: 1e9, at: 0 };
+    const holders = partitionHolders(stocks, [], true);
+    const bad = { liquid: {}, staked: {}, unread: {}, wallets: [] }; // would throw in every renderer
+    for (const [body, want] of [[holders, holders], [bad, null]] as const) {
       vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ stocks, holders: body, memoAgeMs: 0 }))));
       const nd = new NetworkData();
       await nd._fetchSupply();
@@ -366,4 +368,24 @@ describe("NetworkData supply feed", () => {
       vi.unstubAllGlobals();
     }
   });
+  it("keeps the last partition when an answer carries none, re-cut against the fresh stocks", async () => {
+    const s1 = { ledger: 4e9, total: 3.9e9, circulated: 2.9e9, delegated: 1e9, at: 1 };
+    const s2 = { ...s1, circulated: 2.95e9, at: 2 };
+    const wallets = [{ address: "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2", label: "Kucoin Exchange", meta: null, liquid: 5e8, staked: 0, accrued: 0, unbonding: 0 }];
+    const h1 = partitionHolders(s1, wallets, true, { at: 1 });
+    const answers = [{ stocks: s1, holders: h1 }, { stocks: s2, holders: null }, { stocks: s2, holders: { liquid: {} } }];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...answers.shift(), memoAgeMs: 0 }))));
+    const nd = new NetworkData();
+    await nd._fetchSupply();
+    await nd._fetchSupply();
+    const kept = nd.supply()!;
+    expect(kept.stocks).toEqual(s2);
+    expect(kept.holders!.liquid.exchanges).toBe(5e8); // the named tank keeps its read
+    expect(kept.holders!.liquid.community).toBeCloseTo(2.95e9 - 5e8, 0); // the remainder follows the stocks
+    expect(kept.holders!.holdersAt).toBe(1); // dated by its own read
+    await nd._fetchSupply(); // a malformed partition is none, too: the last one stays
+    expect(nd.supply()!.holders!.liquid.exchanges).toBe(5e8);
+    vi.unstubAllGlobals();
+  });
+
 });

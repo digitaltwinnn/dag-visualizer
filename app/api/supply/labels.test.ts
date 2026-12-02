@@ -40,6 +40,14 @@ describe("DAGScan's labels", () => {
     });
     expect((await fetchLabels(getJson, H)).map((l) => l.label)).toEqual(["Kucoin Exchange", "Gate Exchange"]);
   });
+  it("is all or nothing past the page cap: a search with matches left over throws, never a partial group", async () => {
+    let n = 0;
+    const getJson = async (u: string) => {
+      if (new URL(u).searchParams.get("q") !== "exchange") return { matchCount: 0, holders: [] };
+      return { matchCount: 1000, holders: [holder(`DAG${String(n++).padStart(37, "x")}`, "Kucoin Exchange")] };
+    };
+    await expect(fetchLabels(getJson, H)).rejects.toThrow(/more than 5 pages/);
+  });
   it("keeps the first of two labels for one address, and says so", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const a = "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2";

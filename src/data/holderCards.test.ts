@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { partitionHolders, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, metagraphRows, stakeFacts, tankWallets, unreadOf } from "./holderCards";
+import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, metagraphRows, stakeFacts, tankWallets, unreadOf, unreadWords } from "./holderCards";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 
 const S: SupplyStocks = { ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, at: 0 };
@@ -32,11 +32,29 @@ const R = tankReadings(S, H);
 describe("the holder cards' facts", () => {
   it("a bracket owns its tanks on both planes and can spend its liquid ones", () => {
     const team = bracketHoldings("team", R)!;
-    expect(team.canSpend).toEqual({ amount: 39e6, floor: false });
-    expect(team.owns).toEqual({ amount: 58e6, floor: false });
-    expect(bracketHoldings("bridge", R)!.canSpend).toEqual({ amount: 430e6, floor: true }); // one hot wallet unread
+    expect(team.canSpend).toEqual({ amount: 39e6, floor: false, ceiling: false });
+    expect(team.owns).toEqual({ amount: 58e6, floor: false, ceiling: false });
+    expect(team.share).toBeCloseTo(58e6 / S.ledger, 12);
+    expect(bracketHoldings("bridge", R)!.canSpend).toEqual({ amount: 430e6, floor: true, ceiling: false }); // one hot wallet unread
     expect(bracketHoldings("team", tankReadings(null, H))).toBeNull();
     expect(bracketHoldings("exchanges", tankReadings(S, partitionHolders(S, WALLETS, false)))).toBeNull(); // folded: off the stage
+    expect(bracketHoldings("locked", R)!.owns.amount).toBeCloseTo(84e6, 0);
+    expect(bracketHoldings("deck", R)).toBeNull();
+  });
+  it("a staked tank not read leaves Can spend whole and Owns and the share a floor of what was read", () => {
+    const cold = WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null }));
+    const r = tankReadings(S, partitionHolders(S, cold, true, { metagraphs: METAS }));
+    const team = bracketHoldings("team", r)!;
+    expect(team.canSpend).toEqual({ amount: 39e6, floor: false, ceiling: false });
+    expect(team.owns).toEqual({ amount: 39e6, floor: true, ceiling: false });
+    expect(team.share).toBeCloseTo(39e6 / S.ledger, 12);
+    // Community's remainder still holds every named stake: a ceiling.
+    expect(bracketHoldings("community", r)!.owns.ceiling).toBe(true);
+  });
+  it("a bracket whose liquid tank is not read has no holdings", () => {
+    const r = tankReadings(S, partitionHolders(S, WALLETS.map((x) => (x.label === "Gate Exchange" || x.label === "Kucoin Exchange" ? { ...x, liquid: null } : x)), true));
+    expect(r.get("liq.exchanges")).toBeNull();
+    expect(bracketHoldings("exchanges", r)).toBeNull();
   });
   it("a bracket's tanks are its vessel parts on both planes", () => {
     expect(bracketTanks("team")).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "stk.team"]);
@@ -59,24 +77,44 @@ describe("the holder cards' facts", () => {
       { name: "Bridge Hot Wallet", balance: 10e6, wallets: 2, unread: 1 },
     ]);
   });
-  it("each network's owner pays its fees and its staking wallet earns the fee rule's discount", () => {
-    expect(metagraphRows(H)).toEqual([
-      { netId: DOR, owner: { address: DOR_OWNER, balance: 0.2e6 }, staking: null },
-      { netId: SWAP, owner: null, staking: { address: SWAP_STAKING, balance: 5e6, discount: expect.closeTo(0.5, 9) } },
+  it("the Metagraphs rows are the wallets the tank sums, each once with every role it holds", () => {
+    const BOTH = "DAG5DATZApWhWE1QaCfuf5JDABwubh8xzLNRbGmC";
+    const TEAM = "DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX"; // the protocol wallet, also named as a network's staking wallet
+    const metas: MetagraphWallet[] = [
+      ...METAS,
+      { netId: SWAP, role: "owner", address: BOTH },
+      { netId: SWAP, role: "staking", address: BOTH },
+      { netId: DOR, role: "staking", address: TEAM },
+    ];
+    const wallets = [
+      ...WALLETS.filter((x) => x.address !== TEAM),
+      w(TEAM, "Treasury", 10e6, [0, 0, 0], metas[4]!),
+      w(BOTH, null, 1e6, [0, 0, 0], metas[2]!),
+    ];
+    const h = partitionHolders(S, wallets, true, { metagraphs: metas });
+    const rows = metagraphRows(h);
+    expect(rows).toEqual([
+      { netId: DOR, address: DOR_OWNER, roles: ["owner"], balance: 0.2e6, discount: null },
+      { netId: SWAP, address: SWAP_STAKING, roles: ["staking"], balance: 5e6, discount: expect.closeTo(0.5, 9) },
+      { netId: SWAP, address: BOTH, roles: ["owner", "staking"], balance: 1e6, discount: expect.closeTo(1 - 1 / 1.2, 9) },
     ]);
+    expect(rows.reduce((a, r) => a + (r.balance ?? 0), 0)).toBeCloseTo(h.liquid.metagraphs, 6); // the rows are the tank
   });
   it("a group's stake is summed over its wallets, with how many were read", () => {
     expect(stakeFacts(H, "team")).toEqual({ principal: 16e6, accruing: 2e6, unbonding: 1e6, read: 3, unread: 0 });
     expect(stakeFacts(H, "exchanges")).toEqual({ principal: 0, accruing: 0, unbonding: 0, read: 3, unread: 0 });
     expect(stakeFacts(H, "community").read).toBe(0);
   });
-  it("counts the wallets a tank or a bracket could not read", () => {
-    expect(unreadOf(H, "liq.bridge")).toBe(1);
-    expect(unreadOf(H, "bridge")).toBe(1);
-    expect(unreadOf(H, "liq.community")).toBe(0);
-    expect(unreadOf(H, "locked")).toBe(0);
+  it("counts what a tank or a bracket could not read, each in its own noun", () => {
+    expect(unreadOf(H, "liq.bridge")).toEqual({ wallets: 1, networks: 0 });
+    expect(unreadOf(H, "bridge")).toEqual({ wallets: 1, networks: 0 });
+    expect(unreadOf(H, "liq.community")).toEqual({ wallets: 0, networks: 0 });
+    expect(unreadOf(H, "locked")).toEqual({ wallets: 0, networks: 0 });
     const nets = partitionHolders(S, WALLETS, true, { unreadNets: [SWAP] });
-    expect(unreadOf(nets, "metagraphs")).toBe(1);
-    expect(unreadOf(nets, "stk.metagraphs")).toBe(1);
+    expect(unreadOf(nets, "metagraphs")).toEqual({ wallets: 0, networks: 1 });
+    expect(unreadOf(nets, "stk.metagraphs")).toEqual({ wallets: 0, networks: 1 });
+    expect(unreadWords({ wallets: 3, networks: 1 })).toBe("3 wallets and 1 network's record");
+    expect(unreadWords({ wallets: 1, networks: 2 })).toBe("1 wallet and 2 networks' records");
+    expect(unreadWords({ wallets: 0, networks: 0 })).toBeNull();
   });
 });

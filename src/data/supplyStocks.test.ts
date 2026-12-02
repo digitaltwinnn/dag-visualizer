@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOLDER_TANKS, READ_TANKS, sharePercent, stockPlanes, tankReadings, type SupplyStocks } from "./supplyStocks";
+import { HOLDER_TANKS, READ_TANKS, boundWords, sharePercent, stockPlanes, tankReadings, type SupplyStocks } from "./supplyStocks";
 import { partitionHolders, type WalletReading } from "./holderGroups";
 
 const S: SupplyStocks = { ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, at: 0 };
@@ -92,6 +92,27 @@ describe("tankReadings with the holder groups", () => {
     expect(r.get("stk.exchanges")).toBeNull();
     expect(r.get("stk.community")!.amount).toBeCloseTo(stockPlanes(S).staked, 0);
     expect(r.get("liq.exchanges")!.amount).toBe(500e6);
+  });
+  it("Community's remainders are a CEILING while named wallets or networks they subtract were not read", () => {
+    const one = WALLETS.map((x) => (x.label === "Kucoin Exchange" ? { ...x, liquid: null } : x));
+    const r = tankReadings(S, partitionHolders(S, one, true));
+    expect(r.get("liq.community")!.ceiling).toBe(true);
+    expect(r.get("stk.community")!.ceiling).toBeUndefined(); // every stake was read
+    const cold = tankReadings(S, partitionHolders(S, WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null })), true));
+    expect(cold.get("stk.community")).toEqual({ amount: expect.closeTo(stockPlanes(S).staked, 0), share: expect.any(Number), ceiling: true });
+    expect(tankReadings(S, partitionHolders(S, WALLETS, true, { unreadNets: ["n"] })).get("liq.community")!.ceiling).toBe(true);
+    expect(tankReadings(S, H).get("liq.community")!.ceiling).toBeUndefined();
+  });
+  it("a remainder the readings drove below zero is marked: no level, the disagreement stated", () => {
+    const r = tankReadings({ ...S, circulated: 1e6 }, partitionHolders({ ...S, circulated: 1e6 }, WALLETS, true));
+    expect(r.get("liq.community")).toMatchObject({ amount: 0, disagree: true });
+    const big = WALLETS.map((x) => (x.label === "Team Foundation" ? { ...x, staked: 5e9 } : x));
+    expect(tankReadings(S, partitionHolders(S, big, true)).get("stk.community")).toMatchObject({ amount: 0, disagree: true });
+  });
+  it("a bound is said in words: at least for a floor, at most for a ceiling", () => {
+    expect(boundWords({ floor: true }, "5")).toBe("at least 5");
+    expect(boundWords({ ceiling: true }, "5")).toBe("at most 5");
+    expect(boundWords({}, "5")).toBe("5");
   });
   it("before the stocks land every tank is unread, the holder set included", () => {
     const r = tankReadings(null, H);

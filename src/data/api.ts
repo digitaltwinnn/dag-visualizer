@@ -4,7 +4,8 @@
 // responds again (`live` reflects this).
 
 import { dataTime } from "./liveAge";
-import type { HolderPartition, SupplyReading } from "./holderGroups";
+import { isHolderPartition, repartition, type SupplyReading } from "./holderGroups";
+import type { SupplyStocks } from "./supplyStocks";
 import { META_CATCHUP_MAX, chainNeedsCatchUp, chainToRecord, globalsToAppend, missedGlobals, nextCatchUpLimit } from "./liveMerge";
 import type { LiveAnswer } from "@/src/data/types";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
@@ -489,9 +490,12 @@ export class NetworkData {
       const s = json?.stocks;
       if (s && [s.ledger, s.total, s.circulated, s.delegated].every((n) => typeof n === "number" && Number.isFinite(n))) {
         // The holder groups ride beside the stocks; a body without a well-formed partition reads as
-        // none (the plant then stands on the stocks alone), never as a half-read one.
-        const h = json?.holders;
-        const holders = h && typeof h === "object" && h.liquid && h.staked && h.unread && Array.isArray(h.wallets) ? (h as HolderPartition) : null;
+        // none, never as a half-read one. A level moves only when a reading lands (rule 10): an answer
+        // with none KEEPS the last partition, its wallets cut again against the fresh stocks (so the
+        // remainders follow the stocks and the named tanks keep their read, dated by `holdersAt`).
+        const h: unknown = json?.holders;
+        const prev = this._supply?.holders ?? null;
+        const holders = isHolderPartition(h) ? h : prev ? repartition(s as SupplyStocks, prev) : null;
         this._supply = { stocks: s, holders };
         this._emit("supply", this._supply);
         reportPoll("api-supply", true, at);

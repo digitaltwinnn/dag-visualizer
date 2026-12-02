@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LOCKED_ADDRESSES, STRANDED_STARDUST } from "./supplyFacts";
 import { stockPlanes, type SupplyStocks } from "./supplyStocks";
 import {
-  LABEL_GROUPS, exchangeName, feeDiscount, groupOf, partitionHolders,
+  LABEL_GROUPS, exchangeName, feeDiscount, groupOf, isHolderPartition, partitionHolders, repartition,
   type MetagraphWallet, type WalletReading,
 } from "./holderGroups";
 
@@ -173,6 +173,37 @@ describe("partitionHolders — the stake, read apart and older", () => {
     expect(partitionHolders(STOCKS, at, true).stakeAt).toBe(1000);
     expect(partitionHolders(STOCKS, at.slice(1), true).stakeAt).toBe(1001);
     expect(partitionHolders(STOCKS, WALLETS, true).stakeAt).toBeNull(); // no times given
+  });
+  it("stakeAtOf dates each group's stake by its own oldest reading", () => {
+    const at = WALLETS.map((x) => (x.staked == null ? x : { ...x, stakeAt: x.meta ? 500 : 2000 }));
+    const p = partitionHolders(STOCKS, at, true);
+    expect(p.stakeAtOf).toEqual({ team: 2000, exchanges: 2000, bridge: 2000, metagraphs: 500, community: null });
+    expect(p.stakeAt).toBe(500);
+  });
+  it("named stake beyond the staked plane clamps Community staked and states the excess", () => {
+    const big = WALLETS.map((x) => (x.label === "Team Foundation" ? { ...x, staked: 2e9 } : x));
+    const p = partitionHolders(STOCKS, big, true);
+    expect(p.staked.community).toBe(0);
+    expect(p.stakedMismatch).toBeCloseTo(2e9 + 2.87e6 + 1.15e6 - stockPlanes(STOCKS).staked, 0);
+    expect(partitionHolders(STOCKS, WALLETS, true).stakedMismatch).toBeNull();
+  });
+  it("carries when its wallets were read, and re-cuts them against fresher stocks", () => {
+    const p = partitionHolders(STOCKS, WALLETS, true, { metagraphs: [...META.values()], unreadNets: ["n"], at: 1234 });
+    expect(p.holdersAt).toBe(1234);
+    const fresh = { ...STOCKS, circulated: STOCKS.circulated + 1e6, at: 9 };
+    const q = repartition(fresh, p);
+    expect(q.holdersAt).toBe(1234);
+    expect(q.liquid.exchanges).toBe(p.liquid.exchanges);
+    expect(q.liquid.community).toBeCloseTo(p.liquid.community + 1e6, 0);
+    expect(q.unreadNets).toEqual(["n"]);
+    expect(q.metagraphs).toEqual(p.metagraphs);
+  });
+  it("a partition every reader can use is recognised, and a malformed one is not", () => {
+    const p = partitionHolders(STOCKS, WALLETS, true);
+    expect(isHolderPartition(JSON.parse(JSON.stringify(p)))).toBe(true);
+    for (const bad of [null, {}, { ...p, read: undefined }, { ...p, unreadNets: undefined }, { ...p, unread: { ...p.unread, liquid: {} } }, { ...p, staked: { ...p.staked, team: "1" } }, { ...p, stakeAtOf: undefined }]) {
+      expect(isHolderPartition(bad)).toBe(false);
+    }
   });
   it("counts the wallets read per tank", () => {
     const p = partitionHolders(STOCKS, WALLETS, true);

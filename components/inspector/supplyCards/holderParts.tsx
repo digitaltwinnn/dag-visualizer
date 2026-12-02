@@ -14,8 +14,9 @@ import { compactDag, midHash } from "@/src/util/format";
 // (`midHash`, the Block card's transfers'), not copyable in a row, as there.
 
 const dag = (v: number) => `${compactDag(v)} $DAG`;
-/** An amount as a card states it: "at least" when some of what it sums was not read. */
-export const figureWords = (f: Figure): string => `${f.floor ? "at least " : ""}${dag(f.amount)}`;
+/** An amount as a card states it: "at least" when some of what it sums was not read, "at most" for a
+ *  remainder that still holds named wallets not read. */
+export const figureWords = (f: Figure): string => `${f.floor ? "at least " : f.ceiling ? "at most " : ""}${dag(f.amount)}`;
 const rowAddr = (a: string) => midHash(a, 10);
 const fig = (v: number | null) => (v == null ? "···" : compactDag(v));
 
@@ -67,29 +68,28 @@ export function LabelTable({ rows, label, name }: { rows: readonly LabelRow[]; l
 /** The staking wallet's fee discount, as a share off the fee ("50% off"). */
 const offWords = (d: number) => `${shareWords(d, 1) ?? "0%"} off`;
 
-/** The Metagraphs card's networks: each network's owner wallet ("pays its fees") and staking wallet
- *  (with the discount its balance earns), one row per wallet. */
+/** The Metagraphs card's wallets: each wallet the Metagraphs tank sums, once, with its network and
+ *  what it does there — the owner "pays its fees", the staking wallet earns the discount its balance
+ *  sets — so the rows add up to the tank. */
 export function MetagraphTable({ rows }: { rows: readonly MetagraphRow[] }) {
   if (!rows.length) return null;
-  const lines: { key: string; net: string; role: ReactNode; balance: number | null }[] = [];
-  for (const r of rows) {
-    if (r.owner) lines.push({ key: `${r.netId}:o`, net: r.netId, role: "pays its fees", balance: r.owner.balance });
-    if (r.staking) {
-      const d = r.staking.discount;
-      lines.push({ key: `${r.netId}:s`, net: r.netId, role: d == null ? "staking" : `staking, ${offWords(d)}`, balance: r.staking.balance });
-    }
-  }
-  const floor = lines.some((l) => l.balance == null);
+  const role = (r: MetagraphRow): string => {
+    const words: string[] = [];
+    if (r.roles.includes("owner")) words.push("pays its fees");
+    if (r.roles.includes("staking")) words.push(r.discount == null ? "staking" : `staking, ${offWords(r.discount)}`);
+    return words.join("; ");
+  };
+  const floor = rows.some((r) => r.balance == null);
   return (
     <>
       <SectionLabel label="By network" unit={floor ? "at least" : undefined} className="mt-3" />
-      <div className={cn(CARD_TABLE, "mt-1.5")} style={{ ...figWidth(lines.map((l) => fig(l.balance)), "$DAG"), ["--cut-name" as string]: "9em" }}>
+      <div className={cn(CARD_TABLE, "mt-1.5")} style={{ ...figWidth(rows.map((r) => fig(r.balance)), "$DAG"), ["--cut-name" as string]: "9em" }}>
         <TableHead name="Network" mark="Wallet" figure="$DAG" />
-        {lines.map((l) => (
-          <div key={l.key} className={cn(CUT_ROW, TABLE_ROW)}>
-            <span className="min-w-0 truncate text-foreground">{networkMark(l.net).label}</span>
-            <span className="min-w-0 truncate text-foreground-dim">{l.role}</span>
-            <span className={cn(TABLE_FIG, "whitespace-nowrap text-foreground")}>{l.balance == null ? <Empty why="Not read" /> : compactDag(l.balance)}</span>
+        {rows.map((r) => (
+          <div key={r.address} className={cn(CUT_ROW, TABLE_ROW)}>
+            <span className="min-w-0 truncate text-foreground">{networkMark(r.netId).label}</span>
+            <span className="min-w-0 truncate text-foreground-dim">{role(r)}</span>
+            <span className={cn(TABLE_FIG, "whitespace-nowrap text-foreground")}>{r.balance == null ? <Empty why="Not read" /> : compactDag(r.balance)}</span>
           </div>
         ))}
       </div>

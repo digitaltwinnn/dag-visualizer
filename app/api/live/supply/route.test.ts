@@ -85,7 +85,7 @@ describe("/api/live/supply", () => {
     expect(body.stocks.ledger).toBe(4.04e9);
     expect(body.holders).toBeNull();
   });
-  it("answers without the holders when their pass outlasts the budget, and lets the pass land", async () => {
+  it("answers holders null only when no pass has ever landed here, and lets the slow pass land", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("fetch", upstream({ slowMs: 10_000 }));
     const res = GET();
@@ -93,7 +93,47 @@ describe("/api/live/supply", () => {
     const body = await (await res).json();
     expect(body.stocks.ledger).toBe(4.04e9);
     expect(body.holders).toBeNull();
-    expect(pending.length).toBe(1);
+    expect(pending.length).toBe(1); // the pass keeps running and lands after the answer
+  });
+  it("serves the last pass that landed, dated, while a new one runs late or after one fails — a level moves only when a reading lands", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const state: { slowMs?: number; balancesDown?: boolean } = {};
+    vi.stubGlobal("fetch", upstream(state));
+    const ask = async () => {
+      const r = GET();
+      await vi.advanceTimersByTimeAsync(7000);
+      return (await r).json();
+    };
+    const first = await ask();
+    expect(first.holders.liquid.exchanges).toBe(500e6);
+    const landedAt = first.holders.holdersAt as number;
+    expect(landedAt).toBeGreaterThanOrEqual(1_000_000);
+
+    await vi.advanceTimersByTimeAsync(60_000); // past both memos
+    state.slowMs = 10_000; // the new pass outlasts the budget
+    const late = await ask();
+    expect(late.holders.liquid.exchanges).toBe(500e6); // the named tanks keep their read
+    expect(late.holders.holdersAt).toBe(landedAt); // dated by it
+    expect(late.holders.liquid.community).toBeCloseTo(first.holders.liquid.community, 0); // no restage: Community keeps its level
+
+    // The late pass lands after its answer: the next answer stands on it (a newer reading).
+    await vi.advanceTimersByTimeAsync(50_000);
+    const after = await ask();
+    expect(after.holders.holdersAt).toBeGreaterThan(landedAt);
+
+    await vi.advanceTimersByTimeAsync(120_000); // past the late pass's memo
+    state.slowMs = 0;
+    state.balancesDown = true; // the new pass fails outright
+    const failed = await ask();
+    expect(failed.holders.liquid.exchanges).toBe(500e6);
+    expect(failed.holders.holdersAt).toBe(after.holders.holdersAt);
+  });
+  it("answers a failed stocks read with a 503 and schedules no stake refresh", async () => {
+    vi.stubGlobal("fetch", upstream({ stocksDown: true }));
+    const res = await GET();
+    expect(res.status).toBe(503);
+    expect(pending.length).toBe(1); // only the pass's own landing, scheduled before the stocks were read
   });
   it("never reads a wallet's stake in the request's path; it asks for a refresh after the answer", async () => {
     vi.useFakeTimers(); // the refresh's spacing never runs out here, so nothing leaves the test

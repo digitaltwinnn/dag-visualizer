@@ -400,20 +400,29 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
 - **`/api/live/supply`** (2026-12-02) is the Supply view's stocks and holder groups (`app/api/supply/`):
   the three stock reads (`/dag/total-supply`, `/dag/circulated-supply`, `/delegated-stakes/rewards-info`)
   under the shared feed's memo and a 60 s poll's edge window, and beside them the holder partition —
-  DAGScan's labels (a day's `unstable_cache`), each listed network's owner and staking wallet (a day),
-  every grouped wallet's balance from the block explorer (8 in flight, its own memo as long as the
-  edge window, 6.5 s budget). A failed stocks read is a 503 `no-store`; anything on the holder side
-  failing, slow or throwing is `holders: null` beside the stocks, never a 503.
-  ⚠️ **L0's `/delegated-stakes/*` is rate-limited BY PATH at its CDN** (found 2026-12-02: ~31
+  DAGScan's labels (a day's `unstable_cache`; a label search past its page cap throws, never a partial
+  group), each listed network's owner and staking wallet (a day), every grouped wallet's balance from
+  the block explorer (~50 wallets, 8 in flight, its own memo as long as the edge window, 6.5 s budget
+  from the request's start). A failed stocks read is a 503 `no-store`, answered before any holder work
+  is scheduled; the holder side failing, slow or throwing never makes one. **A level moves only when a
+  reading lands**: each instance keeps the last wallet pass that landed and, while a new pass runs late
+  or after one fails, answers with it re-partitioned against the fresh stocks and dated (`holdersAt`);
+  `holders: null` only when no pass has ever landed on the instance, and the client keeps its last
+  partition through a null (`NetworkData._fetchSupply`).
+  ⚠️ **L0's `/delegated-stakes/*` is rate-limited BY PATH at its CDN** (found 2026-12-02: ~30
   per-wallet stake reads every ~55 s drew a CloudFront 403 on the whole path, `rewards-info`
   included, and the Supply view went down with its stocks). The stocks read spends ONE request on that
-  path per window. Per-wallet stake info (`StakeBook`, `supply/wallets.ts`) is cached 6 hours per
-  wallet (`unstable_cache`, key `stake-info-v1` + address + the 6-hour bucket) and refreshed in the
-  BACKGROUND (`after()`), serially, at least 300 ms between requests, one refresh in flight per
-  instance and at most one started per 15 minutes; a 403 or 429 ends it, and a failed read keeps the
-  wallet's last reading. The partition says how old the stake is (`stakeAt`); on a cold book the named
-  staked tanks are not read and Community staked holds the whole staked plane. **Never add a per-poll
-  read on that path** — the trends sampler's hourly `node-params` stake read shares the host.
+  path per window. Per-wallet stake info (`StakeBook`, `supply/wallets.ts`) is read for about 42
+  wallets (the team list's 9, the metagraphs' owner and staking wallets, the exchange, bridge and Team
+  Foundation wallets); each is cached 6 hours (`unstable_cache`, key `stake-info-v1` + address + the
+  6-hour bucket) and refreshed in the BACKGROUND (`after()`), serially, at least 300 ms between
+  requests, at most 12 requests a refresh, one refresh in flight per instance and at most one started
+  per 15 minutes — so **a cold book takes several refreshes, 15 minutes apart, to fill, by design**,
+  and until then those staked tanks read "reading…" and Community's remainders say "at most". A 403
+  or 429 ends a refresh and is never cached; any other failure is cached for the bucket as UNREAD
+  (never a zero), and a failed read keeps the wallet's last reading. The partition dates each group's
+  stake (`stakeAtOf`). **Never add a per-poll read on that path** — the trends sampler's hourly
+  `node-params` stake read shares the host.
 - **`/api/ledger/window?ordinal=N`** (2026-11-03) is the Snapshots view's PAST WINDOW around an old
   pin (`window.ts`; the client side is in `src/data/CLAUDE.md`): the global snapshots 41 before to 10
   after it (one crafted-cursor list read, per-ordinal below the list's 2025-05-20 floor) and every

@@ -13,29 +13,48 @@ import type { TankReading } from "./supplyStocks";
 
 type Readings = ReadonlyMap<PlantId, TankReading | null>;
 
-/** An amount, and whether it is a floor (some of what it sums was not read). */
-export type Figure = { amount: number; floor: boolean };
+/** An amount, and whether it is a floor (some of what it sums was not read) or a ceiling (a remainder
+ *  that still holds named wallets not read). */
+export type Figure = { amount: number; floor: boolean; ceiling: boolean };
 
 const liquidOf = (id: PlantId) => id.slice(0, 4) === "liq.";
 /** A bracket's tanks (its vessel parts; the manifold holds none). */
 export const bracketTanks = (b: BracketId): readonly PlantId[] => PARTS_OF[b].filter((id) => id !== "manifold" && cardKindOf(id) === "vessel");
 
-/** A holder bracket's OWNS (its tanks on both planes) and CAN SPEND (its liquid tanks), from the
- *  readings; null where a tank it holds is unread or none of its tanks is on the stage. */
-export function bracketHoldings(bracket: HolderGroup, readings: Readings): { owns: Figure; canSpend: Figure } | null {
-  const owns: Figure = { amount: 0, floor: false };
-  const canSpend: Figure = { amount: 0, floor: false };
-  let seen = 0;
-  for (const t of bracketTanks(bracket)) {
-    if (!readings.has(t)) continue;
+/** A bracket's holdings: CAN SPEND (its liquid tanks — Locked's own tank for Locked), OWNS (those and
+ *  its staked tank) and its SHARE of the ledger supply (what it owns). Rule 10:
+ *    · a liquid tank not read (or none on the stage) leaves the bracket without a reading: null;
+ *    · a staked tank not read (a cold stake book) leaves Owns and the share a FLOOR built from the
+ *      tanks that were read — Can spend stands whole;
+ *    · a floor or a ceiling on any tank it sums carries into the sum. */
+export type Holdings = { owns: Figure; canSpend: Figure; share: number };
+
+export function bracketHoldings(bracket: BracketId, readings: Readings): Holdings | null {
+  const tanks = bracket === "locked" ? (["locked"] as const) : bracketTanks(bracket);
+  const canSpend: Figure = { amount: 0, floor: false, ceiling: false };
+  let share = 0, primary = 0;
+  for (const t of tanks) {
+    if (!(t === "locked" || liquidOf(t)) || !readings.has(t)) continue;
     const r = readings.get(t);
     if (!r) return null;
-    seen++;
-    owns.amount += r.amount;
-    owns.floor ||= r.floor === true;
-    if (liquidOf(t)) { canSpend.amount += r.amount; canSpend.floor ||= r.floor === true; }
+    primary++;
+    canSpend.amount += r.amount;
+    share += r.share;
+    canSpend.floor ||= r.floor === true;
+    canSpend.ceiling ||= r.ceiling === true;
   }
-  return seen ? { owns, canSpend } : null;
+  if (!primary) return null;
+  const owns: Figure = { ...canSpend };
+  for (const t of tanks) {
+    if (t === "locked" || liquidOf(t) || !readings.has(t)) continue;
+    const r = readings.get(t);
+    if (!r) { owns.floor = true; continue; } // its stake not read yet: what was read, at least
+    owns.amount += r.amount;
+    share += r.share;
+    owns.floor ||= r.floor === true;
+    owns.ceiling ||= r.ceiling === true;
+  }
+  return { owns, canSpend, share };
 }
 
 const metaMap = (h: HolderPartition) => {
@@ -88,28 +107,43 @@ export function bridgeRows(h: HolderPartition): LabelRow[] {
   return byName(tankWallets(h, "bridge"), (r) => r.name ?? "Bridge");
 }
 
-/** One network's wallets on the Metagraphs card: its owner (it pays the network's snapshot fees)
- *  and its staking wallet with the fee discount its balance earns (`feeDiscount`, 0..1). A role the
- *  record does not publish is null; a balance not read is null. */
+/** One wallet on the Metagraphs card: its network, its roles there (the owner pays the network's
+ *  snapshot fees; the staking wallet's balance earns the fee rule's discount, `feeDiscount`, 0..1) and
+ *  its balance (null: not read). */
 export type MetagraphRow = {
   netId: string;
-  owner: { address: string; balance: number | null } | null;
-  staking: { address: string; balance: number | null; discount: number | null } | null;
+  address: string;
+  roles: ("owner" | "staking")[];
+  balance: number | null;
+  discount: number | null;
 };
 
-/** The Metagraphs card's rows, one per network whose record names a wallet, in the catalog's order
- *  the reads kept. */
+/** The Metagraphs card's rows: every wallet the PARTITION placed in the Metagraphs tank, each address
+ *  once with every role it holds, so the rows sum to the tank. A wallet the protocol's team list
+ *  claims first is the team's, not listed here. */
 export function metagraphRows(h: HolderPartition): MetagraphRow[] {
-  const bal = new Map(h.wallets.map((w) => [w.address, w.liquid]));
-  const out = new Map<string, MetagraphRow>();
+  const place = placeOf(h);
+  const roles = new Map<string, ("owner" | "staking")[]>();
   for (const m of h.metagraphs) {
-    const row = out.get(m.netId) ?? { netId: m.netId, owner: null, staking: null };
-    const balance = bal.get(m.address) ?? null;
-    if (m.role === "owner") row.owner = { address: m.address, balance };
-    else row.staking = { address: m.address, balance, discount: balance == null ? null : feeDiscount(balance) };
-    out.set(m.netId, row);
+    const r = roles.get(m.address) ?? [];
+    if (!r.includes(m.role)) r.push(m.role);
+    roles.set(m.address, r);
   }
-  return [...out.values()];
+  const out: MetagraphRow[] = [];
+  const seen = new Set<string>();
+  for (const w of h.wallets) {
+    if (seen.has(w.address) || place(w)?.tank !== "metagraphs" || !w.meta) continue;
+    seen.add(w.address);
+    const rs = roles.get(w.address) ?? [w.meta.role];
+    out.push({
+      netId: w.meta.netId,
+      address: w.address,
+      roles: rs,
+      balance: w.liquid,
+      discount: rs.includes("staking") && w.liquid != null ? feeDiscount(w.liquid) : null,
+    });
+  }
+  return out;
 }
 
 /** A group's stake as the L0 states it, summed over its wallets: principal, accruing rewards and
@@ -130,20 +164,30 @@ export function stakeFacts(h: HolderPartition, group: HolderGroup): StakeFacts {
   return out;
 }
 
-/** How many of a tank's wallets were not read (its figure is then a floor); for a holder bracket, its
- *  wallets with any read missing. A listed network whose record was not read counts once on
- *  Metagraphs (its wallets are unknown). */
-export function unreadOf(h: HolderPartition, id: PlantId): number {
+/** What a tank or a holder bracket could not read: its wallets with a read missing, and (on
+ *  Metagraphs) the listed networks whose record was not read — each said in its own noun. */
+export type Unread = { wallets: number; networks: number };
+
+export function unreadOf(h: HolderPartition, id: PlantId): Unread {
+  const networks = (name: string) => (name === "metagraphs" ? h.unreadNets.length : 0);
   if (id === "team" || id === "exchanges" || id === "bridge" || id === "metagraphs") {
     const place = placeOf(h);
-    const missing = h.wallets.filter((w) => place(w)?.group === id && (w.liquid == null || w.staked == null)).length;
-    return missing + (id === "metagraphs" ? h.unreadNets.length : 0);
+    const wallets = h.wallets.filter((w) => place(w)?.group === id && (w.liquid == null || w.staked == null)).length;
+    return { wallets, networks: networks(id) };
   }
   const dot = id.indexOf(".");
   const name = id.slice(dot + 1);
-  if (name === "community") return 0;
-  const nets = name === "metagraphs" ? h.unreadNets.length : 0;
-  if (id.slice(0, dot) === "liq") return h.unread.liquid[name as LiquidTank] + nets;
-  if (id.slice(0, dot) === "stk") return h.unread.staked[name as HolderGroup] + nets;
-  return 0;
+  if (name === "community") return { wallets: 0, networks: 0 };
+  if (id.slice(0, dot) === "liq") return { wallets: h.unread.liquid[name as LiquidTank], networks: networks(name) };
+  if (id.slice(0, dot) === "stk") return { wallets: h.unread.staked[name as HolderGroup], networks: networks(name) };
+  return { wallets: 0, networks: 0 };
+}
+
+/** An `Unread` in words — "3 wallets", "1 network's record", "3 wallets and 1 network's record" —
+ *  or null when nothing was missed. */
+export function unreadWords(u: Unread): string | null {
+  const parts: string[] = [];
+  if (u.wallets > 0) parts.push(`${u.wallets.toLocaleString()} ${u.wallets === 1 ? "wallet" : "wallets"}`);
+  if (u.networks > 0) parts.push(u.networks === 1 ? "1 network's record" : `${u.networks.toLocaleString()} networks' records`);
+  return parts.length ? parts.join(" and ") : null;
 }

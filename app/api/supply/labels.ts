@@ -48,9 +48,10 @@ export async function fetchLabels(getJson: GetJson, host: string = DAGSCAN_API):
     for (let i = 0; i < MAX_PAGES; i++) {
       const p = page(await getJson(`${host}/wallets?q=${encodeURIComponent(q)}${out.length ? `&offset=${out.length}` : ""}`));
       out.push(...p.holders);
-      if (!p.holders.length || p.matchCount == null || out.length >= p.matchCount) break;
+      if (!p.holders.length || p.matchCount == null || out.length >= p.matchCount) return out;
     }
-    return out;
+    // Past the page cap with matches left: a partial group would fold the rest into Community unseen.
+    throw new Error(`dagscan: "${q}" holds more than ${MAX_PAGES} pages`);
   }));
   const byAddress = new Map<string, string>();
   for (const h of pages.flat()) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useStore } from "@/src/store/store";
-import { sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
+import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
 import { bracketShare } from "@/src/data/supplyRows";
 import type { BracketId, PlantId } from "@/src/engine/domain/plantLayout";
 import { plantName } from "@/src/data/plantNames";
@@ -17,9 +17,11 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 //
 // The readout is the tank's amount and its share of the ledger supply ("2.9B · 72.4%"), from the
 // same reading the scene's level is drawn from (`tankReadings`); "reading…" before the first reading
-// lands (rule 10, never a number), "at least" on a sum some of whose wallets were not read, and "0"
-// on a measured zero — a staked plate says "none staked" under its name. A bracket's foot states its
-// share beside its name ("TEAM 1.7%"), the sum of its tanks' (`bracketShare`, the explorer's own).
+// lands (rule 10, never a number), "at least" on a sum some of whose wallets were not read, "at most"
+// on a remainder that still holds named wallets not read, "readings disagree" on a remainder the
+// readings drove below zero, and "0" on a measured zero — a staked plate says "none staked" under its
+// name (never Community's, a remainder). A bracket's foot states its share beside its name ("TEAM
+// 1.7%"), the sum of its tanks' with its bound (`bracketShare`, the explorer's own).
 //
 // Every tank `tankReadings` names is labelled: the whole plant once the holder groups are read,
 // the three stock tanks while they are not; a tank it does not name is off the stage.
@@ -30,13 +32,14 @@ const NAMED_BRACKETS: readonly BracketId[] = ["deck", "team", "exchanges", "brid
 
 function readout(r: TankReading | null | undefined): string {
   if (!r) return "reading…";
-  if (r.amount === 0) return r.floor ? "at least 0" : "0";
-  return `${r.floor ? "at least " : ""}${compactDag(r.amount)} · ${sharePercent(r.share)}`;
+  if (r.disagree) return "readings disagree";
+  if (r.amount === 0) return boundWords(r, "0");
+  return `${boundWords(r, compactDag(r.amount))} · ${sharePercent(r.share)}`;
 }
 
-/** A staked tank's measured zero: a plate, named so under the tank's name. */
+/** A named group's staked tank at a measured zero: a plate, named so under the tank's name. */
 const isStakedPlate = (id: PlantId, r: TankReading | null | undefined): boolean =>
-  r != null && r.amount === 0 && !r.floor && id.slice(0, 4) === "stk.";
+  r != null && r.amount === 0 && !r.floor && !r.ceiling && !r.disagree && id.slice(0, 4) === "stk." && id !== "stk.community";
 
 export default function PlantLabels() {
   // Convention 7: the view this layer is FOR, read from the allow-list.
@@ -69,7 +72,7 @@ export default function PlantLabels() {
           <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
             <div className="-translate-x-1/2 pt-1.5 whitespace-nowrap text-label tracking-caps uppercase text-muted-foreground">
               {plantName(id)}
-              {share != null && <span className="ml-1.5 normal-case tracking-normal tabular-nums text-foreground">{sharePercent(share)}</span>}
+              {share != null && <span className="ml-1.5 normal-case tracking-normal tabular-nums text-foreground">{boundWords(share, sharePercent(share.share))}</span>}
             </div>
           </div>
         );

@@ -31,11 +31,11 @@ describe("the supply explorer's rows", () => {
     expect(bracketShare("deck", read)).toBeNull();
     expect(bracketShare("bus", read)).toBeNull();
   });
-  it("a half-read Community states no share; a measured zero is a reading", () => {
-    const half = new Map<PlantId, { amount: number; share: number } | null>([["liq.community", { amount: 1, share: 0.1 }], ["stk.community", null]]);
-    expect(bracketShare("community", half)).toBeNull();
+  it("a Community whose liquid tank is not read states no share; a staked tank not read makes it a floor; a measured zero is a reading", () => {
+    expect(bracketShare("community", new Map([["liq.community", null], ["stk.community", { amount: 1, share: 0.1 }]]))).toBeNull();
+    expect(bracketShare("community", new Map<PlantId, { amount: number; share: number } | null>([["liq.community", { amount: 1, share: 0.1 }], ["stk.community", null]]))).toEqual({ share: 0.1, floor: true });
     const zero = tankReadings({ ...stocks, total: 1000 });
-    expect(bracketShare("locked", zero)).toBe(0);
+    expect(bracketShare("locked", zero)).toEqual({ share: 0 });
   });
   it("a part's share is its tank's reading, else none", () => {
     const rows = new Map(supplyPartRows("community", [], read).map((r) => [r.id, r.share]));
@@ -51,15 +51,29 @@ describe("the supply explorer's rows", () => {
       { address: "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2", label: "Kucoin Exchange", meta: null, liquid: 100, staked: 0, accrued: 0, unbonding: 0 },
     ];
     const r = tankReadings(big, partitionHolders(big, wallets, true));
-    expect(bracketShare("team", r)).toBeCloseTo(0.04, 9); // 10 + 5 liquid, 25 staked
-    expect(bracketShare("exchanges", r)).toBeCloseTo(0.1, 9); // a staked plate adds 0
-    expect(bracketShare("bridge", r)).toBe(0);
-    expect(bracketShare("community", r)).toBeCloseTo((600 - 115 + 300 - 25) / 1000, 9);
+    expect(bracketShare("team", r)!.share).toBeCloseTo(0.04, 9); // 10 + 5 liquid, 25 staked
+    expect(bracketShare("exchanges", r)!.share).toBeCloseTo(0.1, 9); // a staked plate adds 0
+    expect(bracketShare("bridge", r)).toEqual({ share: 0 });
+    expect(bracketShare("community", r)!.share).toBeCloseTo((600 - 115 + 300 - 25) / 1000, 9);
     const all = supplyBracketRows(r).reduce((a, x) => a + (x.share ?? 0), 0);
     expect(all).toBeCloseTo(1, 9); // every $DAG once
     // Labels unavailable: Exchanges' tanks are off the stage, so the bracket states no share.
     const folded = tankReadings(big, partitionHolders(big, wallets, false));
     expect(bracketShare("exchanges", folded)).toBeNull();
-    expect(bracketShare("team", folded)).toBeCloseTo(0.01, 9);
+    expect(bracketShare("team", folded)!.share).toBeCloseTo(0.01, 9);
+  });
+  it("floors and ceilings survive the rollups: the bracket row and the part row carry them", () => {
+    const big: SupplyStocks = { ledger: 1000, total: 900, circulated: 600, delegated: 200, at: 1 };
+    const wallets = [
+      { address: "DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", label: null, meta: null, liquid: 10, staked: null, accrued: null, unbonding: null },
+      { address: "DAG1nw5WkZdQf96Df3PkrjLxeHj2EV3oLkWPZQcD", label: null, meta: null, liquid: null, staked: 0, accrued: 0, unbonding: 0 },
+    ];
+    const r = tankReadings(big, partitionHolders(big, wallets, true));
+    const rows = new Map(supplyBracketRows(r).map((x) => [x.id, x]));
+    expect(rows.get("team")).toEqual({ id: "team", share: 0.01, floor: true }); // one treasury balance unread
+    expect(rows.get("community")!.ceiling).toBe(true); // the unread wallets are still in the remainder
+    const parts = new Map(supplyPartRows("team", [], r).map((x) => [x.id, x]));
+    expect(parts.get("liq.treasury")).toEqual({ id: "liq.treasury", share: 0.01, floor: true });
+    expect(new Map(supplyPartRows("community", [], r).map((x) => [x.id, x])).get("liq.community")!.ceiling).toBe(true);
   });
 });
