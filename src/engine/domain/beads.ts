@@ -1,0 +1,214 @@
+// Beads: the Supply view's bead accounting, pure (rule 1: no THREE, scene, store or react).
+//
+// A bead is a real amount in decimal DENOMINATIONS (1, 10 ... 10^9 $DAG), one size per power of ten,
+// so one speed and one pitch on every pipe stay comparable. An amount is released as its digits
+// (`trainOf`); sub-$DAG amounts build up in a remainder (`accumulate`) and drip a bead per whole.
+//
+// `BeadFlow` is a fixed-pool simulation. Every bead is accounted for from `release` on:
+//  - LIVE = holds a pool slot (bounded by `capacity`), including a bead still "behind the entry"
+//    (its distance is negative); `forEachLive` reports only beads that have entered (t >= 0).
+//  - QUEUED = waiting for a slot in a FIFO ring, in release order. A bead is never dropped.
+//  - Each bead is stamped with its pipe-entry TIME at release: a pipe admits one bead per
+//    pitch / speed, so a train (and a later release behind it) enters `pitch` world units apart.
+//    A queued bead takes its slot with the distance it would have travelled by now.
+// Allocation happens in `release` (event time) only: the pipe table and the pending ring grow
+// there. `step` and `forEachLive` allocate nothing.
+
+import type { PipeId } from "./plantLayout";
+
+export const DENOMS: readonly number[] = [1, 10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9];
+
+const TOP = DENOMS[DENOMS.length - 1];
+
+/** The denominations of an amount's digits, largest first, whole $DAG only. Above the top
+ *  denomination the excess is carried as repeated top beads. */
+export function trainOf(amount: number): number[] {
+  if (!Number.isFinite(amount) || amount < 1) return [];
+  let rest = Math.floor(amount);
+  const out: number[] = [];
+  const tops = Math.floor(rest / TOP);
+  for (let i = 0; i < tops; i++) out.push(TOP);
+  rest -= tops * TOP;
+  for (let p = DENOMS.length - 2; p >= 0; p--) {
+    const n = Math.floor(rest / DENOMS[p]);
+    for (let i = 0; i < n; i++) out.push(DENOMS[p]);
+    rest -= n * DENOMS[p];
+  }
+  return out;
+}
+
+/** Fold an amount into a running remainder: how many whole $DAG are ready, and what is left. */
+export function accumulate(remainder: number, amount: number): { whole: number; remainder: number } {
+  const total = remainder + amount;
+  const whole = Math.max(0, Math.floor(total + 1e-9));
+  return { whole, remainder: Math.max(0, total - whole) };
+}
+
+export class BeadFlow {
+  private readonly capacity: number;
+  private readonly pitch: number;
+  private readonly speed: number;
+  private now = 0;
+
+  // Pool, one entry per slot.
+  private readonly active: Uint8Array;
+  private readonly slotPipe: Int32Array;
+  private readonly dist: Float64Array;
+  private readonly slotLen: Float64Array;
+  private readonly slotDenom: Float64Array;
+  private readonly free: Int32Array; // stack of free slot indices
+  private freeCount: number;
+  private liveCount = 0;
+
+  // Pending ring; grows only inside `release`.
+  private pPipe: Int32Array;
+  private pEntry: Float64Array;
+  private pLen: Float64Array;
+  private pDenom: Float64Array;
+  private pHead = 0;
+  private pCount = 0;
+
+  // Pipe table; grows only inside `release`.
+  private readonly pipeIndex = new Map<PipeId, number>();
+  private readonly pipeIds: PipeId[] = [];
+  private readonly pipeNext: number[] = []; // earliest entry time of the pipe's next bead
+
+  constructor(capacity: number, pitch: number, speed: number) {
+    this.capacity = Math.max(1, Math.floor(capacity));
+    this.pitch = pitch;
+    this.speed = speed;
+    const n = this.capacity;
+    this.active = new Uint8Array(n);
+    this.slotPipe = new Int32Array(n);
+    this.dist = new Float64Array(n);
+    this.slotLen = new Float64Array(n);
+    this.slotDenom = new Float64Array(n);
+    this.free = new Int32Array(n);
+    for (let i = 0; i < n; i++) this.free[i] = n - 1 - i;
+    this.freeCount = n;
+    const q = Math.max(16, n);
+    this.pPipe = new Int32Array(q);
+    this.pEntry = new Float64Array(q);
+    this.pLen = new Float64Array(q);
+    this.pDenom = new Float64Array(q);
+  }
+
+  get live(): number {
+    return this.liveCount;
+  }
+  get queued(): number {
+    return this.pCount;
+  }
+
+  /** Release an amount's train on a pipe. Event time: may grow the pipe table and the ring. */
+  release(pipe: PipeId, amount: number, pathLength: number): void {
+    if (!(pathLength > 0)) return;
+    const train = trainOf(amount);
+    if (train.length === 0) return;
+    let pi = this.pipeIndex.get(pipe);
+    if (pi === undefined) {
+      pi = this.pipeIds.length;
+      this.pipeIndex.set(pipe, pi);
+      this.pipeIds.push(pipe);
+      this.pipeNext.push(0);
+    }
+    const gap = this.pitch / this.speed;
+    this.growPending(this.pCount + train.length);
+    for (const denom of train) {
+      const entry = Math.max(this.now, this.pipeNext[pi]);
+      this.pipeNext[pi] = entry + gap;
+      const at = (this.pHead + this.pCount) % this.pPipe.length;
+      this.pPipe[at] = pi;
+      this.pEntry[at] = entry;
+      this.pLen[at] = pathLength;
+      this.pDenom[at] = denom;
+      this.pCount++;
+    }
+    this.fill();
+  }
+
+  /** Advance the clock; free beads that reached the end; hand freed slots to the queue. */
+  step(dt: number): void {
+    if (!(dt > 0)) return;
+    this.now += dt;
+    const adv = this.speed * dt;
+    for (let s = 0; s < this.capacity; s++) {
+      if (this.active[s] === 0) continue;
+      const d = this.dist[s] + adv;
+      if (d >= this.slotLen[s]) this.freeSlot(s);
+      else this.dist[s] = d;
+    }
+    this.fill();
+  }
+
+  forEachLive(fn: (slot: number, pipe: PipeId, t: number, denom: number) => void): void {
+    for (let s = 0; s < this.capacity; s++) {
+      if (this.active[s] === 0 || this.dist[s] < 0) continue;
+      fn(s, this.pipeIds[this.slotPipe[s]], this.dist[s] / this.slotLen[s], this.slotDenom[s]);
+    }
+  }
+
+  /** Drop every live and queued bead (the view was left). */
+  clear(): void {
+    for (let s = 0; s < this.capacity; s++) if (this.active[s] !== 0) this.freeSlot(s);
+    this.pHead = 0;
+    this.pCount = 0;
+    for (let i = 0; i < this.pipeNext.length; i++) this.pipeNext[i] = 0;
+  }
+
+  private freeSlot(s: number): void {
+    this.active[s] = 0;
+    this.free[this.freeCount++] = s;
+    this.liveCount--;
+  }
+
+  /** Move queued beads into free slots, in release order. A bead a long step has already carried
+   *  past its end never takes a slot. */
+  private fill(): void {
+    while (this.pCount > 0) {
+      const h = this.pHead;
+      const d = (this.now - this.pEntry[h]) * this.speed;
+      if (d >= this.pLen[h]) {
+        this.popPending();
+        continue;
+      }
+      if (this.freeCount === 0) return;
+      const s = this.free[--this.freeCount];
+      this.active[s] = 1;
+      this.slotPipe[s] = this.pPipe[h];
+      this.dist[s] = d;
+      this.slotLen[s] = this.pLen[h];
+      this.slotDenom[s] = this.pDenom[h];
+      this.liveCount++;
+      this.popPending();
+    }
+  }
+
+  private popPending(): void {
+    this.pHead = (this.pHead + 1) % this.pPipe.length;
+    this.pCount--;
+  }
+
+  private growPending(need: number): void {
+    const cap = this.pPipe.length;
+    if (need <= cap) return;
+    let next = cap;
+    while (next < need) next *= 2;
+    const nPipe = new Int32Array(next);
+    const nEntry = new Float64Array(next);
+    const nLen = new Float64Array(next);
+    const nDenom = new Float64Array(next);
+    for (let i = 0; i < this.pCount; i++) {
+      const at = (this.pHead + i) % cap;
+      nPipe[i] = this.pPipe[at];
+      nEntry[i] = this.pEntry[at];
+      nLen[i] = this.pLen[at];
+      nDenom[i] = this.pDenom[at];
+    }
+    this.pPipe = nPipe;
+    this.pEntry = nEntry;
+    this.pLen = nLen;
+    this.pDenom = nDenom;
+    this.pHead = 0;
+  }
+}
