@@ -8,13 +8,13 @@
 // (`tankReadings`, the one source): a tank ABSENT from the readings is not on the stage (folded into
 // Community) and adds nothing; a tank present but unread makes the bracket unread (a half-read
 // Community would state a share that is not its own); a bracket none of whose tanks is read has none.
-import { PARTS_OF, cardKindOf, type BracketId, type PartId, type PlantId } from "@/src/engine/domain/plantLayout";
+import type { BracketId, PartId, PlantId } from "@/src/engine/domain/plantLayout";
+import { bracketTanks } from "./holderCards";
 import { PLANT_BRACKETS, plantPartsLevel } from "./ladderLevels";
 import type { TankReading } from "./supplyStocks";
 
-/** A bracket's tanks: its vessel parts (the manifold holds none), or Locked itself. */
-const tanksOf = (bracket: BracketId): readonly PlantId[] =>
-  bracket === "locked" ? ["locked"] : PARTS_OF[bracket].filter((id) => id !== "manifold" && cardKindOf(id) === "vessel");
+/** A bracket's tanks (`bracketTanks`), or Locked itself. */
+const tanksOf = (bracket: BracketId): readonly PlantId[] => (bracket === "locked" ? ["locked"] : bracketTanks(bracket));
 
 export type PlantRow = { id: PlantId; share: number | null };
 
