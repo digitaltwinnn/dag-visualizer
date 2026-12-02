@@ -329,3 +329,30 @@ describe("block hashes", () => {
     expect(blockHashesOf({ blocks: ["x", 7, null] })).toEqual(["x"]); // only strings are hashes
   });
 });
+
+describe("NetworkData supply feed", () => {
+  it("polls only while the gate says the feed is held, and keeps the last reading", async () => {
+    vi.useFakeTimers();
+    let held = false;
+    let ping: () => void = () => {};
+    const stocks = { ledger: 4, total: 3, circulated: 2, delegated: 1, at: 0 };
+    const f = vi.fn(async (_u: string) => new Response(JSON.stringify({ stocks, memoAgeMs: 0 })));
+    vi.stubGlobal("fetch", f);
+    const nd = new NetworkData();
+    nd.gateSupply(() => held, (l) => { ping = l; return () => {}; });
+    nd.start();
+    expect(nd.supply()).toBeNull();
+    expect(f).not.toHaveBeenCalled();
+    held = true; ping();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(nd.supply()).toEqual(stocks);
+    held = false; ping();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(f.mock.calls.filter((c) => String(c[0]).includes("/api/live/supply")).length).toBe(1);
+    expect(nd.supply()).toEqual(stocks);
+    nd.stop();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+});

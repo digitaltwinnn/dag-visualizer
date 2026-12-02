@@ -67,7 +67,7 @@ export async function memo<T>(
   return { value, ageMs: 0 };
 }
 
-async function getJson(url: string): Promise<unknown> {
+export async function getJson(url: string): Promise<unknown> {
   const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   return res.json();

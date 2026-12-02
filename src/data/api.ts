@@ -4,6 +4,7 @@
 // responds again (`live` reflects this).
 
 import { dataTime } from "./liveAge";
+import type { SupplyStocks } from "./supplyStocks";
 import { META_CATCHUP_MAX, chainNeedsCatchUp, chainToRecord, globalsToAppend, missedGlobals, nextCatchUpLimit } from "./liveMerge";
 import type { LiveAnswer } from "@/src/data/types";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
@@ -61,6 +62,7 @@ export const BEAT_CAP = 120;
 // fix): the first cut passed (label, interval) at every reportPoll call site, which is
 // the two-homes drift class this repo keeps re-catching — change a label at the success site
 // and not its error twin and the registry silently grows two rows. Call sites pass the ID alone.
+const SUPPLY_POLL_MS = 60_000;
 const FEEDS = {
   global: { label: "Global snapshots", everyMs: POLL.pollMs, when: null, tempoMs: POLL.pollMs },
   metasnaps: { label: "Metagraph snapshots", everyMs: POLL.pollMs, when: null, tempoMs: POLL.pollMs },
@@ -90,6 +92,9 @@ const FEEDS = {
   "api-blocks": { label: "Block reads", everyMs: null, when: "while shown", tempoMs: 30_000 },
   // Who submits a metagraph's data (/api/submitters) — read only while the History card or the chamber asks.
   "api-submitters": { label: "Data submitters", everyMs: null, when: "while shown", tempoMs: POLL.trendsMs },
+  // The supply view's stocks (/api/live/supply): polled once a minute, but only WHILE a reader holds
+  // the feed (the Supply view's HUD and scene), so every other view pays nothing for it.
+  "api-supply": { label: "Supply stocks", everyMs: SUPPLY_POLL_MS, when: "while shown", tempoMs: SUPPLY_POLL_MS },
 } as const;
 export type FeedId = keyof typeof FEEDS;
 const POLL_HEALTH = new Map<string, PollHealth>();
@@ -176,6 +181,7 @@ export interface NetworkEvents {
   status: { live: boolean; lastGoodAt: number | null };
   cluster: { l0: ClusterNode[]; l1: ClusterNode[]; dag: DagCore };
   anchor: { metaId: string; timestamps: string[]; seed: boolean };
+  supply: SupplyStocks;
 }
 
 // One record in a metagraph's rolling snapshot buffer (metaSnaps).
@@ -296,6 +302,13 @@ export class NetworkData {
   }
   private _timer: ReturnType<typeof setInterval> | null;
   private _clusterTimer: ReturnType<typeof setInterval> | null = null;
+  /** The supply stocks, null until a read lands; the poll runs only while `api-supply` is held. */
+  private _supply: SupplyStocks | null = null;
+  private _supplyTimer: ReturnType<typeof setInterval> | null = null;
+  private _unsubSupply: (() => void) | null = null;
+  /** Whether anything holds `api-supply`, and how to hear that change. Injected (`gateSupply`),
+   *  not imported: `feedUse` type-imports this module, and a cycle here is a rule (noImportCycles). */
+  private _supplyGate: { inUse: () => boolean; subscribe: (l: () => void) => () => void } | null = null;
 
   constructor() {
     this.live = false;
@@ -310,7 +323,7 @@ export class NetworkData {
     this.metagraphCount = METAGRAPHS.length;
     this.clusters = { l0: [], l1: [] };
     this.dagCore = null;
-    this.listeners = { global: [], status: [], cluster: [], anchor: [] };
+    this.listeners = { global: [], status: [], cluster: [], anchor: [], supply: [] };
     this._timer = null;
   }
 
@@ -439,8 +452,55 @@ export class NetworkData {
     if (this._timer) return;
     this._timer = setInterval(() => this._tick(), POLL.pollMs);
     this._clusterTimer = setInterval(() => this._fetchClusters(), POLL.clusterMs);
+    this._attachSupplyGate();
+  }
+  /** Gate the supply poll on `api-supply` use: it runs only while something holds the feed. */
+  gateSupply(inUse: () => boolean, subscribe: (l: () => void) => () => void): void {
+    this._supplyGate = { inUse, subscribe };
+    if (this._timer) this._attachSupplyGate();
+  }
+  private _attachSupplyGate(): void {
+    const g = this._supplyGate;
+    if (!g || this._unsubSupply) return;
+    this._unsubSupply = g.subscribe(() => this._syncSupplyPoll());
+    this._syncSupplyPoll();
+  }
+  /** The supply stocks, or null before the first read lands (never a placeholder number). */
+  supply(): SupplyStocks | null {
+    return this._supply;
+  }
+  /** Start or stop the supply poll to match whether anything holds `api-supply`. A fresh hold
+   *  reads at once; the last release stops the timer and keeps the last reading. */
+  private _syncSupplyPoll(): void {
+    const used = this._supplyGate?.inUse() ?? false;
+    if (used && !this._supplyTimer) {
+      void this._fetchSupply();
+      this._supplyTimer = setInterval(() => void this._fetchSupply(), SUPPLY_POLL_MS);
+    } else if (!used && this._supplyTimer) {
+      clearInterval(this._supplyTimer);
+      this._supplyTimer = null;
+    }
+  }
+  async _fetchSupply(): Promise<void> {
+    try {
+      const { json, at } = await this._fetchLive("/api/live/supply");
+      const s = json?.stocks;
+      if (s && [s.ledger, s.total, s.circulated, s.delegated].every((n) => typeof n === "number" && Number.isFinite(n))) {
+        this._supply = s as SupplyStocks;
+        this._emit("supply", this._supply);
+        reportPoll("api-supply", true, at);
+        return;
+      }
+      reportPoll("api-supply", false);
+    } catch {
+      reportPoll("api-supply", false); // keep the last reading: a level moves only when a reading lands
+    }
   }
   stop(): void {
+    if (this._supplyTimer) clearInterval(this._supplyTimer);
+    this._supplyTimer = null;
+    this._unsubSupply?.();
+    this._unsubSupply = null;
     if (this._timer) clearInterval(this._timer);
     this._timer = null;
     if (this._clusterTimer) clearInterval(this._clusterTimer);
