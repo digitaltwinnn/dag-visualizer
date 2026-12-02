@@ -138,7 +138,7 @@ instrument language (totalizers, a flare stack for the burn; its tag codes were 
 twin log meters, twin measuring glasses with a lens, a balance with counted blocks, a time dial,
 and **equal pipes with counted beads — chosen**, with the totalizers moved to the vitals band.
 For the plant's layout (2026-12-02, `plant-levels-v4.html`): three levels (a flow deck over a liquid
-plane over a staked plane) with six brackets — **chosen**. For tank size (`plant-sizing.html`):
+plane over a staked plane) with brackets (seven since the Metagraphs bracket joined on 2026-12-02) — **chosen**. For tank size (`plant-sizing.html`):
 true scale, **same size with level = share of supply — chosen**, and true scale with a minimum size,
 drawn side by side; log scale and a magnified inset were rejected in words.
 
@@ -152,16 +152,16 @@ drawn side by side; log scale and a magnified inset were rejected in words.
  │ MINT ═══════●●══ mint header ══╦ 30% ╦ 25% ╦ 13.5% ╦ 31.5%  │ │ fee lines ──●──► burn header  │
  │                                 ║     ║     ║ manifold  ║     │ │ (one per metagraph) ──► FLARE │
  └─────────────────────────────────╫─────╫─────╫───────╫───────┘ └───────────────▲───────────────┘
- LEVEL 2 · LIQUID PLANE (back, raised)       ▼                     fee lines rise from the payer's tank
- ┌ TEAM ───────────────────────────┐ ┌ EXCHANGES ┐ ┌ BRIDGE ┐ ┌ COMMUNITY ┐
- │ Treasury   Stardust             │ │ Exchanges │ │ Bridge │ │ Community │
- │ Foundation                      │ │           │ │        │ │           │
- │   ◄══ transfer bus: beads only when DAG crosses from one bracket to another ══►           │
- │   lock ↓ / payout ↑, one valve pair per column (idle valves dim)                       │
+ LEVEL 2 · LIQUID PLANE (back, raised)       ▼                     fee lines rise from the Metagraphs tank
+ ┌ TEAM ──────────────────┐ ┌ EXCHANGES ┐ ┌ BRIDGE ┐ ┌ METAGRAPHS ┐ ┌ COMMUNITY ┐
+ │ Treasury   Stardust    │ │ Exchanges │ │ Bridge │ │ Metagraphs │ │ Community │
+ │ Foundation             │ │           │ │        │ │            │ │           │
+ │   ◄══ transfer bus: beads only when DAG crosses from one bracket to another ══►            │
+ │   lock ↓ / payout ↑, one valve pair per column (idle valves dim)                          │
  LEVEL 1 · STAKED PLANE (front, floor)        delegators' 31.5% lands here, whole
- │ Team staked                     │ │ Exchanges │ │ Bridge │ │ Community staked            │
- │                                 │ │ none      │ │ none   │ │ [principal | unbonding]     │
- └─────────────────────────────────┘ └ staked ───┘ └ staked ┘ └─────────────────────────────┘
+ │ Team staked            │ │ none      │ │ none   │ │ Metagraphs │ │ Community staked     │
+ │                        │ │ staked    │ │ staked │ │ staked     │ │ [principal|unbonding]│
+ └────────────────────────┘ └───────────┘ └────────┘ └────────────┘ └──────────────────────┘
                                                                    ▣ Locked (outside every bracket)
 ```
 
@@ -172,7 +172,7 @@ drawn side by side; log scale and a magnified inset were rejected in words.
     burn header and the flare). Nothing on the deck holds a level.
   - **Level 2, the liquid plane**, at the back on a raised deck: what can be spent.
   - **Level 1, the staked plane**, in front at floor level: what is locked into staking.
-- **Six brackets** (user, 2026-12-02: "multiple brackets/groupings like team / exchange / bridge /
+- **Seven brackets** (user, 2026-12-02: "multiple brackets/groupings like team / exchange / bridge /
   community", then "on the 3rd floor we'll have an inflow/outflow bracket"). A bracket is a frame
   around its parts with a named foot, and it is itself a part with a card:
   - the two **flow brackets**, INFLOW and OUTFLOW, on the deck. They are drawn as two frames, for
@@ -180,7 +180,7 @@ drawn side by side; log scale and a magnified inset were rejected in words.
     outflow" (user, 2026-12-02: "maybe same card as they are directly related"): the mint and the
     burn are the comparison this view exists for, so they are read side by side, never one card at
     a time;
-  - the four **holder brackets**, TEAM, EXCHANGES, BRIDGE and COMMUNITY, each a column spanning
+  - the five **holder brackets**, TEAM, EXCHANGES, BRIDGE, METAGRAPHS and COMMUNITY, each a column spanning
     both planes, so its card can state what the group **owns** (both planes) and what it **can
     spend** (the liquid plane).
 
@@ -204,7 +204,13 @@ drawn side by side; log scale and a magnified inset were rejected in words.
     - **Exchanges**: every wallet labelled as an exchange; the card breaks it down by exchange;
     - **Bridge**: the bridge's cold and hot wallets, the DAG backing wrapped DAG on other chains (my
       call: 15% of circulating, and left in Community it would read as ordinary holders);
-    - **Community** = circulated supply − every labelled liquid balance: everyone else (user,
+    - **Metagraphs** (user, 2026-12-02, option A: "its safe to assume a fee payer won't be 'just' a
+      community member"): the **owner** and **staking** wallets of every listed metagraph, read from
+      each network's own snapshot records (first-party; the Metagraph card already shows both). The
+      owner wallet pays that network's snapshot fees and the staking wallet's balance sets its fee
+      discount, so this tank is the $DAG the metagraphs hold to run. One tank; its card breaks it
+      down per network. The fee lines rise from it;
+    - **Community** = circulated supply − every labelled or named liquid balance: everyone else (user,
       2026-12-02, the bracket's name; "Regular wallets" in earlier drafts). Lattice Treasury, an
       ecosystem project's wallet, counts here (my call: not the team).
 
@@ -227,7 +233,9 @@ drawn side by side; log scale and a magnified inset were rejected in words.
       with its tag, a measured zero rather than a missing tank (rule 10). A plate becomes a tank
       the moment its reading is above zero. A plate's lock and payout valves stand **dim** (idle),
       not removed, so every column has the same parts.
-    - **Community staked** = the staked whole − the three above: delegated principal
+    - **Metagraphs staked**, read the same way per owner and staking wallet: a tank when the
+      reading is above zero, else a "none staked" plate like the two above.
+    - **Community staked** = the staked whole − the four above: delegated principal
       (`totalDelegatedAmount` less the labelled groups', ≈ 1.00B) as a marked line inside it, an
       **unbonding** compartment (the pending withdrawals' principal, ≈ 24.8M less the labelled
       groups'), and the rest (delegators' accrued rewards, undelegated token locks and node
@@ -272,11 +280,12 @@ drawn side by side; log scale and a magnified inset were rejected in words.
 
   Node collateral rides the same two valves, labelled as collateral. A column whose staked tank is a
   plate shows its valves dim; a lock there wakes them and turns the plate into a tank.
-- **Fee lines**: one per metagraph, rising from the liquid plane to the burn header in the OUTFLOW
-  bracket, in the network's identity hue; DAG transfer fees join the same header in the structural
-  colour. A fee is debited from the payer's group, so a line rises from the tank that paid. The
-  builder classifies by payer address where the snapshot names one; where it does not, the line
-  rises from Community, and the Flow card says that the payer is not known.
+- **Fee lines**: one per metagraph, rising from the **Metagraphs tank** to the burn header in the
+  OUTFLOW bracket, in the network's identity hue. The payer is the network's owner wallet, which its
+  records publish, and the Flow card names it ("paid by DOR's owner wallet DAG…"). A network whose
+  records publish no owner, and every unlisted network (its wallets are not read into the tank),
+  rises from Community, and its card says so. DAG transfer fees join the same header in the
+  structural colour, rising from the sender's group.
 - **Flare stack**, at the deck's right end: the burn. What arrives there leaves the supply.
 - **No instrument codes** (user, 2026-12-02: "remove the 'T-xxx' codes for the objects/subjects;
   perhaps in PLC is relevant but in our case we just care about the visualization it represents"):
@@ -323,7 +332,8 @@ drawn side by side; log scale and a magnified inset were rejected in words.
   - **Every tank carries a readout**: its amount and its share ("32.7M · 0.8%"). A "none staked"
     plate carries "0".
   - **Every holder bracket's foot carries its share bar**, all on one shared 0–100% scale (Team
-    ≈1.7%, Exchanges ≈17%, Bridge ≈11%, Community ≈68%, Locked ≈2% on its own plate), so a group's
+    ≈1.7%, Exchanges ≈17%, Bridge ≈11%, Metagraphs as measured, Community the remainder, Locked ≈2%
+    on its own plate), so a group's
     total reads at a glance without adding its tanks. The mock drew them as one stacked bar; where
     they stand in 3D is a design-round call, the one scale is not.
   - Rejected: **true scale** (the slivers above), **true scale with a minimum size** (two rules in
@@ -340,7 +350,7 @@ drawn side by side; log scale and a magnified inset were rejected in words.
   (rule 2). Hover previews through a new shared hover channel for plant parts (convention 9); a fee
   line also pairs on `hoverFilter`, since it is a network.
 - **Focus ladder**: Supply (the plant) → **bracket** (Inflow and outflow, Team, Exchanges, Bridge,
-  Community; the deck's two frames are one rung entry) → **part** (a tank, plate, line, valve or the manifold inside that bracket) → a
+  Metagraphs, Community; the deck's two frames are one rung entry) → **part** (a tank, plate, line, valve or the manifold inside that bracket) → a
   validator node (from the manifold). Locked, outside every bracket, stands at the bracket rung
   with no parts under it; the transfer bus, which runs between brackets, likewise. The explorer
   lists the same ladder (my call, the one-list-per-level rule): the brackets, each with its share
@@ -373,7 +383,7 @@ New, three kinds:
 | Card | Covers | States |
 |---|---|---|
 | **Supply** | the whole plant (top subject) | total, the split by stock and by holder bracket, the 2%/yr rule since 2026-10-16 (the net over the live window is the Inflow and outflow card's) |
-| **Vessel** | the four holder brackets (Team, Exchanges, Bridge, Community), every liquid tank (Treasury, Stardust, Team Foundation, Exchanges, Bridge, Community), every staked tank or plate, Locked, the validators manifold | balance and share of supply (the manifold: none), in and out over the live window by counterpart bracket, then the part's own facts (below) |
+| **Vessel** | the five holder brackets (Team, Exchanges, Bridge, Metagraphs, Community), every liquid tank (Treasury, Stardust, Team Foundation, Exchanges, Bridge, Metagraphs, Community), every staked tank or plate, Locked, the validators manifold | balance and share of supply (the manifold: none), in and out over the live window by counterpart bracket, then the part's own facts (below) |
 | **Flow** | the flow deck (**Inflow and outflow**, one card for both frames), each mint drop, each fee line, the transfer bus, the lock and payout valves | amount over the live window and rate, from → to, then the flow's own facts (below) |
 
 **The Inflow and outflow card is the mint's and the burn's card in one** (it replaces the Mint and
@@ -407,6 +417,8 @@ The Vessel card's own facts, per part:
   is stated beside them (Treasury 30%, Stardust 25%).
 - **Exchanges**: the balance per exchange, and in / out over the live window.
 - **Bridge**: cold and hot balances, in / out over the live window.
+- **Metagraphs**: per network, its owner wallet's balance (what pays its fees) and its staking
+  wallet's balance with the fee discount that balance earns; in / out over the live window.
 - **Community**: the remainder, stated as one ("circulated supply minus every labelled
   wallet"), with in / out by counterpart bracket.
 - **A staked tank**: delegated principal vs accruing, the unbonding queue (count, amount, next
@@ -463,10 +475,16 @@ each, grouped by global snapshot, each address with its group label.
     `MainnetRewardsConfig.scala`, with a test), plus DAGScan's "Team Foundation" label.
   - **Exchanges and bridge**: a server route reads DAGScan's labelled wallets (`?q=` per group,
     frozen wallets excluded), cached for a day.
+  - **Metagraphs**: each listed network's owner and staking address, from its newest snapshot
+    record on the block explorer (the read the Metagraph card's owner row already makes), cached
+    for a day. First-party, so this tank stands when DAGScan's labels fail.
+  - **One wallet, one group**: the locked set is in no group; then the protocol's team list; then
+    a metagraph's owner or staking wallet; then DAGScan's label. A wallet two sources name is
+    counted once, by that order.
   - **Balances**: labels only. Every balance comes from Constellation's own block explorer
-    (`/addresses/{a}/balance` per wallet, ~25 wallets, cached with the stocks), so the numbers stay
+    (`/addresses/{a}/balance` per wallet, ~45 wallets, cached with the stocks), so the numbers stay
     first-party and DAGScan only names the groups.
-  - **Group stake**: L0 `/delegated-stakes/{a}/info` per team, exchange and bridge wallet (~25
+  - **Group stake**: L0 `/delegated-stakes/{a}/info` per team, exchange, bridge and metagraph wallet (~45
     reads, cached with the stocks); Community staked is the remainder.
   - **When labels fail**: the exchange and bridge tanks (and their plates) fold back into
     Community, with "labels unavailable". The team tanks still stand, since their list is first-party. The row never
@@ -503,7 +521,7 @@ each, grouped by global snapshot, each address with its group label.
 
 **Phase 1 — the basics (lock down).** The view exists end to end with plain geometry: mode, route,
 policy row, switch button, resting camera, the plant's parts in their places (the three levels,
-the six brackets with their foot share bars, every tank at the one size with its level and readout,
+the seven brackets with their foot share bars, every tank at the one size with its level and readout,
 the "none staked" plates), the live stocks and labels routes, the exact-read
 decode (mint, transfers by group, token locks, delegations, withdrawals, collateral), the withdrawal
 lookup and the unbonding queue, bead denominations, accounting and trains on every pipe and valve,

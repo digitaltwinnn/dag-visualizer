@@ -36,7 +36,7 @@
   - A fee line also pairs on `hoverFilter`.
   - A card's hover is pinned in `components/cardHoverBoundary.test.ts`.
 - **Words (the spec's vocabulary):**
-  - Supply, mint, burn, Inflow and outflow, Team, Exchanges, Bridge, Community.
+  - Supply, mint, burn, Inflow and outflow, Team, Exchanges, Bridge, Metagraphs, Community.
   - "locked by the protocol", never "burned" or "lost".
   - Locked's two kinds: "no key exists" / "frozen by the protocol".
   - Amounts say "$DAG"; bare "DAG" names the network.
@@ -68,7 +68,7 @@ These are the inputs most likely to bite a reader that no feature test would oth
 1. **One stock endpoint fails while the others answer** (e.g. `rewards-info` 503, `circulated-supply` OK). The planes must never be computed from readings of different fetches. The route holds the last complete reading with its age, or answers 503, and the plant says NO SIGNAL. Pinned in Task 3 (`readStocks` all-or-nothing).
 2. **Readings that disagree because they were taken moments apart**: the labelled balances sum to more than circulated supply, so Community's remainder would be negative. No level is drawn below zero. The partition flags `mismatch`, and Community's card says the readings disagree by N. Pinned in Task 13 (`partitionHolders` mismatch case).
 3. **The live window holds globals whose exact read failed or has not landed, or the view is left and re-entered mid-read.** The totals count each ordinal once, start at the oldest LANDED read, and say "at least" while any is missing. Pinned in Task 8 (`foldWindow` idempotence and floor cases).
-4. **Two sources name the same wallet**: the protocol's own team list and DAGScan both name the protocol and Stardust wallets ("Treasury", "Stardust Collective"), or a locked-set wallet carries a DAGScan label. It is counted once: the protocol's list wins over a DAGScan label for the same address, and a locked-set wallet is in no group. Pinned in Task 13 (`groupOf` precedence).
+4. **Two sources name the same wallet**: the protocol's own team list and DAGScan both name the protocol and Stardust wallets ("Treasury", "Stardust Collective"), or a locked-set wallet carries a DAGScan label. It is counted once, in the order locked set, the protocol's team list, a metagraph's own wallets, then DAGScan's label, and a locked-set wallet is in no group. Pinned in Task 13 (`groupOf` precedence).
 5. **A burst bigger than the bead pool** (an 850K transfer next to a mint train and a withdrawal payout). Trains queue rather than drop, the totals stay exact, and the queue drains in release order. Pinned in Task 9 (`BeadFlow` saturation case).
 
 ---
@@ -251,8 +251,8 @@ Open `/supply`. Expect:
 - Produces:
   - `MINT_RATE = 0.02`, `EPOCHS_PER_YEAR = 485_502`
   - `MintClass = "protocol" | "stardust" | "validators" | "delegators"`
-  - `HolderGroup = "team" | "exchanges" | "bridge" | "community"`
-  - `LiquidTank = "treasury" | "stardust" | "foundation" | "exchanges" | "bridge" | "community"`
+  - `HolderGroup = "team" | "exchanges" | "bridge" | "metagraphs" | "community"`
+  - `LiquidTank = "treasury" | "stardust" | "foundation" | "exchanges" | "bridge" | "metagraphs" | "community"`
   - These three unions are the supply vocabulary's one home; `domain/` imports them as types (rule 1 allows data types).
   - `MINT_SPLIT: Readonly<Record<MintClass, number>>` = `{ protocol: 0.30, stardust: 0.25, validators: 0.135, delegators: 0.315 }`
   - `TeamTank = "treasury" | "stardust" | "foundation"`
@@ -423,9 +423,14 @@ it("three levels: deck above liquid above staked; staked in front", () => {
 });
 it("each holder bracket spans its liquid tank(s) and its staked tank; Locked is in none", () => {
   expect(PARTS_OF.team).toEqual(expect.arrayContaining(["liq.treasury", "liq.stardust", "liq.foundation", "stk.team", "valve.team"]));
-  for (const b of ["deck", "team", "exchanges", "bridge", "community"] as const) expect(PARTS_OF[b]).not.toContain("locked");
+  expect(PARTS_OF.metagraphs).toEqual(expect.arrayContaining(["liq.metagraphs", "stk.metagraphs", "valve.metagraphs"]));
+  for (const b of ["deck", "team", "exchanges", "bridge", "metagraphs", "community"] as const) expect(PARTS_OF[b]).not.toContain("locked");
   expect(PARTS_OF.locked).toEqual([]);
   expect(PARTS_OF.bus).toEqual([]);
+});
+it("every metagraph's fee line rises from the Metagraphs tank", () => {
+  const L = layoutPlant(["dor", "ded"]);
+  for (const net of ["dor", "ded"]) expect(L.pipes.get(`fee.${net}`)![0]).toEqual(L.anchors.get("liq.metagraphs"));
 });
 it("the deck is one subject: the mint's drops, the manifold and the fee lines are its parts", () => {
   expect(partsOf("deck", ["dor"])).toEqual(expect.arrayContaining(["drop.protocol", "drop.delegators", "manifold", "fee.dor", "fee.transfers"]));
@@ -443,7 +448,7 @@ it("the delegators' drop ends on the staked plane's back edge, not in a tank", (
 - [ ] **Step 3: Implement**
 
 The geometry follows the spec's diagram:
-- **Columns**, left to right: Team (three liquid tanks), Exchanges, Bridge, Community.
+- **Columns**, left to right: Team (three liquid tanks), Exchanges, Bridge, Metagraphs, Community.
 - **Locked** to the right, outside every frame.
 - **The deck** spans the top: Inflow frame left, Outflow frame right, the flare at its right end.
 - **Pipes** are polylines between anchors.
@@ -609,7 +614,7 @@ On `/supply`, expect:
   - `components/railSiblings.ts`:
     - `CHILD_OF.supply`: `supply → bracket` (first bracket), `bracket → part` (first part)
     - `SiblingState` gains the plant fields
-  - `src/data/ladderLevels.ts` (the supply levels: brackets in plant order `deck, team, exchanges, bridge, community, locked, bus`; parts in `partsOf` order)
+  - `src/data/ladderLevels.ts` (the supply levels: brackets in plant order `deck, team, exchanges, bridge, metagraphs, community, locked, bus`; parts in `partsOf` order)
   - `components/Inspector.tsx` (`detailPane.supply`, `.bracket`, `.part`; `GHOST_EYEBROW`)
 - Create:
   - `components/inspector/SupplyPane.tsx`
@@ -911,18 +916,21 @@ The cells hold `["exact", "api-supply"]` through `useFeedRead`. Before the first
 **Interfaces:**
 - Produces:
   - `LABEL_GROUPS: readonly { match: RegExp; group: "exchanges" | "bridge" | "foundation" }[]` (the spec's "one table with a test"). The exact DAGScan label strings are found by querying `api.dagscan.io` `?q=` and recorded in the table.
-  - `groupOf(address: string, label: string | null): { group: HolderGroup; tank: LiquidTank } | null`. Precedence:
+  - `type MetagraphWallet = { netId: string; role: "owner" | "staking"; address: string }`.
+  - `groupOf(address: string, label: string | null, metaWallets: ReadonlyMap<string, MetagraphWallet>): { group: HolderGroup; tank: LiquidTank } | null`. Precedence (the spec's "one wallet, one group"):
     - locked set → `null`;
     - `TEAM_WALLETS` → team;
+    - a metagraph's owner or staking wallet → metagraphs;
     - else its one DAGScan label through the table (exchange, bridge, or "Team Foundation" → team / foundation). DAGScan gives an address one label; if the label read ever returns two for one address, `readLabels` keeps the first and logs it;
     - an unknown label → community, listed on its card.
-  - `type WalletReading = { address: string; label: string | null; liquid: number; staked: number; accrued: number; unbonding: number }`.
+  - `type WalletReading = { address: string; label: string | null; meta: MetagraphWallet | null; liquid: number; staked: number; accrued: number; unbonding: number }`.
   - `type HolderPartition = { liquid: Record<LiquidTank, number>; staked: Record<HolderGroup, number>; locked: { noKey: number; frozen: number }; labelsOk: boolean; mismatch: number | null; wallets: WalletReading[] }`.
   - `partitionHolders(stocks: SupplyStocks, wallets: readonly WalletReading[], labelsOk: boolean): HolderPartition`.
   - `readLabels(getJson): Promise<{ address: string; label: string }[]>`: DAGScan, `unstable_cache` a day, frozen wallets excluded.
+  - `readMetagraphWallets(netIds, getJson): Promise<MetagraphWallet[]>` (in `wallets.ts`): each listed network's owner and staking address from its newest snapshot record on the block explorer, the read `useChainSpan` makes for the Metagraph card's owner row; `unstable_cache` a day. A network whose record publishes neither contributes nothing.
   - `readWallets(addrs, getJson): Promise<WalletReading[]>`:
     - be `/addresses/{a}/balance` per wallet;
-    - L0 `/delegated-stakes/{a}/info` per team, exchange and bridge wallet (≈25 each);
+    - L0 `/delegated-stakes/{a}/info` per team, exchange, bridge and metagraph wallet (≈45 each);
     - the locked set's balances are read too, for Locked's two kinds.
 
 - [ ] **Step 1: Write the failing tests**
@@ -945,6 +953,10 @@ it("a wallet both sources name counts once, as the protocol's list says (Review 
   expect(groupOf("DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", "Treasury")).toEqual({ group: "team", tank: "treasury" });
   expect(groupOf("DAG8vD8BUhCpTnYXEadQVGhHjgxEZZiafbzwmKKh", "Stardust Collective")).toEqual({ group: "team", tank: "stardust" });
 });
+it("a metagraph's owner and staking wallets are the Metagraphs tank, first-party", () => {
+  expect(groupOf(DOR_OWNER, null, META)).toEqual({ group: "metagraphs", tank: "metagraphs" });
+  expect(partitionHolders(STOCKS, WALLETS, false).liquid.metagraphs).toBeGreaterThan(0);   // stands when labels fail
+});
 it("an unknown label falls to Community", () => { expect(groupOf(ADDR, "Some Project")?.group).toBe("community"); });
 it("when labels fail, exchanges and bridge fold into Community; team still stands", () => {
   const p = partitionHolders(STOCKS, WALLETS, false);
@@ -961,11 +973,12 @@ it("readings that disagree never draw a negative Community; the mismatch is stat
 - [ ] **Step 2: Run, expect FAIL.**
 - [ ] **Step 3: Implement**
 
-1. **Plates.** The plant draws Exchanges staked and Bridge staked as "none staked" plates when their reading is 0. A plate's level is 0, its readout "0", and its valves dim. A plate becomes a tank once its reading is above zero.
+1. **Plates.** The plant draws Exchanges staked, Bridge staked and Metagraphs staked as "none staked" plates when their reading is 0. A plate's level is 0, its readout "0", and its valves dim. A plate becomes a tank once its reading is above zero.
 2. **Holder bracket cards** (`VesselBody`) state:
    - owns / can spend / share, against Community's;
    - Exchanges: per exchange;
    - Bridge: cold and hot;
+   - Metagraphs: per network, its owner wallet's balance ("pays its fees") and its staking wallet's balance with the discount it earns (`1 ÷ (1 + balance × 2e-7)`, the spec's fee rule);
    - Community: "circulated supply minus every labelled wallet", its "labelled, not grouped" list, and the mismatch when present;
    - "Labels: DAGScan" on every group card;
    - "labels unavailable" when `!labelsOk`.
@@ -978,7 +991,7 @@ it("readings that disagree never draw a negative Community; the mismatch is stat
 - [ ] **Step 5: Live check**
 
 Expect:
-- Nine tanks, two plates, and Locked.
+- Seven liquid tanks, five staked positions (Exchanges and Bridge as plates, Metagraphs a plate unless something is staked), and Locked.
 - Community ≈ 44%, Exchanges ≈ 17%, Bridge ≈ 11%, Team a film.
 - Each readout right.
 - Kill the DAGScan read (temporarily point it at a bad host) and see the fold plus "labels unavailable".
@@ -1023,34 +1036,42 @@ The read starts when the card opens. Its hook lives inside the card component, t
 - [ ] **Step 5: Live check** — Treasury shows the 850K of 2026-10-07; Stardust the 100K of 2026-10-13.
 - [ ] **Step 6: Commit** — `feat(supply): team spending on the team cards`
 
-### Task 15: Fee lines rise from the payer's tank
+### Task 15: Fee lines rise from the Metagraphs tank
 
 **Files:**
 - Modify:
-  - `app/api/snapshot/cachedExact.ts` / `exactRow.ts` (decode each state channel's fee payer where the snapshot names one)
-  - `src/data/supplyEvents.ts` (`fee.*` events carry `fromGroup`)
-  - `plantLayout` (one riser per (network, payer group) pair in use)
+  - `src/data/supplyEvents.ts` (`fee.*` events carry the payer)
+  - `plantLayout` (the Community fallback riser)
   - `FlowBody`
+- Test: `src/data/supplyEvents.test.ts`
 
 **Interfaces:**
-- Produces: `ChannelSnapRow.feePayer?: string`. `SupplyEvent` gains `fromGroup?: HolderGroup`. With no payer it falls back to `"community"`, and the event carries `payerKnown: false`.
+- Consumes: `MetagraphWallet` and the holders' `metaWallets` from Task 13.
+- Produces: `SupplyEvent` gains `fromGroup?: HolderGroup` and `payer?: string`. A `fee.<net>` event has `fromGroup: "metagraphs"` and `payer` = that network's owner address. With no owner wallet known for the network (an unlisted network, or records that publish none) it has `fromGroup: "community"` and no `payer`. A `fee.transfers` event's `fromGroup` is the sender's group.
 
-- [ ] **Step 1: Find the field**
+- [ ] **Step 1: Confirm the payer against the protocol**
 
-Check whether the v3.6.2 state-channel snapshot binary or its metadata names the fee payer (`StateChannelSnapshotBinary` / the staking address). Record the finding in `exactRow.ts`'s header. If no payer is named anywhere, this task reduces to the fallback plus the card line, and says so.
+In Tessellation v3.6.2, confirm that a metagraph snapshot's fee is debited from the network's OWNER address (and that the staking address only sets the discount). Record the file and function in `supplyEvents.ts`'s header. If the code debits a different address, use that one, say so in the header, and tell the user before committing.
 
-- [ ] **Step 2: Write the failing test**
+- [ ] **Step 2: Write the failing tests**
 
 ```ts
-it("a fee with no named payer rises from Community and says so", () => {
-  const ev = supplyEvents(EXACT_NO_PAYER, CTX).find((e) => e.pipe === "fee.dor")!;
-  expect(ev.fromGroup).toBe("community"); expect(ev.payerKnown).toBe(false);
+it("a listed network's fee rises from the Metagraphs tank, paid by its owner wallet", () => {
+  const ev = supplyEvents(EXACT, CTX).find((e) => e.pipe === "fee.dor")!;
+  expect(ev.fromGroup).toBe("metagraphs"); expect(ev.payer).toBe(DOR_OWNER);
+});
+it("a network with no owner wallet read rises from Community and names no payer", () => {
+  const ev = supplyEvents(EXACT_UNLISTED, CTX).find((e) => e.pipe === "fee.unlisted")!;
+  expect(ev.fromGroup).toBe("community"); expect(ev.payer).toBeUndefined();
 });
 ```
 
-- [ ] **Step 3: Run, expect FAIL.** Then implement. The exact-read version bumps to `v14` if the decode changed.
+- [ ] **Step 3: Run, expect FAIL.** Then implement.
+
+The fee line's Flow card says "paid by DOR's owner wallet" with the address (`midHash`, copyable), the fee per KB and the staking discount. The fallback says "owner wallet not read, counted in Community".
+
 - [ ] **Step 4: Run, expect PASS**; `npm test && npm run typecheck`.
-- [ ] **Step 5: Commit** — `feat(supply): fee lines rise from the paying group`
+- [ ] **Step 5: Commit** — `feat(supply): fee lines rise from the Metagraphs tank`
 
 ### Task 16: The transfer bus
 
