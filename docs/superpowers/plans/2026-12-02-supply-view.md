@@ -44,7 +44,7 @@
   - "reached KuCoin within 2 hops", never "sold".
   - An ordinal is bare. No emoji. No `title=` on HUD elements.
 - **Credits**: every DAGScan-derived group or queue shows "Labels: DAGScan" (or "Queue: DAGScan") on its card.
-- **Fetches**: own-server fetches go through `netUrl()` (`src/net/netUrlBoundary.test.ts`). A HUD read of a feed holds it through `useFeedRead` (`components/feedReadBoundary.test.ts`).
+- **Fetches**: own-server fetches use relative `/api/…` paths like the existing feeds. A HUD read of a feed holds it through `useFeedRead` (`components/feedReadBoundary.test.ts`).
 - **Server routes**:
   - Static GETs call `await connection()`, never `force-dynamic`.
   - Live routes use `memo` + `cacheControl(cacheWindow(…))` from `app/api/live/`.
@@ -414,12 +414,12 @@ it("the level is share of the ledger supply on one scale, thin shares drawn at t
   expect(levelOf(0.008)).toBe(FILM_MIN);       // below the film → the film
   expect(levelOf(0)).toBe(0);                   // a plate
 });
-it("three levels: deck above liquid above staked; staked in front", () => {
+it("three levels stacked straight up: deck above liquid above staked, same depth", () => {
   const L = layoutPlant([]);
   const y = (id: PlantId) => L.anchors.get(id)![1], z = (id: PlantId) => L.anchors.get(id)![2];
   expect(y("deck")).toBeGreaterThan(y("liq.community"));
   expect(y("liq.community")).toBeGreaterThan(y("stk.community"));
-  expect(z("stk.community")).toBeGreaterThan(z("liq.community"));
+  expect(z("stk.community")).toBe(z("liq.community"));
 });
 it("each holder bracket spans its liquid tank(s) and its staked tank; Locked is in none", () => {
   expect(PARTS_OF.team).toEqual(expect.arrayContaining(["liq.treasury", "liq.stardust", "liq.foundation", "stk.team", "valve.team"]));

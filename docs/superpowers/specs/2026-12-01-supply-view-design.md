@@ -152,13 +152,13 @@ drawn side by side; log scale and a magnified inset were rejected in words.
  │ MINT ═══════●●══ mint header ══╦ 30% ╦ 25% ╦ 13.5% ╦ 31.5%  │ │ fee lines ──●──► burn header  │
  │                                 ║     ║     ║ manifold  ║     │ │ (one per metagraph) ──► FLARE │
  └─────────────────────────────────╫─────╫─────╫───────╫───────┘ └───────────────▲───────────────┘
- LEVEL 2 · LIQUID PLANE (back, raised)       ▼                     fee lines rise from the Metagraphs tank
+ LEVEL 2 · LIQUID PLANE (middle)             ▼                     fee lines rise from the Metagraphs tank
  ┌ TEAM ──────────────────┐ ┌ EXCHANGES ┐ ┌ BRIDGE ┐ ┌ METAGRAPHS ┐ ┌ COMMUNITY ┐
  │ Treasury   Stardust    │ │ Exchanges │ │ Bridge │ │ Metagraphs │ │ Community │
  │ Foundation             │ │           │ │        │ │            │ │           │
  │   ◄══ transfer bus: beads only when DAG crosses from one bracket to another ══►            │
  │   lock ↓ / payout ↑, one valve pair per column (idle valves dim)                          │
- LEVEL 1 · STAKED PLANE (front, floor)        delegators' 31.5% lands here, whole
+ LEVEL 1 · STAKED PLANE (floor)               delegators' 31.5% lands here, whole
  │ Team staked            │ │ none      │ │ none   │ │ Metagraphs │ │ Community staked     │
  │                        │ │ staked    │ │ staked │ │ staked     │ │ [principal|unbonding]│
  └────────────────────────┘ └───────────┘ └────────┘ └────────────┘ └──────────────────────┘
@@ -170,8 +170,12 @@ drawn side by side; log scale and a magnified inset were rejected in words.
   - **Level 3, the flow deck**, on top: flows only. Its left part is the **INFLOW bracket** (the
     mint pump, its header and its drops), its right part the **OUTFLOW bracket** (the fee lines, the
     burn header and the flare). Nothing on the deck holds a level.
-  - **Level 2, the liquid plane**, at the back on a raised deck: what can be spent.
-  - **Level 1, the staked plane**, in front at floor level: what is locked into staking.
+  - **Level 2, the liquid plane**, in the middle: what can be spent.
+  - **Level 1, the staked plane**, at floor level: what is locked into staking.
+
+  **The levels stack straight up** (user, 2026-12-02: "the 1st and 2nd layer tanks don't have to sit
+  behind each other; they are on separate layers so can be positioned above each other"): a
+  bracket's liquid tank stands directly above its staked tank, same footprint, no depth offset.
 - **Seven brackets** (user, 2026-12-02: "multiple brackets/groupings like team / exchange / bridge /
   community", then "on the 3rd floor we'll have an inflow/outflow bracket"). A bracket is a frame
   around its parts with a named foot, and it is itself a part with a card:
@@ -190,7 +194,7 @@ drawn side by side; log scale and a magnified inset were rejected in words.
   tank (the protocol wallet is a Treasury wallet), the 25% drop in the Stardust tank, the 13.5%
   validators' drop (10% plus the 3.5% commission) runs through the manifold into Community, and the
   31.5% delegators' drop runs down to the **staked plane** whole, ending on a header along the
-  plane's back edge rather than in any one tank. **It is not split by whose stake earned it** (user,
+  staked plane's edge rather than in any one tank. **It is not split by whose stake earned it** (user,
   2026-12-02: "leave that out for now"): each staked tank's level comes from its own reading, which
   already includes its accrued rewards.
 - **Every DAG is counted once** (builder check, my call; separate tanks per holder group, user
