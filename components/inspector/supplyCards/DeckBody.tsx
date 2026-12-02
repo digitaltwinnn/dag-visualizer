@@ -12,7 +12,7 @@ import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantRowName } from "@/src/data/plantNames";
 import { feesByLine } from "@/src/data/supplyEvents";
 import { MINT_RATE, MINT_SPLIT, type MintClass } from "@/src/data/supplyFacts";
-import { burnSharePercent, burnedOf, ratePerHour } from "@/src/data/supplyWindow";
+import { burnSharePercent, burnedOf, ratePerHour, windowNote } from "@/src/data/supplyWindow";
 import { UNLISTED_FEE_LINE, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { identityHudCss } from "@/src/palette/identity";
 import { compactDag } from "@/src/util/format";
@@ -72,6 +72,7 @@ export default function DeckBody({ id: _id }: { id: PlantId }) {
     lineRow(UNLISTED_FEE_LINE, null),
     lineRow("fee.transfers", "var(--primary)"),
   ].filter((r) => r.n > 0);
+  const note = windowNote(w);
   const floorUnit = floor ? "at least" : undefined;
 
   return (
@@ -119,7 +120,7 @@ export default function DeckBody({ id: _id }: { id: PlantId }) {
       <FactGroup className="mt-1.5">
         <Fact label="Minted − burned">{dag(w.net)}</Fact>
         <Fact label="Burned ÷ minted">{share ?? <Empty why="Nothing minted in the window yet" />}</Fact>
-        {floor && <Fact label="Read">{`${w.read} of ${w.ticks} snapshots`}</Fact>}
+        {note && <Fact label="Read">{note}</Fact>}
       </FactGroup>
 
       <RecordsDoor subject={null} span={{ fromMs: w.since, toMs: spanTo, label: `since ${time} ${zone}` }} />

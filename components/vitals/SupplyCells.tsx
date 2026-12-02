@@ -13,16 +13,16 @@ import { BandCard, RatioBar } from "@/components/vitals/bandParts";
 import { StackedLead } from "@/components/vitals/viewCells";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
-import { burnShare, burnSharePercent, burnedOf, ratePerHour } from "@/src/data/supplyWindow";
+import { burnShare, burnSharePercent, burnedOf, ratePerHour, windowNote } from "@/src/data/supplyWindow";
 import { compactDag } from "@/src/util/format";
 import { stampParts } from "@/src/util/localTime";
 
 const READING = "reading…";
+const state = (text: string) => <span className="flex items-center self-stretch text-label text-muted-foreground">{text}</span>;
 
 export default function SupplyCells({ accent }: { accent: string }) {
   const { ticks, exact, w } = useSupplyWindow("SupplyCells");
   const stocks = useSupplyStocks("SupplyCells");
-  const state = (text: string) => <span className="flex items-center self-stretch text-label text-muted-foreground">{text}</span>;
 
   const landed = w.read > 0 && w.since != null;
   const floor = landed && !w.complete ? "at least" : undefined;
@@ -33,6 +33,8 @@ export default function SupplyCells({ accent }: { accent: string }) {
   const share = landed ? burnShare(w) : null;
   const sharePct = landed ? burnSharePercent(w) : null;
 
+  // A figure derived from two sums is never a floor: bare, with the reads that landed beside it.
+  const note = windowNote(w);
   const at = stocks ? stampParts(stocks.at) : null;
 
   return (
@@ -53,9 +55,12 @@ export default function SupplyCells({ accent }: { accent: string }) {
       </BandCard>
       <BandCard
         label="Fees ÷ mint"
-        lead={sharePct != null ? <StackedLead figure={sharePct} prefix={floor} unit="of the mint" /> : undefined}
+        lead={sharePct != null ? <StackedLead figure={sharePct} unit="of the mint" /> : undefined}
       >
-        {sharePct != null ? <RatioBar share={share} accent={accent} markLabel="100% = break-even" /> : state(landed ? "Nothing minted yet" : READING)}
+        {sharePct != null ? <span className="flex flex-col justify-center gap-1 flex-1 min-w-0">
+            <RatioBar share={share} accent={accent} markLabel="100% = break-even" />
+            {note && <span className="text-label text-muted-foreground leading-none whitespace-nowrap">{note}</span>}
+          </span> : state(landed ? "Nothing minted yet" : READING)}
       </BandCard>
       <BandCard
         label="Supply"
@@ -63,9 +68,12 @@ export default function SupplyCells({ accent }: { accent: string }) {
         lead={<StackedLead figure={stocks ? compactDag(stocks.ledger) : null} unit="$DAG" empty={!stocks} />}
       >
         {landed ? (
-          <span className="text-label text-muted-foreground">
-            minted − burned {since}:{" "}
-            <span className="font-mono tabular-nums text-foreground">{floor ? "at least " : ""}{w.net < 0 ? "−" : ""}{compactDag(Math.abs(w.net))} $DAG</span>
+          <span className="flex flex-col justify-center gap-1 min-w-0">
+            <span className="text-label text-muted-foreground whitespace-nowrap">
+              minted − burned:{" "}
+              <span className="font-mono tabular-nums text-foreground">{w.net < 0 ? "−" : ""}{compactDag(Math.abs(w.net))} $DAG</span>
+            </span>
+            {note && <span className="text-label text-muted-foreground leading-none whitespace-nowrap">{note}</span>}
           </span>
         ) : (
           state(READING)

@@ -305,14 +305,15 @@ export function MicroBars({ rows, accent, labelW = 26, dashZero }: { rows: { key
 
 /** A RATIO ON A 0-100% SCALE with a break-even mark at the far end (the Supply band's fees ÷ mint).
  *  The fill is the share clamped to [0, 1] and is NOT magnified: a 0.2% share draws a hairline
- *  sliver, which is the honest picture. The mark is named in words under the track (identity is
+ *  sliver. The drawing keeps a 1px MINIMUM for any share above 0, so a real non-zero amount never
+ *  paints as nothing; that is a floor on the drawing, not a larger value (the lead text is the number). The mark is named in words under the track (identity is
  *  never colour-alone). Null share draws no bar, only the empty track. */
 export function RatioBar({ share, accent, markLabel }: { share: number | null; accent: string; markLabel: string }) {
   const fill = share == null ? 0 : Math.min(1, Math.max(0, share));
   return (
     <span data-fit className="flex flex-col justify-center gap-1 self-stretch w-full min-w-0 max-w-[var(--bar-track-max,150px)]">
       <span aria-hidden className="relative flex items-center w-full h-[5px] rounded-full bg-border/60">
-        <span className={cn("h-[5px] rounded-full", BAR_EASE)} style={{ background: accent, opacity: 0.75, width: `${fill * 100}%` }} />
+        <span className={cn("h-[5px] rounded-full", BAR_EASE)} style={{ background: accent, opacity: 0.75, width: `${fill * 100}%`, minWidth: fill > 0 ? 1 : 0 }} />
         <span className="absolute right-0 top-[-3px] bottom-[-3px] w-px bg-foreground/70" />
       </span>
       <span className="text-label text-muted-foreground leading-none text-right whitespace-nowrap">{markLabel}</span>

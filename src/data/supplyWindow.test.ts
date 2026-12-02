@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { burnShare, burnSharePercent, burnedOf, foldWindow, ratePerHour } from "./supplyWindow";
+import { windowNote, burnShare, burnSharePercent, burnedOf, foldWindow, ratePerHour } from "./supplyWindow";
 import type { SnapshotExact } from "./types";
 
 const ex = (ordinal: number, totalFee: number, blockFee: number[], mint?: number): SnapshotExact =>
@@ -100,5 +100,13 @@ describe("ratePerHour", () => {
     const ticks = [{ ordinal: 2, ts: 2 * H }, { ordinal: 1, ts: 0 }, { ordinal: 2, ts: 2 * H }, { ordinal: 3, ts: 3 * H }];
     const r = ratePerHour(ticks, { 1: ex(1, 0, [], 50), 2: ex(2, 0, [], 100) })!;
     expect(r.minted).toBeCloseTo(50, 8);
+  });
+});
+
+describe("windowNote", () => {
+  it("names the reads that landed only while the window is incomplete", () => {
+    expect(windowNote({ read: 3, ticks: 5, complete: false })).toBe("3 of 5 snapshots read");
+    expect(windowNote({ read: 5, ticks: 5, complete: true })).toBeNull();
+    expect(windowNote({ read: 0, ticks: 5, complete: false })).toBeNull();
   });
 });

@@ -54,6 +54,14 @@ export function foldWindow(
   };
 }
 
+/** THE NOTE A DERIVED FIGURE CARRIES while the window is incomplete. A SUM over missing reads is a
+ *  floor ("at least"); a figure derived from two sums (minted − burned, burned ÷ minted) is not one,
+ *  because a missing read can move it either way, so it is shown bare with this note beside it.
+ *  Null when every read landed, and before any has (nothing to qualify). */
+export function windowNote(t: Pick<SupplyWindowTotals, "read" | "ticks" | "complete">): string | null {
+  return t.read > 0 && !t.complete ? `${t.read} of ${t.ticks} snapshots read` : null;
+}
+
 /** THE BURN AS A FRACTION OF THE MINT: burned ÷ minted, the one home of the ratio (the deck card's
  *  words and the band's bar both read it). Null when nothing was minted: a ratio over no mint is no
  *  reading, never 0 or ∞ (rule 10). A burn of exactly 0 against a mint is a measured 0. */
