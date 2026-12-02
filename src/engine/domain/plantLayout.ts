@@ -1,8 +1,8 @@
 /**
  * The Supply view's plant, as pure layout: the tanks, the brackets that frame them, the pipes that
- * join them and the anchors a card or a bead reads. Three levels: the flow deck on top (Inflow left,
- * Outflow right), the liquid plane behind and raised, the staked plane in front on the floor. Locked
- * stands to the right of every bracket. Coordinates are plain tuples; the distances are tuned live.
+ * join them and the anchors a card or a bead reads. Three levels stacked straight up on one z: the
+ * flow deck on top (Inflow left, Outflow right), the liquid tanks above, the staked tanks on the
+ * floor directly beneath their bracket's liquid tank(s). Locked stands to the right of every bracket. Coordinates are plain tuples; the distances are tuned live.
  * Consumed by the scene adapter, the selection table, the bead system and the holder groups.
  */
 import type { HolderGroup, LiquidTank, MintClass } from "@/src/data/supplyFacts";
@@ -45,14 +45,17 @@ export type PlantLayout = {
 export const TANK_SIZE = { w: 4, h: 5, d: 3 } as const;
 /** The thinnest level drawn, as a fraction of tank height. */
 export const FILM_MIN = 0.01;
-/** Height of the header along the staked plane's back edge, where the delegators' drop ends. */
+/** Height of the header just above the staked tanks, where the delegators' drop ends. */
 export const STAKED_HEADER_Y = 6;
 
 const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
 const TEAM_TANKS = ["treasury", "stardust", "foundation"] as const;
 const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
-const LIQ_Y = 7, LIQ_Z = -3, STK_Y = 0, STK_Z = 3, DECK_Y = 15, DECK_Z = -3, LANE_Y = 12.8, BUS_Z = -6.5;
+// One z for every plane; the bus alone steps behind the liquid tanks. The 3-unit gap between a staked
+// tank's top (5) and the liquid base (8) holds the valve and its readout.
+const LIQ_Y = 8, STK_Y = 0, PLANT_Z = 0, DECK_Y = 16, LANE_Y = 14.8, BUS_Z = -2.2;
+const DECK_Z = PLANT_Z;
 const COL_X: Record<HolderGroup, number> = { team: -19, exchanges: -7, bridge: 0, metagraphs: 7, community: 14 };
 const LIQ_X: Record<LiquidTank, number> = {
   treasury: -24, stardust: -19, foundation: -14,
@@ -132,26 +135,26 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   const top = (x: number, y: number, z: number): Vec3 => [x, y + h, z];
 
   for (const t of Object.keys(LIQ_X) as LiquidTank[]) {
-    tanks.push({ id: `liq.${t}`, x: LIQ_X[t], y: LIQ_Y, z: LIQ_Z, w, h, d, plane: "liquid" });
-    anchors.set(`liq.${t}`, top(LIQ_X[t], LIQ_Y, LIQ_Z));
+    tanks.push({ id: `liq.${t}`, x: LIQ_X[t], y: LIQ_Y, z: PLANT_Z, w, h, d, plane: "liquid" });
+    anchors.set(`liq.${t}`, top(LIQ_X[t], LIQ_Y, PLANT_Z));
   }
   for (const g of GROUPS) {
-    tanks.push({ id: `stk.${g}`, x: COL_X[g], y: STK_Y, z: STK_Z, w, h, d, plane: "staked" });
-    anchors.set(`stk.${g}`, top(COL_X[g], STK_Y, STK_Z));
+    tanks.push({ id: `stk.${g}`, x: COL_X[g], y: STK_Y, z: PLANT_Z, w, h, d, plane: "staked" });
+    anchors.set(`stk.${g}`, top(COL_X[g], STK_Y, PLANT_Z));
   }
-  tanks.push({ id: "locked", x: LOCKED_X, y: STK_Y, z: 0, w, h, d, plane: "locked" });
-  anchors.set("locked", top(LOCKED_X, STK_Y, 0));
+  tanks.push({ id: "locked", x: LOCKED_X, y: STK_Y, z: PLANT_Z, w, h, d, plane: "locked" });
+  anchors.set("locked", top(LOCKED_X, STK_Y, PLANT_Z));
 
-  // Brackets: each holder column spans both planes.
+  // Brackets: each holder column spans both of its levels.
   const brackets: BracketFrame[] = [];
   for (const g of GROUPS) {
     const xs = g === "team" ? [LIQ_X.treasury, LIQ_X.foundation] : [COL_X[g], COL_X[g]];
     brackets.push({
       id: g,
-      min: [xs[0] - w / 2 - 0.5, STK_Y - 0.5, LIQ_Z - d / 2 - 0.5],
-      max: [xs[1] + w / 2 + 0.5, LIQ_Y + h + 0.5, STK_Z + d / 2 + 0.5],
+      min: [xs[0] - w / 2 - 0.5, STK_Y - 0.5, PLANT_Z - d / 2 - 0.5],
+      max: [xs[1] + w / 2 + 0.5, LIQ_Y + h + 0.5, PLANT_Z + d / 2 + 0.5],
     });
-    anchors.set(g, [(xs[0] + xs[1]) / 2, STK_Y, (LIQ_Z + STK_Z) / 2]);
+    anchors.set(g, [(xs[0] + xs[1]) / 2, STK_Y, PLANT_Z]);
   }
   brackets.push({ id: "deck", side: "in", min: [MINT_X0 - 1, DECK_Y - 1, DECK_Z - 1.5], max: [DROP_X.delegators + 2, DECK_Y + 1, DECK_Z + 1.5] });
   brackets.push({ id: "deck", side: "out", min: [BURN_X0 - 2, DECK_Y - 1, DECK_Z - 1.5], max: [FLARE_X + 2, DECK_Y + 1, DECK_Z + 1.5] });
@@ -160,7 +163,6 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   // The deck: inflow.
   pipes.set("mint.header", [[MINT_X0, DECK_Y, DECK_Z], [DROP_X.delegators, DECK_Y, DECK_Z]]);
   const liqTop = (t: LiquidTank) => anchors.get(`liq.${t}`)!;
-  const stkHeaderZ = (LIQ_Z + STK_Z) / 2;
   pipes.set("drop.protocol", [[DROP_X.protocol, DECK_Y, DECK_Z], [...liqTop("treasury")]]);
   pipes.set("drop.stardust", [[DROP_X.stardust, DECK_Y, DECK_Z], [...liqTop("stardust")]]);
   pipes.set("drop.validators", [
@@ -168,7 +170,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     [LIQ_X.community, LANE_Y, DECK_Z], [...liqTop("community")],
   ]);
   pipes.set("drop.delegators", [
-    [DROP_X.delegators, DECK_Y, DECK_Z], [DROP_X.delegators, DECK_Y, stkHeaderZ], [DROP_X.delegators, STAKED_HEADER_Y, stkHeaderZ],
+    [DROP_X.delegators, DECK_Y, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, DECK_Z],
   ]);
   anchors.set("manifold", [MANIFOLD_X, LANE_Y, DECK_Z]);
   for (const c of MINT_CLASSES) anchors.set(`drop.${c}`, pipes.get(`drop.${c}`)!.at(-1)!);
@@ -191,19 +193,21 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   });
   pipes.set("burn.header", [[BURN_X0, DECK_Y, DECK_Z], [FLARE_X, DECK_Y, DECK_Z]]);
 
-  // The bus runs behind the liquid tanks.
+  // The bus runs along the liquid level, just behind the tanks.
   const busY = LIQ_Y + h / 2;
   pipes.set("bus", [[LIQ_X.treasury, busY, BUS_Z], [COL_X.community, busY, BUS_Z]]);
   anchors.set("bus", [(LIQ_X.treasury + COL_X.community) / 2, busY, BUS_Z]);
 
-  // Valves: lock down, payout up, one pair per column.
+  // Valves: lock down, payout up, one pair per column, straight vertical runs between its two tanks
+  // (the team's staked tank stands under the middle liquid tank).
+  const valveY = (STK_Y + h + LIQ_Y) / 2;
   for (const g of GROUPS) {
-    const lx = g === "team" ? LIQ_X.treasury : COL_X[g], sx = COL_X[g];
-    const down: Vec3[] = [[lx - 0.8, LIQ_Y, LIQ_Z + d / 2], [lx - 0.8, 5.5, 0], [sx - 0.8, 5.5, 0], [sx - 0.8, STK_Y + h, STK_Z - d / 2]];
+    const sx = COL_X[g];
+    const down: Vec3[] = [[sx - 0.8, LIQ_Y, PLANT_Z], [sx - 0.8, STK_Y + h, PLANT_Z]];
     const up: Vec3[] = down.map(([x, y, z]): Vec3 => [x + 1.6, y, z]).reverse();
     pipes.set(`lock.${g}`, down);
     pipes.set(`payout.${g}`, up);
-    anchors.set(`valve.${g}`, [sx, 5.5, 0]);
+    anchors.set(`valve.${g}`, [sx, valveY, PLANT_Z]);
   }
 
   return {

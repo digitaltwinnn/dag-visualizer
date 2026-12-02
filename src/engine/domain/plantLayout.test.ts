@@ -15,12 +15,24 @@ describe("plantLayout", () => {
     expect(levelOf(0)).toBe(0);
     expect(levelOf(1.5)).toBe(1);
   });
-  it("three levels: deck above liquid above staked; staked in front", () => {
+  it("the levels stack straight up: deck above liquid above staked, one z", () => {
     const L = layoutPlant([]);
     const y = (id: PlantId) => L.anchors.get(id)![1], z = (id: PlantId) => L.anchors.get(id)![2];
     expect(y("deck")).toBeGreaterThan(y("liq.community"));
     expect(y("liq.community")).toBeGreaterThan(y("stk.community"));
-    expect(z("stk.community")).toBeGreaterThan(z("liq.community"));
+    expect(z("stk.community")).toBe(z("liq.community"));
+  });
+  it("a bracket's liquid tank stands directly above its staked tank, clear of it", () => {
+    const L = layoutPlant([]);
+    const slot = (id: string) => L.tanks.find((t) => t.id === id)!;
+    for (const g of ["exchanges", "bridge", "metagraphs", "community"] as const) {
+      const l = slot(`liq.${g}`), s = slot(`stk.${g}`);
+      expect([l.x, l.z]).toEqual([s.x, s.z]);
+      expect(l.y).toBeGreaterThanOrEqual(s.y + s.h + 2);
+    }
+    const team = ["treasury", "stardust", "foundation"].map((t) => slot(`liq.${t}`)), s = slot("stk.team");
+    for (const l of team) { expect(l.z).toBe(s.z); expect(l.y).toBeGreaterThanOrEqual(s.y + s.h + 2); }
+    expect(s.x).toBeCloseTo(team.reduce((a, t) => a + t.x, 0) / 3);
   });
   it("each holder bracket spans its liquid tank(s) and its staked tank; Locked is in none", () => {
     expect(PARTS_OF.team).toEqual(expect.arrayContaining(["liq.treasury", "liq.stardust", "liq.foundation", "stk.team", "valve.team"]));
