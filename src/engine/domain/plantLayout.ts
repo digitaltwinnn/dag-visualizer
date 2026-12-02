@@ -1,0 +1,199 @@
+/**
+ * The Supply view's plant, as pure layout: the tanks, the brackets that frame them, the pipes that
+ * join them and the anchors a card or a bead reads. Three levels: the flow deck on top (Inflow left,
+ * Outflow right), the liquid plane behind and raised, the staked plane in front on the floor. Locked
+ * stands to the right of every bracket. Coordinates are plain tuples; the distances are tuned live.
+ * Consumed by the scene adapter, the selection table, the bead system and the holder groups.
+ */
+import type { HolderGroup, LiquidTank, MintClass } from "@/src/data/supplyFacts";
+
+type Vec3 = readonly [number, number, number];
+
+export type BracketId = "deck" | HolderGroup | "locked" | "bus";
+export type PartId =
+  | `liq.${LiquidTank}`
+  | `stk.${HolderGroup}`
+  | "manifold"
+  | `drop.${MintClass}`
+  | `fee.${string}`
+  | `valve.${HolderGroup}`;
+export type PlantId = BracketId | PartId;
+export type PipeId =
+  | "mint.header"
+  | `drop.${MintClass}`
+  | `fee.${string}`
+  | "burn.header"
+  | "bus"
+  | `lock.${HolderGroup}`
+  | `payout.${HolderGroup}`;
+
+export type TankSlot = {
+  id: PlantId;
+  x: number; y: number; z: number; // the tank's base centre
+  w: number; h: number; d: number;
+  plane: "liquid" | "staked" | "locked";
+};
+export type BracketFrame = { id: BracketId; min: Vec3; max: Vec3; side?: "in" | "out" };
+export type PlantLayout = {
+  tanks: TankSlot[];
+  brackets: BracketFrame[];
+  pipes: Map<PipeId, Vec3[]>;
+  anchors: Map<PlantId, Vec3>;
+  scaleLines: { plane: "liquid" | "staked"; y25: number; y50: number }[];
+};
+
+export const TANK_SIZE = { w: 4, h: 5, d: 3 } as const;
+/** The thinnest level drawn, as a fraction of tank height. */
+export const FILM_MIN = 0.01;
+/** Height of the header along the staked plane's back edge, where the delegators' drop ends. */
+export const STAKED_HEADER_Y = 6;
+
+const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
+const TEAM_TANKS = ["treasury", "stardust", "foundation"] as const;
+const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
+
+const LIQ_Y = 7, LIQ_Z = -3, STK_Y = 0, STK_Z = 3, DECK_Y = 15, DECK_Z = -3, LANE_Y = 12.8, BUS_Z = -6.5;
+const COL_X: Record<HolderGroup, number> = { team: -19, exchanges: -7, bridge: 0, metagraphs: 7, community: 14 };
+const LIQ_X: Record<LiquidTank, number> = {
+  treasury: -24, stardust: -19, foundation: -14,
+  exchanges: -7, bridge: 0, metagraphs: 7, community: 14,
+};
+const LOCKED_X = 24;
+const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, validators: -10, delegators: -3 };
+const MANIFOLD_X = DROP_X.validators;
+const MINT_X0 = -28;
+const BURN_X0 = 9, FLARE_X = 28;
+
+export const PARTS_OF: Record<BracketId, readonly PartId[]> = {
+  deck: [...MINT_CLASSES.map((c): PartId => `drop.${c}`), "manifold"],
+  team: ["liq.treasury", "liq.stardust", "liq.foundation", "stk.team", "valve.team"],
+  exchanges: ["liq.exchanges", "stk.exchanges", "valve.exchanges"],
+  bridge: ["liq.bridge", "stk.bridge", "valve.bridge"],
+  metagraphs: ["liq.metagraphs", "stk.metagraphs", "valve.metagraphs"],
+  community: ["liq.community", "stk.community", "valve.community"],
+  locked: [],
+  bus: [],
+};
+
+/** A bracket's parts; the deck gains one fee line per network, then the transfers' line. */
+export function partsOf(bracket: BracketId, feeNets: readonly string[]): readonly PartId[] {
+  if (bracket !== "deck") return PARTS_OF[bracket];
+  return [...PARTS_OF.deck, ...feeNets.map((n): PartId => `fee.${n}`), "fee.transfers"];
+}
+
+const TEAM_LIQ = new Set<string>(TEAM_TANKS);
+/** The family of an id: the part before its first dot ("liq", "stk", "valve", "drop", "fee"). */
+const familyOf = (id: string): string => id.split(".")[0];
+
+export function bracketOf(id: PartId): BracketId {
+  const family = familyOf(id);
+  if (id === "manifold" || family === "drop" || family === "fee") return "deck";
+  const name = id.slice(id.indexOf(".") + 1);
+  if (family === "liq" && TEAM_LIQ.has(name)) return "team";
+  return name as HolderGroup;
+}
+
+export function cardKindOf(id: PlantId): "vessel" | "flow" | "deck" {
+  if (id === "deck") return "deck";
+  const family = familyOf(id);
+  if (id === "bus" || family === "drop" || family === "fee" || family === "valve") return "flow";
+  return "vessel";
+}
+
+/** Share of the ledger supply as a fraction of tank height: 0 for a plate, else at least the film. */
+export function levelOf(share: number): number {
+  if (!(share > 0)) return 0;
+  return Math.min(1, Math.max(FILM_MIN, share));
+}
+
+export function pipeLength(path: readonly Vec3[]): number {
+  let len = 0;
+  for (let i = 1; i < path.length; i++) {
+    len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1], path[i][2] - path[i - 1][2]);
+  }
+  return len;
+}
+
+export function layoutPlant(feeNets: readonly string[]): PlantLayout {
+  const { w, h, d } = TANK_SIZE;
+  const tanks: TankSlot[] = [];
+  const anchors = new Map<PlantId, Vec3>();
+  const pipes = new Map<PipeId, Vec3[]>();
+  const top = (x: number, y: number, z: number): Vec3 => [x, y + h, z];
+
+  for (const t of Object.keys(LIQ_X) as LiquidTank[]) {
+    tanks.push({ id: `liq.${t}`, x: LIQ_X[t], y: LIQ_Y, z: LIQ_Z, w, h, d, plane: "liquid" });
+    anchors.set(`liq.${t}`, top(LIQ_X[t], LIQ_Y, LIQ_Z));
+  }
+  for (const g of GROUPS) {
+    tanks.push({ id: `stk.${g}`, x: COL_X[g], y: STK_Y, z: STK_Z, w, h, d, plane: "staked" });
+    anchors.set(`stk.${g}`, top(COL_X[g], STK_Y, STK_Z));
+  }
+  tanks.push({ id: "locked", x: LOCKED_X, y: STK_Y, z: 0, w, h, d, plane: "locked" });
+  anchors.set("locked", top(LOCKED_X, STK_Y, 0));
+
+  // Brackets: each holder column spans both planes.
+  const brackets: BracketFrame[] = [];
+  for (const g of GROUPS) {
+    const xs = g === "team" ? [LIQ_X.treasury, LIQ_X.foundation] : [COL_X[g], COL_X[g]];
+    brackets.push({
+      id: g,
+      min: [xs[0] - w / 2 - 0.5, STK_Y - 0.5, LIQ_Z - d / 2 - 0.5],
+      max: [xs[1] + w / 2 + 0.5, LIQ_Y + h + 0.5, STK_Z + d / 2 + 0.5],
+    });
+    anchors.set(g, [(xs[0] + xs[1]) / 2, STK_Y, (LIQ_Z + STK_Z) / 2]);
+  }
+  brackets.push({ id: "deck", side: "in", min: [MINT_X0 - 1, DECK_Y - 1, DECK_Z - 1.5], max: [DROP_X.delegators + 2, DECK_Y + 1, DECK_Z + 1.5] });
+  brackets.push({ id: "deck", side: "out", min: [BURN_X0 - 2, DECK_Y - 1, DECK_Z - 1.5], max: [FLARE_X + 2, DECK_Y + 1, DECK_Z + 1.5] });
+  anchors.set("deck", [0, DECK_Y, DECK_Z]);
+
+  // The deck: inflow.
+  pipes.set("mint.header", [[MINT_X0, DECK_Y, DECK_Z], [DROP_X.delegators, DECK_Y, DECK_Z]]);
+  const liqTop = (t: LiquidTank) => anchors.get(`liq.${t}`)!;
+  const stkHeaderZ = (LIQ_Z + STK_Z) / 2;
+  pipes.set("drop.protocol", [[DROP_X.protocol, DECK_Y, DECK_Z], [...liqTop("treasury")]]);
+  pipes.set("drop.stardust", [[DROP_X.stardust, DECK_Y, DECK_Z], [...liqTop("stardust")]]);
+  pipes.set("drop.validators", [
+    [DROP_X.validators, DECK_Y, DECK_Z], [MANIFOLD_X, LANE_Y, DECK_Z],
+    [LIQ_X.community, LANE_Y, DECK_Z], [...liqTop("community")],
+  ]);
+  pipes.set("drop.delegators", [
+    [DROP_X.delegators, DECK_Y, DECK_Z], [DROP_X.delegators, DECK_Y, stkHeaderZ], [DROP_X.delegators, STAKED_HEADER_Y, stkHeaderZ],
+  ]);
+  anchors.set("manifold", [MANIFOLD_X, LANE_Y, DECK_Z]);
+  for (const c of MINT_CLASSES) anchors.set(`drop.${c}`, pipes.get(`drop.${c}`)!.at(-1)!);
+
+  // The deck: outflow. Each fee line starts on its tank's anchor and ends on the burn header.
+  const nets = [...feeNets, "transfers"];
+  const span = FLARE_X - 2 - (BURN_X0 + 1);
+  nets.forEach((net, i) => {
+    const start = net === "transfers" ? anchors.get("liq.community")! : anchors.get("liq.metagraphs")!;
+    const ex = BURN_X0 + 1 + (nets.length > 1 ? (span * i) / (nets.length - 1) : 0);
+    pipes.set(`fee.${net}`, [[...start], [start[0], DECK_Y, DECK_Z], [ex, DECK_Y, DECK_Z]]);
+    anchors.set(`fee.${net}`, start);
+  });
+  pipes.set("burn.header", [[BURN_X0, DECK_Y, DECK_Z], [FLARE_X, DECK_Y, DECK_Z]]);
+
+  // The bus runs behind the liquid tanks.
+  const busY = LIQ_Y + h / 2;
+  pipes.set("bus", [[LIQ_X.treasury, busY, BUS_Z], [COL_X.community, busY, BUS_Z]]);
+  anchors.set("bus", [(LIQ_X.treasury + COL_X.community) / 2, busY, BUS_Z]);
+
+  // Valves: lock down, payout up, one pair per column.
+  for (const g of GROUPS) {
+    const lx = g === "team" ? LIQ_X.treasury : COL_X[g], sx = COL_X[g];
+    const down: Vec3[] = [[lx - 0.8, LIQ_Y, LIQ_Z + d / 2], [lx - 0.8, 5.5, 0], [sx - 0.8, 5.5, 0], [sx - 0.8, STK_Y + h, STK_Z - d / 2]];
+    const up: Vec3[] = down.map(([x, y, z]): Vec3 => [x + 1.6, y, z]).reverse();
+    pipes.set(`lock.${g}`, down);
+    pipes.set(`payout.${g}`, up);
+    anchors.set(`valve.${g}`, [sx, 5.5, 0]);
+  }
+
+  return {
+    tanks, brackets, pipes, anchors,
+    scaleLines: [
+      { plane: "liquid", y25: LIQ_Y + h * 0.25, y50: LIQ_Y + h * 0.5 },
+      { plane: "staked", y25: STK_Y + h * 0.25, y50: STK_Y + h * 0.5 },
+    ],
+  };
+}
