@@ -215,3 +215,22 @@ export function sentPlacement(h: HolderPartition, netName: (netId: string) => st
   }
   return (address) => by.get(address) ?? null;
 }
+
+/** A listed network's fee line card: the wallet that pays its snapshot fees (its owner wallet, `null`
+ *  when the records publish none) and the staking wallet whose balance earns the discount (`null`
+ *  when none is published; a balance `null` when the wallet was not read — then no discount is
+ *  stated, never a zero). One address may hold both roles. */
+export type FeePayerFacts = {
+  owner: string | null;
+  staking: { address: string; balance: number | null; discount: number | null } | null;
+};
+export function feePayerFacts(h: HolderPartition, netId: string): FeePayerFacts {
+  const of = (role: "owner" | "staking") => h.metagraphs.find((m) => m.netId === netId && m.role === role)?.address ?? null;
+  const owner = of("owner");
+  const stakingAddress = of("staking");
+  const balance = stakingAddress == null ? null : h.wallets.find((w) => w.address === stakingAddress)?.liquid ?? null;
+  return {
+    owner,
+    staking: stakingAddress == null ? null : { address: stakingAddress, balance, discount: balance == null ? null : feeDiscount(balance) },
+  };
+}

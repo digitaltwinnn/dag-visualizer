@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { partitionHolders, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, metagraphRows, sentPlacement, stakeFacts, tankWallets, unreadOf, unreadWords } from "./holderCards";
+import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankWallets, unreadOf, unreadWords } from "./holderCards";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 
 const S: SupplyStocks = { ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, at: 0 };
@@ -130,5 +130,22 @@ describe("sentPlacement", () => {
   });
   it("leaves an address the partition does not hold unplaced", () => {
     expect(at("DAGnobodyatall")).toBeNull();
+  });
+});
+
+describe("feePayerFacts", () => {
+  const OWN = "DAGownerownerownerownerownerownerownerow", STK = "DAGstakingstakingstakingstakingstakingstaki";
+  const metas: MetagraphWallet[] = [
+    { netId: "dor", role: "owner", address: OWN },
+    { netId: "dor", role: "staking", address: STK },
+    { netId: "ded", role: "staking", address: "DAGonlystakingonlystakingonlystaking000" },
+  ];
+  const h = partitionHolders(S, [w(OWN, null, 1e6, [0, 0, 0], metas[0]!), w(STK, null, 5e6, [0, 0, 0], metas[1]!)], true, { metagraphs: metas });
+  it("names the owner as the payer and the staking wallet's balance as the discount", () => {
+    expect(feePayerFacts(h, "dor")).toEqual({ owner: OWN, staking: { address: STK, balance: 5e6, discount: expect.closeTo(0.5, 9) } });
+  });
+  it("states no discount for a staking wallet that was not read, and no owner when none is published", () => {
+    expect(feePayerFacts(h, "ded")).toEqual({ owner: null, staking: { address: "DAGonlystakingonlystakingonlystaking000", balance: null, discount: null } });
+    expect(feePayerFacts(h, "pacaswap")).toEqual({ owner: null, staking: null });
   });
 });

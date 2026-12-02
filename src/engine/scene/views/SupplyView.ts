@@ -49,7 +49,7 @@ import * as THREE from "three";
 import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { BeadFlow, BeadRemainders } from "../../domain/beads";
 import {
-  FILM_MIN, bracketOf, feeLineOfNet, feeNetOf, isBracketId, layoutPlant, levelOf, pipeLength, pipeSubject, valveTankOf,
+  FILM_MIN, UNLISTED_FEE_LINE, bracketOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, valveTankOf,
   type BracketFrame, type BracketId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -141,6 +141,9 @@ interface Pipe extends Unit {
   idle: boolean;
   /** The bead and line colour (event-time: a theme flip, the identity map). */
   hue: number;
+  /** Drawn and pickable: false for a fee line's Community variant while its network has a payer
+   *  (and true only then), so the pipe set never changes with a reading. */
+  on: boolean;
 }
 
 /** The pump or the flare: a solid stand-in picking the deck. */
@@ -180,6 +183,8 @@ export class SupplyView implements SceneView {
   private _filterLine: PipeId | null = null;
   /** The listed networks the layout drew a fee line for. */
   private _feeNets: readonly string[] = [];
+  /** The networks whose payer wallet is unread: their line is the Community variant. */
+  private _payerless: ReadonlySet<string> = new Set();
   // The beads: the accounting and its drawing, and each pipe's running fraction.
   private readonly _flow = new BeadFlow(BEAD_LOOK.capacity, BEAD_LOOK.pitch, BEAD_LOOK.speed);
   private readonly _remainders = new BeadRemainders();
@@ -286,6 +291,7 @@ export class SupplyView implements SceneView {
       }
     }
 
+    this._applyRouting();
     this._restyle();
     this.setLevels(this._levels);
     this._applySubject();
@@ -344,11 +350,43 @@ export class SupplyView implements SceneView {
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: Pipe = {
       id, bracket, pipe, line, mat, proxies, pts: new Float32Array(flat), cum, len: pipeLength(path), // event-time
-      fee: feeNetOf(id) != null, filterMul: 1, idle: false, hue: 0,
+      fee: feeNetOf(id) != null, filterMul: 1, idle: false, hue: 0, on: !isCommunityLine(pipe),
       presence: 1, presenceT: 1, focus: 0, focusT: 0,
     };
+    line.visible = unit.on;
     this._pipes.push(unit);
     this._pipeBy.set(pipe, unit);
+  }
+
+  /** WHICH OF EACH FEE LINE'S TWO PATHS A NETWORK USES (event-time: the wallets reading changed): a
+   *  network named here rises from Community (its owner wallet is unread), every other listed one from
+   *  the Metagraphs tank. Only the drawn path changes, never the pipe set. */
+  setPayerless(nets: readonly string[]): void {
+    this._payerless = new Set(nets);
+    this._applyRouting();
+  }
+
+  private _applyRouting(): void {
+    let changed = false;
+    for (const p of this._pipes) {
+      const base = p.id as string;
+      if (!this._feeNets.includes(base.slice(4)) || p.id === UNLISTED_FEE_LINE) continue;
+      const community = isCommunityLine(p.pipe);
+      const on = community === this._payerless.has(base.slice(4));
+      if (on !== p.on) { p.on = on; p.line.visible = on; changed = true; }
+    }
+    if (!changed) return;
+    this._syncPickables();
+    this._dirty = true;
+  }
+
+  /** The pick list: the shown tanks, the brackets' floors, the drawn pipes' proxies, the machines. */
+  private _syncPickables(): void {
+    this._pickables.length = 0;
+    for (const t of this._tanks) if (t.shown) this._pickables.push(t.shell);
+    for (const f of this._frames) this._pickables.push(f.slab);
+    for (const p of this._pipes) if (p.on) for (const x of p.proxies) this._pickables.push(x);
+    for (const m of this._machines) this._pickables.push(m.mesh);
   }
 
   /** The mint pump at the mint header's start and the flare at the burn header's end: plain solid
@@ -419,11 +457,7 @@ export class SupplyView implements SceneView {
     if (changed) this._dirty = true;
     if (!changed && this._anchors.size) return;
     // The shown set moved: the pick list and the label anchors follow it.
-    this._pickables.length = 0;
-    for (const t of this._tanks) if (t.shown) this._pickables.push(t.shell);
-    for (const f of this._frames) this._pickables.push(f.slab);
-    for (const p of this._pipes) for (const x of p.proxies) this._pickables.push(x);
-    for (const m of this._machines) this._pickables.push(m.mesh);
+    this._syncPickables();
     this._anchors = this._labelAnchors();
   }
 
@@ -493,7 +527,7 @@ export class SupplyView implements SceneView {
     for (const p of this._pipes) aim(p);
     for (const m of this._machines) aim(m);
     const off = 1 - FOCUS_ROWS.supply.dim;
-    for (const p of this._pipes) p.filterMul = p.fee && this._filterLine != null && p.pipe !== this._filterLine ? off : 1;
+    for (const p of this._pipes) p.filterMul = p.fee && this._filterLine != null && p.id !== this._filterLine ? off : 1;
     this._dirty = true;
   }
 

@@ -89,6 +89,14 @@ export function isBracketId(id: PlantId): id is BracketId {
   return BRACKETS.has(id);
 }
 
+/** A listed network's COMMUNITY-ROUTED fee line: the same path from the Community tank's anchor, drawn
+ *  only while the network's owner wallet is unread (its payer's balance is counted in Community). Its
+ *  subject stays the network's own line. */
+const COMMUNITY_SUFFIX = ".community";
+export const communityLine = (line: `fee.${string}`): PipeId => `${line}${COMMUNITY_SUFFIX}`;
+/** Is this pipe a fee line's Community variant? */
+export const isCommunityLine = (pipe: PipeId): boolean => /^fee\..+\.community$/.test(pipe);
+
 /** The unlisted networks' one fee line: every network outside the catalog burns on it, summed. */
 export const UNLISTED_FEE_LINE = `fee.${UNLISTED_KEY}` as const;
 
@@ -113,6 +121,7 @@ export function feeNetOf(id: PlantId): string | null {
  *  runs are its valve, the mint and burn headers are the deck, the bus is itself. */
 export function pipeSubject(pipe: PipeId): PlantId {
   if (pipe === "mint.header" || pipe === "burn.header") return "deck";
+  if (isCommunityLine(pipe)) return pipe.slice(0, -COMMUNITY_SUFFIX.length) as PlantId;
   const family = familyOf(pipe);
   if (family === "lock" || family === "payout") return `valve.${pipe.slice(pipe.indexOf(".") + 1) as HolderGroup}`;
   return pipe as PlantId;
@@ -236,6 +245,11 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
       [...start], [start[0], start[1] + FEE_LIFT, z], [start[0], DECK_Y, z], [ex, DECK_Y, z], [ex, DECK_Y, DECK_Z],
     ]);
     anchors.set(`fee.${net}`, start);
+    if (!fromCommunity.has(net)) {
+      // The same lane and end, rising from Community: the line a payer-less network's beads ride.
+      const c = anchors.get("liq.community")!;
+      pipes.set(communityLine(`fee.${net}`), [[...c], [c[0], c[1] + FEE_LIFT, z], [c[0], DECK_Y, z], [ex, DECK_Y, z], [ex, DECK_Y, DECK_Z]]);
+    }
   });
   pipes.set("burn.header", [[BURN_X0, DECK_Y, DECK_Z], [FLARE_X, DECK_Y, DECK_Z]]);
 

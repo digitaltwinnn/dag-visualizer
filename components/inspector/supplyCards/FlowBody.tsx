@@ -1,20 +1,57 @@
 "use client";
 
-import { Empty, Fact, FactGroup } from "@/components/inspector/parts";
+import { Empty, Fact, FactGroup, FOOT_HASH, FootRow } from "@/components/inspector/parts";
+import { networkMark } from "@/components/explorer/nodeRow";
+import { useSupplyStocks } from "@/components/useSupplyStocks";
+import { feePayerFacts } from "@/src/data/holderCards";
 import { flowEnds } from "@/src/data/plantNames";
-import type { PlantId } from "@/src/engine/domain/plantLayout";
+import { UNLISTED_FEE_LINE, feeNetOf, type PlantId } from "@/src/engine/domain/plantLayout";
+import { compactDag, midHash } from "@/src/util/format";
 
 // THE FLOW BODY (2026-12-02, the Supply view's cards): a mint drop, a fee line, a valve pair or the
 // transfer bus — where it runs, from → to, read off the layout (`flowEnds`, the plant's one home for
 // its words; a valve pair states both directions). Its amount over the live window has no reading
 // source yet (the beads and the window's reads land later), so it is the dash — never a 0 (rule 10).
+//
+// A FEE LINE ALSO NAMES ITS PAYER (the protocol charges a snapshot's fee to the network's OWNER
+// wallet; its STAKING wallet's balance sets the discount — `src/data/supplyEvents.ts`). A network whose
+// owner wallet is not read is counted in Community, and says so. The transfers' line is paid by each
+// transfer's sender; the unlisted networks' by each network's own owner wallet, which is not read.
+
+const FEE_RATE = "0.001 $DAG per KB before the staking discount";
+const percent = (v: number) => `${(v * 100).toLocaleString(undefined, { maximumFractionDigits: v < 0.1 ? 1 : 0 })}%`;
 
 export default function FlowBody({ id }: { id: PlantId }) {
+  const net = feeNetOf(id);
+  const listed = net != null && net !== "dag" && id !== UNLISTED_FEE_LINE;
+  const supply = useSupplyStocks("Flow card", listed);
+  const facts = listed && supply?.holders ? feePayerFacts(supply.holders, net) : null;
+  const community = listed && facts?.owner == null;
+  const name = listed ? networkMark(net).label : null;
   return (
     <FactGroup>
-      {flowEnds(id).map((e) => (
+      {flowEnds(id, { community }).map((e) => (
         <Fact key={e.label} label={e.label}>{`${e.from} → ${e.to}`}</Fact>
       ))}
+      {id === "fee.transfers" && <Fact label="Paid by">The sender of each transfer</Fact>}
+      {id === UNLISTED_FEE_LINE && <Fact label="Paid by">Each network&apos;s own owner wallet, not read</Fact>}
+      {listed && (
+        <>
+          <Fact label="Paid by">
+            {supply?.holders == null ? <Empty why="Wallets not read yet" /> : facts?.owner ? `${name}'s owner wallet` : "Owner wallet not read, counted in Community"}
+          </Fact>
+          {facts?.owner && <FootRow label="Owner" value={midHash(facts.owner, FOOT_HASH)} copy={facts.owner} copyName={`${name} owner wallet`} />}
+          <Fact label="Fee">{FEE_RATE}</Fact>
+          {facts?.staking && (
+            <Fact label="Staking discount">
+              {facts.staking.discount == null
+                ? <Empty why="Staking wallet not read" />
+                : `${percent(facts.staking.discount)} off, staking wallet holds ${compactDag(facts.staking.balance ?? 0)} $DAG`}
+            </Fact>
+          )}
+        </>
+      )}
+      {(id === "fee.transfers" || id === UNLISTED_FEE_LINE) && <Fact label="Fee">{FEE_RATE}</Fact>}
       <Fact label="Amount"><Empty why="Not read yet" /></Fact>
     </FactGroup>
   );

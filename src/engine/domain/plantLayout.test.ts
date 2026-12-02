@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, feeLineOfNet, feeNetOf, pipeSubject, cardKindOf, valveTankOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength,
+  FILM_MIN, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, communityLine, isCommunityLine, feeLineOfNet, feeNetOf, pipeSubject, cardKindOf, valveTankOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -161,5 +161,26 @@ describe("valveTankOf", () => {
     expect(valveTankOf(pipeSubject("lock.bridge"))).toBe("stk.bridge");
     expect(valveTankOf(pipeSubject("payout.team"))).toBe("stk.team");
     for (const id of ["stk.team", "liq.bridge", "fee.dor", "bus", "team"] as PlantId[]) expect(valveTankOf(id)).toBeNull();
+  });
+});
+
+describe("a fee line's Community variant", () => {
+  it("every listed network has a second path from Community, on the same lane to the same end", () => {
+    const L = layoutPlant(["dor", "ded"]);
+    for (const n of ["dor", "ded"]) {
+      const base = L.pipes.get(`fee.${n}`)!, alt = L.pipes.get(communityLine(`fee.${n}`))!;
+      expect(alt[0]).toEqual(L.anchors.get("liq.community"));
+      expect(base[0]).toEqual(L.anchors.get("liq.metagraphs"));
+      expect(alt.at(-1)).toEqual(base.at(-1));
+      expect(alt.at(-2)).toEqual(base.at(-2));
+      expect(isCommunityLine(communityLine(`fee.${n}`))).toBe(true);
+      expect(pipeSubject(communityLine(`fee.${n}`))).toBe(`fee.${n}`);
+    }
+    expect(isCommunityLine("fee.dor")).toBe(false);
+  });
+  it("the unlisted and transfers lines have no variant", () => {
+    const L = layoutPlant(["dor"]);
+    expect(L.pipes.has(communityLine(UNLISTED_FEE_LINE))).toBe(false);
+    expect(L.pipes.has("fee.transfers.community")).toBe(false);
   });
 });

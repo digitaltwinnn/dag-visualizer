@@ -72,14 +72,15 @@ const DROP_TO: Readonly<Record<string, string>> = {
  *  lands in, a fee line rises from its tank to the burn (a network's from Metagraphs, the transfers'
  *  from Community), a valve pair locks down into its group's staked tank and pays out back up, and
  *  the bus runs between holder brackets. Vessels and the deck run nowhere: none. */
-export function flowEnds(id: PlantId): FlowEnd[] {
+export function flowEnds(id: PlantId, opts: { community?: boolean } = {}): FlowEnd[] {
   const drop = DROP_TO[id];
   if (drop) return [{ label: "Flow", from: "Mint", to: drop }];
   // The transfers' and the unlisted networks' lines rise from Community (their payers are not read
   // into the Metagraphs tank).
   if (id === "fee.transfers" || id === UNLISTED_FEE_LINE) return [{ label: "Flow", from: NAMES["liq.community"]!, to: "Burn" }];
   const family = familyOf(id);
-  if (family === "fee") return [{ label: "Flow", from: NAMES["liq.metagraphs"]!, to: "Burn" }];
+  // A listed network's line rises from Metagraphs, or from Community while its owner wallet is unread.
+  if (family === "fee") return [{ label: "Flow", from: NAMES[opts.community ? "liq.community" : "liq.metagraphs"]!, to: "Burn" }];
   if (family === "valve") {
     const g = groupOf(id);
     return [

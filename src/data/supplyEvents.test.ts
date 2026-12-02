@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { feesByLine, supplyEvents } from "./supplyEvents";
+import { feesByLine, payerOf, payerlessNets, supplyEvents } from "./supplyEvents";
 import type { SnapshotExact } from "./types";
+import type { MetagraphWallet } from "./holderGroups";
 import { METAGRAPHS } from "@/src/engine/config";
 
 // A global's exact read, as much of it as the events read: per-network fees in DATUM (the wire's
@@ -17,56 +18,65 @@ const ex = (o: { ordinal?: number; perMeta?: Record<string, number>; blocks?: nu
   } as unknown as SnapshotExact;
 };
 
+// Owner wallets for the listed networks the tests read fees from: with none, a line is Community's.
+const OWNER_DOR = "DAGdorownerdorownerdorownerdorownerdorow", OWNER_DED = "DAGdedownerdedownerdedownerdedownerdedow";
+const WALLETS: MetagraphWallet[] = [
+  { netId: "dor", role: "owner", address: OWNER_DOR },
+  { netId: "ded", role: "owner", address: OWNER_DED },
+  { netId: "dor", role: "staking", address: "DAGdorstakingdorstakingdorstakingdorstak" },
+];
+const NETS = { feeNets: ["dor", "ded"], metaWallets: WALLETS };
+
 const MINT = { protocol: 30, stardust: 25, validators: 13.5, delegators: 31.5 };
 const EXACT_WITH_MINT = ex({ mint: MINT, perMeta: { dor: 2e7 }, blocks: [0.25] });
 const amountOn = (evs: ReturnType<typeof supplyEvents>, pipe: string) => evs.find((e) => e.pipe === pipe)?.amount;
 
 describe("supplyEvents", () => {
   it("a TimeTrigger global releases the four drops by class", () => {
-    const ev = supplyEvents(EXACT_WITH_MINT, { feeNets: ["dor"] });
+    const ev = supplyEvents(EXACT_WITH_MINT, { feeNets: ["dor"], metaWallets: WALLETS });
     expect(ev.filter((e) => e.pipe.startsWith("drop.")).map((e) => e.pipe).sort())
       .toEqual(["drop.delegators", "drop.protocol", "drop.stardust", "drop.validators"]);
     expect(amountOn(ev, "drop.validators")).toBe(13.5);
     expect(ev.find((e) => e.pipe === "drop.stardust")!.part).toBe("drop.stardust");
   });
   it("the mint header carries the epoch's whole train", () => {
-    const ev = supplyEvents(EXACT_WITH_MINT, { feeNets: ["dor"] });
+    const ev = supplyEvents(EXACT_WITH_MINT, { feeNets: ["dor"], metaWallets: WALLETS });
     expect(amountOn(ev, "mint.header")).toBeCloseTo(100, 10);
     expect(ev.find((e) => e.pipe === "mint.header")!.part).toBe("deck");
   });
   it("a global without a mint releases nothing on the mint's pipes", () => {
-    const ev = supplyEvents(ex({ perMeta: { dor: 1e8 } }), { feeNets: ["dor"] });
+    const ev = supplyEvents(ex({ perMeta: { dor: 1e8 } }), { feeNets: ["dor"], metaWallets: WALLETS });
     expect(ev.some((e) => e.pipe === "mint.header" || e.pipe.startsWith("drop."))).toBe(false);
   });
   it("each metagraph's fee runs on its own line; transfer fees on fee.transfers", () => {
-    const ev = supplyEvents(ex({ perMeta: { dor: 3e7, ded: 1e6 }, blocks: [0.5, 0.25] }), { feeNets: ["dor", "ded"] });
+    const ev = supplyEvents(ex({ perMeta: { dor: 3e7, ded: 1e6 }, blocks: [0.5, 0.25] }), NETS);
     expect(amountOn(ev, "fee.dor")).toBeCloseTo(0.3, 10);
     expect(amountOn(ev, "fee.ded")).toBeCloseTo(0.01, 10);
     expect(amountOn(ev, "fee.transfers")).toBeCloseTo(0.75, 10);
     expect(ev.find((e) => e.pipe === "fee.dor")!.part).toBe("fee.dor");
   });
   it("a network with no fee line (unlisted) joins fee.unlisted", () => {
-    const ev = supplyEvents(ex({ perMeta: { dor: 1e8, DAGx: 2e7, DAGy: 3e7 } }), { feeNets: ["dor"] });
+    const ev = supplyEvents(ex({ perMeta: { dor: 1e8, DAGx: 2e7, DAGy: 3e7 } }), { feeNets: ["dor"], metaWallets: WALLETS });
     expect(amountOn(ev, "fee.unlisted")).toBeCloseTo(0.5, 10);
     expect(ev.some((e) => e.pipe === "fee.DAGx")).toBe(false);
   });
   it("a retired chain's fees burn on its network's own line, never as unlisted", () => {
     const net = METAGRAPHS.find((m) => m.formerIds?.length)!;
     const former = net.formerIds![0]!;
-    const ev = supplyEvents(ex({ perMeta: { [net.id]: 1e8, [former]: 5e7 } }), { feeNets: METAGRAPHS.map((m) => m.id) });
+    const ev = supplyEvents(ex({ perMeta: { [net.id]: 1e8, [former]: 5e7 } }), { feeNets: METAGRAPHS.map((m) => m.id), metaWallets: METAGRAPHS.map((m): MetagraphWallet => ({ netId: m.id, role: "owner", address: `DAG${m.id}` })) });
     expect(amountOn(ev, `fee.${net.id}`)).toBeCloseTo(1.5, 10);
     expect(ev.some((e) => e.pipe === "fee.unlisted")).toBe(false);
   });
   it("the burn header carries the global's whole burn: snapshot fees plus transfer fees", () => {
-    const ev = supplyEvents(ex({ perMeta: { dor: 1e8, DAGx: 2e7 }, blocks: [0.5] }), { feeNets: ["dor"] });
+    const ev = supplyEvents(ex({ perMeta: { dor: 1e8, DAGx: 2e7 }, blocks: [0.5] }), { feeNets: ["dor"], metaWallets: WALLETS });
     expect(amountOn(ev, "burn.header")).toBeCloseTo(1.7, 10);
     expect(ev.at(-1)!.pipe).toBe("burn.header");
   });
   it("amounts are not floored, and a zero is no event", () => {
-    const ev = supplyEvents(ex({ perMeta: { dor: 1, ded: 0 } }), { feeNets: ["dor", "ded"] });
+    const ev = supplyEvents(ex({ perMeta: { dor: 1, ded: 0 } }), NETS);
     expect(amountOn(ev, "fee.dor")).toBe(1e-8);
     expect(ev.map((e) => e.pipe)).toEqual(["fee.dor", "burn.header"]);
-    expect(supplyEvents(ex({}), { feeNets: ["dor"] })).toEqual([]);
+    expect(supplyEvents(ex({}), { feeNets: ["dor"], metaWallets: WALLETS })).toEqual([]);
   });
 });
 
@@ -81,5 +91,52 @@ describe("feesByLine", () => {
     expect(lines.get("fee.unlisted")).toBeCloseTo(0.1, 10);
     expect(lines.get("fee.transfers")).toBeCloseTo(0.5, 10);
     expect(lines.has("fee.ded")).toBe(false);
+  });
+});
+
+describe("who pays a fee line", () => {
+  const block = (transfers: { from: string; fee: number }[]) =>
+    ({ fee: transfers.reduce((a, t) => a + t.fee, 0), transfers: transfers.map((t) => ({ ...t, to: "x", amount: 1 })) });
+  const withBlocks = (blocks: ReturnType<typeof block>[]): SnapshotExact => ({ ...ex({ perMeta: {} }), blocks } as unknown as SnapshotExact);
+
+  it("a listed network's fee rises from the Metagraphs tank, paid by its owner wallet", () => {
+    const ev = supplyEvents(ex({ perMeta: { dor: 3e7 } }), NETS).find((e) => e.pipe === "fee.dor")!;
+    expect(ev.fromGroup).toBe("metagraphs");
+    expect(ev.payer).toBe(OWNER_DOR);
+  });
+  it("a network with no owner wallet read rises from Community on its own variant, naming no payer", () => {
+    const ev = supplyEvents(ex({ perMeta: { pacaswap: 3e7, DAGx: 1e7 } }), { feeNets: ["pacaswap"], metaWallets: WALLETS });
+    const own = ev.find((e) => e.pipe === "fee.pacaswap.community")!;
+    expect(own.part).toBe("fee.pacaswap");
+    expect(own.fromGroup).toBe("community");
+    expect(own.payer).toBeUndefined();
+    expect(ev.some((e) => e.pipe === "fee.pacaswap")).toBe(false);
+    const unlisted = ev.find((e) => e.pipe === "fee.unlisted")!;
+    expect(unlisted.fromGroup).toBe("community");
+    expect(unlisted.payer).toBeUndefined();
+  });
+  it("without a holders reading every listed line is the Community variant", () => {
+    const ev = supplyEvents(ex({ perMeta: { dor: 3e7 } }), { feeNets: ["dor"] });
+    expect(ev.find((e) => e.part === "fee.dor")!.pipe).toBe("fee.dor.community");
+    expect(payerlessNets(["dor", "ded"], undefined)).toEqual(["dor", "ded"]);
+  });
+  it("payerOf reads the owner role only, and payerlessNets lists the networks without one", () => {
+    expect(payerOf("dor", WALLETS)).toBe(OWNER_DOR);
+    expect(payerOf("pacaswap", WALLETS)).toBeUndefined();
+    expect(payerOf("dor", [{ netId: "dor", role: "staking", address: "DAGs" }])).toBeUndefined();
+    expect(payerlessNets(["dor", "ded", "pacaswap"], WALLETS)).toEqual(["pacaswap"]);
+  });
+  it("transfer fees name a group only when every sender shares one", () => {
+    const groupOf = (a: string) => (a === "A" || a === "B" ? "exchanges" : "community");
+    const same = supplyEvents(withBlocks([block([{ from: "A", fee: 0.1 }]), block([{ from: "B", fee: 0.2 }])]), { feeNets: [], groupOf });
+    expect(same.find((e) => e.pipe === "fee.transfers")!.fromGroup).toBe("exchanges");
+    const mixed = supplyEvents(withBlocks([block([{ from: "A", fee: 0.1 }, { from: "C", fee: 0.1 }])]), { feeNets: [], groupOf });
+    const t = mixed.find((e) => e.pipe === "fee.transfers")!;
+    expect(t.fromGroup).toBeUndefined();
+    expect(t.payer).toBeUndefined();
+  });
+  it("transfer fees are Community's when no sender lookup exists yet", () => {
+    const ev = supplyEvents(withBlocks([block([{ from: "A", fee: 0.1 }])]), { feeNets: [] });
+    expect(ev.find((e) => e.pipe === "fee.transfers")!.fromGroup).toBe("community");
   });
 });

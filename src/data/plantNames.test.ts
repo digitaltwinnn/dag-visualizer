@@ -42,6 +42,13 @@ describe("plantName — the plant's one home for its words", () => {
   });
 });
 
+describe("flowEnds — a fee line's source follows its payer", () => {
+  it("a listed network's line is Metagraphs → Burn, or Community → Burn while its owner wallet is unread", () => {
+    expect(flowEnds("fee.dor")).toEqual([{ label: "Flow", from: "Metagraphs", to: "Burn" }]);
+    expect(flowEnds("fee.dor", { community: true })).toEqual([{ label: "Flow", from: "Community", to: "Burn" }]);
+  });
+});
+
 describe("flowEnds — a flow's from → to, read off the layout", () => {
   it("every flow part states where it runs from and to; vessels and the deck state none", () => {
     for (const id of [...BRACKETS, ...STATIC_PARTS, "fee.transfers", `fee.${METAGRAPHS[0]!.id}`] as const) {

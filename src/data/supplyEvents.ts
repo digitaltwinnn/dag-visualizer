@@ -1,5 +1,7 @@
 import type { MintClass } from "@/src/data/supplyFacts";
-import { UNLISTED_FEE_LINE, type PartId, type PipeId } from "@/src/engine/domain/plantLayout";
+import { UNLISTED_FEE_LINE, communityLine, type PartId, type PipeId } from "@/src/engine/domain/plantLayout";
+import type { HolderGroup } from "@/src/data/supplyFacts";
+import type { MetagraphWallet } from "@/src/data/holderGroups";
 import type { SnapshotExact } from "@/src/data/types";
 import { metagraphById } from "@/src/data/network";
 
@@ -15,6 +17,15 @@ import { metagraphById } from "@/src/data/network";
 //    catalog summed on the unlisted networks' line (its card says so);
 //  - the DAG's transfer fees (Σ blocks' fees) on the transfers' line;
 //  - the global's whole burn on the burn header, the train the flare receives.
+// WHO PAYS A SNAPSHOT FEE (Tessellation v3.6.2, read 2026-12-02): the global L0 charges a metagraph's
+// snapshot fees to its OWNER address — `currency-l0/.../snapshot/CurrencySnapshotConsensusStateCreator.scala`
+// (the `InitialOwnerMessageOrdinal` note: "the global L0 charges snapshot fees to the owner address from
+// that ordinal on"; the owner is `currencyMessage.fetchOwnerAddress`). The STAKING address only sets the
+// DISCOUNT: `SnapshotBinaryFeeCalculator.make` (`dag-l0/.../snapshot/programs/SnapshotBinaryFeeCalculator.scala`)
+// and `StateChannelValidator.validateSnapshotFee` price the fee from `currencyMessage.fetchStakingBalance`
+// (the balance of `fetchStakingAddress`), through `FeeCalculator.calculateRecommendedFee`.
+// The payer is therefore the owner wallet; with none known the line is counted in Community.
+//
 // A zero amount is no event. Units: a snapshot fee (`perMeta[…].fee`, `totalFee`) is DATUM on the
 // wire (`app/api/snapshot/cachedExact.ts` sums the rows' datum fees into both); a block's `fee` and
 // the mint's `byClass` are already $DAG.
@@ -23,13 +34,32 @@ const DATUM = 1e8;
 /** The mint's classes in the deck's order: Treasury, Stardust, validators, delegators. */
 const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
-export type SupplyEvent = { pipe: PipeId; amount: number; part: PartId | "deck" };
-export type SupplyEventCtx = { feeNets: readonly string[] };
+/** One release. A fee line's event also says where it rose from: `fromGroup`, and the owner wallet that
+ *  pays (`payer`) when one is known. */
+export type SupplyEvent = { pipe: PipeId; amount: number; part: PartId | "deck"; fromGroup?: HolderGroup; payer?: string };
+export type SupplyEventCtx = {
+  feeNets: readonly string[];
+  /** Every listed network's wallets as the holders reading names them; absent before it lands, so
+   *  every fee line is then counted in Community. */
+  metaWallets?: readonly MetagraphWallet[];
+  /** The group an address counts in (a transfer's sender); an address it does not know is Community. */
+  groupOf?: (address: string) => HolderGroup;
+};
+
+/** A listed network's fee payer: its owner wallet's address, if the wallets name one. */
+export function payerOf(net: string, wallets: readonly MetagraphWallet[] | undefined): string | undefined {
+  return wallets?.find((w) => w.netId === net && w.role === "owner")?.address;
+}
+
+/** The listed networks whose payer is NOT known: their lines rise from Community. */
+export function payerlessNets(feeNets: readonly string[], wallets: readonly MetagraphWallet[] | undefined): string[] {
+  return feeNets.filter((n) => payerOf(n, wallets) == null);
+}
 
 export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyEvent[] {
   const out: SupplyEvent[] = [];
-  const push = (pipe: PipeId, amount: number, part: PartId | "deck") => {
-    if (Number.isFinite(amount) && amount > 0) out.push({ pipe, amount, part });
+  const push = (pipe: PipeId, amount: number, part: PartId | "deck", who?: Pick<SupplyEvent, "fromGroup" | "payer">) => {
+    if (Number.isFinite(amount) && amount > 0) out.push({ pipe, amount, part, ...who });
   };
   if (exact.mint) {
     const by = exact.mint.byClass;
@@ -37,10 +67,15 @@ export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyE
     for (const c of MINT_CLASSES) push(`drop.${c}`, by[c] ?? 0, `drop.${c}`);
   }
   const fees = snapshotFees(exact, ctx.feeNets);
-  for (const net of ctx.feeNets) push(`fee.${net}`, fees.listed.get(net) ?? 0, `fee.${net}`);
-  push(UNLISTED_FEE_LINE, fees.unlisted, UNLISTED_FEE_LINE);
+  for (const net of ctx.feeNets) {
+    // A payer-less network's line is the scene's Community variant; the part (and the card) stay `fee.<net>`.
+    const payer = payerOf(net, ctx.metaWallets);
+    const line: PipeId = `fee.${net}`;
+    push(payer ? line : communityLine(line), fees.listed.get(net) ?? 0, line, payer ? { fromGroup: "metagraphs", payer } : { fromGroup: "community" });
+  }
+  push(UNLISTED_FEE_LINE, fees.unlisted, UNLISTED_FEE_LINE, { fromGroup: "community" });
   const transfers = transferFees(exact);
-  push("fee.transfers", transfers, "fee.transfers");
+  push("fee.transfers", transfers, "fee.transfers", transferSource(exact, ctx));
   push("burn.header", exact.totalFee / DATUM + transfers, "deck");
   return out;
 }
@@ -85,6 +120,16 @@ function snapshotFees(e: SnapshotExact, feeNets: readonly string[]): { listed: M
     else unlisted += fee;
   }
   return { listed, unlisted };
+}
+
+/** Where a global's transfer fees came from: the senders' one group when they all share it, else
+ *  nothing is said (the line is one pipe for every sender). A fee-less transfer pays nothing and is
+ *  not a sender here; with no `groupOf` the claim is Community's. */
+function transferSource(e: SnapshotExact, ctx: SupplyEventCtx): { fromGroup?: HolderGroup } {
+  if (!ctx.groupOf) return { fromGroup: "community" };
+  const groups = new Set<HolderGroup>();
+  for (const b of e.blocks ?? []) for (const t of b.transfers ?? []) if (t.fee > 0) groups.add(ctx.groupOf(t.from));
+  return groups.size === 1 ? { fromGroup: [...groups][0] } : {};
 }
 
 /** The DAG's transfer fees a global accepted, in $DAG (a block's fee is already $DAG). */

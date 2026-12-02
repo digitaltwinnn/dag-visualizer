@@ -62,7 +62,10 @@ import { PlantLabelSync, type PlantLabelRect } from "./PlantLabelSync";
 import { feeLineOfNet, type PlantId } from "./domain/plantLayout";
 import { tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
-import { supplyEvents } from "@/src/data/supplyEvents";
+import { payerlessNets, supplyEvents } from "@/src/data/supplyEvents";
+import { sentPlacement } from "@/src/data/holderCards";
+import type { MetagraphWallet } from "@/src/data/holderGroups";
+import type { HolderGroup } from "@/src/data/supplyFacts";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { fitDistance, focusDepth, stackPoses, windowCount } from "./domain/trendStack";
 import { stackRoster } from "@/src/data/trendScope";
@@ -233,6 +236,9 @@ export class Engine {
    *  ARRIVES for a newer global releases beads; the reads already held, and the backlog of the
    *  buffered window, feed the card's totals alone. */
   private _supplyIn = false;
+  /** The holders' metagraph wallets and address→group lookup the fee events read (`_feePayers`). */
+  private _metaWallets: readonly MetagraphWallet[] | undefined;
+  private _groupOf: ((address: string) => HolderGroup) | undefined;
   private _supplyEntryOrd: number | null = null;
   private readonly _supplyReleased = new Set<number>();
   // The focused metagraph's hub record, cached on filter/mode change — kills the per-frame
@@ -1327,11 +1333,15 @@ export class Engine {
     this.unsub.push(() => net?.off("global", onGlobal));
     // THE SUPPLY STOCKS → the plant's levels. Event-time: a level moves only when a reading lands
     // (rule 10). Seeded from the singleton, which may already hold a reading this Engine missed.
-    const onSupply = (supply: SupplyReading) => this.plant.setLevels(Engine._plantShares(supply));
+    const onSupply = (supply: SupplyReading) => {
+      this.plant.setLevels(Engine._plantShares(supply));
+      this._feePayers(supply);
+    };
     net?.on("supply", onSupply);
     this.unsub.push(() => net?.off("supply", onSupply));
     const held = net?.supply() ?? null;
     if (held) onSupply(held);
+    else this._feePayers(null);
 
     // Validator geo seed (instant plot); merged, not replaced, so it doesn't clobber
     // the metagraph IP geo that arrives from /api/metagraphs.
@@ -2900,8 +2910,22 @@ export class Engine {
       if (ord <= entry || before[ord] !== undefined || this._supplyReleased.has(ord)) continue;
       this._supplyReleased.add(ord);
       if (this._reduceMotion.matches) continue;
-      this.plant.release(supplyEvents(now[ord]!, { feeNets: PLANT_FEE_NETS }));
+      this.plant.release(supplyEvents(now[ord]!, { feeNets: PLANT_FEE_NETS, metaWallets: this._metaWallets, groupOf: this._groupOf }));
     }
+  }
+
+  /** WHO PAYS EACH FEE LINE (event-time: a supply reading landed, or none yet): the metagraph wallets
+   *  and the address→group lookup the events are attributed with, built once per reading, and the
+   *  lines of the networks with no owner wallet moved to their Community path. No reading, no wallets:
+   *  every line is then counted in Community. */
+  private _feePayers(supply: SupplyReading | null): void {
+    const h = supply?.holders ?? null;
+    this._metaWallets = h?.metagraphs;
+    if (h) {
+      const place = sentPlacement(h, (id) => id);
+      this._groupOf = (a) => place(a)?.group ?? "community";
+    } else this._groupOf = undefined;
+    this.plant.setPayerless(payerlessNets(PLANT_FEE_NETS, this._metaWallets));
   }
 
   /** A hovered NETWORK's fee line, for the plant's hover — the one rule the filter's lit line reads
