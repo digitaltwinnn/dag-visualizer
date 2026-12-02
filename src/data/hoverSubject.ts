@@ -16,6 +16,9 @@ const DAG = identityHudCss("dag");
 // A country belongs to no network: its hover keeps the structural accent its border preview
 // is drawn in.
 const CORE = "var(--primary)";
+/** The hue of a subject that belongs to no network (a country, the plant's brackets and parts): the
+ *  structural accent. One home, so a card pairing on such a subject lights in the hue it hovers in. */
+export const UNOWNED_HUE = CORE;
 
 // The stable hover-pairing KEY for a NODE pick: a validator by its MACHINE id (so a hybrid's
 // several layer-shells read as one machine), a metagraph node by its IP. Anything else → null.

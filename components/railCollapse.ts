@@ -2,6 +2,7 @@ import type { BlockSel, DataBlockSel, PickDescriptor, MetaSnapSel, TickNetSel } 
 import type { CohortSel, CompositionSel } from "@/src/engine/domain/focusLadder";
 import type { Mode } from "@/src/store/store";
 import type { LedgerRegister } from "@/src/store/mode";
+import type { BracketId, PartId } from "@/src/engine/domain/plantLayout";
 import { hoverKeyOf } from "@/src/data/hoverSubject";
 import { isSubjectSlot } from "@/components/railCards";
 
@@ -187,6 +188,9 @@ export interface SelectionKeyState {
   /** The Snapshots view's register (2026-11-08): a switch is a new moment, so a hand-opened box in
    *  one register does not hold the next register's own card folded. Optional likewise. */
   ledgerRegister?: LedgerRegister;
+  /** The Supply view's committed plant — a bracket and the part inside it. Optional likewise. */
+  plantBracket?: BracketId | null;
+  plantPart?: PartId | null;
 }
 
 /** THE SELECTION MOMENT — when this key changes, the rail's +/− overrides are dropped (after a view
@@ -245,5 +249,10 @@ export function railSelectionKey(s: SelectionKeyState): string {
     // THE REGISTER (user, 2026-11-08: entering Transaction blocks showed the Global snapshot card
     // where the block's was due): a switch is a new moment — the register seats its own box.
     s.ledgerRegister ?? "",
+    // THE PLANT'S TWO RUNGS (2026-12-02, fix round 1 — the live check found two boxes): a bracket or a
+    // part commit is a moment like any other. Missing, the Supply view's entry pin (its rest card held
+    // open, `overridesOnViewEntry`) survived the commit and the committed rung's card opened beside it.
+    s.plantBracket ?? "",
+    s.plantPart ?? "",
   ].join("§");
 }

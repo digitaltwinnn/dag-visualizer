@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { countrySubject, hoverKeyOf, tooltipSubject } from "./hoverSubject";
+import { UNOWNED_HUE, countrySubject, hoverKeyOf, tooltipSubject } from "./hoverSubject";
 import type { PickDescriptor } from "./types";
 
 // A hover takes the hovered object's own colour (user, 2026-10-03). What belongs to the DAG — its
@@ -120,5 +120,8 @@ describe("a plant subject", () => {
     expect(tooltipSubject({ kind: "plant", id: "team" })).toMatchObject({ plant: "team", name: "Team" });
     expect(tooltipSubject({ kind: "plant", id: "fee.transfers" })!.name).toBe("Transfer fees");
     expect(hoverKeyOf({ kind: "plant", id: "team" })).toBeNull();
+  });
+  it("its hue, the structural accent, has one exported home the plant's cards pair in", () => {
+    expect(UNOWNED_HUE).toBe(CORE);
   });
 });

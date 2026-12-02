@@ -11,6 +11,7 @@ import VesselBody from "@/components/inspector/supplyCards/VesselBody";
 import { plantName } from "@/src/data/plantNames";
 import { cardKindOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import { useStore } from "@/src/store/store";
+import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 
 // THE SUPPLY VIEW'S BRACKET AND PART CARDS (2026-12-02): the plant's two rungs, one pane keyed by its
 // slot. The head is the subject's mark (a bracket's frame, a part's tank — the hover card wears the
@@ -19,9 +20,7 @@ import { useStore } from "@/src/store/store";
 // vessel. The × comes from the lane (`plantClearActions` through the executor — rule 2).
 // HOVER PAIRS ON THE SUBJECT IT WOULD COMMIT (convention 9): `hoverPlant`, for this slot's own id, the
 // channel the scene's tanks, frames and pipes ride (`components/cardHoverBoundary.test.ts`). A plant
-// subject belongs to no network, so it pairs in the structural accent, as it hovers.
-
-const PLANT_HUE = "var(--primary)";
+// subject belongs to no network, so it pairs in the structural accent it hovers in (`UNOWNED_HUE`).
 
 export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { slot: "bracket" | "part"; onClose: () => void; collapsed?: boolean; onToggle?: () => void }) {
   const id = useStore((s) => (slot === "bracket" ? s.plantBracket : s.plantPart));
@@ -29,7 +28,7 @@ export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { 
   const setHoverPlant = useStore((s) => s.setHoverPlant);
   const pulseKey = useEdgePulse(id);
   if (!id) return null;
-  const pair = subjectPairing<PlantId>(hoverPlant, id, setHoverPlant, PLANT_HUE);
+  const pair = subjectPairing<PlantId>(hoverPlant, id, setHoverPlant, UNOWNED_HUE);
   const Mark = iconForPlant(id);
   const kind = cardKindOf(id);
   return (
@@ -47,7 +46,7 @@ export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { 
         eyebrow={slot === "bracket" ? "Bracket" : "Part"}
         title={
           <span className="inline-flex items-center gap-2 min-w-0 max-w-full">
-            <Mark aria-hidden className={KIND_MARK_CLASS} style={{ color: PLANT_HUE } as CSSProperties} />
+            <Mark aria-hidden className={KIND_MARK_CLASS} style={{ color: UNOWNED_HUE } as CSSProperties} />
             <span className="truncate">{plantName(id)}</span>
           </span>
         }

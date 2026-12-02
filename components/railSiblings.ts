@@ -259,9 +259,6 @@ const nodeItem = (r: NodeRow, s: SiblingState, compositionSel?: CompositionSel |
   }),
 });
 
-// A level's snapshot as a MetaSnapSel + its bare ordinal label — the undecoded-ordinal contract is
-// load-bearing (sameMetaSnap keys on metaId+ordinal; the route reports an undecodable payload as
-// ordinal 0), so both live once. `hash` is the polled row's where it had one, "" off the exact read.
 /** One plant subject as a step: named as its card names it, committed through the plant's table. */
 const plantItem = (id: PlantId, s: SiblingState): SiblingStep => ({
   key: id,
@@ -271,6 +268,9 @@ const plantItem = (id: PlantId, s: SiblingState): SiblingStep => ({
 /** The committed bracket's parts, as the explorer will list them (one list per level). */
 const plantPartsOf = (s: SiblingState): readonly PartId[] => (s.plantBracket ? plantPartsLevel(s.plantBracket, s.feeNets ?? []) : []);
 
+// A level's snapshot as a MetaSnapSel + its bare ordinal label — the undecoded-ordinal contract is
+// load-bearing (sameMetaSnap keys on metaId+ordinal; the route reports an undecodable payload as
+// ordinal 0), so both live once. `hash` is the polled row's where it had one, "" off the exact read.
 const metaSnapSelOf = (r: TickSnap, globalOrdinal: number): MetaSnapSel => ({
   metaId: r.metaId,
   ordinal: r.ordinal,
@@ -451,20 +451,6 @@ export function siblingSet(slot: RailCardKind, s: SiblingState): SiblingSet | nu
     // Block card had no set at all, and the Data block card's stopped at its own metagraph snapshot.
     // A step to a block of another snapshot in the tick commits that snapshot with it — the click's
     // own builder, so the rungs above stay true.
-    // THE PLANT'S TWO RUNGS (2026-12-02): the bracket card steps the brackets in plant order, the part
-    // card the parts of its own bracket — a step to another bracket drops the part, the table's rule.
-    case "bracket": {
-      const cur = s.plantBracket;
-      if (!cur) return null;
-      const items = PLANT_BRACKETS.map((b) => plantItem(b, s));
-      return finish(slot, items, PLANT_BRACKETS.indexOf(cur), "Supply");
-    }
-    case "part": {
-      const cur = s.plantPart;
-      if (!cur || !s.plantBracket) return null;
-      const parts = plantPartsOf(s);
-      return finish(slot, parts.map((p) => plantItem(p, s)), parts.indexOf(cur), plantName(s.plantBracket));
-    }
     case "block": {
       const cur = s.block;
       if (!cur || !s.snap || s.snap.data.ordinal !== cur.anchorOrd) return null;
@@ -601,6 +587,21 @@ export function siblingSet(slot: RailCardKind, s: SiblingState): SiblingSet | nu
       const { buckets, stepMs } = rangeBuckets(span);
       const cur = s.trendCursorMs;
       return finish(slot, momentItems(buckets, stepMs), buckets.findIndex((b) => cur >= b && cur < b + stepMs), s.trendRange ? "Range" : "Window");
+    }
+
+    // THE PLANT'S TWO RUNGS (2026-12-02): the bracket card steps the brackets in plant order, the part
+    // card the parts of its own bracket — a step to another bracket drops the part, the table's rule.
+    case "bracket": {
+      const cur = s.plantBracket;
+      if (!cur) return null;
+      const items = PLANT_BRACKETS.map((b) => plantItem(b, s));
+      return finish(slot, items, PLANT_BRACKETS.indexOf(cur), "Supply");
+    }
+    case "part": {
+      const cur = s.plantPart;
+      if (!cur || !s.plantBracket) return null;
+      const parts = plantPartsOf(s);
+      return finish(slot, parts.map((p) => plantItem(p, s)), parts.indexOf(cur), plantName(s.plantBracket));
     }
 
     // About and the tool card never focus, so they never page.

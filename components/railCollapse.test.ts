@@ -369,3 +369,58 @@ describe("a block commit opens its card", () => {
     expect(openBoxes(rail(blocks({ block }), dropped, ["block", "snap"]))).toEqual(["block"]);
   });
 });
+
+// THE SUPPLY VIEW'S LANE (2026-12-02; the live check's two boxes, fix round 1). The Supply card is the
+// lane's REST card (`LANE_REST.supply`): the box only while nothing finer is committed. A view switch
+// with no note pins the departing box's state on the present subject cards — the Supply card open —
+// and the plant's two rungs were missing from the selection key, so a commit was no new moment, the
+// pin stood, and the committed rung's card opened beside it.
+describe("the Supply view: the rest card yields the box to a committed rung", () => {
+  const supply = (over: Partial<RailManifestState> = {}) => manifest({ mode: "supply", noteAbsent: true, ...over });
+  const keyOf = (over: Partial<SelectionKeyState>): string =>
+    railSelectionKey({
+      mode: "supply", filter: "all", railNet: null, country: null, cohort: null, composition: null, inspect: null,
+      trendCursorMs: null, trendRange: null, trendFocus: null, tickNet: null, following: false, snap: null, metaSnap: null,
+      ...over,
+    });
+  it("with nothing committed the box is the Supply card", () => {
+    const s = rail(supply());
+    expect(openBoxes(s)).toEqual(["supply"]);
+  });
+  it("a committed bracket is the box; the Supply card rests as an entry above it", () => {
+    const s = rail(supply({ plantBracket: "community" }), {}, ["bracket"]);
+    expect(openBoxes(s)).toEqual(["bracket"]);
+    expect(isCollapsed(s, "supply")).toBe(true);
+  });
+  it("a committed part is the box; the Supply and bracket cards are entries", () => {
+    const s = rail(supply({ plantBracket: "community", plantPart: "liq.community" }), {}, ["part", "bracket"]);
+    expect(openBoxes(s)).toEqual(["part"]);
+    expect(isCollapsed(s, "supply")).toBe(true);
+    expect(isCollapsed(s, "bracket")).toBe(true);
+  });
+  it("a plant commit is a new selection moment, and so is each step to another bracket or part", () => {
+    const rest = keyOf({});
+    const bracket = keyOf({ plantBracket: "community" });
+    const part = keyOf({ plantBracket: "community", plantPart: "liq.community" });
+    expect(bracket).not.toBe(rest);
+    expect(part).not.toBe(bracket);
+    expect(keyOf({ plantBracket: "team" })).not.toBe(bracket);
+    expect(keyOf({ plantBracket: "community", plantPart: "stk.community" })).not.toBe(part);
+  });
+  it("entered with the Supply card pinned open, a part commit drops the pin and lands on one box (the live check)", () => {
+    // The view entry (no note in this lane) pins the present subject: the Supply card open.
+    const entered = apply({}, overridesOnViewEntry(rail(supply())));
+    expect(entered).toEqual({ supply: false });
+    const held = supply({ plantBracket: "community", plantPart: "liq.community" });
+    // The failure: the pin kept, two boxes.
+    expect(openBoxes(rail(held, entered, ["part", "bracket"]))).toEqual(["supply", "part"]);
+    // The commit is a new moment (the key moved), so the pins drop and the auto rule governs.
+    const dropped = apply(entered, overridesOnSelection({ overrides: entered }));
+    expect(openBoxes(rail(held, dropped, ["part", "bracket"]))).toEqual(["part"]);
+  });
+  it("the reader can still open the Supply entry by hand: it becomes the one box", () => {
+    const before = rail(supply({ plantBracket: "community", plantPart: "liq.community" }), {}, ["part", "bracket"]);
+    const s = { ...before, overrides: openByHand(before, "supply") };
+    expect(openBoxes(s)).toEqual(["supply"]);
+  });
+});

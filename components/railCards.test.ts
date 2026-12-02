@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { LANE_REST, cardOnDagBlock, exploreCards, detailsCards, isSubjectSlot, metagraphCardNetwork, noteCardAbsent, parentHolds, focusSlotId, ladderLevelOfSlot, ladderSlotIds, type RailManifestState } from "@/components/railCards";
 import { LADDERS } from "@/src/engine/domain/focusLadder";
@@ -839,6 +840,14 @@ describe("the Supply view's lane", () => {
     expect(card("bracket").hint).toBe("Click one in the plant.");
     expect(card("part").hint).toBe("Click a tank or a pipe inside a bracket.");
     expect(card("node").hint).toBe("Pick a validator on the manifold's card.");
+  });
+  it("the Supply card's head has no eyebrow, so folded it reads as one row naming \"Supply\" once", () => {
+    // The folded-entry grammar is slot + name on one row; a head with no eyebrow (the AI card's) is its
+    // marked title alone. An eyebrow "Supply" over the title "Supply" said the word twice.
+    const src = readFileSync("components/inspector/SupplyPane.tsx", "utf8");
+    const head = src.slice(src.indexOf("<CardHead"), src.indexOf("/>", src.indexOf("titleKey=")));
+    expect(head).not.toMatch(/\beyebrow=/);
+    expect(head.match(/>Supply</g) ?? []).toHaveLength(1);
   });
   it("the plant's ghosts stand only in the view that draws the plant", () => {
     for (const mode of ["hyper", "geo", "ledger", "trend"] as const) {
