@@ -369,10 +369,10 @@ export class SupplyView implements SceneView {
   private _applyRouting(): void {
     let changed = false;
     for (const p of this._pipes) {
-      const base = p.id as string;
-      if (!this._feeNets.includes(base.slice(4)) || p.id === UNLISTED_FEE_LINE) continue;
+      const net = feeNetOf(p.id);
+      if (net == null || !this._feeNets.includes(net) || p.id === UNLISTED_FEE_LINE) continue;
       const community = isCommunityLine(p.pipe);
-      const on = community === this._payerless.has(base.slice(4));
+      const on = community === this._payerless.has(net);
       if (on !== p.on) { p.on = on; p.line.visible = on; changed = true; }
     }
     if (!changed) return;

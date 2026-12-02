@@ -64,7 +64,7 @@ import { tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
 import { payerlessNets, supplyEvents } from "@/src/data/supplyEvents";
 import { sentPlacement } from "@/src/data/holderCards";
-import type { MetagraphWallet } from "@/src/data/holderGroups";
+import type { HolderPartition, MetagraphWallet } from "@/src/data/holderGroups";
 import type { HolderGroup } from "@/src/data/supplyFacts";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { fitDistance, focusDepth, stackPoses, windowCount } from "./domain/trendStack";
@@ -237,6 +237,7 @@ export class Engine {
    *  buffered window, feed the card's totals alone. */
   private _supplyIn = false;
   /** The holders' metagraph wallets and address→group lookup the fee events read (`_feePayers`). */
+  private _feeHolders: HolderPartition | null | undefined = undefined;
   private _metaWallets: readonly MetagraphWallet[] | undefined;
   private _groupOf: ((address: string) => HolderGroup) | undefined;
   private _supplyEntryOrd: number | null = null;
@@ -2920,6 +2921,8 @@ export class Engine {
    *  every line is then counted in Community. */
   private _feePayers(supply: SupplyReading | null): void {
     const h = supply?.holders ?? null;
+    if (h === this._feeHolders) return;
+    this._feeHolders = h;
     this._metaWallets = h?.metagraphs;
     if (h) {
       const place = sentPlacement(h, (id) => id);

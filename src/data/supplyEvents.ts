@@ -17,14 +17,14 @@ import { metagraphById } from "@/src/data/network";
 //    catalog summed on the unlisted networks' line (its card says so);
 //  - the DAG's transfer fees (Σ blocks' fees) on the transfers' line;
 //  - the global's whole burn on the burn header, the train the flare receives.
-// WHO PAYS A SNAPSHOT FEE (Tessellation v3.6.2, read 2026-12-02): the global L0 charges a metagraph's
-// snapshot fees to its OWNER address — `currency-l0/.../snapshot/CurrencySnapshotConsensusStateCreator.scala`
-// (the `InitialOwnerMessageOrdinal` note: "the global L0 charges snapshot fees to the owner address from
-// that ordinal on"; the owner is `currencyMessage.fetchOwnerAddress`). The STAKING address only sets the
-// DISCOUNT: `SnapshotBinaryFeeCalculator.make` (`dag-l0/.../snapshot/programs/SnapshotBinaryFeeCalculator.scala`)
-// and `StateChannelValidator.validateSnapshotFee` price the fee from `currencyMessage.fetchStakingBalance`
+// WHO PAYS A SNAPSHOT FEE (Tessellation v3.6.2, read 2026-12-02). EVIDENCE: the owner-as-payer rule is
+// taken from a CODE COMMENT in `currency-l0/.../snapshot/CurrencySnapshotConsensusStateCreator.scala`
+// ("the global L0 charges snapshot fees to the owner address"; the owner is `currencyMessage.fetchOwnerAddress`).
+// The function that performs the debit was NOT located. The staking-balance DISCOUNT is confirmed in code:
+// `SnapshotBinaryFeeCalculator.make` (`dag-l0/.../snapshot/programs/SnapshotBinaryFeeCalculator.scala`) and
+// `StateChannelValidator.validateSnapshotFee` price the fee from `currencyMessage.fetchStakingBalance`
 // (the balance of `fetchStakingAddress`), through `FeeCalculator.calculateRecommendedFee`.
-// The payer is therefore the owner wallet; with none known the line is counted in Community.
+// The payer is taken as the owner wallet; with none known the line is counted in Community.
 //
 // A zero amount is no event. Units: a snapshot fee (`perMeta[…].fee`, `totalFee`) is DATUM on the
 // wire (`app/api/snapshot/cachedExact.ts` sums the rows' datum fees into both); a block's `fee` and
@@ -126,7 +126,7 @@ function snapshotFees(e: SnapshotExact, feeNets: readonly string[]): { listed: M
  *  nothing is said (the line is one pipe for every sender). A fee-less transfer pays nothing and is
  *  not a sender here; with no `groupOf` the claim is Community's. */
 function transferSource(e: SnapshotExact, ctx: SupplyEventCtx): { fromGroup?: HolderGroup } {
-  if (!ctx.groupOf) return { fromGroup: "community" };
+  if (!ctx.groupOf) return {};
   const groups = new Set<HolderGroup>();
   for (const b of e.blocks ?? []) for (const t of b.transfers ?? []) if (t.fee > 0) groups.add(ctx.groupOf(t.from));
   return groups.size === 1 ? { fromGroup: [...groups][0] } : {};

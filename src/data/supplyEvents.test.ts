@@ -135,8 +135,8 @@ describe("who pays a fee line", () => {
     expect(t.fromGroup).toBeUndefined();
     expect(t.payer).toBeUndefined();
   });
-  it("transfer fees are Community's when no sender lookup exists yet", () => {
+  it("transfer fees name no group when no sender lookup exists yet", () => {
     const ev = supplyEvents(withBlocks([block([{ from: "A", fee: 0.1 }])]), { feeNets: [] });
-    expect(ev.find((e) => e.pipe === "fee.transfers")!.fromGroup).toBe("community");
+    expect(ev.find((e) => e.pipe === "fee.transfers")!.fromGroup).toBeUndefined();
   });
 });
