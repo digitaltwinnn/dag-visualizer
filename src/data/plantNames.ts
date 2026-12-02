@@ -1,0 +1,89 @@
+// THE SUPPLY PLANT'S WORDS (2026-12-02) — one home for what every bracket and part is called, and for
+// where each flow runs from and to. The scene's labels, the rail's cards and pagers and the hover card
+// all read these, so a part is never named two ways. Named by what it is (the spec's vocabulary),
+// never an id or an instrument code. Pure: the catalog is static data.
+import { METAGRAPHS } from "@/src/engine/config";
+import type { HolderGroup } from "@/src/data/supplyFacts";
+import type { PlantId } from "@/src/engine/domain/plantLayout";
+
+const GROUP_NAMES: Readonly<Record<HolderGroup, string>> = {
+  team: "Team",
+  exchanges: "Exchanges",
+  bridge: "Bridge",
+  metagraphs: "Metagraphs",
+  community: "Community",
+};
+
+/** Every id whose name is fixed — the brackets and the static parts. The families (`stk.`, `valve.`,
+ *  `fee.`) are worded below from their group or network. */
+const NAMES: Readonly<Record<string, string>> = {
+  deck: "Inflow and outflow",
+  ...GROUP_NAMES,
+  locked: "Locked",
+  bus: "Transfers between brackets",
+  "liq.treasury": "Treasury",
+  "liq.stardust": "Stardust Collective",
+  "liq.foundation": "Team Foundation",
+  "liq.exchanges": "Exchanges",
+  "liq.bridge": "Bridge",
+  "liq.metagraphs": "Metagraphs",
+  "liq.community": "Community",
+  manifold: "Validators",
+  "drop.protocol": "Mint to Treasury",
+  "drop.stardust": "Mint to Stardust",
+  "drop.validators": "Mint to validators",
+  "drop.delegators": "Mint to delegators",
+  "fee.transfers": "Transfer fees",
+};
+
+/** A network's name from the catalog, else what it is called on the wire (an unlisted address). */
+const catalogName = (netId: string): string => METAGRAPHS.find((m) => m.id === netId)?.name ?? netId;
+
+/** The family of a part id — the part before its first dot ("stk", "valve", "fee"), "" for none. */
+const familyOf = (id: string): string => (id.includes(".") ? id.slice(0, id.indexOf(".")) : "");
+
+const groupOf = (id: string): string => GROUP_NAMES[id.slice(id.indexOf(".") + 1) as HolderGroup] ?? id;
+
+/** What the plant calls this bracket or part. A fee line is its network's ("Dor fees"), named by
+ *  `netName` (the catalog's by default). */
+export function plantName(id: PlantId, netName: (netId: string) => string = catalogName): string {
+  const fixed = NAMES[id];
+  if (fixed) return fixed;
+  const family = familyOf(id);
+  if (family === "stk") return `${groupOf(id)} staked`;
+  if (family === "valve") return `${groupOf(id)} staking`;
+  if (family === "fee") return `${netName(id.slice(4))} fees`;
+  return id;
+}
+
+/** One run of a flow: its label on the card and its two ends. */
+export type FlowEnd = { label: string; from: string; to: string };
+
+/** Where each mint drop lands (the layout's drop pipes end on these). */
+const DROP_TO: Readonly<Record<string, string>> = {
+  "drop.protocol": NAMES["liq.treasury"]!,
+  "drop.stardust": NAMES["liq.stardust"]!,
+  "drop.validators": NAMES.manifold!,
+  "drop.delegators": "Staked tanks",
+};
+
+/** A FLOW's from → to, read off the layout's own pipes: a mint drop runs from the mint to the tank it
+ *  lands in, a fee line rises from its tank to the burn (a network's from Metagraphs, the transfers'
+ *  from Community), a valve pair locks down into its group's staked tank and pays out back up, and
+ *  the bus runs between holder brackets. Vessels and the deck run nowhere: none. */
+export function flowEnds(id: PlantId): FlowEnd[] {
+  const drop = DROP_TO[id];
+  if (drop) return [{ label: "Flow", from: "Mint", to: drop }];
+  if (id === "fee.transfers") return [{ label: "Flow", from: NAMES["liq.community"]!, to: "Burn" }];
+  const family = familyOf(id);
+  if (family === "fee") return [{ label: "Flow", from: NAMES["liq.metagraphs"]!, to: "Burn" }];
+  if (family === "valve") {
+    const g = groupOf(id);
+    return [
+      { label: "Lock", from: g, to: `${g} staked` },
+      { label: "Payout", from: `${g} staked`, to: g },
+    ];
+  }
+  if (id === "bus") return [{ label: "Flow", from: "A holder bracket", to: "Another holder bracket" }];
+  return [];
+}

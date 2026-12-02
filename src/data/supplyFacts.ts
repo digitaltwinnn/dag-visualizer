@@ -5,6 +5,9 @@
 /** The mint: 2% a year of the current supply. */
 export const MINT_RATE = 0.02;
 
+/** The UTC day the 2% rule began (the spec's "2%/yr of supply since 2026-10-16"). */
+export const MINT_SINCE = "2026-10-16";
+
 /** Epochs per year, so the per-epoch mint is `MINT_RATE * supply / EPOCHS_PER_YEAR`. */
 export const EPOCHS_PER_YEAR = 485_502;
 

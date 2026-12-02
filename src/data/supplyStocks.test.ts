@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { READ_TANKS, stockPlanes, tankReadings, type SupplyStocks } from "./supplyStocks";
+import { READ_TANKS, sharePercent, stockPlanes, tankReadings, type SupplyStocks } from "./supplyStocks";
 
 const S: SupplyStocks = { ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, at: 0 };
 
@@ -35,5 +35,13 @@ describe("tankReadings", () => {
   });
   it("a measured zero stays a reading (a plate), not an absence", () => {
     expect(tankReadings({ ...S, total: 4.1e9 }).get("locked")).toEqual({ amount: 0, share: 0 });
+  });
+});
+
+describe("sharePercent", () => {
+  it("states a share of the ledger to one decimal, the plant's readout and the cards' alike", () => {
+    expect(sharePercent(0.7239)).toBe("72.4%");
+    expect(sharePercent(0)).toBe("0.0%");
+    expect(sharePercent(1)).toBe("100.0%");
   });
 });

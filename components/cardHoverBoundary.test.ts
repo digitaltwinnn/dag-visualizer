@@ -10,6 +10,10 @@
 // `components/inspector/*Pane.tsx` that pairs must be listed here, so a new card joins the table.
 // The Data block card lists two channels: the card pairs on its data block, and its organisation
 // rows (2026-11-27) on `hoverSubmitter` — each row is an organisation, the subject it previews.
+// The Supply view's bracket and part cards (2026-12-02) are ONE pane, `PlantPartPane.tsx`, that pairs
+// on `hoverPlant` for the id of ITS OWN slot (the committed bracket, or the committed part) — the
+// plant's one channel, which the scene's tanks, frames and pipes ride; the Supply card pairs nothing
+// (the plant whole is no hover subject).
 // Exempt, with its reason: `TrendInstantPane.tsx` pairs the network ROWS inside the Moment card on
 // `hoverFilter` (each row is a network, the subject it commits); the card itself pairs nothing. The
 // Data submitters card's network rows under All (`TrendSubmittersPane.tsx`, 2026-11-27) are the same
@@ -25,6 +29,7 @@ const CARD_CHANNELS: Record<string, readonly string[]> = {
   "components/inspector/MetaSnapPane.tsx": ["hoverMetaSnap"],
   "components/inspector/BlockPane.tsx": ["hoverBlock"],
   "components/inspector/DataBlockPane.tsx": ["hoverDataBlock", "hoverSubmitter"],
+  "components/inspector/PlantPartPane.tsx": ["hoverPlant"],
 };
 /** Panes whose pairings are rows inside the card, not the card (see the header). */
 const ROW_PAIRING = new Set(["components/inspector/TrendInstantPane.tsx", "components/inspector/TrendSubmittersPane.tsx"]);
@@ -47,6 +52,14 @@ describe("a subject card hovers its own subject", () => {
   it("the Data block card pairs on the data block's channel, never its snapshot's; its rows on their organisation's", () => {
     const channels = pairedChannels(readFileSync("components/inspector/DataBlockPane.tsx", "utf8"));
     expect(channels).toEqual(["hoverDataBlock", "hoverSubmitter"]);
+  });
+  it("the bracket and part cards pair on hoverPlant, each for its own slot's committed id", () => {
+    const src = readFileSync("components/inspector/PlantPartPane.tsx", "utf8");
+    expect(pairedChannels(src)).toEqual(["hoverPlant"]);
+    // The one pairing keys on the slot's own subject: the bracket card on the bracket, the part card on the part.
+    expect(src).toMatch(/const id = useStore\(\(s\) => \(slot === "bracket" \? s\.plantBracket : s\.plantPart\)\)/);
+    expect(src).toMatch(/subjectPairing<PlantId>\(hoverPlant, id,/);
+    expect(pairedChannels(readFileSync("components/inspector/SupplyPane.tsx", "utf8"))).toEqual([]);
   });
   it("no two cards of different subjects share a channel", () => {
     const owner = new Map<string, string>();

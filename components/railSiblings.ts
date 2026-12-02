@@ -51,14 +51,17 @@ import {
   pickNetId,
   sameCohort,
   snapshotSelectActions,
+  plantSelectActions,
 } from "@/src/engine/domain/pickActions";
+import type { BracketId, PartId, PlantId } from "@/src/engine/domain/plantLayout";
+import { plantName } from "@/src/data/plantNames";
 import { compositionGroups, type CompGroup } from "@/src/data/composition";
 import { hoverKeyOf } from "@/src/data/hoverSubject";
 import { UNLISTED_ID } from "@/src/data/unlisted";
 import type { RailCardKind } from "@/components/railCards";
 import { rangeBuckets, spanPhrase, spanStep, windowSpan, type SpanStep, type ZoomId } from "@/src/data/trendWindow";
 import { stampInstant } from "@/src/data/trendTimeline";
-import { cohortsLevel, countriesLevel, countryNodes, machinesOf, networksLevel, nodeOrder, nodesByCountry, type Cohort, type TickNetwork, type TickSnap } from "@/src/data/ladderLevels";
+import { PLANT_BRACKETS, cohortsLevel, countriesLevel, countryNodes, machinesOf, networksLevel, nodeOrder, nodesByCountry, plantPartsLevel, type Cohort, type TickNetwork, type TickSnap } from "@/src/data/ladderLevels";
 import type { GeoMeasure } from "@/src/data/geoMeasure";
 import type { HyperMeasure } from "@/src/data/hyperMeasure";
 
@@ -122,6 +125,12 @@ export interface SiblingState {
   /** The window the stack shows while no range stands — the Range card's own set (`siblingSet`). */
   trendWindow: ZoomId;
   trendCursorMs: number | null;
+  /** The Supply view's committed plant — a bracket and the part inside it. Absent (tests), none. */
+  plantBracket?: BracketId | null;
+  plantPart?: PartId | null;
+  /** The deck's fee-line networks, in catalog order — a bracket's parts are `plantPartsLevel`'s
+   *  over them. The caller's (the catalog is static, but the order is the caller's to state). */
+  feeNets?: readonly string[];
 }
 
 export interface SiblingStep {
@@ -253,6 +262,15 @@ const nodeItem = (r: NodeRow, s: SiblingState, compositionSel?: CompositionSel |
 // A level's snapshot as a MetaSnapSel + its bare ordinal label — the undecoded-ordinal contract is
 // load-bearing (sameMetaSnap keys on metaId+ordinal; the route reports an undecodable payload as
 // ordinal 0), so both live once. `hash` is the polled row's where it had one, "" off the exact read.
+/** One plant subject as a step: named as its card names it, committed through the plant's table. */
+const plantItem = (id: PlantId, s: SiblingState): SiblingStep => ({
+  key: id,
+  label: plantName(id),
+  actions: plantSelectActions(id, { bracket: s.plantBracket ?? null, part: s.plantPart ?? null }),
+});
+/** The committed bracket's parts, as the explorer will list them (one list per level). */
+const plantPartsOf = (s: SiblingState): readonly PartId[] => (s.plantBracket ? plantPartsLevel(s.plantBracket, s.feeNets ?? []) : []);
+
 const metaSnapSelOf = (r: TickSnap, globalOrdinal: number): MetaSnapSel => ({
   metaId: r.metaId,
   ordinal: r.ordinal,
@@ -433,6 +451,20 @@ export function siblingSet(slot: RailCardKind, s: SiblingState): SiblingSet | nu
     // Block card had no set at all, and the Data block card's stopped at its own metagraph snapshot.
     // A step to a block of another snapshot in the tick commits that snapshot with it — the click's
     // own builder, so the rungs above stay true.
+    // THE PLANT'S TWO RUNGS (2026-12-02): the bracket card steps the brackets in plant order, the part
+    // card the parts of its own bracket — a step to another bracket drops the part, the table's rule.
+    case "bracket": {
+      const cur = s.plantBracket;
+      if (!cur) return null;
+      const items = PLANT_BRACKETS.map((b) => plantItem(b, s));
+      return finish(slot, items, PLANT_BRACKETS.indexOf(cur), "Supply");
+    }
+    case "part": {
+      const cur = s.plantPart;
+      if (!cur || !s.plantBracket) return null;
+      const parts = plantPartsOf(s);
+      return finish(slot, parts.map((p) => plantItem(p, s)), parts.indexOf(cur), plantName(s.plantBracket));
+    }
     case "block": {
       const cur = s.block;
       if (!cur || !s.snap || s.snap.data.ordinal !== cur.anchorOrd) return null;
@@ -728,6 +760,12 @@ export const CHILD_OF: Partial<Record<Mode, Partial<Record<RailCardKind, ChildEn
     // The metagraph snapshot is the ledger's last rung: its signers are the explorer's reading and the
     // card's fact, no card of their own (2026-11-08); the block and the data block have steps of their
     // own, and so does the Metagraph card at the lane's foot (`contextStep`, 2026-11-20).
+  },
+  // THE SUPPLY VIEW (2026-12-02): the Supply card's ghost opens the first bracket in plant order, a
+  // bracket's its first part (Locked and the bus hold none, so no step).
+  supply: {
+    supply: { to: "bracket", steps: (s, n) => PLANT_BRACKETS.slice(0, n).map((b) => plantItem(b, s)) },
+    bracket: { to: "part", steps: (s, n) => plantPartsOf(s).slice(0, n).map((p) => plantItem(p, s)) },
   },
   trend: {
     range: { to: "instant", steps: momentOfRangeChildren },

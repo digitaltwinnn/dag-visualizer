@@ -8,10 +8,12 @@ import {
   tickNetSelectActions,
   nodeSelectActions,
   snapshotSelectActions,
+  plantSelectActions,
 } from "@/src/engine/domain/pickActions";
 import { compositionGroups } from "@/src/data/composition";
 import { rangeBuckets } from "@/src/data/trendWindow";
-import { cohortsLevel, countriesLevel, countryNodes, networksLevel, nodesByCountry, tickNetworksLevel } from "@/src/data/ladderLevels";
+import { PLANT_BRACKETS, cohortsLevel, countriesLevel, countryNodes, networksLevel, nodesByCountry, plantPartsLevel, tickNetworksLevel } from "@/src/data/ladderLevels";
+import { plantName } from "@/src/data/plantNames";
 import type { ChannelSnapRow, GlobalSnapshot, MetaInfo, NodeRow, PickDescriptor } from "@/src/data/types";
 
 // ---------------------------------------------------------------------------
@@ -702,11 +704,37 @@ describe("one list per level — the rail steps the explorer's own lists", () =>
     const set = siblingSet("metaSnap", ledger({ filter: "ded", snap: snapPick, exactRows: rows, metaSnap: cur }))!;
     expect(set.items.map((i) => i.label)).toEqual(["100", "101", "102"]);
   });
+  // THE SUPPLY VIEW (2026-12-02): the Supply card's ghost opens the first bracket in plant order, the
+  // bracket card's ghost its first part, and the two pagers step those same lists.
+  const plant = (over: Partial<SiblingState>) => base({ mode: "supply", feeNets: ["n1", "n2"], ...over });
+  it("supply: the Supply card's ghost opens the first bracket, the bracket pager steps the brackets in plant order", () => {
+    const s = plant({});
+    expect(childStep("supply", s)).toEqual({ key: PLANT_BRACKETS[0], label: plantName(PLANT_BRACKETS[0]!), actions: plantSelectActions(PLANT_BRACKETS[0]!, { bracket: null, part: null }) });
+    const set = siblingSet("bracket", plant({ plantBracket: "exchanges" }))!;
+    expect(set.items.map((i) => i.key)).toEqual([...PLANT_BRACKETS]);
+    expect(set.index).toBe(PLANT_BRACKETS.indexOf("exchanges"));
+    expect(set.items.map((i) => i.label)).toEqual(PLANT_BRACKETS.map((b) => plantName(b)));
+    // A step selects the other bracket alone, through the table.
+    expect(set.items[1]!.actions).toEqual(plantSelectActions(PLANT_BRACKETS[1]!, { bracket: "exchanges", part: null }));
+  });
+  it("supply: a bracket's ghost opens its first part, the part pager steps the bracket's parts", () => {
+    expect(childStep("bracket", plant({ plantBracket: "team" }))!.actions).toEqual([{ kind: "plant", bracket: "team", part: "liq.treasury" }]);
+    const deck = siblingSet("part", plant({ plantBracket: "deck", plantPart: "fee.n2" }))!;
+    expect(deck.items.map((i) => i.key)).toEqual([...plantPartsLevel("deck", ["n1", "n2"])]);
+    expect(deck.items[deck.index]!.key).toBe("fee.n2");
+    expect(deck.parentLabel).toBe(plantName("deck"));
+  });
+  it("supply: Locked and the bus hold no parts — no ghost step, and no pager on a lone subject", () => {
+    expect(childStep("bracket", plant({ plantBracket: "locked" }))).toBeNull();
+    expect(childStep("bracket", plant({ plantBracket: "bus" }))).toBeNull();
+    expect(childStep("bracket", plant({}))).toBeNull();
+    expect(siblingSet("part", plant({ plantBracket: "team" }))).toBeNull();
+  });
   it("every parent with a child step is covered above or by the per-rung tests", () => {
     // A tripwire: a new CHILD_OF entry must earn a one-list assertion here.
     const pairs = Object.entries(CHILD_OF).flatMap(([mode, m]) => Object.keys(m ?? {}).map((k) => `${mode}:${k}`));
     expect(pairs.sort()).toEqual(
-      ["geo:context", "geo:country", "geo:cohort", "hyper:context", "hyper:composition", "ledger:snap", "trend:range", "trend:submitters"].sort(),
+      ["geo:context", "geo:country", "geo:cohort", "hyper:context", "hyper:composition", "ledger:snap", "trend:range", "trend:submitters", "supply:supply", "supply:bracket"].sort(),
     );
   });
 });

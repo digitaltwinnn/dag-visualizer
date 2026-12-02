@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { flowEnds, plantName } from "./plantNames";
+import { PARTS_OF, cardKindOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
+import { METAGRAPHS } from "@/src/engine/config";
+
+const BRACKETS = Object.keys(PARTS_OF) as BracketId[];
+const STATIC_PARTS = Object.values(PARTS_OF).flat() as PartId[];
+
+describe("plantName — the plant's one home for its words", () => {
+  it("names every bracket and every static part, never by its id", () => {
+    for (const id of [...BRACKETS, ...STATIC_PARTS]) {
+      const name = plantName(id);
+      expect(name, id).not.toBe(id);
+      expect(name.length, id).toBeGreaterThan(0);
+    }
+  });
+  it("uses the spec's words", () => {
+    expect(plantName("deck")).toBe("Inflow and outflow");
+    expect(plantName("bus")).toBe("Transfers between brackets");
+    expect(plantName("locked")).toBe("Locked");
+    expect(plantName("liq.treasury")).toBe("Treasury");
+    expect(plantName("liq.stardust")).toBe("Stardust Collective");
+    expect(plantName("liq.foundation")).toBe("Team Foundation");
+    expect(plantName("liq.community")).toBe("Community");
+    expect(plantName("stk.team")).toBe("Team staked");
+    expect(plantName("stk.community")).toBe("Community staked");
+    expect(plantName("valve.exchanges")).toBe("Exchanges staking");
+    expect(plantName("manifold")).toBe("Validators");
+    expect(plantName("drop.protocol")).toBe("Mint to Treasury");
+    expect(plantName("drop.stardust")).toBe("Mint to Stardust");
+    expect(plantName("drop.validators")).toBe("Mint to validators");
+    expect(plantName("drop.delegators")).toBe("Mint to delegators");
+  });
+  it("names a fee line by its network, the catalog's name by default", () => {
+    expect(plantName("fee.transfers")).toBe("Transfer fees");
+    expect(plantName("fee.x", (n) => (n === "x" ? "Dor" : n))).toBe("Dor fees");
+    const m = METAGRAPHS[0]!;
+    expect(plantName(`fee.${m.id}`)).toBe(`${m.name} fees`);
+    // A network the catalog does not hold is still a fee line, named by what it is called.
+    expect(plantName("fee.DAGnotlisted")).toBe("DAGnotlisted fees");
+  });
+});
+
+describe("flowEnds — a flow's from → to, read off the layout", () => {
+  it("every flow part states where it runs from and to; vessels and the deck state none", () => {
+    for (const id of [...BRACKETS, ...STATIC_PARTS, "fee.transfers", `fee.${METAGRAPHS[0]!.id}`] as const) {
+      const ends = flowEnds(id);
+      if (cardKindOf(id) === "flow") expect(ends.length, id).toBeGreaterThan(0);
+      else expect(ends, id).toEqual([]);
+    }
+  });
+  it("a drop runs from the mint to the tank it lands in", () => {
+    expect(flowEnds("drop.protocol")).toEqual([{ label: "Flow", from: "Mint", to: "Treasury" }]);
+    expect(flowEnds("drop.stardust")).toEqual([{ label: "Flow", from: "Mint", to: "Stardust Collective" }]);
+    expect(flowEnds("drop.validators")).toEqual([{ label: "Flow", from: "Mint", to: "Validators" }]);
+    expect(flowEnds("drop.delegators")).toEqual([{ label: "Flow", from: "Mint", to: "Staked tanks" }]);
+  });
+  it("a fee line rises from its tank to the burn: a network's from Metagraphs, the transfers' from Community", () => {
+    expect(flowEnds(`fee.${METAGRAPHS[0]!.id}`)).toEqual([{ label: "Flow", from: "Metagraphs", to: "Burn" }]);
+    expect(flowEnds("fee.transfers")).toEqual([{ label: "Flow", from: "Community", to: "Burn" }]);
+  });
+  it("a valve pair locks down into the staked tank and pays out back up", () => {
+    expect(flowEnds("valve.team")).toEqual([
+      { label: "Lock", from: "Team", to: "Team staked" },
+      { label: "Payout", from: "Team staked", to: "Team" },
+    ]);
+  });
+  it("the bus runs between holder brackets", () => {
+    expect(flowEnds("bus")).toEqual([{ label: "Flow", from: "A holder bracket", to: "Another holder bracket" }]);
+  });
+});

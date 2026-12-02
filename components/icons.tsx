@@ -44,6 +44,7 @@ import {
 import type { NotableKind, NoteChangeKind } from "@/src/data/noteTypes";
 import type { Mode } from "@/src/store/store";
 import type { PickDescriptor } from "@/src/data/types";
+import { isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 import type { TrendMetric } from "@/src/store/store";
 import type { HyperMeasure } from "@/src/data/hyperMeasure";
 import type { GeoMeasure } from "@/src/data/geoMeasure";
@@ -112,6 +113,10 @@ export const BLOCK_ICON: LucideIcon = Blocks;
 export const SUPPLY_ICON: LucideIcon = Gauge;
 export const BRACKET_ICON: LucideIcon = Group;
 export const PART_ICON: LucideIcon = Cylinder;
+/** A plant subject's mark — its card's, wherever it is shown (the card head, the hover card). */
+export function iconForPlant(id: PlantId): LucideIcon {
+  return isBracketId(id) ? BRACKET_ICON : PART_ICON;
+}
 
 /** THE SNAPSHOTS VIEW'S THREE REGISTERS, one mark each (the register switch on the scene): Metagraph
  *  snapshots wears the metagraph snapshot's cubes, Transaction blocks the block's mark, Data blocks the
@@ -193,7 +198,8 @@ export const METATYPE_ICONS: Record<"data" | "currency" | "unknown" | "mixed", L
 // dossier is the Hypergraph subject (Orbit), a node is the honeycomb's cell (NODE_ICON), a snapshot
 // is the BLOCK (SNAPSHOT_ICON), a layer is one stratum (LAYER_ICON).
 export function iconForPick(
-  kind: PickDescriptor["kind"] | "l0" | "l1" | "metanode" | "country" | "cohort" | "composition",
+  // Not a plant pick: a bracket and a part wear different marks, so theirs is `iconForPlant(id)`.
+  kind: Exclude<PickDescriptor["kind"], "plant"> | "l0" | "l1" | "metanode" | "country" | "cohort" | "composition",
 ): LucideIcon {
   switch (kind) {
     case "snapshot":
@@ -208,8 +214,6 @@ export function iconForPick(
       return PROVIDER_ICON; // the geo city×provider rung (see its constant above); user copy "provider"
     case "composition":
       return COMPOSITION_ICON; // hyper's make-up rung (see its constant above)
-    case "plant":
-      return SUPPLY_ICON; // a bracket or a part of the Supply view's plant (its cards wear their own)
 
     case "geoLive":
     case "l0":

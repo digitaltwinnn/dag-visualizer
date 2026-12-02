@@ -54,3 +54,9 @@ export function tankReadings(s: SupplyStocks | null): Map<PlantId, TankReading |
   for (const id of READ_TANKS) out.set(id, { amount: amount[id], share: amount[id] / s.ledger });
   return out;
 }
+
+/** A share of the ledger supply in words, to one decimal ("72.4%") — the plant's readouts and the
+ *  rail's cards state a share the same way. */
+export function sharePercent(share: number): string {
+  return `${(share * 100).toFixed(1)}%`;
+}

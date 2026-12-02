@@ -812,7 +812,7 @@ describe("metagraphCardNetwork — a DAG block names the DAG", () => {
 });
 
 // THE SUPPLY VIEW'S LANE (2026-12-02): the view's own card on top, then the plant's two rungs, then
-// a carried node. The bracket and part cards stand as ghosts until their bodies land (Task 7).
+// a carried node. The bracket and part cards stand when committed, else as ghosts with their gesture.
 describe("the Supply view's lane", () => {
   const plant = (over: Partial<RailManifestState> = {}) => detailsCards(details({ mode: "supply", ...over }));
   const card = (id: string, over: Partial<RailManifestState> = {}) => plant(over).find((c) => c.id === id)!;

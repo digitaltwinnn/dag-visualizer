@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
-import { blockInPlace, metaSnapClearActions, netKeyOf, tickNetSelectActions, tickNetClearActions, viewEntryActions, clickActions, cohortToggleActions, compositionToggleActions, countryToggleActions, countryClearActions, cohortStepActions, countryStepActions, filterToggleActions, followToggleActions, nodeSelectActions, sameCohort, sameComposition, snapshotSelectActions, pickActive, pickNetId, metaSnapSelectActions, metaSnapArrivalActions, bandSelectActions, sameMetaSnap, trendPlaneActions, railNetActions, noteCohortActions, noteDayActions, snapshotClearActions, blockSelectActions, blockClearActions, blockFollowActions, dataBlockSelectActions, dataBlockClearActions, sameDataBlock, registerSwitchActions, globalPick, tickContextOf, plantSelectActions, type ClickAction } from "./pickActions";
+import { blockInPlace, metaSnapClearActions, netKeyOf, tickNetSelectActions, tickNetClearActions, viewEntryActions, clickActions, cohortToggleActions, compositionToggleActions, countryToggleActions, countryClearActions, cohortStepActions, countryStepActions, filterToggleActions, followToggleActions, nodeSelectActions, sameCohort, sameComposition, snapshotSelectActions, pickActive, pickNetId, metaSnapSelectActions, metaSnapArrivalActions, bandSelectActions, sameMetaSnap, trendPlaneActions, railNetActions, noteCohortActions, noteDayActions, snapshotClearActions, blockSelectActions, blockClearActions, blockFollowActions, dataBlockSelectActions, dataBlockClearActions, sameDataBlock, registerSwitchActions, globalPick, tickContextOf, plantSelectActions, plantClearActions, type ClickAction } from "./pickActions";
 import { finerLevels } from "./focusLadder";
 import { METAGRAPHS } from "@/src/engine/config";
 import type { PickDescriptor, MetaSnapSel, BlockSel } from "@/src/data/types";
@@ -1203,5 +1203,20 @@ describe("plantSelectActions (a bracket or a part of the Supply view's plant)", 
   });
   it("the plant's deselect stepping is the ladder's: a bracket's finer level is the part (and the node)", () => {
     expect(finerLevels("supply", "bracket")).toEqual(["node", "part"]);
+  });
+});
+
+// THE PLANT CARDS' × (2026-12-02): a part's × steps back to its bracket; a bracket's × releases the
+// plant whole, a part under it included — the rail's own release, never a re-click's toggle.
+describe("plantClearActions (the bracket and part cards' ×)", () => {
+  it("a part's × steps back to its bracket", () => {
+    expect(plantClearActions("part", { bracket: "team", part: "liq.treasury" })).toEqual([{ kind: "plant", bracket: "team", part: null }]);
+  });
+  it("a bracket's × releases the plant, with a part held below it too", () => {
+    expect(plantClearActions("bracket", { bracket: "team", part: null })).toEqual([{ kind: "plant", bracket: null, part: null }]);
+    expect(plantClearActions("bracket", { bracket: "team", part: "liq.treasury" })).toEqual([{ kind: "plant", bracket: null, part: null }]);
+  });
+  it("a part's × with no part held releases nothing it cannot see: the bracket stays", () => {
+    expect(plantClearActions("part", { bracket: "locked", part: null })).toEqual([{ kind: "plant", bracket: "locked", part: null }]);
   });
 });

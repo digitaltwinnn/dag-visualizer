@@ -20,6 +20,7 @@ import { UNLISTED_HUE, UNLISTED_ID, UNLISTED_LABEL } from "./unlisted";
 import { identityHudCss } from "@/src/palette/identity";
 import { carriesData } from "@/src/engine/domain/dataMark";
 import type { RegisterSubjects } from "./ledgerMeasure";
+import { partsOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
 
 // ── Geography ───────────────────────────────────────────────────────────────────────────────
 
@@ -287,4 +288,17 @@ export function registerNetworks(
   if (subjects === "data") return dataCarryingNetworks(nets, exactRows);
   if (subjects === "blocks") return blockCarryingNetworks(nets, blockSnaps);
   return [...nets];
+}
+
+// ── Supply ──────────────────────────────────────────────────────────────────────────────────
+
+/** THE PLANT'S BRACKETS in plant order (2026-12-02): the deck on top, the five holder brackets left
+ *  to right, then Locked and the bus. The rail's next ghost under the Supply card opens the first, the
+ *  bracket card's pager steps them. */
+export const PLANT_BRACKETS: readonly BracketId[] = ["deck", "team", "exchanges", "bridge", "metagraphs", "community", "locked", "bus"];
+
+/** A BRACKET'S PARTS, in the layout's own order (`partsOf`): the deck's fee lines one per network in
+ *  `feeNets`' order, then the transfers' line. Locked and the bus hold none. */
+export function plantPartsLevel(bracket: BracketId, feeNets: readonly string[]): readonly PartId[] {
+  return partsOf(bracket, feeNets);
 }

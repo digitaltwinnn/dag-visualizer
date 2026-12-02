@@ -31,7 +31,7 @@ import { useSiblingState } from "@/components/useSiblingState";
 import { openRailCard } from "@/components/railOpen";
 import { useLadderFocus } from "@/components/useLadderFocus";
 import { useTrayActives } from "@/components/useTrayActives";
-import { blockClearActions, countryClearActions, cohortToggleActions, compositionToggleActions, metaSnapClearActions, snapshotClearActions, dataBlockClearActions } from "@/src/engine/domain/pickActions";
+import { blockClearActions, countryClearActions, cohortToggleActions, compositionToggleActions, metaSnapClearActions, snapshotClearActions, dataBlockClearActions, plantClearActions } from "@/src/engine/domain/pickActions";
 import { CountryTitle, CountryAside, CountryCard, ProviderTitle, ProviderCard, ProviderAside, CompositionTitle, CompositionCard, CompositionAside } from "@/components/inspector/cards";
 import MetaSnapPaneView from "@/components/inspector/MetaSnapPane";
 import BlockPaneView from "@/components/inspector/BlockPane";
@@ -39,6 +39,8 @@ import DataBlockPaneView from "@/components/inspector/DataBlockPane";
 import TrendRangePaneView from "@/components/inspector/TrendRangePane";
 import TrendSubmittersPaneView from "@/components/inspector/TrendSubmittersPane";
 import TrendInstantPaneView from "@/components/inspector/TrendInstantPane";
+import SupplyPaneView from "@/components/inspector/SupplyPane";
+import PlantPartPaneView from "@/components/inspector/PlantPartPane";
 import NotesCardView from "@/components/notes/NotesCard";
 import { useAiNote } from "@/components/notes/useAiNote";
 import type { TabSignal } from "@/components/RailDock";
@@ -294,19 +296,6 @@ function CompositionPaneView({ sel, onClose, collapsed, onToggle }: { sel: Compo
   );
 }
 
-// THE SUPPLY VIEW'S CARDS, STANDING IN (2026-12-02): the view's top card and the plant's two rungs
-// have no body yet — the card frame with its eyebrow and the subject's id as the title, until the
-// cards' own panes land. No × here: the plant is released through the scene (a re-click steps back).
-function PlantPlaceholderPaneView({ eyebrow, name, collapsed, onToggle }: { eyebrow: string; name: string; collapsed: boolean; onToggle: () => void }) {
-  const pulseKey = useEdgePulse(name);
-  return (
-    <RailPane entry={collapsed}>
-      <CardHead eyebrow={eyebrow} title={name} titleKey={name} collapsed={collapsed} onToggle={onToggle} />
-      <PulseEdge pulseKey={pulseKey} rail="right" off={collapsed} />
-    </RailPane>
-  );
-}
-
 // ── EVERY CARD IS MEMOISED (2026-11-29) ─────────────────────────────────────────────────────────
 // The lane re-renders on every open, fold and step: it reads the selection, the overrides and the
 // manifest. Without a memo each of those re-rendered EVERY card in it — the dossier's tables, the
@@ -327,7 +316,8 @@ const TrendRangePane = memo(TrendRangePaneView);
 const TrendSubmittersPane = memo(TrendSubmittersPaneView);
 const TrendInstantPane = memo(TrendInstantPaneView);
 const NotesCard = memo(NotesCardView);
-const PlantPlaceholderPane = memo(PlantPlaceholderPaneView);
+const SupplyPane = memo(SupplyPaneView);
+const PlantPartPane = memo(PlantPartPaneView);
 // The node card's pick is a constant: an inline literal is a new object per render, which a memo
 // reads as a new subject.
 const NODE_PICK: PickDescriptor = { kind: "geoLive" };
@@ -365,7 +355,7 @@ function useStableHandlers() {
 const GHOST_EYEBROW: Record<string, string> = {
   context: "Metagraph", country: "Country", cohort: "Provider", composition: "Composition", node: "Node", snap: "Global snapshot",
   metaSnap: "Metagraph snapshot", block: "Transaction block", dataBlock: "Data block", range: "Range", submitters: "Data submitters", instant: "Moment",
-  supply: "Supply", bracket: "Bracket", part: "Part",
+  bracket: "Bracket", part: "Part",
 };
 /** An EMPTY RUNG, drawn as a card like every other (user, 2026-10-04 — option A of
  *  `docs/superpowers/design/2026-10-04-ghost-cards`, with "like any other card it can be expanded
@@ -792,11 +782,16 @@ export default function Inspector() {
     dataBlock: dataBlock ? (
       <DataBlockPane key="dataBlock" onClose={stable("close:dataBlock", () => applyClickActions(dataBlockClearActions({ dataBlock: useStore.getState().dataBlock })))} {...cx("dataBlock")} />
     ) : null,
-    // THE SUPPLY VIEW'S CARDS — placeholders through the card frame until their bodies land: the
-    // view's own top card (always standing in its lane), then a committed bracket and part.
-    supply: <PlantPlaceholderPane key="supply" eyebrow={GHOST_EYEBROW.supply} name="Supply" {...cx("supply")} />,
-    bracket: plantBracket ? <PlantPlaceholderPane key="bracket" eyebrow={GHOST_EYEBROW.bracket} name={plantBracket} {...cx("bracket")} /> : null,
-    part: plantPart ? <PlantPlaceholderPane key="part" eyebrow={GHOST_EYEBROW.part} name={plantPart} {...cx("part")} /> : null,
+    // THE SUPPLY VIEW'S CARDS (2026-12-02): the view's own top card, the plant read whole (always
+    // standing in its lane, no ×), then a committed bracket and part. Their × goes through the table
+    // (`plantClearActions`): a part's steps back to its bracket, a bracket's releases the plant.
+    supply: <SupplyPane key="supply" {...cx("supply")} />,
+    bracket: plantBracket ? (
+      <PlantPartPane key="bracket" slot="bracket" onClose={stable("close:bracket", () => applyClickActions(plantClearActions("bracket", { bracket: plantBracket, part: plantPart })))} {...cx("bracket")} />
+    ) : null,
+    part: plantPart ? (
+      <PlantPartPane key="part" slot="part" onClose={stable("close:part", () => applyClickActions(plantClearActions("part", { bracket: plantBracket, part: plantPart })))} {...cx("part")} />
+    ) : null,
     // The AI notes card: the lane's top slot, no rung, no ×, no ghost — it renders while the
     // manifest says a note stands.
     notes: <NotesCard key="notes" {...cx("notes")} />,

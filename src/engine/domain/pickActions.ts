@@ -865,6 +865,13 @@ export function plantSelectActions(id: PlantId, current: { bracket: BracketId | 
   return [{ kind: "plant", bracket, part: current.part === id ? null : id }];
 }
 
+/** THE PLANT CARDS' × (2026-12-02): the part card's steps back to its bracket, the bracket card's
+ *  releases the plant whole — a part held under it goes too, as every coarser card's × releases what
+ *  hangs under it. A × is a release, never the re-click toggle (which steps UP from a held part). */
+export function plantClearActions(rung: "bracket" | "part", current: { bracket: BracketId | null; part: PartId | null }): ClickAction[] {
+  return [{ kind: "plant", bracket: rung === "part" ? current.bracket : null, part: null }];
+}
+
 export function clickActions(input: {
   mode: Mode;
   // The raycast pick (already drag-suppressed + pickActive-gated by the Engine), or null.

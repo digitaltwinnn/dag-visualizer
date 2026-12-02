@@ -3,6 +3,7 @@ import {
   EPOCHS_PER_YEAR,
   LOCKED_ADDRESSES,
   MINT_RATE,
+  MINT_SINCE,
   MINT_SPLIT,
   STRANDED_STARDUST,
   TEAM_WALLETS,
@@ -13,6 +14,9 @@ describe("supplyFacts", () => {
   it("states the mint rate and the epochs per year", () => {
     expect(MINT_RATE).toBe(0.02);
     expect(EPOCHS_PER_YEAR).toBe(485_502);
+  });
+  it("names the UTC day the 2% rule began", () => {
+    expect(MINT_SINCE).toBe("2026-10-16");
   });
   it("the split sums to the whole mint", () => {
     expect(Object.values(MINT_SPLIT).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12);

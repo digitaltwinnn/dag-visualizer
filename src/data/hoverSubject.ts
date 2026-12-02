@@ -3,6 +3,8 @@ import { METAGRAPHS } from "@/src/engine/config";
 import { identityHudCss } from "@/src/palette/identity";
 import { UNLISTED_HUE } from "@/src/data/unlistedId";
 import { shortBlockHash } from "@/src/util/format";
+import { plantName } from "@/src/data/plantNames";
+import type { PlantId } from "@/src/engine/domain/plantLayout";
 
 // THE COLOUR IS THE HOVERED OBJECT'S OWN (user, 2026-10-03: "hover should take the color from the
 // object it hovers (not the filter color)"). The DAG's nodes, its core and a global snapshot are
@@ -35,6 +37,8 @@ export interface HoverSubject {
   kind: "node" | "network" | "snapshot" | "metaSnap" | "block" | "country" | "plant";
   /** The network whose logo a `network` hover draws. */
   netId?: string;
+  /** The plant's bracket or part a `plant` hover is on — its mark is the one its card wears. */
+  plant?: PlantId;
   ident: string; // identity ticker: a metagraph symbol or "DAG"; "" where the subject has none
   name: string; // the subject: node id/ip, metagraph name, "Global L0", an ordinal, a country code
   color: string; // identity hue hex (metagraph colour, or core cyan)
@@ -88,8 +92,8 @@ export function tooltipSubject(p: PickDescriptor | null | undefined): HoverSubje
       return { kind: "block", ident: p.sel.chain === "dag" ? "DAG" : (METAGRAPHS.find((m) => m.id === p.sel.chain)?.ticker ?? p.sel.chain.slice(0, 6) + "…"), name: shortBlockHash(p.sel.hash), color: p.sel.chain === "dag" ? DAG : identityHudCss(p.sel.chain), mono: true };
     case "plant":
       // A bracket or a part of the Supply view's plant (2026-12-02). It belongs to no network, so it
-      // hovers in the structural accent; it is named by its id until its card's names land.
-      return { kind: "plant", ident: "", name: p.id, color: CORE, mono: false };
+      // hovers in the structural accent, named as its card names it (`plantName`).
+      return { kind: "plant", plant: p.id, ident: "", name: plantName(p.id), color: CORE, mono: false };
     default:
       return null; // geoLive is a rail-only proxy, never a 3D-hover subject
   }

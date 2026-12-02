@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockCarryingNetworks, snapshotIsSubject, cohortOfProvider, cohortsLevel, countriesLevel, dataCarryingNetworks, latestTickOf, countryNodes, machinesOf, networksLevel, nodeOrder, nodesByCountry, registerNetworks, tickNetworksLevel, tickPolledRows } from "./ladderLevels";
+import { PLANT_BRACKETS, plantPartsLevel, blockCarryingNetworks, snapshotIsSubject, cohortOfProvider, cohortsLevel, countriesLevel, dataCarryingNetworks, latestTickOf, countryNodes, machinesOf, networksLevel, nodeOrder, nodesByCountry, registerNetworks, tickNetworksLevel, tickPolledRows } from "./ladderLevels";
 import type { AnchorLogRow } from "./anchorLog";
 import type { MetaSnapRecord } from "./api";
 import type { CountryStat, GlobalSnapshot, MetaInfo, NodeRow } from "./types";
@@ -261,5 +261,20 @@ describe("latestTickOf", () => {
   });
   it("is nothing for a network with none in reach", () => {
     expect(latestTickOf(new Map(), globals, "dor")).toBeNull();
+  });
+});
+
+// THE SUPPLY VIEW'S TWO LEVELS (2026-12-02): the brackets in plant order, then a bracket's parts in
+// the layout's own order — the deck's fee lines one per network, in the order handed in, then the
+// transfers' line. Locked and the bus hold no parts.
+describe("the plant's levels", () => {
+  it("lists the brackets in plant order", () => {
+    expect(PLANT_BRACKETS).toEqual(["deck", "team", "exchanges", "bridge", "metagraphs", "community", "locked", "bus"]);
+  });
+  it("lists a bracket's parts as the layout orders them", () => {
+    expect(plantPartsLevel("team", ["a"])).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "stk.team", "valve.team"]);
+    expect(plantPartsLevel("deck", ["a", "b"])).toEqual(["drop.protocol", "drop.stardust", "drop.validators", "drop.delegators", "manifold", "fee.a", "fee.b", "fee.transfers"]);
+    expect(plantPartsLevel("locked", ["a"])).toEqual([]);
+    expect(plantPartsLevel("bus", ["a"])).toEqual([]);
   });
 });
