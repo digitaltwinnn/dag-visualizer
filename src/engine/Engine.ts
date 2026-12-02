@@ -2869,8 +2869,12 @@ export class Engine {
   private readonly _plantRect: PlantLabelRect = { left: 0, top: 0, width: 0, height: 0 };
   private _syncPlantLabels(): void {
     let root = this._plantRootEl;
+    // Outside the plant's view `PlantLabels` renders nothing: no per-frame lookup for an element
+    // that is not mounted (the braid hint's guard). A root still connected is let through once, so
+    // the leave writes its `data-on="0"`.
+    if (!this._policy.show.supplyPlant && (!root || !root.isConnected)) return;
     if (!root || !root.isConnected) {
-      root = this._plantRootEl = document.getElementById("plant-labels"); // event-time
+      root = this._plantRootEl = document.getElementById("plant-labels"); // event-time: a cache miss only, in the plant's view
       this._plantElCount = -1;
     }
     if (!root) return;

@@ -14,7 +14,8 @@
 // only three tanks have one — Community (all of circulated supply), Community staked (the whole
 // staked plane) and Locked — and `setLevels` is the one door: a tank absent from its map is hidden,
 // unpickable and unlabelled; a tank present with `null` stands EMPTY, its shell only, while its
-// reading is acquired (rule 10: never a number it does not have). A level moves only when a
+// reading is acquired (rule 10: never a number it does not have). A tank whose reading is a measured
+// ZERO is a PLATE: its film drawn muted, so it never looks like a tank not yet read. A level moves only when a
 // reading lands — it is set, never eased toward a value nobody measured.
 //
 // The brackets and the scale lines are drawn for every column from the start: they are the plant's
@@ -31,7 +32,7 @@
 import * as THREE from "three";
 import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import {
-  bracketOf, isBracketId, layoutPlant, levelOf,
+  FILM_MIN, bracketOf, isBracketId, layoutPlant, levelOf,
   type BracketFrame, type BracketId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { structureInk, type SceneColors } from "../../sceneColors";
@@ -44,13 +45,15 @@ import type { SceneView } from "./SceneView";
  *  `fill`/`frost` its contents (the frost is fainter), `edge` its outline, `lid` Locked's lid,
  *  `bracket` a bracket frame's lines, `scale` the 25%/50% lines, `emissive` the fills' own glow (the
  *  plant is lit by no view's rig, so its tone must not depend on the light), and `inset` how much
- *  of the shell's width and depth the contents fill. Phase 1's first values, tuned live. */
+ *  of the shell's width and depth the contents fill. `plate` is the gain a MEASURED ZERO's film takes
+ *  on its fill: a plate is drawn, at the film's thickness and muted, so it never reads as the empty
+ *  shell of a tank still being read (rule 10). Phase 1's first values, tuned live. */
 export const PLANT_LOOK: Readonly<{
   shell: number; frostShell: number; fill: number; frost: number; edge: number; lid: number;
-  bracket: number; scale: number; emissive: number; inset: number;
+  bracket: number; scale: number; emissive: number; inset: number; plate: number;
 }> = {
   shell: 0.06, frostShell: 0.16, fill: 0.8, frost: 0.4, edge: 0.6, lid: 0.55,
-  bracket: 0.35, scale: 0.2, emissive: 0.45, inset: 0.92,
+  bracket: 0.35, scale: 0.2, emissive: 0.45, inset: 0.92, plate: 0.35,
 };
 
 /** Settled-enough for an eased emphasis value: below it the value snaps and `update` can skip. */
@@ -80,6 +83,8 @@ interface Tank extends Unit {
   lidMat: THREE.MeshStandardMaterial | null;
   frosted: boolean;
   shown: boolean;
+  /** A measured zero: the fill stands at the film, muted by `PLANT_LOOK.plate`. */
+  plate: boolean;
 }
 
 interface Frame extends Unit {
@@ -164,7 +169,7 @@ export class SupplyView implements SceneView {
       this.group.add(g);
       const bracket = isBracketId(slot.id) ? slot.id : bracketOf(slot.id);
       this._tanks.push({
-        id: slot.id, bracket, slot, group: g, shell, shellMat, edgeMat, fill, fillMat, lidMat, frosted, shown: false,
+        id: slot.id, bracket, slot, group: g, shell, shellMat, edgeMat, fill, fillMat, lidMat, frosted, shown: false, plate: false,
         presence: 1, presenceT: 1, focus: 0, focusT: 0,
       });
     }
@@ -222,10 +227,16 @@ export class SupplyView implements SceneView {
       const shown = shares.has(t.id);
       if (shown !== t.shown) { t.shown = shown; t.group.visible = shown; changed = true; }
       const share = shares.get(t.id);
-      const level = share == null ? 0 : levelOf(share);
+      // Three states: no reading (null) is the empty shell; a measured zero is a PLATE, the film
+      // drawn muted; anything else is its level.
+      const plate = shown && share === 0;
+      if (plate !== t.plate) { t.plate = plate; this._dirty = true; }
+      const level = share == null ? 0 : plate ? FILM_MIN : levelOf(share);
       t.fill.visible = shown && level > 0;
       t.fill.scale.y = Math.max(level, 1e-4) * t.slot.h;
     }
+    // A tank newly shown has never had its materials written: the next `update` writes them.
+    if (changed) this._dirty = true;
     if (!changed && this._anchors.size) return;
     // The shown set moved: the pick list and the label anchors follow it.
     this._pickables.length = 0;
@@ -316,8 +327,9 @@ export class SupplyView implements SceneView {
       const lift = t.presence + boost * t.focus;
       t.shellMat.opacity = (t.frosted ? PLANT_LOOK.frostShell : PLANT_LOOK.shell) * p;
       t.edgeMat.opacity = Math.min(1, PLANT_LOOK.edge * lift) * a;
-      t.fillMat.opacity = (t.frosted ? PLANT_LOOK.frost : PLANT_LOOK.fill) * p;
-      t.fillMat.emissiveIntensity = PLANT_LOOK.emissive * lift;
+      const plate = t.plate ? PLANT_LOOK.plate : 1;
+      t.fillMat.opacity = (t.frosted ? PLANT_LOOK.frost : PLANT_LOOK.fill) * p * plate;
+      t.fillMat.emissiveIntensity = PLANT_LOOK.emissive * lift * plate;
       if (t.lidMat) t.lidMat.opacity = PLANT_LOOK.lid * p;
     }
     for (const f of this._frames) f.mat.opacity = Math.min(1, PLANT_LOOK.bracket * (f.presence + boost * f.focus)) * a;

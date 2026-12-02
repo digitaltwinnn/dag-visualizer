@@ -60,7 +60,7 @@ export class PlantLabelSync {
     anchors: ReadonlyMap<PlantId, Vec3>,
     els: ReadonlyMap<PlantId, PlantLabelEl>,
   ): void {
-    const moved = this._camMoved(camera);
+    const moved = this._syncCamera(camera);
     if (
       !moved && this._primed &&
       rect.left === this._left && rect.top === this._top &&
@@ -86,8 +86,9 @@ export class PlantLabelSync {
     }
   }
 
-  /** Has the camera moved since the last write? Updates the snapshot as it compares. */
-  private _camMoved(camera: THREE.Camera): boolean {
+  /** Has the camera moved since the last write? Updates the snapshot as it compares (named `_sync…`
+   *  so the frame-allocation scan reaches it: it runs inside `write`). */
+  private _syncCamera(camera: THREE.Camera): boolean {
     const c = this._cam;
     const mw = camera.matrixWorld.elements;
     const pm = camera.projectionMatrix.elements;

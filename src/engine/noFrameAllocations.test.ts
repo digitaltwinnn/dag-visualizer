@@ -23,12 +23,13 @@ const ENGINE_FILE = join(HERE, "Engine.ts");
 // allocations they DO make. Those markers were decorative: the walk only reached `scene/` and
 // `Engine.ts`, so nothing checked the rule they were annotating. Rule 5 is about the render path,
 // not about a directory.
-// `PlantLabelSync.write()` (the Supply view's readouts, 2026-12-02) is the third, on the same terms.
+// `PlantLabelSync.write()` (the Supply view's readouts, 2026-12-02) is the third, on the same terms —
+// and `write\w*` (not `write\w+`) is what reaches a bare `write(`; its helper `_camMoved` runs inside it.
 const PROJECTORS = ["CalloutSync.ts", "TrendStackSync.ts", "PlantLabelSync.ts"].map((f) => join(HERE, f));
 // Method names whose bodies run every frame (or per-record within a frame). `sync`/`_sync*` are
 // the projectors' own per-frame entry points and their helpers; `face` is the History ground's
 // per-frame billboard pass (`scene/views/TrendsView`).
-const PER_FRAME = /^\s*(?:private\s+|public\s+)?(update|updateRotation|setMorph|face|sync|_sync\w+|write\w+|place\w+|_apply\w+|_integrate\w+|_derive\w+|_write\w+)\s*\(/;
+const PER_FRAME = /^\s*(?:private\s+|public\s+)?(update|updateRotation|setMorph|face|sync|_sync\w+|write\w*|place\w+|_apply\w+|_integrate\w+|_derive\w+|_write\w+)\s*\(/;
 const ALLOC = /new\s+THREE\.\w+\(|\.clone\(\)/;
 
 function tsFiles(dir: string): string[] {
