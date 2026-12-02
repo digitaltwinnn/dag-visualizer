@@ -17,7 +17,10 @@
 //   · readings taken a moment apart can disagree — Community never goes negative; the excess is
 //     stated as `mismatch`;
 //   · a wallet whose read failed is LEFT OUT of its tank's sum and counted in `unread`, so that tank
-//     is a floor ("at least") and the card says how many wallets it could not read;
+//     is a floor ("at least") and the card says how many wallets it could not read — and a tank NONE
+//     of whose wallets was read is not read at all (`read` counts them; `tankReadings` says null);
+//   · the stake is cached hours longer than the balances (`app/api/supply/wallets.ts`, StakeBook):
+//     `stakeAt` is when the oldest stake reading the staked tanks sum was made;
 //   · Locked's two kinds are null (unknown, never 0) unless every wallet of that kind was read;
 //   · when DAGScan's labels cannot be read (`labelsOk` false) no label is trusted: exchanges, the
 //     bridge and Team Foundation fold back into Community, and the reader leaves their tanks off the
@@ -77,6 +80,9 @@ export type WalletReading = {
   staked: number | null;
   accrued: number | null;
   unbonding: number | null;
+  /** When the stake was read (ms epoch) — it is cached hours longer than the balance; null or
+   *  absent when unknown. */
+  stakeAt?: number | null;
 };
 
 const LIQUID_TANKS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
@@ -100,6 +106,10 @@ export type HolderPartition = {
   ungrouped: { address: string; label: string }[];
   /** Wallets with a failed read, per tank (a tank with any is a floor) and in all. */
   unread: { liquid: Record<LiquidTank, number>; staked: Record<HolderGroup, number>; wallets: number };
+  /** Wallets READ per tank: a tank with wallets none of which was read is not read at all. */
+  read: { liquid: Record<LiquidTank, number>; staked: Record<HolderGroup, number> };
+  /** When the oldest stake reading the staked tanks sum was made (ms epoch); null when none was. */
+  stakeAt: number | null;
   /** Every listed metagraph's wallets by role, as its newest record names them (one address may
    *  hold both roles; it is one wallet in `wallets`). */
   metagraphs: MetagraphWallet[];
@@ -125,6 +135,8 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
   const liquid = zeros(LIQUID_TANKS);
   const staked = zeros(GROUPS);
   const unread = { liquid: zeros(LIQUID_TANKS), staked: zeros(GROUPS), wallets: 0 };
+  const read = { liquid: zeros(LIQUID_TANKS), staked: zeros(GROUPS) };
+  let stakeAt: number | null = null;
   const ungrouped: { address: string; label: string }[] = [];
   let noKey: number | null = null;
   let frozen: number | null = 0;
@@ -148,9 +160,13 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
       continue; // counted by the remainder
     }
     let missed = false;
-    if (w.liquid == null) { unread.liquid[at.tank]++; missed = true; } else liquid[at.tank] += w.liquid;
+    if (w.liquid == null) { unread.liquid[at.tank]++; missed = true; } else { liquid[at.tank] += w.liquid; read.liquid[at.tank]++; }
     if (w.staked == null || w.accrued == null || w.unbonding == null) { unread.staked[at.group]++; missed = true; }
-    else staked[at.group] += w.staked + w.accrued + w.unbonding;
+    else {
+      staked[at.group] += w.staked + w.accrued + w.unbonding;
+      read.staked[at.group]++;
+      if (w.stakeAt != null) stakeAt = stakeAt == null ? w.stakeAt : Math.min(stakeAt, w.stakeAt);
+    }
     if (missed) unread.wallets++;
   }
   // A frozen wallet missing from the list is as unread as one whose read failed.
@@ -172,6 +188,8 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
     wallets: [...wallets],
     ungrouped,
     unread,
+    read,
+    stakeAt,
     metagraphs: reads.metagraphs ? [...reads.metagraphs] : [...metas.values()],
     unreadNets: [...(reads.unreadNets ?? [])],
     partial: unread.wallets > 0 || noKey == null || frozen == null || (reads.unreadNets?.length ?? 0) > 0,

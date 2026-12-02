@@ -35,6 +35,7 @@ export type HolderLevels = {
   staked: Readonly<Record<HolderGroup, number>>;
   labelsOk: boolean;
   unread: { liquid: Readonly<Record<LiquidTank, number>>; staked: Readonly<Record<HolderGroup, number>> };
+  read: { liquid: Readonly<Record<LiquidTank, number>>; staked: Readonly<Record<HolderGroup, number>> };
   unreadNets: readonly string[];
 };
 
@@ -77,24 +78,33 @@ export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | nul
     return out;
   }
   const p = stockPlanes(s);
-  const read = (amount: number, unread = 0): TankReading =>
+  const reading = (amount: number, unread = 0): TankReading =>
     unread > 0 ? { amount, share: amount / s.ledger, floor: true } : { amount, share: amount / s.ledger };
   if (!holders) {
-    out.set("liq.community", read(p.liquid));
-    out.set("stk.community", read(p.staked));
-    out.set("locked", read(p.locked));
+    out.set("liq.community", reading(p.liquid));
+    out.set("stk.community", reading(p.staked));
+    out.set("locked", reading(p.locked));
     return out;
   }
+  // A named tank: null when it has wallets and none of them was read (a cold stake cache), a floor
+  // when some were not, else its sum.
+  const named = (amount: number, unread: number, read: number, extra: number): TankReading | null =>
+    unread > 0 && read === 0 ? null : reading(amount, unread + extra);
   // A network whose record was not read hides its wallets: Metagraphs is then a floor on both planes.
   const nets = holders.unreadNets.length;
   for (const id of ids) {
-    if (id === "locked") { out.set(id, read(p.locked)); continue; }
+    if (id === "locked") { out.set(id, reading(p.locked)); continue; }
     const dot = id.indexOf(".");
     const name = id.slice(dot + 1);
-    if (name === "community") { out.set(id, read(id.slice(0, dot) === "liq" ? holders.liquid.community : holders.staked.community)); continue; }
+    if (name === "community") { out.set(id, reading(id.slice(0, dot) === "liq" ? holders.liquid.community : holders.staked.community)); continue; }
     const extra = name === "metagraphs" ? nets : 0;
-    if (id.slice(0, dot) === "liq") out.set(id, read(holders.liquid[name as LiquidTank], holders.unread.liquid[name as LiquidTank] + extra));
-    else out.set(id, read(holders.staked[name as HolderGroup], holders.unread.staked[name as HolderGroup] + extra));
+    if (id.slice(0, dot) === "liq") {
+      const t = name as LiquidTank;
+      out.set(id, named(holders.liquid[t], holders.unread.liquid[t], holders.read.liquid[t], extra));
+    } else {
+      const g = name as HolderGroup;
+      out.set(id, named(holders.staked[g], holders.unread.staked[g], holders.read.staked[g], extra));
+    }
   }
   return out;
 }

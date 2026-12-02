@@ -157,6 +157,31 @@ describe("partitionHolders — every $DAG counted once", () => {
   });
 });
 
+describe("partitionHolders — the stake, read apart and older", () => {
+  const cold = WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null, stakeAt: null }));
+  it("a cold stake book: no named group's stake is read, and Community staked holds the whole staked plane", () => {
+    const p = partitionHolders(STOCKS, cold, true);
+    expect(p.staked.community).toBeCloseTo(stockPlanes(STOCKS).staked, 0);
+    expect(p.read.staked).toEqual({ team: 0, exchanges: 0, bridge: 0, metagraphs: 0, community: 0 });
+    expect(p.unread.staked.team).toBe(5);
+    expect(p.partial).toBe(true);
+    expect(p.stakeAt).toBeNull();
+    expect(p.liquid.exchanges).toBeCloseTo(583.4e6, 0); // the balances stand
+  });
+  it("stakeAt is the oldest stake reading the staked tanks sum", () => {
+    const at = WALLETS.map((x, i) => (x.staked == null ? x : { ...x, stakeAt: 1000 + i }));
+    expect(partitionHolders(STOCKS, at, true).stakeAt).toBe(1000);
+    expect(partitionHolders(STOCKS, at.slice(1), true).stakeAt).toBe(1001);
+    expect(partitionHolders(STOCKS, WALLETS, true).stakeAt).toBeNull(); // no times given
+  });
+  it("counts the wallets read per tank", () => {
+    const p = partitionHolders(STOCKS, WALLETS, true);
+    expect(p.read.liquid.treasury).toBe(2);
+    expect(p.read.staked.team).toBe(5);
+    expect(p.read.liquid.community).toBe(0); // the remainder is not a sum of wallets
+  });
+});
+
 describe("the vocabulary the cards state", () => {
   it("an exchange is named as DAGScan names it, less the word", () => {
     expect(exchangeName("Kucoin Exchange")).toBe("Kucoin");

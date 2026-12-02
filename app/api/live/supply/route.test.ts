@@ -95,6 +95,29 @@ describe("/api/live/supply", () => {
     expect(body.holders).toBeNull();
     expect(pending.length).toBe(1);
   });
+  it("never reads a wallet's stake in the request's path; it asks for a refresh after the answer", async () => {
+    vi.useFakeTimers(); // the refresh's spacing never runs out here, so nothing leaves the test
+    const f = upstream();
+    vi.stubGlobal("fetch", f);
+    const res = GET();
+    await vi.advanceTimersByTimeAsync(0);
+    const body = await (await res).json();
+    const stakeReads = () => f.mock.calls.map((c) => new URL(String(c[0])).pathname).filter((p) => /^\/delegated-stakes\/DAG/.test(p));
+    expect(stakeReads()).toEqual([]);
+    expect(body.holders.stakeAt).toBeNull(); // a cold book: no stake read yet
+    expect(body.holders.staked.team).toBe(0);
+    expect(body.holders.read.staked.team).toBe(0);
+    for (const fn of pending) void fn();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stakeReads().length).toBe(1); // one wallet, then the gap
+  });
+  it("reads the stocks once per window however many tabs ask at once", async () => {
+    const f = upstream();
+    vi.stubGlobal("fetch", f);
+    const bodies = await Promise.all([GET(), GET(), GET()].map(async (r) => (await r).json()));
+    for (const b of bodies) expect(b.stocks.ledger).toBe(4.04e9);
+    for (const p of Object.keys(stocksAnswers)) expect(f.mock.calls.filter((c) => new URL(String(c[0])).pathname === p).length).toBe(1);
+  });
   it("is a 503 with no-store when a stocks read fails", async () => {
     vi.stubGlobal("fetch", upstream({ stocksDown: true }));
     const res = await GET();

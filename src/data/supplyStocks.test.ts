@@ -77,11 +77,21 @@ describe("tankReadings with the holder groups", () => {
   });
   it("a tank with a wallet not read is a floor; a network not read floors Metagraphs", () => {
     const r = tankReadings(S, partitionHolders(S, WALLETS.map((x) => (x.label === "Kucoin Exchange" ? { ...x, liquid: null } : x)), true));
-    expect(r.get("liq.exchanges")).toEqual({ amount: 0, share: 0, floor: true });
+    expect(r.get("liq.exchanges")).toBeNull(); // its one wallet unread: not read, never a floor of 0
+    const two = [...WALLETS, w("DAG4TETUwraLYX1mYdC8ymUxxWsoNZPffUpDf4Ar", "Gate Exchange", null)];
+    expect(tankReadings(S, partitionHolders(S, two, true)).get("liq.exchanges")).toEqual({ amount: 500e6, share: 500e6 / S.ledger, floor: true });
     expect(r.get("liq.bridge")!.floor).toBeUndefined();
     const nets = tankReadings(S, partitionHolders(S, WALLETS, true, { unreadNets: ["n"] }));
     expect(nets.get("liq.metagraphs")!.floor).toBe(true);
     expect(nets.get("stk.metagraphs")!.floor).toBe(true);
+  });
+  it("a named tank none of whose wallets was read is not read (a cold stake cache), never a 0", () => {
+    const cold = WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null }));
+    const r = tankReadings(S, partitionHolders(S, cold, true));
+    expect(r.get("stk.team")).toBeNull();
+    expect(r.get("stk.exchanges")).toBeNull();
+    expect(r.get("stk.community")!.amount).toBeCloseTo(stockPlanes(S).staked, 0);
+    expect(r.get("liq.exchanges")!.amount).toBe(500e6);
   });
   it("before the stocks land every tank is unread, the holder set included", () => {
     const r = tankReadings(null, H);

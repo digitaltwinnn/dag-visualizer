@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Empty, Fact, FactGroup } from "@/components/inspector/parts";
 import { NodeStars } from "@/components/state/StateAtoms";
+import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { LabelTable, LabelsCredit, MetagraphTable, Note, WalletTable, figureWords, walletsWord } from "@/components/inspector/supplyCards/holderParts";
 import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, metagraphRows, stakeFacts, tankWallets, unreadOf } from "@/src/data/holderCards";
@@ -157,22 +158,38 @@ function LiquidSection({ tank, holders }: { tank: LiquidTank; holders: HolderPar
 }
 
 function StakeSection({ group, holders, plate }: { group: HolderGroup; holders: HolderPartition; plate: boolean }) {
-  if (group === "community") return <Note>The staked plane minus every named group&apos;s stake.</Note>;
+  if (group === "community") {
+    // A named wallet whose stake is not read yet is counted here until it is (a cold stake cache).
+    const u = holders.unread.staked;
+    const unread = u.team + u.exchanges + u.bridge + u.metagraphs;
+    return (
+      <>
+        <Note>The staked plane minus every named group&apos;s stake.</Note>
+        {unread > 0 && <Note>{walletsWord(unread)} not read yet, so their stake is counted here.</Note>}
+      </>
+    );
+  }
   const s = stakeFacts(holders, group);
+  // The stake is read hours apart from the balances beside it (cached 6 h, refreshed gently), so
+  // the card says when; a stake not read yet says nothing more than its tank's "not read yet".
+  const readAt = holders.stakeAt != null && s.read > 0 ? <Fact label="Stake read"><Stamp ms={holders.stakeAt} /></Fact> : null;
   if (plate) {
     return (
       <FactGroup className="mt-2.5">
         <Fact label="None staked">0 $DAG</Fact>
         <Fact label="Wallets read">{s.read.toLocaleString()}</Fact>
+        {readAt}
       </FactGroup>
     );
   }
+  if (s.read === 0) return null;
   const at = s.unread > 0 ? "at least " : "";
   return (
     <FactGroup className="mt-2.5">
       <Fact label="Principal">{`${at}${dag(s.principal)}`}</Fact>
       <Fact label="Accruing">{`${at}${dag(s.accruing)}`}</Fact>
       <Fact label="Unbonding">{`${at}${dag(s.unbonding)}`}</Fact>
+      {readAt}
     </FactGroup>
   );
 }
