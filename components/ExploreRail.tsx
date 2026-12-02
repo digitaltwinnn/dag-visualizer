@@ -9,6 +9,7 @@ import GeoExplore from "@/components/GeoExplore";
 import HyperExplore from "@/components/HyperExplore";
 import LedgerPanel from "@/components/LedgerPanel";
 import TrendExplore from "@/components/TrendExplore";
+import SupplyExplore from "@/components/SupplyExplore";
 import RailThread from "@/components/RailThread";
 import { RailShade } from "@/components/RailShade";
 import RailDock, { type TabSignal } from "@/components/RailDock";
@@ -20,7 +21,8 @@ import { useBreakpoint } from "@/components/useBreakpoint";
 // top command bar; the selected-subject dossier now lives in the right rail (`ContextCard`).
 // The rail is the view's ONE tool card (if any): Hypergraph → HyperExplore (network → layer
 // shell → node); Geography → GeoExplore (footprint + node browser); Snapshots → LedgerPanel;
-// History → TrendExplore (the view's controls plus its roster of chart planes); the scaffolded
+// History → TrendExplore (the view's controls plus its roster of chart planes); Supply →
+// SupplyExplore (the plant's brackets, and the open bracket's parts); the scaffolded
 // view has no tool card and the rail is empty. The About orientation card that led every rail
 // from 2026-08-08 RETIRED on 2026-09-28: prose is documentation, not interaction, and its one
 // home is /about — the command bar's ABOUT row (topbar/AboutStrip.tsx) is the in-view door.
@@ -85,6 +87,7 @@ export default function ExploreRail() {
           : mode === "geo" ? <GeoExplore />
           : mode === "ledger" ? <LedgerPanel />
           : mode === "trend" ? <TrendExplore />
+          : mode === "supply" ? <SupplyExplore />
           : null}
         </div>
       </HeightEase>

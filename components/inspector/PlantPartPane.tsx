@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 import CardHead, { RailPane } from "@/components/CardHead";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import { KIND_MARK_CLASS, iconForPlant } from "@/components/icons";
-import { subjectPairing } from "@/components/useSubjectPairing";
+import { bothPairings, subjectPairing } from "@/components/useSubjectPairing";
 import DeckBody from "@/components/inspector/supplyCards/DeckBody";
 import FlowBody from "@/components/inspector/supplyCards/FlowBody";
 import VesselBody from "@/components/inspector/supplyCards/VesselBody";
@@ -68,21 +68,4 @@ export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { 
       <PulseEdge pulseKey={pulseKey} rail="right" off={collapsed} />
     </RailPane>
   );
-}
-
-type Pairing = ReturnType<typeof subjectPairing>;
-/** A fee line's card pairs on its part and on its network at once: paired when either channel names
- *  it, and every gesture writes (or clears) both. */
-function bothPairings(a: Pairing, b: Pairing): Pairing {
-  const lead = a.paired ? a : b;
-  return {
-    paired: a.paired || b.paired,
-    className: lead.className,
-    style: lead.style,
-    onMouseEnter: () => { a.onMouseEnter(); b.onMouseEnter(); },
-    onMouseMove: () => { a.onMouseMove(); b.onMouseMove(); },
-    onMouseLeave: () => { a.onMouseLeave(); b.onMouseLeave(); },
-    onFocus: () => { a.onFocus(); b.onFocus(); },
-    onBlur: () => { a.onBlur(); b.onBlur(); },
-  };
 }
