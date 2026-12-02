@@ -262,12 +262,19 @@ export class StakeBook {
 export const stakeBook = new StakeBook();
 
 /** The wallets the partition needs: every labelled wallet, the protocol's team list, every metagraph
- *  wallet and the locked set, each once (the first role a wallet is found in is its `meta`). */
+ *  wallet and the locked set, each once (the first role a wallet is found in is its `meta`).
+ *
+ *  THE ORDER IS THE STAKE QUEUE'S (`stakeWanted` keeps it, and the book reads 12 wallets per 15
+ *  minutes): the protocol's nine team wallets, then Team Foundation's label wallets (the wallet known
+ *  to hold the team's stake), then exchanges, the bridge, the metagraphs' wallets, and last whatever
+ *  else a label or the locked set names. */
 export function walletSeeds(labels: readonly WalletLabel[] | null, metas: readonly MetagraphWallet[]): WalletSeed[] {
   const label = new Map((labels ?? []).map((l) => [l.address, l.label]));
   const meta = new Map<string, MetagraphWallet>();
   for (const m of metas) if (!meta.has(m.address)) meta.set(m.address, m);
-  const order = [...TEAM_WALLETS.map((w) => w.address), ...meta.keys(), ...label.keys(), ...LOCKED_ADDRESSES];
+  const team = TEAM_WALLETS.map((w) => w.address);
+  const labelled = (tank: string) => [...label.keys()].filter((a) => !meta.has(a) && groupOf(a, label.get(a) ?? null)?.tank === tank);
+  const order = [...team, ...labelled("foundation"), ...labelled("exchanges"), ...labelled("bridge"), ...meta.keys(), ...label.keys(), ...LOCKED_ADDRESSES];
   return [...new Set(order)].map((address) => ({ address, label: label.get(address) ?? null, meta: meta.get(address) ?? null }));
 }
 

@@ -70,9 +70,10 @@ export default function PlantLabels() {
         const share = id === "deck" ? null : bracketShare(id, readings);
         return (
           <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
-            <div className="-translate-x-1/2 pt-1.5 whitespace-nowrap text-label tracking-caps uppercase text-muted-foreground">
-              {plantName(id)}
-              {share != null && <span className="ml-1.5 normal-case tracking-normal tabular-nums text-foreground">{boundWords(share, sharePercent(share.share))}</span>}
+            {/* The share stands UNDER the name, centred: side by side the two ran into the next foot's name. */}
+            <div className="-translate-x-1/2 pt-1.5 text-center whitespace-nowrap leading-tight">
+              <div className="text-label tracking-caps uppercase text-muted-foreground">{plantName(id)}</div>
+              {share != null && <div className="text-label tabular-nums text-foreground">{boundWords(share, sharePercent(share.share))}</div>}
             </div>
           </div>
         );

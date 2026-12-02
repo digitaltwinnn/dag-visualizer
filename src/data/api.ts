@@ -96,6 +96,9 @@ const FEEDS = {
   // The supply view's stocks (/api/live/supply): polled once a minute, but only WHILE a reader holds
   // the feed (the Supply view's HUD and scene), so every other view pays nothing for it.
   "api-supply": { label: "Supply stocks", everyMs: SUPPLY_POLL_MS, when: "while shown", tempoMs: SUPPLY_POLL_MS },
+  // A team wallet's sent transfers (/api/supply/sent/[address]), read only while a team card is open:
+  // no polling, one page per request, the edge window 60 s.
+  "api-supply-sent": { label: "Team transfers", everyMs: null, when: "while shown", tempoMs: null },
 } as const;
 export type FeedId = keyof typeof FEEDS;
 const POLL_HEALTH = new Map<string, PollHealth>();

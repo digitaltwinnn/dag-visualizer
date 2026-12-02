@@ -5,6 +5,7 @@ import { Empty, Fact, FactGroup } from "@/components/inspector/parts";
 import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
+import { MintShare, TeamSentList, TeamSpending } from "@/components/inspector/supplyCards/TeamSent";
 import { LabelTable, LabelsCredit, MetagraphTable, Note, WalletTable, figureWords, walletsWord } from "@/components/inspector/supplyCards/holderParts";
 import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, metagraphRows, stakeFacts, tankWallets, unreadOf, unreadWords, type Holdings, type Unread } from "@/src/data/holderCards";
 import type { HolderPartition } from "@/src/data/holderGroups";
@@ -126,10 +127,13 @@ function GroupSection({ group, holders }: { group: HolderGroup | LiquidTank; hol
   if (group === "community") return <CommunitySection holders={holders} />;
   if (group === "team") {
     return (
-      <Note>
-        The old Stardust Collective address is not the team&apos;s: no key can sign for it, and its value was minted again to
-        Stardust&apos;s new wallet. It stands in Locked.
-      </Note>
+      <>
+        <TeamSpending holders={holders} />
+        <Note>
+          The old Stardust Collective address is not the team&apos;s: no key can sign for it, and its value was minted again to
+          Stardust&apos;s new wallet. It stands in Locked.
+        </Note>
+      </>
     );
   }
   return null;
@@ -175,7 +179,15 @@ function TankFacts({ id, readings, holders, absent }: { id: PlantId; readings: R
 }
 
 function LiquidSection({ tank, holders }: { tank: LiquidTank; holders: HolderPartition }) {
-  if (tank === "treasury" || tank === "stardust" || tank === "foundation") return <WalletTable rows={tankWallets(holders, tank)} />;
+  if (tank === "treasury" || tank === "stardust" || tank === "foundation") {
+    return (
+      <>
+        <MintShare tank={tank} />
+        <WalletTable rows={tankWallets(holders, tank)} />
+        <TeamSentList tank={tank} holders={holders} />
+      </>
+    );
+  }
   return <GroupSection group={tank} holders={holders} />;
 }
 

@@ -10,6 +10,7 @@ import { PARTS_OF, cardKindOf, type BracketId, type PlantId } from "@/src/engine
 import { exchangeName, feeDiscount, groupOf, type HolderPartition, type MetagraphWallet, type WalletReading } from "./holderGroups";
 import { TEAM_WALLETS, type HolderGroup, type LiquidTank } from "./supplyFacts";
 import type { TankReading } from "./supplyStocks";
+import type { Placement } from "./teamSpending";
 
 type Readings = ReadonlyMap<PlantId, TankReading | null>;
 
@@ -190,4 +191,27 @@ export function unreadWords(u: Unread): string | null {
   if (u.wallets > 0) parts.push(`${u.wallets.toLocaleString()} ${u.wallets === 1 ? "wallet" : "wallets"}`);
   if (u.networks > 0) parts.push(u.networks === 1 ? "1 network's record" : `${u.networks.toLocaleString()} networks' records`);
   return parts.length ? parts.join(" and ") : null;
+}
+
+/** Where an address sits for the team cards' sent lists: its group and its name — the protocol's name
+ *  for a team wallet, DAGScan's label for an exchange, bridge or Team Foundation wallet, a listed
+ *  network's name and role ("Dor owner") for a metagraph's. An address the partition does not hold is
+ *  null (the caller folds it into Community). `netName` names a network (a component's `networkMark`). */
+export function sentPlacement(h: HolderPartition, netName: (netId: string) => string): (address: string) => Placement {
+  const place = placeOf(h);
+  const roles = new Map<string, string[]>();
+  for (const m of h.metagraphs) {
+    const r = roles.get(m.address) ?? [];
+    if (!r.includes(m.role)) r.push(m.role);
+    roles.set(m.address, r);
+  }
+  const by = new Map<string, NonNullable<Placement>>();
+  for (const w of h.wallets) {
+    const p = place(w);
+    if (!p) continue;
+    const label = TEAM_NAME.get(w.address)
+      ?? (p.group === "metagraphs" && w.meta ? `${netName(w.meta.netId)} ${(roles.get(w.address) ?? [w.meta.role]).join(" and ")}` : w.label);
+    by.set(w.address, { group: p.group, label });
+  }
+  return (address) => by.get(address) ?? null;
 }

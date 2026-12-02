@@ -66,13 +66,15 @@ import type { SceneView } from "./SceneView";
  *  plant is lit by no view's rig, so its tone must not depend on the light), and `inset` how much
  *  of the shell's width and depth the contents fill. `plate` is the gain a MEASURED ZERO's film takes
  *  on its fill: a plate is drawn, at the film's thickness and muted, so it never reads as the empty
- *  shell of a tank still being read (rule 10). Phase 1's first values, tuned live. */
+ *  shell of a tank still being read (rule 10). `frostBare` is a STAKED tank's shell while it has no
+ *  level to show (unread, or a zero or a floor of zero): the frosted shell's own density read as a
+ *  full tank there (2026-12-02), so it stands near the plain shell's. Phase 1's first values, tuned live. */
 export const PLANT_LOOK: Readonly<{
-  shell: number; frostShell: number; fill: number; frost: number; edge: number; lid: number;
+  shell: number; frostShell: number; frostBare: number; fill: number; frost: number; edge: number; lid: number;
   bracket: number; scale: number; emissive: number; inset: number; plate: number;
   pipe: number; machine: number; pick: number; idle: number;
 }> = {
-  shell: 0.06, frostShell: 0.16, fill: 0.8, frost: 0.4, edge: 0.6, lid: 0.55,
+  shell: 0.06, frostShell: 0.16, frostBare: 0.05, fill: 0.8, frost: 0.4, edge: 0.6, lid: 0.55,
   bracket: 0.35, scale: 0.2, emissive: 0.45, inset: 0.92, plate: 0.35,
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
@@ -110,6 +112,8 @@ interface Tank extends Unit {
   shown: boolean;
   /** A measured zero: the fill stands at the film, muted by `PLANT_LOOK.plate`. */
   plate: boolean;
+  /** No level to show: unread (`null`) or zero. A frosted shell then stands at `PLANT_LOOK.frostBare`. */
+  bare: boolean;
 }
 
 interface Frame extends Unit {
@@ -258,7 +262,7 @@ export class SupplyView implements SceneView {
       this.group.add(g);
       const bracket = isBracketId(slot.id) ? slot.id : bracketOf(slot.id);
       this._tanks.push({
-        id: slot.id, bracket, slot, group: g, shell, shellMat, edgeMat, fill, fillMat, lidMat, frosted, shown: false, plate: false,
+        id: slot.id, bracket, slot, group: g, shell, shellMat, edgeMat, fill, fillMat, lidMat, frosted, shown: false, plate: false, bare: true,
         presence: 1, presenceT: 1, focus: 0, focusT: 0,
       });
     }
@@ -399,6 +403,8 @@ export class SupplyView implements SceneView {
       // drawn muted; anything else is its level.
       const plate = shown && share === 0;
       if (plate !== t.plate) { t.plate = plate; this._dirty = true; }
+      const bare = share == null || share === 0;
+      if (bare !== t.bare) { t.bare = bare; this._dirty = true; }
       const level = share == null ? 0 : plate ? FILM_MIN : levelOf(share);
       t.fill.visible = shown && level > 0;
       t.fill.scale.y = Math.max(level, 1e-4) * t.slot.h;
@@ -517,7 +523,7 @@ export class SupplyView implements SceneView {
       if (!t.shown) continue;
       const p = t.presence * a;
       const lift = t.presence + boost * t.focus;
-      t.shellMat.opacity = (t.frosted ? PLANT_LOOK.frostShell : PLANT_LOOK.shell) * p;
+      t.shellMat.opacity = (t.frosted ? (t.bare ? PLANT_LOOK.frostBare : PLANT_LOOK.frostShell) : PLANT_LOOK.shell) * p;
       t.edgeMat.opacity = Math.min(1, PLANT_LOOK.edge * lift) * a;
       const plate = t.plate ? PLANT_LOOK.plate : 1;
       t.fillMat.opacity = (t.frosted ? PLANT_LOOK.frost : PLANT_LOOK.fill) * p * plate;

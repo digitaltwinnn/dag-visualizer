@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { partitionHolders, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, metagraphRows, stakeFacts, tankWallets, unreadOf, unreadWords } from "./holderCards";
+import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, metagraphRows, sentPlacement, stakeFacts, tankWallets, unreadOf, unreadWords } from "./holderCards";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 
 const S: SupplyStocks = { ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, at: 0 };
@@ -116,5 +116,19 @@ describe("the holder cards' facts", () => {
     expect(unreadWords({ wallets: 3, networks: 1 })).toBe("3 wallets and 1 network's record");
     expect(unreadWords({ wallets: 1, networks: 2 })).toBe("1 wallet and 2 networks' records");
     expect(unreadWords({ wallets: 0, networks: 0 })).toBeNull();
+  });
+});
+
+describe("sentPlacement", () => {
+  const at = sentPlacement(H, (id) => (id === DOR ? "Dor" : "Swap"));
+  it("names a team wallet by the protocol's name, an exchange or the bridge by DAGScan's label, a metagraph's wallet by network and role", () => {
+    expect(at("DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX")).toEqual({ group: "team", label: "Protocol wallet" });
+    expect(at("DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U")).toEqual({ group: "team", label: "Team Foundation" });
+    expect(at("DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2")).toEqual({ group: "exchanges", label: "Kucoin Exchange" });
+    expect(at("DAG471pakWWz3ZAFvX5uhA7uyufSkv7E41Lh77Ge")).toEqual({ group: "bridge", label: "Bridge Cold Wallet" });
+    expect(at(DOR_OWNER)).toEqual({ group: "metagraphs", label: "Dor owner" });
+  });
+  it("leaves an address the partition does not hold unplaced", () => {
+    expect(at("DAGnobodyatall")).toBeNull();
   });
 });

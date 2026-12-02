@@ -11,7 +11,7 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantName } from "@/src/data/plantNames";
 import { supplyBracketRows, supplyPartRows, type PlantRow } from "@/src/data/supplyRows";
-import { boundWords, sharePercent, tankReadings } from "@/src/data/supplyStocks";
+import { sharePercent, tankReadings } from "@/src/data/supplyStocks";
 import { plantClearActions, plantSelectActions } from "@/src/engine/domain/pickActions";
 import { feeNetOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import { applyClickActions } from "@/src/store/applyClickActions";
@@ -27,6 +27,9 @@ import { useStore } from "@/src/store/store";
 // A row states a share of the LEDGER supply only where a tank is read for it (rule 10): a subject with
 // no reading shows no figure and no bar, never 0. Hover is rule 9: a row previews on `hoverPlant` for
 // its own id, and a fee line — which IS a network — also on `hoverFilter`; none of it commits.
+
+/** The figure column: a bare share ("43.3%") — a bound's word rides the row's tag. */
+const FIGURE_W = 48;
 
 export default function SupplyExplore() {
   const supply = useSupplyStocks("SupplyExplore");
@@ -51,8 +54,9 @@ export default function SupplyExplore() {
       name: plantName(r.id),
       hue,
       // No share, no figure and no bar: an absent reading is not a 0.
-      // A floor or a ceiling says so in its figure ("at least 1.7%", "at most 43.3%"), as the plant does.
-      ...(r.share != null ? { share: r.share, figure: boundWords(r, sharePercent(r.share)) } : {}),
+      // A floor or a ceiling says so in the row's TAG ("at least", "at most"), as the plant does in
+      // words: the figure stays bare and short ("17.0%"), so it never truncates at the rail's width.
+      ...(r.share != null ? { share: r.share, figure: sharePercent(r.share), tag: r.floor ? "at least" : r.ceiling ? "at most" : undefined } : {}),
       on,
       rung,
       onClick: () => applyClickActions(plantSelectActions(r.id, current)),
@@ -60,8 +64,6 @@ export default function SupplyExplore() {
     };
   };
 
-  // The figure column fits a bound's words when a row carries one ("at most 43.3%"), else the bare share.
-  const figW = (rows: readonly PlantRow[]) => (rows.some((r) => r.share != null && (r.floor || r.ceiling)) ? 96 : 48);
   const bracketRows = supplyBracketRows(readings);
 
   const levels: ExplorerLevelSpec[] = [
@@ -72,7 +74,7 @@ export default function SupplyExplore() {
       // One measure, so no control: the heading names the unit and the figures are bare.
       measure: { label: "Share of supply" },
       hasFigure: true,
-      figureW: figW(bracketRows),
+      figureW: FIGURE_W,
       pager: <LiveFoot />,
       rows: bracketRows.map((r) => dress(r, "bracket", plantBracket === r.id)),
     },
@@ -87,7 +89,7 @@ export default function SupplyExplore() {
         crumb: { label: plantName(plantBracket), onRelease: () => applyClickActions(plantClearActions("part", current)) },
         measure: { label: "Share of supply" },
         hasFigure: true,
-        figureW: figW(parts),
+        figureW: FIGURE_W,
         pager: <LiveFoot />,
         rows: parts.map((r) => dress(r, "part", plantPart === r.id)),
       });

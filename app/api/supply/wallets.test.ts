@@ -97,6 +97,24 @@ describe("walletSeeds", () => {
   });
 });
 
+describe("the stake queue's order", () => {
+  it("reads the team's nine, then Team Foundation's wallets, then exchanges, the bridge and the metagraphs", () => {
+    const BRIDGE = "DAG471pakWWz3ZAFvX5uhA7uyufSkv7E41Lh77Ge";
+    const metas: MetagraphWallet[] = [{ netId: DOR, role: "owner", address: DOR_OWNER }];
+    const labels = [
+      { address: LATTICE, label: "Lattice Treasury" },
+      { address: KUCOIN, label: "Kucoin Exchange" },
+      { address: BRIDGE, label: "Bridge Cold Wallet" },
+      { address: FOUNDATION, label: "Team Foundation" },
+    ];
+    const seeds = walletSeeds(labels, metas);
+    const want = stakeWanted(seeds);
+    expect(want.slice(0, TEAM_WALLETS.length)).toEqual(TEAM_WALLETS.map((w) => w.address));
+    expect(want.slice(TEAM_WALLETS.length)).toEqual([FOUNDATION, KUCOIN, BRIDGE, DOR_OWNER]);
+    expect(seeds.length).toBe(TEAM_WALLETS.length + 4 + 1 + LOCKED_ADDRESSES.length); // each wallet still once
+  });
+});
+
 describe("readWallets", () => {
   it("reads every balance from the block explorer and never a stake", async () => {
     const getJson = vi.fn(async (u: string) => balance(u.includes(KUCOIN) ? "50008429474927300" : 899982110000000));
