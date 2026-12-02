@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flowEnds, plantName } from "./plantNames";
+import { flowEnds, plantName, plantRowName } from "./plantNames";
 import { PARTS_OF, cardKindOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
 import { METAGRAPHS } from "@/src/engine/config";
 
@@ -69,5 +69,14 @@ describe("flowEnds — a flow's from → to, read off the layout", () => {
   });
   it("the bus runs between holder brackets", () => {
     expect(flowEnds("bus")).toEqual([{ label: "Flow", from: "A holder bracket", to: "Another holder bracket" }]);
+  });
+});
+
+describe("plantRowName — a fee line as a burn-table row", () => {
+  it("names the network short: listed by its name, the unlisted set and the transfers by their own word", () => {
+    expect(plantRowName(`fee.${METAGRAPHS[0]!.id}`)).toBe(METAGRAPHS[0]!.name);
+    expect(plantRowName("fee.unlisted")).toBe("Unlisted networks");
+    expect(plantRowName("fee.transfers")).toBe("Transfers");
+    expect(plantRowName("liq.treasury")).toBe(plantName("liq.treasury"));
   });
 });

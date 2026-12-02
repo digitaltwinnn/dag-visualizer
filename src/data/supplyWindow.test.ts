@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { burnSharePercent, burnedOf, foldWindow } from "./supplyWindow";
+import { burnSharePercent, burnedOf, foldWindow, ratePerHour } from "./supplyWindow";
 import type { SnapshotExact } from "./types";
 
 const ex = (ordinal: number, totalFee: number, blockFee: number[], mint?: number): SnapshotExact =>
@@ -70,5 +70,26 @@ describe("burnSharePercent", () => {
   it("a measured zero burn is 0%, and no mint is no reading", () => {
     expect(burnSharePercent(t(100, 0))).toBe("0%");
     expect(burnSharePercent(t(0, 5))).toBeNull();
+  });
+});
+
+describe("ratePerHour", () => {
+  const H = 3_600_000;
+  it("leaves the oldest read out: its amounts arrived before the span begins", () => {
+    // Two reads an hour apart, each minting 100: one hour holds one read's mint, 100 per hour.
+    const ticks = [{ ordinal: 1, ts: 0 }, { ordinal: 2, ts: H }];
+    const exact = { 1: ex(1, 1e8, [], 100), 2: ex(2, 2e8, [0.5], 100) };
+    const r = ratePerHour(ticks, exact)!;
+    expect(r.minted).toBeCloseTo(100, 8);
+    expect(r.burned).toBeCloseTo(2.5, 8);
+  });
+  it("is no reading with fewer than two landed reads or a zero span", () => {
+    expect(ratePerHour([{ ordinal: 1, ts: 0 }, { ordinal: 2, ts: H }], { 1: ex(1, 0, [], 10) })).toBeNull();
+    expect(ratePerHour([{ ordinal: 1, ts: 5 }, { ordinal: 2, ts: 5 }], { 1: ex(1, 0, []), 2: ex(2, 0, []) })).toBeNull();
+  });
+  it("counts each tick once and ignores unread ticks", () => {
+    const ticks = [{ ordinal: 2, ts: 2 * H }, { ordinal: 1, ts: 0 }, { ordinal: 2, ts: 2 * H }, { ordinal: 3, ts: 3 * H }];
+    const r = ratePerHour(ticks, { 1: ex(1, 0, [], 50), 2: ex(2, 0, [], 100) })!;
+    expect(r.minted).toBeCloseTo(50, 8);
   });
 });

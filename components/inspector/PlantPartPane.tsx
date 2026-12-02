@@ -34,8 +34,10 @@ export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { 
   const pulseKey = useEdgePulse(id);
   if (!id) return null;
   const net = feeNetOf(id);
-  const plantPair = subjectPairing<PlantId>(hoverPlant, id, setHoverPlant, net ? networkMark(net).hue : UNOWNED_HUE);
-  const pair = net ? bothPairings(plantPair, subjectPairing<string>(hoverFilter, net, setHoverFilter, networkMark(net).hue)) : plantPair;
+  // The transfers' line is the DAG's but drawn structural, so it pairs in the structural accent.
+  const hue = net && net !== "dag" ? networkMark(net).hue : UNOWNED_HUE;
+  const plantPair = subjectPairing<PlantId>(hoverPlant, id, setHoverPlant, hue);
+  const pair = net ? bothPairings(plantPair, subjectPairing<string>(hoverFilter, net, setHoverFilter, hue)) : plantPair;
   const Mark = iconForPlant(id);
   const kind = cardKindOf(id);
   return (

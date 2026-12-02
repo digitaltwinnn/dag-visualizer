@@ -100,10 +100,12 @@ export function partsOf(bracket: BracketId, feeNets: readonly string[]): readonl
 }
 
 /** THE NETWORK A FEE LINE IS (convention 9: a fee line is a network, so it also pairs on the network
- *  channel): a listed network's id, the unlisted set's for the unlisted line, null for the transfers'
- *  line (the DAG's transfers, no metagraph) and for every other plant id. */
+ *  channel): a listed network's id, the unlisted set's for the unlisted line, the DAG's for the
+ *  transfers' line — the inverse of `feeLineOfNet`, so a hover runs both ways — and null for every
+ *  other plant id. */
 export function feeNetOf(id: PlantId): string | null {
-  if (familyOf(id) !== "fee" || id === "fee.transfers") return null;
+  if (familyOf(id) !== "fee") return null;
+  if (id === "fee.transfers") return "dag";
   return id.slice(id.indexOf(".") + 1);
 }
 
@@ -116,11 +118,15 @@ export function pipeSubject(pipe: PipeId): PlantId {
   return pipe as PlantId;
 }
 
-/** THE FEE LINE A NETWORK IN VIEW KEEPS LIT under a filter: its own, the transfers' line for the
- *  DAG (its transfer fees are the DAG's own burn), none under All. */
-export function feeLineOfNet(net: string): PipeId | null {
-  if (net === "all") return null;
-  return net === "dag" ? "fee.transfers" : `fee.${net}`;
+/** THE FEE LINE A NETWORK BURNS ON — ONE RULE for the filter's lit line and a hovered network's
+ *  preview: a listed network (in `feeNets`) its own line; the DAG the transfers' line (its transfer
+ *  fees are the DAG's own burn); any other network the unlisted networks' line, which carries its
+ *  fees; none for All or no network. A former id is resolved to its network by the caller's data
+ *  layer before it reaches here (a filter is always a current id). */
+export function feeLineOfNet(net: string | null, feeNets: readonly string[]): PipeId | null {
+  if (net == null || net === "all") return null;
+  if (net === "dag") return "fee.transfers";
+  return feeNets.includes(net) ? `fee.${net}` : UNLISTED_FEE_LINE;
 }
 
 const TEAM_LIQ = new Set<string>(TEAM_TANKS);

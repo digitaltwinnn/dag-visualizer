@@ -63,3 +63,28 @@ export function burnSharePercent(t: Pick<SupplyWindowTotals, "minted" | "burned"
   if (pct === 0) return "0%";
   return `${Number(pct.toPrecision(2)).toLocaleString("en-US", { maximumSignificantDigits: 2 })}%`;
 }
+
+/** THE WINDOW'S RATES PER HOUR, minted and burned, over the LANDED reads. A read's amounts are what
+ *  arrived since the global before it, so the span from the oldest landed read to the newest holds
+ *  every read but the oldest: the oldest read's amounts are left out of the numerator (counting them
+ *  over that span overstated the rate — doubled it at two reads). Null with fewer than two landed
+ *  reads or a zero span: no span, no rate (rule 10). A window with reads missing between is a floor,
+ *  like its totals. */
+export function ratePerHour(
+  ticks: readonly { ordinal: number; ts: number }[],
+  exact: Readonly<Record<number, SnapshotExact>>,
+): { minted: number; burned: number } | null {
+  const seen = new Set<number>();
+  const landed: { ordinal: number; ts: number }[] = [];
+  for (const t of ticks) {
+    if (seen.has(t.ordinal) || !exact[t.ordinal]) continue;
+    seen.add(t.ordinal);
+    landed.push(t);
+  }
+  if (landed.length < 2) return null;
+  landed.sort((a, b) => a.ts - b.ts);
+  const hours = (landed[landed.length - 1]!.ts - landed[0]!.ts) / 3_600_000;
+  if (!(hours > 0)) return null;
+  const after = foldWindow(landed.slice(1), exact);
+  return { minted: after.minted / hours, burned: burnedOf(after) / hours };
+}

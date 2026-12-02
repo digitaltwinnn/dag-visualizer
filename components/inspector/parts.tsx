@@ -744,9 +744,13 @@ export const TABLE_FIG = "tabular-nums font-semibold text-right";
  *  state it once on their wrapper, over every cut, so their columns line up. */
 export const nameWidth = (names: readonly string[], extraCh = 0): CSSProperties =>
   ({ ["--cut-name" as string]: `min(8.6em, ${Math.max(1, ...names.map((x) => x.length)) + 1 + extraCh}ch)` }) as CSSProperties;
-/** The `--cut-fig` style for a set of figures as they will be printed. */
-export const figWidth = (figures: readonly (string | number)[]): CSSProperties =>
-  ({ ["--cut-fig" as string]: `${Math.max(1, ...figures.map((f) => String(f).length)) + 0.6}ch` }) as CSSProperties;
+/** The `--cut-fig` style for a set of figures as they will be printed, and for the column's HEAD
+ *  (`TableHead`'s figure) when it names a unit: the head is set in tracked caps, so each of its
+ *  letters is counted wider than a digit (`HEAD_CH`) — a head wider than the figures would overflow
+ *  left into the mark column's heading (the Supply deck card's "RULE$DAG", 2026-12-02). */
+const HEAD_CH = 1.2;
+export const figWidth = (figures: readonly (string | number)[], head = ""): CSSProperties =>
+  ({ ["--cut-fig" as string]: `${Math.max(1, ...figures.map((f) => String(f).length), head.length * HEAD_CH) + 0.6}ch` }) as CSSProperties;
 
 /** ONE CUT OF A TOTAL, AS TABLE ROWS (user, 2026-10-02 — `docs/superpowers/design/2026-10-02-right-
  *  rail-cards/breakdown-2.html`, D2: "what bothers me most is that the legend has those dots in it

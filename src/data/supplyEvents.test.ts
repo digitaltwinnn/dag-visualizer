@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { feesByLine, supplyEvents } from "./supplyEvents";
 import type { SnapshotExact } from "./types";
+import { METAGRAPHS } from "@/src/engine/config";
 
 // A global's exact read, as much of it as the events read: per-network fees in DATUM (the wire's
 // unit, `cachedExact.ts`), the total fee their sum, blocks' fees and the mint already in $DAG.
@@ -48,6 +49,13 @@ describe("supplyEvents", () => {
     const ev = supplyEvents(ex({ perMeta: { dor: 1e8, DAGx: 2e7, DAGy: 3e7 } }), { feeNets: ["dor"] });
     expect(amountOn(ev, "fee.unlisted")).toBeCloseTo(0.5, 10);
     expect(ev.some((e) => e.pipe === "fee.DAGx")).toBe(false);
+  });
+  it("a retired chain's fees burn on its network's own line, never as unlisted", () => {
+    const net = METAGRAPHS.find((m) => m.formerIds?.length)!;
+    const former = net.formerIds![0]!;
+    const ev = supplyEvents(ex({ perMeta: { [net.id]: 1e8, [former]: 5e7 } }), { feeNets: METAGRAPHS.map((m) => m.id) });
+    expect(amountOn(ev, `fee.${net.id}`)).toBeCloseTo(1.5, 10);
+    expect(ev.some((e) => e.pipe === "fee.unlisted")).toBe(false);
   });
   it("the burn header carries the global's whole burn: snapshot fees plus transfer fees", () => {
     const ev = supplyEvents(ex({ perMeta: { dor: 1e8, DAGx: 2e7 }, blocks: [0.5] }), { feeNets: ["dor"] });

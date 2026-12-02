@@ -50,7 +50,7 @@ export function BreakdownRows({ rows, denom, focusId, head = { name: "Network", 
     return <RecordLine name={r.label} hue={r.hue ?? "var(--core)"} figure={fig(r.n)} tone={!r.hue ? "muted" : r.id === focusId ? "selected" : "plain"} />;
   }
   return (
-    <div className={cn(CARD_TABLE, CONTENT_EASE)} style={{ ...figWidth(rows.map((r) => fig(r.n))), ...nameWidth(rows.map((r) => r.label)) }}>
+    <div className={cn(CARD_TABLE, CONTENT_EASE)} style={{ ...figWidth(rows.map((r) => fig(r.n)), head.figure), ...nameWidth(rows.map((r) => r.label)) }}>
       <TableHead name={head.name} figure={head.figure} />
       {rows.map((r) => {
         const isSel = r.id === focusId;

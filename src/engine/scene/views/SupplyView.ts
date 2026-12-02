@@ -166,6 +166,8 @@ export class SupplyView implements SceneView {
   private _sceneMap: Readonly<Record<string, number>> = {};
   /** The fee line the network in view keeps lit (null under All). */
   private _filterLine: PipeId | null = null;
+  /** The listed networks the layout drew a fee line for. */
+  private _feeNets: readonly string[] = [];
   // The beads: the accounting and its drawing, and each pipe's running fraction.
   private readonly _flow = new BeadFlow(BEAD_LOOK.capacity, BEAD_LOOK.pitch, BEAD_LOOK.speed);
   private readonly _remainders = new BeadRemainders();
@@ -209,6 +211,7 @@ export class SupplyView implements SceneView {
   /** Build the plant from the layout (event-time: construction, a change of the fee networks). */
   setLayout(feeNets: readonly string[]): void {
     this._clear();
+    this._feeNets = feeNets;
     const L = layoutPlant(feeNets);
     this._layout = L;
 
@@ -329,7 +332,7 @@ export class SupplyView implements SceneView {
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: Pipe = {
       id, bracket, pipe, line, mat, proxies, pts: new Float32Array(flat), cum, len: pipeLength(path), // event-time
-      fee: feeNetOf(id) != null || id === "fee.transfers", filterMul: 1, hue: 0,
+      fee: feeNetOf(id) != null, filterMul: 1, hue: 0,
       presence: 1, presenceT: 1, focus: 0, focusT: 0,
     };
     this._pipes.push(unit);
@@ -439,7 +442,7 @@ export class SupplyView implements SceneView {
    *  under a filter it keeps full strength and the other fee lines step back. */
   setEmphasis(sel: PlantId | null, hover: PlantId | null, filterNet: string | null): void {
     const subject = hover ?? sel;
-    const line = filterNet == null ? null : feeLineOfNet(filterNet);
+    const line = feeLineOfNet(filterNet, this._feeNets);
     if (subject === this._subject && line === this._filterLine) return;
     this._subject = subject;
     this._filterLine = line;
@@ -561,7 +564,9 @@ export class SupplyView implements SceneView {
     // ink lifted toward the paler end of the ground — white on dark, the page on paper).
     const frost = _frostCol.setHex(ink).lerp(_frostTo.setHex(isLightGround(this._colors) ? this._colors.bg : this._colors.fg), BEAD_LOOK.frost).getHex();
     for (const p of this._pipes) {
-      const net = feeNetOf(p.id);
+      // The transfers' line is the DAG's, in the structural colour (the spec's: transfer fees join the
+      // header in the structural colour).
+      const net = p.pipe === "fee.transfers" ? null : feeNetOf(p.id);
       p.hue = net != null ? (this._sceneMap[net] ?? ink) : p.pipe === "drop.delegators" ? frost : ink;
       p.mat.color.setHex(p.hue);
     }

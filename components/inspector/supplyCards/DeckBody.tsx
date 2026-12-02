@@ -10,12 +10,12 @@ import { useFeedRead } from "@/components/useFeedRead";
 import { useSnapshotFeed } from "@/components/useSnapshotFeed";
 import { cn } from "@/lib/utils";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
-import { metagraphById } from "@/src/data/network";
+import { plantRowName } from "@/src/data/plantNames";
 import { feesByLine } from "@/src/data/supplyEvents";
 import { MINT_RATE, MINT_SPLIT, type MintClass } from "@/src/data/supplyFacts";
-import { burnSharePercent, burnedOf, foldWindow } from "@/src/data/supplyWindow";
+import { burnSharePercent, burnedOf, foldWindow, ratePerHour } from "@/src/data/supplyWindow";
 import { POLL } from "@/src/engine/config";
-import { UNLISTED_FEE_LINE, type PlantId } from "@/src/engine/domain/plantLayout";
+import { UNLISTED_FEE_LINE, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { identityHudCss } from "@/src/palette/identity";
 import { useStore } from "@/src/store/store";
 import { compactDag } from "@/src/util/format";
@@ -28,12 +28,11 @@ import { stampParts } from "@/src/util/localTime";
 // listed / unlisted split the fee lines carry.
 //
 // Rule 10, in three states: before any read has landed the card is acquiring (the stars), never a 0;
-// while some of the window's reads have not landed every total is a FLOOR and says "at least", and
-// the card states how many it read; a measured zero is stated. The comparison (net, and the burn as a
+// while some of the window's reads have not landed every total is a FLOOR and says "at least" — a
+// fact in its own figure, a table once on its section label — and the card states how many it read; a measured zero is stated. The comparison (net, and the burn as a
 // share of the mint) is over the reads that landed; a share over no mint is no reading. The window's
 // start is named once, at the top, in the reader's clock with its zone (the date rule).
 
-const HOUR_MS = 3_600_000;
 const CLASSES: readonly { cls: MintClass; to: string }[] = [
   { cls: "protocol", to: "Treasury" },
   { cls: "stardust", to: "Stardust Collective" },
@@ -60,29 +59,27 @@ export default function DeckBody({ id: _id }: { id: PlantId }) {
     );
   }
 
-  // The window's reach: from its oldest landed read to its newest, for the rates; the door hands the
-  // whole buffered span to the anchor log.
-  let newest = w.since;
-  for (const t of ticks) if (exact[t.ordinal] && t.ts > newest) newest = t.ts;
-  const hours = (newest - w.since) / HOUR_MS;
   const floor = !w.complete;
   const total = (v: number) => `${floor ? "at least " : ""}${dag(v)}`;
-  const rate = (v: number) => (hours > 0 ? `${floor ? "at least " : ""}${compactDag(v / hours)} $DAG per hour` : <Empty why="One read, no span yet" />);
+  const rates = ratePerHour(ticks, exact);
+  const rate = (v: number | undefined) => (v != null ? `${floor ? "at least " : ""}${compactDag(v)} $DAG per hour` : <Empty why="One read, no span yet" />);
   const burned = burnedOf(w);
   const share = burnSharePercent(w);
   const { time, zone } = stampParts(w.since);
-  const spanFrom = Math.min(...ticks.map((t) => t.ts));
+  // The door hands the log the span the card names: from the oldest LANDED read to the newest tick.
   const spanTo = Math.max(...ticks.map((t) => t.ts));
 
-  // The split's figures: each class's amount, a floor while reads are missing, the unit in the head.
-  const splitFigs = CLASSES.map((c) => `${floor ? "at least " : ""}${compactDag(w.mintedByClass[c.cls])}`);
+  // THE TABLES' FIGURES ARE BARE AMOUNTS, the unit in the column head. While reads are missing every
+  // one is a floor, said ONCE per table on its section label ("at least"), the same device on both:
+  // "at least 399" in every row does not fit a rail-width card beside the share column.
+  const splitFigs = CLASSES.map((c) => compactDag(w.mintedByClass[c.cls]));
+  const lineRow = (line: PipeId, hue: string | null) => ({ id: line, label: plantRowName(line as PlantId), hue, n: lines.get(line) ?? 0 });
   const burnRows = [
-    ...PLANT_FEE_NETS.filter((n) => (lines.get(`fee.${n}`) ?? 0) > 0)
-      .map((n) => ({ id: n, label: metagraphById(n)?.name ?? n, hue: identityHudCss(n), n: lines.get(`fee.${n}`)! }))
-      .sort((a, b) => b.n - a.n),
-    ...((lines.get(UNLISTED_FEE_LINE) ?? 0) > 0 ? [{ id: UNLISTED_FEE_LINE, label: "Unlisted networks", hue: null, n: lines.get(UNLISTED_FEE_LINE)! }] : []),
-    ...((lines.get("fee.transfers") ?? 0) > 0 ? [{ id: "fee.transfers", label: "Transfers", hue: "var(--primary)", n: lines.get("fee.transfers")! }] : []),
-  ];
+    ...PLANT_FEE_NETS.map((n) => lineRow(`fee.${n}`, identityHudCss(n))).sort((a, b) => b.n - a.n),
+    lineRow(UNLISTED_FEE_LINE, null),
+    lineRow("fee.transfers", "var(--primary)"),
+  ].filter((r) => r.n > 0);
+  const floorUnit = floor ? "at least" : undefined;
 
   return (
     <>
@@ -93,13 +90,15 @@ export default function DeckBody({ id: _id }: { id: PlantId }) {
       <SectionLabel label="In" />
       <FactGroup className="mt-1.5">
         <Fact label="Minted">{total(w.minted)}</Fact>
-        <Fact label="Rate">{rate(w.minted)}</Fact>
+        <Fact label="Rate">{rate(rates?.minted)}</Fact>
         <Fact label="Rule">{`${MINT_RATE * 100}% a year of supply`}</Fact>
       </FactGroup>
       {/* The destinations' names are whole ("Stardust Collective"): the name column is set past the
-          breakdown's default, the rule's share sits in the mark column. */}
-      <div className={cn(CARD_TABLE, "mt-2")} style={{ ...figWidth(splitFigs), ["--cut-name" as string]: "11em" }}>
-        <TableHead name="Destination" mark="Rule" figure="$DAG" />
+          breakdown's default; the rule's share sits in the mark column, and the figure column fits its
+          head as well as its figures (`figWidth`'s head). */}
+      <SectionLabel label="Split" unit={floorUnit} className="mt-3" />
+      <div className={cn(CARD_TABLE, "mt-1.5")} style={{ ...figWidth(splitFigs, "$DAG"), ["--cut-name" as string]: "11em" }}>
+        <TableHead name="Destination" mark="Share" figure="$DAG" />
         {CLASSES.map((c, i) => (
           <div key={c.cls} className={cn(CUT_ROW, TABLE_ROW)}>
             <span className="min-w-0 truncate text-foreground">{c.to}</span>
@@ -112,12 +111,15 @@ export default function DeckBody({ id: _id }: { id: PlantId }) {
       <SectionLabel label="Out" className="mt-3" />
       <FactGroup className="mt-1.5">
         <Fact label="Burned">{total(burned)}</Fact>
-        <Fact label="Rate">{rate(burned)}</Fact>
+        <Fact label="Rate">{rate(rates?.burned)}</Fact>
       </FactGroup>
       {burnRows.length > 0 && (
-        <div className="mt-2">
-          <BreakdownRows rows={burnRows} denom={burned} focusId={null} head={{ name: "Network", figure: "$DAG" }} format={compactDag} />
-        </div>
+        <>
+          <SectionLabel label="By network" unit={floorUnit} className="mt-3" />
+          <div className="mt-1.5">
+            <BreakdownRows rows={burnRows} denom={burned} focusId={null} head={{ name: "Network", figure: "$DAG" }} format={compactDag} />
+          </div>
+        </>
       )}
 
       <SectionLabel label="The comparison" className="mt-3" />
@@ -127,7 +129,7 @@ export default function DeckBody({ id: _id }: { id: PlantId }) {
         {floor && <Fact label="Read">{`${w.read} of ${w.ticks} snapshots`}</Fact>}
       </FactGroup>
 
-      <RecordsDoor subject={null} span={{ fromMs: spanFrom, toMs: spanTo, label: `since ${time} ${zone}` }} />
+      <RecordsDoor subject={null} span={{ fromMs: w.since, toMs: spanTo, label: `since ${time} ${zone}` }} />
     </>
   );
 }

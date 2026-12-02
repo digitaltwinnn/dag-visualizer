@@ -120,12 +120,20 @@ describe("plantLayout", () => {
   it("a fee line is its network; the transfers' line is the DAG's under a filter", () => {
     expect(feeNetOf("fee.dor")).toBe("dor");
     expect(feeNetOf(UNLISTED_FEE_LINE)).toBe("unlisted");
-    expect(feeNetOf("fee.transfers")).toBeNull();
+    expect(feeNetOf("fee.transfers")).toBe("dag");
     expect(feeNetOf("drop.protocol")).toBeNull();
     expect(feeNetOf("deck")).toBeNull();
-    expect(feeLineOfNet("all")).toBeNull();
-    expect(feeLineOfNet("dor")).toBe("fee.dor");
-    expect(feeLineOfNet("dag")).toBe("fee.transfers");
+    const nets = ["dor", "ded"];
+    expect(feeLineOfNet("all", nets)).toBeNull();
+    expect(feeLineOfNet(null, nets)).toBeNull();
+    expect(feeLineOfNet("dor", nets)).toBe("fee.dor");
+    expect(feeLineOfNet("dag", nets)).toBe("fee.transfers");
+    // A network outside the catalog burns on the unlisted networks' line, which exists.
+    expect(feeLineOfNet("unlisted", nets)).toBe(UNLISTED_FEE_LINE);
+    expect(feeLineOfNet("DAGsomeoneelse", nets)).toBe(UNLISTED_FEE_LINE);
+    expect(layoutPlant(nets).pipes.has(feeLineOfNet("DAGsomeoneelse", nets)!)).toBe(true);
+    // The two are inverse on every fee line, so a hover runs both ways.
+    for (const line of ["fee.dor", "fee.ded", UNLISTED_FEE_LINE, "fee.transfers"] as const) expect(feeLineOfNet(feeNetOf(line), nets)).toBe(line);
   });
   it("a pipe picks as its subject: headers the deck, valve runs their valve, drops and fee lines themselves", () => {
     expect(pipeSubject("mint.header")).toBe("deck");

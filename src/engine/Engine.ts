@@ -2903,12 +2903,10 @@ export class Engine {
     }
   }
 
-  /** A hovered NETWORK's fee line, for the plant's hover: a listed network's own, the unlisted set's,
-   *  the DAG's transfers' line; none for a network the plant draws no line for. */
+  /** A hovered NETWORK's fee line, for the plant's hover — the one rule the filter's lit line reads
+   *  (`feeLineOfNet`). */
   private static _feeLineHover(net: string | null): PlantId | null {
-    if (net == null) return null;
-    if (net !== "dag" && net !== UNLISTED_ID && !PLANT_FEE_NETS.includes(net)) return null;
-    return feeLineOfNet(net) as PlantId | null;
+    return feeLineOfNet(net, PLANT_FEE_NETS) as PlantId | null;
   }
 
   // ---- the plant's readouts ---------------------------------------------------------------------

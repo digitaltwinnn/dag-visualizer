@@ -90,3 +90,16 @@ export function flowEnds(id: PlantId): FlowEnd[] {
   if (id === "bus") return [{ label: "Flow", from: "A holder bracket", to: "Another holder bracket" }];
   return [];
 }
+
+/** A FEE LINE AS A ROW of the deck card's burn table: the network it is, said short — a listed
+ *  network's name, "Unlisted networks", "Transfers". Every other id is its `plantName`. */
+const ROW_NAMES: Readonly<Record<string, string>> = {
+  [UNLISTED_FEE_LINE]: "Unlisted networks",
+  "fee.transfers": "Transfers",
+};
+export function plantRowName(id: PlantId, netName: (netId: string) => string = catalogName): string {
+  const fixed = ROW_NAMES[id];
+  if (fixed) return fixed;
+  if (familyOf(id) === "fee") return netName(id.slice(4));
+  return plantName(id, netName);
+}

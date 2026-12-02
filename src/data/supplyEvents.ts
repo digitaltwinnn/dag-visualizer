@@ -1,6 +1,7 @@
 import type { MintClass } from "@/src/data/supplyFacts";
 import { UNLISTED_FEE_LINE, type PartId, type PipeId } from "@/src/engine/domain/plantLayout";
 import type { SnapshotExact } from "@/src/data/types";
+import { metagraphById } from "@/src/data/network";
 
 // THE SUPPLY VIEW'S EVENTS (2026-12-02): what one global snapshot's exact read releases on the plant's
 // pipes, in $DAG. Pure. The beads are the spec's "direct comparison" — one unit on every pipe — so an
@@ -70,14 +71,17 @@ export function feesByLine(
   return out;
 }
 
-/** One global's snapshot fees in $DAG: per listed network, and the rest summed as unlisted. */
+/** One global's snapshot fees in $DAG: per listed network, and the rest summed as unlisted. A
+ *  network's FORMER address is that network (`metagraphById` resolves a retired chain to its catalog
+ *  row, as `ledgerStory.storyCount` counts it), so a retired chain's fees burn on its own line. */
 function snapshotFees(e: SnapshotExact, feeNets: readonly string[]): { listed: Map<string, number>; unlisted: number } {
   const listedIds = new Set(feeNets);
   const listed = new Map<string, number>();
   let unlisted = 0;
   for (const [id, m] of Object.entries(e.perMeta ?? {})) {
     const fee = m.fee / DATUM;
-    if (listedIds.has(id)) listed.set(id, (listed.get(id) ?? 0) + fee);
+    const net = listedIds.has(id) ? id : metagraphById(id)?.id;
+    if (net != null && listedIds.has(net)) listed.set(net, (listed.get(net) ?? 0) + fee);
     else unlisted += fee;
   }
   return { listed, unlisted };
