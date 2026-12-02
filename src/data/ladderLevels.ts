@@ -18,6 +18,7 @@ import { providerKey } from "./providerKey";
 import type { CountryStat, GlobalSnapshot, MetaInfo, NodeRow } from "./types";
 import { UNLISTED_HUE, UNLISTED_ID, UNLISTED_LABEL } from "./unlisted";
 import { identityHudCss } from "@/src/palette/identity";
+import { METAGRAPHS } from "@/src/engine/config";
 import { carriesData } from "@/src/engine/domain/dataMark";
 import type { RegisterSubjects } from "./ledgerMeasure";
 import { partsOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
@@ -297,8 +298,13 @@ export function registerNetworks(
  *  bracket card's pager steps them. */
 export const PLANT_BRACKETS: readonly BracketId[] = ["deck", "team", "exchanges", "bridge", "metagraphs", "community", "locked", "bus"];
 
+/** THE DECK'S FEE-LINE NETWORKS: the listed metagraphs, in catalog order — the one list the rail's
+ *  levels and the scene's layout (the Engine's `setLayout`) both take, so a fee line is laid where
+ *  it is listed. */
+export const PLANT_FEE_NETS: readonly string[] = METAGRAPHS.map((m) => m.id);
+
 /** A BRACKET'S PARTS, in the layout's own order (`partsOf`): the deck's fee lines one per network in
- *  `feeNets`' order, then the transfers' line. Locked and the bus hold none. */
+ *  `feeNets`' order, then the unlisted networks' and the transfers' lines. Locked and the bus hold none. */
 export function plantPartsLevel(bracket: BracketId, feeNets: readonly string[]): readonly PartId[] {
   return partsOf(bracket, feeNets);
 }

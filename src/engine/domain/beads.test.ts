@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DENOMS, BeadFlow, accumulate, trainOf } from "./beads";
+import { DENOMS, MAX_TOP_BEADS, BeadFlow, BeadRemainders, accumulate, trainOf } from "./beads";
 
 type Probe = { [k: string]: unknown };
 const collect = (f: BeadFlow) => {
@@ -28,6 +28,11 @@ describe("denominations", () => {
   it("carries an amount above the top denomination as repeated top beads", () => {
     expect(trainOf(2_000_000_005)).toEqual([1e9, 1e9, 1, 1, 1, 1, 1]);
   });
+  it("bounds an absurd amount's train at MAX_TOP_BEADS top beads", () => {
+    const t = trainOf(1e300);
+    expect(t.length).toBeLessThanOrEqual(MAX_TOP_BEADS + 9 * (DENOMS.length - 1));
+    expect(t.filter((d) => d === 1e9)).toHaveLength(MAX_TOP_BEADS);
+  });
 });
 
 describe("accumulate", () => {
@@ -42,6 +47,26 @@ describe("accumulate", () => {
     expect(a.whole).toBe(1);
     expect(a.remainder).toBe(0);
     expect(accumulate(0, 2.5)).toEqual({ whole: 2, remainder: 0.5 });
+  });
+});
+
+describe("BeadRemainders", () => {
+  it("keeps one running fraction per pipe", () => {
+    const r = new BeadRemainders();
+    expect(r.take("fee.a", 0.6)).toBe(0);
+    expect(r.take("fee.b", 0.6)).toBe(0);
+    expect(r.take("fee.a", 0.6)).toBe(1);
+    expect(r.held("fee.a")).toBeCloseTo(0.2, 10);
+    expect(r.held("fee.b")).toBeCloseTo(0.6, 10);
+    expect(r.take("mint.header", 166.4)).toBe(166);
+  });
+  it("ignores a non-amount and forgets everything on clear", () => {
+    const r = new BeadRemainders();
+    expect(r.take("bus", NaN)).toBe(0);
+    expect(r.take("bus", -3)).toBe(0);
+    r.take("bus", 0.5);
+    r.clear();
+    expect(r.held("bus")).toBe(0);
   });
 });
 

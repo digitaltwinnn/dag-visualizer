@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, cardKindOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength,
+  FILM_MIN, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, feeLineOfNet, feeNetOf, pipeSubject, cardKindOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -45,10 +45,16 @@ describe("plantLayout", () => {
     const L = layoutPlant(["dor", "ded"]);
     for (const net of ["dor", "ded"]) expect(L.pipes.get(`fee.${net}`)![0]).toEqual(L.anchors.get("liq.metagraphs"));
     expect(L.pipes.get("fee.transfers")![0]).toEqual(L.anchors.get("liq.community"));
+    // The unlisted networks' line is always laid, and rises from Community like the transfers'.
+    expect(UNLISTED_FEE_LINE).toBe("fee.unlisted");
+    expect(L.pipes.get(UNLISTED_FEE_LINE)![0]).toEqual(L.anchors.get("liq.community"));
+    expect(layoutPlant([]).pipes.has(UNLISTED_FEE_LINE)).toBe(true);
   });
   it("the deck is one subject: the mint's drops, the manifold and the fee lines are its parts", () => {
     expect(partsOf("deck", ["dor"])).toEqual(expect.arrayContaining(["drop.protocol", "drop.delegators", "manifold", "fee.dor", "fee.transfers"]));
     expect(partsOf("team", ["dor"])).toEqual(PARTS_OF.team);
+    // Listed networks first, then the unlisted networks' line, then the transfers'.
+    expect(partsOf("deck", ["dor", "ded"]).slice(-4)).toEqual(["fee.dor", "fee.ded", UNLISTED_FEE_LINE, "fee.transfers"]);
     expect(cardKindOf("deck")).toBe("deck");
     expect(cardKindOf("fee.dor")).toBe("flow");
     expect(cardKindOf("stk.team")).toBe("vessel");
@@ -92,7 +98,7 @@ describe("plantLayout", () => {
     const [b0, b1] = L.pipes.get("burn.header")!;
     const onBurn = ([x, y, z]: Vec3) =>
       y === b0[1] && z === b0[2] && x >= Math.min(b0[0], b1[0]) && x <= Math.max(b0[0], b1[0]);
-    const fees = ["dor", "ded", "pacaswap", "transfers"].map((n) => L.pipes.get(`fee.${n}`)!);
+    const fees = ["dor", "ded", "pacaswap", "unlisted", "transfers"].map((n) => L.pipes.get(`fee.${n}`)!);
     for (const f of fees) expect(onBurn(f.at(-1)!)).toBe(true);
     // No two fee lines share a segment's direction where they leave, nor a lane along the run, and
     // no run lies along the burn header itself.
@@ -110,6 +116,25 @@ describe("plantLayout", () => {
       expect(pay.map((p) => p[1])).toEqual(lock.map((p) => p[1]).reverse());
       expect(pay[0][1]).toBeLessThan(pay.at(-1)![1]);
     }
+  });
+  it("a fee line is its network; the transfers' line is the DAG's under a filter", () => {
+    expect(feeNetOf("fee.dor")).toBe("dor");
+    expect(feeNetOf(UNLISTED_FEE_LINE)).toBe("unlisted");
+    expect(feeNetOf("fee.transfers")).toBeNull();
+    expect(feeNetOf("drop.protocol")).toBeNull();
+    expect(feeNetOf("deck")).toBeNull();
+    expect(feeLineOfNet("all")).toBeNull();
+    expect(feeLineOfNet("dor")).toBe("fee.dor");
+    expect(feeLineOfNet("dag")).toBe("fee.transfers");
+  });
+  it("a pipe picks as its subject: headers the deck, valve runs their valve, drops and fee lines themselves", () => {
+    expect(pipeSubject("mint.header")).toBe("deck");
+    expect(pipeSubject("burn.header")).toBe("deck");
+    expect(pipeSubject("lock.team")).toBe("valve.team");
+    expect(pipeSubject("payout.bridge")).toBe("valve.bridge");
+    expect(pipeSubject("drop.delegators")).toBe("drop.delegators");
+    expect(pipeSubject("fee.dor")).toBe("fee.dor");
+    expect(pipeSubject("bus")).toBe("bus");
   });
   it("pipeLength sums the polyline's segments", () => {
     expect(pipeLength([[0, 0, 0], [3, 4, 0], [3, 4, 12]])).toBeCloseTo(17);

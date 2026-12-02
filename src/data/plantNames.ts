@@ -4,7 +4,7 @@
 // never an id or an instrument code. Pure: the catalog is static data.
 import { METAGRAPHS } from "@/src/engine/config";
 import type { HolderGroup } from "@/src/data/supplyFacts";
-import type { PlantId } from "@/src/engine/domain/plantLayout";
+import { UNLISTED_FEE_LINE, type PlantId } from "@/src/engine/domain/plantLayout";
 
 const GROUP_NAMES: Readonly<Record<HolderGroup, string>> = {
   team: "Team",
@@ -34,6 +34,7 @@ const NAMES: Readonly<Record<string, string>> = {
   "drop.validators": "Mint to validators",
   "drop.delegators": "Mint to delegators",
   "fee.transfers": "Transfer fees",
+  [UNLISTED_FEE_LINE]: "Unlisted networks' fees",
 };
 
 /** A network's name from the catalog, else what it is called on the wire (an unlisted address). */
@@ -74,7 +75,9 @@ const DROP_TO: Readonly<Record<string, string>> = {
 export function flowEnds(id: PlantId): FlowEnd[] {
   const drop = DROP_TO[id];
   if (drop) return [{ label: "Flow", from: "Mint", to: drop }];
-  if (id === "fee.transfers") return [{ label: "Flow", from: NAMES["liq.community"]!, to: "Burn" }];
+  // The transfers' and the unlisted networks' lines rise from Community (their payers are not read
+  // into the Metagraphs tank).
+  if (id === "fee.transfers" || id === UNLISTED_FEE_LINE) return [{ label: "Flow", from: NAMES["liq.community"]!, to: "Burn" }];
   const family = familyOf(id);
   if (family === "fee") return [{ label: "Flow", from: NAMES["liq.metagraphs"]!, to: "Burn" }];
   if (family === "valve") {

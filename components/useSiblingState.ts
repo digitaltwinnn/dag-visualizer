@@ -6,20 +6,18 @@ import { useStore } from "@/src/store/store";
 import type { SiblingState } from "@/components/railSiblings";
 import { useLedgerSource } from "@/components/useLedgerSource";
 import { latestRelevant } from "@/src/data/follow";
-import { registerNetworks, tickNetworksLevel, tickPolledRows } from "@/src/data/ladderLevels";
+import { PLANT_FEE_NETS, registerNetworks, tickNetworksLevel, tickPolledRows } from "@/src/data/ladderLevels";
 import { blockMetaSnap, tickBlockSnaps, windowBlocks } from "@/src/data/blockWindow";
 import { getBlockWindow, onBlockWindow } from "@/src/data/pastWindow";
 import { readsBlockWindow, registerOf } from "@/src/engine/domain/viewPolicy";
 import { REGISTER_SUBJECTS } from "@/src/data/ledgerMeasure";
 import { LISTED_IDS } from "@/src/data/unlisted";
 import { tickInStory, tickLocked } from "@/src/data/ledgerStory";
-import { METAGRAPHS, POLL } from "@/src/engine/config";
+import { POLL } from "@/src/engine/config";
 import type { RailCardKind } from "@/components/railCards";
 import { useFeedRead } from "@/components/useFeedRead";
 
 const EMPTY_SNAPS: never[] = []; // stable ref — the non-snap slots' tick placeholder
-/** The deck's fee-line networks: the listed metagraphs, in catalog order (the Supply view's parts). */
-const FEE_NETS: readonly string[] = METAGRAPHS.map((m) => m.id);
 
 /** The plain state `railSiblings` reads, for one rail slot — ONE builder shared by the card's sibling
  *  pager and the next ghost's first-child step (2026-10-07), so the two can never read the rail
@@ -146,7 +144,7 @@ export function useSiblingState(slot: RailCardKind | null): SiblingState {
       trendWindow,
       plantBracket,
       plantPart,
-      feeNets: FEE_NETS,
+      feeNets: PLANT_FEE_NETS,
     };
   }, [slot, mode, filter, country, cohort, composition, inspect, snap, tickNet, railNet, metaSnap, block, selNodes, metaList, nodeNames, leaderboard, snapshotExact, ledgerRegister, blockWin, dataBlock, following, snapsForTicks, source, geoMeasure, hyperMeasure, allNodes, trendRange, trendCursorMs, trendWindow, plantBracket, plantPart]);
 }

@@ -9,7 +9,8 @@ import DeckBody from "@/components/inspector/supplyCards/DeckBody";
 import FlowBody from "@/components/inspector/supplyCards/FlowBody";
 import VesselBody from "@/components/inspector/supplyCards/VesselBody";
 import { plantName } from "@/src/data/plantNames";
-import { cardKindOf, type PlantId } from "@/src/engine/domain/plantLayout";
+import { cardKindOf, feeNetOf, type PlantId } from "@/src/engine/domain/plantLayout";
+import { networkMark } from "@/components/explorer/nodeRow";
 import { useStore } from "@/src/store/store";
 import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 
@@ -20,15 +21,21 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 // vessel. The × comes from the lane (`plantClearActions` through the executor — rule 2).
 // HOVER PAIRS ON THE SUBJECT IT WOULD COMMIT (convention 9): `hoverPlant`, for this slot's own id, the
 // channel the scene's tanks, frames and pipes ride (`components/cardHoverBoundary.test.ts`). A plant
-// subject belongs to no network, so it pairs in the structural accent it hovers in (`UNOWNED_HUE`).
+// subject belongs to no network, so it pairs in the structural accent it hovers in (`UNOWNED_HUE`) —
+// except a FEE LINE, which IS its network: it also pairs on `hoverFilter` for that network (the
+// scene's fee line writes both channels through Picking), in the network's own hue.
 
 export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { slot: "bracket" | "part"; onClose: () => void; collapsed?: boolean; onToggle?: () => void }) {
   const id = useStore((s) => (slot === "bracket" ? s.plantBracket : s.plantPart));
   const hoverPlant = useStore((s) => s.hoverPlant);
   const setHoverPlant = useStore((s) => s.setHoverPlant);
+  const hoverFilter = useStore((s) => s.hoverFilter);
+  const setHoverFilter = useStore((s) => s.setHoverFilter);
   const pulseKey = useEdgePulse(id);
   if (!id) return null;
-  const pair = subjectPairing<PlantId>(hoverPlant, id, setHoverPlant, UNOWNED_HUE);
+  const net = feeNetOf(id);
+  const plantPair = subjectPairing<PlantId>(hoverPlant, id, setHoverPlant, net ? networkMark(net).hue : UNOWNED_HUE);
+  const pair = net ? bothPairings(plantPair, subjectPairing<string>(hoverFilter, net, setHoverFilter, networkMark(net).hue)) : plantPair;
   const Mark = iconForPlant(id);
   const kind = cardKindOf(id);
   return (
@@ -59,4 +66,21 @@ export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { 
       <PulseEdge pulseKey={pulseKey} rail="right" off={collapsed} />
     </RailPane>
   );
+}
+
+type Pairing = ReturnType<typeof subjectPairing>;
+/** A fee line's card pairs on its part and on its network at once: paired when either channel names
+ *  it, and every gesture writes (or clears) both. */
+function bothPairings(a: Pairing, b: Pairing): Pairing {
+  const lead = a.paired ? a : b;
+  return {
+    paired: a.paired || b.paired,
+    className: lead.className,
+    style: lead.style,
+    onMouseEnter: () => { a.onMouseEnter(); b.onMouseEnter(); },
+    onMouseMove: () => { a.onMouseMove(); b.onMouseMove(); },
+    onMouseLeave: () => { a.onMouseLeave(); b.onMouseLeave(); },
+    onFocus: () => { a.onFocus(); b.onFocus(); },
+    onBlur: () => { a.onBlur(); b.onBlur(); },
+  };
 }

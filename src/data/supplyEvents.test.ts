@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { feesByLine, supplyEvents } from "./supplyEvents";
+import type { SnapshotExact } from "./types";
+
+// A global's exact read, as much of it as the events read: per-network fees in DATUM (the wire's
+// unit, `cachedExact.ts`), the total fee their sum, blocks' fees and the mint already in $DAG.
+const ex = (o: { ordinal?: number; perMeta?: Record<string, number>; blocks?: number[]; mint?: Record<string, number> }): SnapshotExact => {
+  const perMeta = Object.fromEntries(Object.entries(o.perMeta ?? {}).map(([id, fee]) => [id, { count: 1, fee, bytes: 0 }]));
+  const totalFee = Object.values(o.perMeta ?? {}).reduce((a, b) => a + b, 0);
+  return {
+    ordinal: o.ordinal ?? 1,
+    totalFee,
+    perMeta,
+    blocks: (o.blocks ?? []).map((fee) => ({ fee })),
+    ...(o.mint ? { mint: { byClass: o.mint, recipients: 4, delegators: 10 } } : {}),
+  } as unknown as SnapshotExact;
+};
+
+const MINT = { protocol: 30, stardust: 25, validators: 13.5, delegators: 31.5 };
+const EXACT_WITH_MINT = ex({ mint: MINT, perMeta: { dor: 2e7 }, blocks: [0.25] });
+const amountOn = (evs: ReturnType<typeof supplyEvents>, pipe: string) => evs.find((e) => e.pipe === pipe)?.amount;
+
+describe("supplyEvents", () => {
+  it("a TimeTrigger global releases the four drops by class", () => {
+    const ev = supplyEvents(EXACT_WITH_MINT, { feeNets: ["dor"] });
+    expect(ev.filter((e) => e.pipe.startsWith("drop.")).map((e) => e.pipe).sort())
+      .toEqual(["drop.delegators", "drop.protocol", "drop.stardust", "drop.validators"]);
+    expect(amountOn(ev, "drop.validators")).toBe(13.5);
+    expect(ev.find((e) => e.pipe === "drop.stardust")!.part).toBe("drop.stardust");
+  });
+  it("the mint header carries the epoch's whole train", () => {
+    const ev = supplyEvents(EXACT_WITH_MINT, { feeNets: ["dor"] });
+    expect(amountOn(ev, "mint.header")).toBeCloseTo(100, 10);
+    expect(ev.find((e) => e.pipe === "mint.header")!.part).toBe("deck");
+  });
+  it("a global without a mint releases nothing on the mint's pipes", () => {
+    const ev = supplyEvents(ex({ perMeta: { dor: 1e8 } }), { feeNets: ["dor"] });
+    expect(ev.some((e) => e.pipe === "mint.header" || e.pipe.startsWith("drop."))).toBe(false);
+  });
+  it("each metagraph's fee runs on its own line; transfer fees on fee.transfers", () => {
+    const ev = supplyEvents(ex({ perMeta: { dor: 3e7, ded: 1e6 }, blocks: [0.5, 0.25] }), { feeNets: ["dor", "ded"] });
+    expect(amountOn(ev, "fee.dor")).toBeCloseTo(0.3, 10);
+    expect(amountOn(ev, "fee.ded")).toBeCloseTo(0.01, 10);
+    expect(amountOn(ev, "fee.transfers")).toBeCloseTo(0.75, 10);
+    expect(ev.find((e) => e.pipe === "fee.dor")!.part).toBe("fee.dor");
+  });
+  it("a network with no fee line (unlisted) joins fee.unlisted", () => {
+    const ev = supplyEvents(ex({ perMeta: { dor: 1e8, DAGx: 2e7, DAGy: 3e7 } }), { feeNets: ["dor"] });
+    expect(amountOn(ev, "fee.unlisted")).toBeCloseTo(0.5, 10);
+    expect(ev.some((e) => e.pipe === "fee.DAGx")).toBe(false);
+  });
+  it("the burn header carries the global's whole burn: snapshot fees plus transfer fees", () => {
+    const ev = supplyEvents(ex({ perMeta: { dor: 1e8, DAGx: 2e7 }, blocks: [0.5] }), { feeNets: ["dor"] });
+    expect(amountOn(ev, "burn.header")).toBeCloseTo(1.7, 10);
+    expect(ev.at(-1)!.pipe).toBe("burn.header");
+  });
+  it("amounts are not floored, and a zero is no event", () => {
+    const ev = supplyEvents(ex({ perMeta: { dor: 1, ded: 0 } }), { feeNets: ["dor", "ded"] });
+    expect(amountOn(ev, "fee.dor")).toBe(1e-8);
+    expect(ev.map((e) => e.pipe)).toEqual(["fee.dor", "burn.header"]);
+    expect(supplyEvents(ex({}), { feeNets: ["dor"] })).toEqual([]);
+  });
+});
+
+describe("feesByLine", () => {
+  it("sums the window's burn per fee line, counting each tick once and skipping unread ones", () => {
+    const exact = {
+      1: ex({ ordinal: 1, perMeta: { dor: 1e8, DAGx: 1e7 }, blocks: [0.5] }),
+      2: ex({ ordinal: 2, perMeta: { dor: 2e8 } }),
+    };
+    const lines = feesByLine([{ ordinal: 1 }, { ordinal: 2 }, { ordinal: 2 }, { ordinal: 3 }], exact, { feeNets: ["dor", "ded"] });
+    expect(lines.get("fee.dor")).toBeCloseTo(3, 10);
+    expect(lines.get("fee.unlisted")).toBeCloseTo(0.1, 10);
+    expect(lines.get("fee.transfers")).toBeCloseTo(0.5, 10);
+    expect(lines.has("fee.ded")).toBe(false);
+  });
+});

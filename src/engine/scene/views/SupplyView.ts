@@ -25,18 +25,33 @@
 // committed one — keeps its presence and takes the `boost`; its bracket frame stays lit as its
 // ancestor; everything else steps back by `back`. Eased at the one shared rate (`emphasisK`).
 //
+// THE PIPES AND THE BEADS (Task 10). Every pipe of the layout is one plain line in the structure ink —
+// a fee line in its network's identity hue (the hues are plain data from the Engine,
+// `setSceneColors`) — with an invisible, thicker PICK PROXY along each segment (a hairline is a poor
+// ray target; the bracket slabs' device): a mint drop or a fee line picks as its part, the mint and
+// burn headers as the deck, a valve's run as its valve, the bus as itself. The mint PUMP (a box at the
+// header's start) and the FLARE (a cone at the burn header's end) are stand-ins, both picking the deck.
+// The BEADS are one `BeadFlow` (the accounting, `domain/beads.ts`) drawn by one `BeadPool`; `release`
+// takes a global's events (`src/data/supplyEvents.ts`), folds each into its pipe's running remainder
+// and releases the whole $DAG as a train. Under a committed FILTER that network's fee line and its
+// beads keep full strength and every other fee line steps back by the row's `dim`; the mint is
+// unaffected (its pipes are no network's).
+//
 // ⚠️ IT NEVER WRITES ITS ROOT'S `visible` (rule 6): the Engine owns it, from
 // `viewPolicy.show.supplyPlant`. A tank's own group, a fill or a pick slab is this module's to show
 // or hide.
 
 import * as THREE from "three";
 import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
+import { BeadFlow, BeadRemainders } from "../../domain/beads";
 import {
-  FILM_MIN, bracketOf, isBracketId, layoutPlant, levelOf,
-  type BracketFrame, type BracketId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
+  FILM_MIN, bracketOf, feeLineOfNet, feeNetOf, isBracketId, layoutPlant, levelOf, pipeLength, pipeSubject,
+  type BracketFrame, type BracketId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
-import { structureInk, type SceneColors } from "../../sceneColors";
+import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
+import type { SupplyEvent } from "@/src/data/supplyEvents";
+import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
 import type { SceneView } from "./SceneView";
 
@@ -51,9 +66,13 @@ import type { SceneView } from "./SceneView";
 export const PLANT_LOOK: Readonly<{
   shell: number; frostShell: number; fill: number; frost: number; edge: number; lid: number;
   bracket: number; scale: number; emissive: number; inset: number; plate: number;
+  pipe: number; machine: number; pick: number;
 }> = {
   shell: 0.06, frostShell: 0.16, fill: 0.8, frost: 0.4, edge: 0.6, lid: 0.55,
   bracket: 0.35, scale: 0.2, emissive: 0.45, inset: 0.92, plate: 0.35,
+  // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
+  // thickness around a pipe (world units).
+  pipe: 0.5, machine: 0.5, pick: 0.45,
 };
 
 /** Settled-enough for an eased emphasis value: below it the value snaps and `update` can skip. */
@@ -93,6 +112,31 @@ interface Frame extends Unit {
   slab: THREE.Mesh;
 }
 
+/** One pipe: its line, its pick proxies, and the polyline the beads ride (precomputed at layout
+ *  time, so a bead's place is arithmetic per frame). `id` is what it picks and emphasises as. */
+interface Pipe extends Unit {
+  pipe: PipeId;
+  line: THREE.Line;
+  mat: THREE.LineBasicMaterial;
+  proxies: THREE.Mesh[];
+  /** Flat xyz of the polyline's points, and the cumulative length at each point. */
+  pts: Float32Array;
+  cum: Float32Array;
+  len: number;
+  /** A fee line (the transfers' and the unlisted networks' too): dims off the filter's line. */
+  fee: boolean;
+  /** Off-filter multiplier (1, or the row's surviving `1 − dim`). */
+  filterMul: number;
+  /** The bead and line colour (event-time: a theme flip, the identity map). */
+  hue: number;
+}
+
+/** The pump or the flare: a solid stand-in picking the deck. */
+interface Machine extends Unit {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+}
+
 export class SupplyView implements SceneView {
   /** The view root. ⚠️ Its `visible` is the ENGINE's (rule 6) — never written here. */
   readonly group: THREE.Group;
@@ -115,6 +159,20 @@ export class SupplyView implements SceneView {
   /** The last levels handed in, re-applied after a re-layout. */
   private _levels: ReadonlyMap<PlantId, number | null> = new Map();
   private _subject: PlantId | null = null;
+  private _pipes: Pipe[] = [];
+  private readonly _pipeBy = new Map<PipeId, Pipe>();
+  private _machines: Machine[] = [];
+  /** The identity scene map (network → hue), handed in by the Engine. */
+  private _sceneMap: Readonly<Record<string, number>> = {};
+  /** The fee line the network in view keeps lit (null under All). */
+  private _filterLine: PipeId | null = null;
+  // The beads: the accounting and its drawing, and each pipe's running fraction.
+  private readonly _flow = new BeadFlow(BEAD_LOOK.capacity, BEAD_LOOK.pitch, BEAD_LOOK.speed);
+  private readonly _remainders = new BeadRemainders();
+  private readonly _beads: BeadPool;
+  /** The beads' two per-frame lookups, bound once (rule 5). */
+  private readonly _beadPath: (pipe: PipeId, t: number, out: THREE.Vector3) => void;
+  private readonly _beadTint: (pipe: PipeId, out: THREE.Color) => number;
   /** The emphasis or the alpha changed since the last material write. */
   private _dirty = true;
   private _alphaSeen = -1;
@@ -125,6 +183,26 @@ export class SupplyView implements SceneView {
     scene.add(this.group);
     this._scaleMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
     this._fades.register(this._scaleMat, PLANT_LOOK.scale);
+    this._beads = new BeadPool(this.group, BEAD_LOOK.capacity);
+    this._beads.setColors(colors);
+    this._beadPath = (pipe, t, out) => {
+      const p = this._pipeBy.get(pipe);
+      if (!p) { out.set(0, 0, 0); return; }
+      const d = Math.min(1, Math.max(0, t)) * p.len;
+      const cum = p.cum, pts = p.pts;
+      let i = 1;
+      while (i < cum.length - 1 && cum[i] < d) i++;
+      const seg = cum[i] - cum[i - 1];
+      const f = seg > 0 ? (d - cum[i - 1]) / seg : 0;
+      const a = (i - 1) * 3, b = i * 3;
+      out.set(pts[a] + (pts[b] - pts[a]) * f, pts[a + 1] + (pts[b + 1] - pts[a + 1]) * f, pts[a + 2] + (pts[b + 2] - pts[a + 2]) * f);
+    };
+    this._beadTint = (pipe, out) => {
+      const p = this._pipeBy.get(pipe);
+      if (!p) { out.setHex(structureInk(this._colors)); return 1; }
+      out.setHex(p.hue);
+      return Math.min(1, p.presence * p.filterMul + FOCUS_ROWS.supply.boost * p.focus);
+    };
     this.setLayout([]);
   }
 
@@ -175,6 +253,8 @@ export class SupplyView implements SceneView {
     }
 
     for (const f of L.brackets) this._frames.push(this._buildFrame(f));
+    for (const [id, path] of L.pipes) this._buildPipe(id, path);
+    this._buildMachines(L);
 
     // The scale lines: 25% and 50% of a tank's height, across each plane behind its tanks, so a
     // level compares to its neighbours on one scale.
@@ -217,6 +297,83 @@ export class SupplyView implements SceneView {
     return { id: f.id, bracket: f.id, lines, mat, slab, presence: 1, presenceT: 1, focus: 0, focusT: 0 };
   }
 
+  /** One pipe: its line and, for a pipe that is a subject, a pick proxy along each segment. */
+  private _buildPipe(pipe: PipeId, path: readonly Vec3[]): void {
+    const id = pipeSubject(pipe);
+    const flat: number[] = [];
+    for (const p of path) flat.push(p[0], p[1], p[2]);
+    const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(flat, 3)); // event-time
+    this._geo.push(geo);
+    const mat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false }); // event-time
+    const line = new THREE.Line(geo, mat); // event-time
+    line.renderOrder = 3;
+    this.group.add(line);
+    const proxies: THREE.Mesh[] = [];
+    const cum = new Float32Array(path.length); // event-time
+    for (let i = 1; i < path.length; i++) {
+      const a = new THREE.Vector3(...path[i - 1]), b = new THREE.Vector3(...path[i]); // event-time
+      const seg = a.distanceTo(b);
+      cum[i] = cum[i - 1] + seg;
+      if (!(seg > 0)) continue;
+      const k = PLANT_LOOK.pick;
+      const pg = new THREE.BoxGeometry(seg + k, k, k); // event-time
+      this._geo.push(pg);
+      const proxy = new THREE.Mesh(pg, this._slabMat); // event-time
+      proxy.position.copy(a).add(b).multiplyScalar(0.5);
+      proxy.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.clone().sub(a).normalize()); // event-time
+      proxy.visible = false;
+      proxy.userData.pick = { kind: "plant", id } satisfies PickDescriptor;
+      this.group.add(proxy);
+      proxies.push(proxy);
+    }
+    const bracket = isBracketId(id) ? id : bracketOf(id);
+    const unit: Pipe = {
+      id, bracket, pipe, line, mat, proxies, pts: new Float32Array(flat), cum, len: pipeLength(path), // event-time
+      fee: feeNetOf(id) != null || id === "fee.transfers", filterMul: 1, hue: 0,
+      presence: 1, presenceT: 1, focus: 0, focusT: 0,
+    };
+    this._pipes.push(unit);
+    this._pipeBy.set(pipe, unit);
+  }
+
+  /** The mint pump at the mint header's start and the flare at the burn header's end: plain solid
+   *  stand-ins (a box, a cone), both the deck's — the pump and the flare open the Inflow and outflow
+   *  card. */
+  private _buildMachines(L: PlantLayout): void {
+    const pump = L.pipes.get("mint.header")?.[0];
+    const flare = L.pipes.get("burn.header")?.at(-1);
+    const add = (geo: THREE.BufferGeometry, at: Vec3, lift: number) => {
+      this._geo.push(geo);
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }); // event-time
+      const mesh = new THREE.Mesh(geo, mat); // event-time
+      mesh.position.set(at[0], at[1] + lift, at[2]);
+      mesh.renderOrder = 3;
+      mesh.userData.pick = { kind: "plant", id: "deck" } satisfies PickDescriptor;
+      this.group.add(mesh);
+      this._machines.push({ id: "deck", bracket: "deck", mesh, mat, presence: 1, presenceT: 1, focus: 0, focusT: 0 });
+    };
+    if (pump) add(new THREE.BoxGeometry(1.2, 1.2, 1.2), pump, 0); // event-time
+    if (flare) add(new THREE.ConeGeometry(0.6, 1.8, 12), flare, 0.9); // event-time
+  }
+
+  /** A global's events (event-time: an exact read arrived for a global newer than the view's entry).
+   *  Each amount folds into its pipe's running remainder; the whole $DAG ready leaves as a train. A
+   *  pipe the layout does not hold carries nothing. */
+  release(events: readonly SupplyEvent[]): void {
+    for (const e of events) {
+      const p = this._pipeBy.get(e.pipe);
+      if (!p) continue;
+      const whole = this._remainders.take(e.pipe, e.amount);
+      if (whole > 0) this._flow.release(e.pipe, whole, p.len);
+    }
+  }
+
+  /** Drop every bead and every pipe's fraction (the view was left, or motion is reduced). */
+  clearBeads(): void {
+    this._flow.clear();
+    this._remainders.clear();
+  }
+
   /** The tanks' readings as shares of the ledger supply (event-time: a reading landed). A tank
    *  absent from the map is not on the stage; `null` is a tank whose reading has not landed — its
    *  shell stands empty. */
@@ -242,6 +399,8 @@ export class SupplyView implements SceneView {
     this._pickables.length = 0;
     for (const t of this._tanks) if (t.shown) this._pickables.push(t.shell);
     for (const f of this._frames) this._pickables.push(f.slab);
+    for (const p of this._pipes) for (const x of p.proxies) this._pickables.push(x);
+    for (const m of this._machines) this._pickables.push(m.mesh);
     this._anchors = this._labelAnchors();
   }
 
@@ -275,14 +434,15 @@ export class SupplyView implements SceneView {
     return this._pickables;
   }
 
-  /** The committed part (else bracket), the hovered one, and the network in view. Event-time.
-   *  `filterNet` is accepted and unused until the fee lines are drawn (Task 10): a network has no
-   *  part of the plant of its own before then. */
+  /** The committed part (else bracket), the hovered one, and the network in view (the filter, or
+   *  null/"all" for every network). Event-time. A network's own part of the plant is its fee line:
+   *  under a filter it keeps full strength and the other fee lines step back. */
   setEmphasis(sel: PlantId | null, hover: PlantId | null, filterNet: string | null): void {
-    void filterNet;
     const subject = hover ?? sel;
-    if (subject === this._subject) return;
+    const line = filterNet == null ? null : feeLineOfNet(filterNet);
+    if (subject === this._subject && line === this._filterLine) return;
     this._subject = subject;
+    this._filterLine = line;
     this._applySubject();
   }
 
@@ -301,6 +461,16 @@ export class SupplyView implements SceneView {
       f.presenceT = s == null || f.bracket === sBracket ? 1 : back;
       f.focusT = s != null && f.id === s ? 1 : 0;
     }
+    // Pipes and the machines answer like a tank: lit with their bracket, or as the subject itself.
+    const aim = (u: Unit) => {
+      const lit = s == null || (isBracketId(s) ? u.bracket === s : u.id === s);
+      u.presenceT = lit ? 1 : back;
+      u.focusT = s != null && u.id === s ? 1 : 0;
+    };
+    for (const p of this._pipes) aim(p);
+    for (const m of this._machines) aim(m);
+    const off = 1 - FOCUS_ROWS.supply.dim;
+    for (const p of this._pipes) p.filterMul = p.fee && this._filterLine != null && p.pipe !== this._filterLine ? off : 1;
     this._dirty = true;
   }
 
@@ -317,6 +487,11 @@ export class SupplyView implements SceneView {
     let moving = false;
     for (const t of this._tanks) moving = this._ease(t, k) || moving;
     for (const f of this._frames) moving = this._ease(f, k) || moving;
+    for (const p of this._pipes) moving = this._ease(p, k) || moving;
+    for (const m of this._machines) moving = this._ease(m, k) || moving;
+    // The beads move every frame they exist; an empty flow writes an empty pool once and rests.
+    this._flow.step(dt);
+    this._beads.write(this._flow, this._beadPath, this._beadTint, this._fades.alpha);
     if (!moving && !this._dirty) return;
     this._dirty = false;
     const a = this._fades.alpha;
@@ -333,6 +508,8 @@ export class SupplyView implements SceneView {
       if (t.lidMat) t.lidMat.opacity = PLANT_LOOK.lid * p;
     }
     for (const f of this._frames) f.mat.opacity = Math.min(1, PLANT_LOOK.bracket * (f.presence + boost * f.focus)) * a;
+    for (const p of this._pipes) p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a;
+    for (const m of this._machines) m.mat.opacity = Math.min(1, PLANT_LOOK.machine * (m.presence + boost * m.focus)) * a;
   }
 
   /** One unit's eased step toward its targets; true while it is still moving. */
@@ -354,6 +531,14 @@ export class SupplyView implements SceneView {
   /** The theme flip. */
   setColors(c: SceneColors): void {
     this._colors = c;
+    this._beads.setColors(c);
+    this._restyle();
+  }
+
+  /** The identity scene map (network → hue): a fee line and its beads wear their network's hue.
+   *  Event-time: construction, a new metagraph set, a theme flip. */
+  setSceneColors(map: Readonly<Record<string, number>>): void {
+    this._sceneMap = map;
     this._restyle();
   }
 
@@ -372,6 +557,15 @@ export class SupplyView implements SceneView {
       if (t.lidMat) t.lidMat.color.setHex(ink);
     }
     for (const f of this._frames) f.mat.color.setHex(ink);
+    // The pipes: structural ink, a fee line in its network's hue, the delegators' drop FROST (the
+    // ink lifted toward the paler end of the ground — white on dark, the page on paper).
+    const frost = _frostCol.setHex(ink).lerp(_frostTo.setHex(isLightGround(this._colors) ? this._colors.bg : this._colors.fg), BEAD_LOOK.frost).getHex();
+    for (const p of this._pipes) {
+      const net = feeNetOf(p.id);
+      p.hue = net != null ? (this._sceneMap[net] ?? ink) : p.pipe === "drop.delegators" ? frost : ink;
+      p.mat.color.setHex(p.hue);
+    }
+    for (const m of this._machines) m.mat.color.setHex(ink);
     this._dirty = true;
   }
 
@@ -387,7 +581,19 @@ export class SupplyView implements SceneView {
       f.slab.removeFromParent();
     }
     for (const l of this._scale) l.removeFromParent();
+    for (const p of this._pipes) {
+      p.mat.dispose();
+      p.line.removeFromParent();
+      for (const x of p.proxies) x.removeFromParent();
+    }
+    for (const m of this._machines) { m.mat.dispose(); m.mesh.removeFromParent(); }
     for (const g of this._geo) g.dispose();
+    // A re-layout's pipes are new: beads on the old ones are dropped with them.
+    this._flow.clear();
+    this._remainders.clear();
+    this._pipes = [];
+    this._pipeBy.clear();
+    this._machines = [];
     this._tanks = [];
     this._frames = [];
     this._scale = [];
@@ -398,8 +604,13 @@ export class SupplyView implements SceneView {
 
   dispose(): void {
     this._clear();
+    this._beads.dispose();
     this._scaleMat.dispose();
     this._slabMat.dispose();
     this.group.removeFromParent();
   }
 }
+
+const _frostCol = new THREE.Color();
+const _frostTo = new THREE.Color();
+

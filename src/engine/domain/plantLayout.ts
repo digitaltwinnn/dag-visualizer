@@ -6,6 +6,7 @@
  * Consumed by the scene adapter, the selection table, the bead system and the holder groups.
  */
 import type { HolderGroup, LiquidTank, MintClass } from "@/src/data/supplyFacts";
+import { UNLISTED_KEY } from "./ledgerBands";
 
 export type Vec3 = readonly [number, number, number];
 
@@ -88,10 +89,38 @@ export function isBracketId(id: PlantId): id is BracketId {
   return BRACKETS.has(id);
 }
 
-/** A bracket's parts; the deck gains one fee line per network, then the transfers' line. */
+/** The unlisted networks' one fee line: every network outside the catalog burns on it, summed. */
+export const UNLISTED_FEE_LINE = `fee.${UNLISTED_KEY}` as const;
+
+/** A bracket's parts; the deck gains one fee line per listed network, then the unlisted networks'
+ *  line, then the transfers' line. */
 export function partsOf(bracket: BracketId, feeNets: readonly string[]): readonly PartId[] {
   if (bracket !== "deck") return PARTS_OF[bracket];
-  return [...PARTS_OF.deck, ...feeNets.map((n): PartId => `fee.${n}`), "fee.transfers"];
+  return [...PARTS_OF.deck, ...feeNets.map((n): PartId => `fee.${n}`), UNLISTED_FEE_LINE, "fee.transfers"];
+}
+
+/** THE NETWORK A FEE LINE IS (convention 9: a fee line is a network, so it also pairs on the network
+ *  channel): a listed network's id, the unlisted set's for the unlisted line, null for the transfers'
+ *  line (the DAG's transfers, no metagraph) and for every other plant id. */
+export function feeNetOf(id: PlantId): string | null {
+  if (familyOf(id) !== "fee" || id === "fee.transfers") return null;
+  return id.slice(id.indexOf(".") + 1);
+}
+
+/** THE SUBJECT A PIPE PICKS AND EMPHASISES AS: a drop or a fee line is its own part, a valve's two
+ *  runs are its valve, the mint and burn headers are the deck, the bus is itself. */
+export function pipeSubject(pipe: PipeId): PlantId {
+  if (pipe === "mint.header" || pipe === "burn.header") return "deck";
+  const family = familyOf(pipe);
+  if (family === "lock" || family === "payout") return `valve.${pipe.slice(pipe.indexOf(".") + 1) as HolderGroup}`;
+  return pipe as PlantId;
+}
+
+/** THE FEE LINE A NETWORK IN VIEW KEEPS LIT under a filter: its own, the transfers' line for the
+ *  DAG (its transfer fees are the DAG's own burn), none under All. */
+export function feeLineOfNet(net: string): PipeId | null {
+  if (net === "all") return null;
+  return net === "dag" ? "fee.transfers" : `fee.${net}`;
 }
 
 const TEAM_LIQ = new Set<string>(TEAM_TANKS);
@@ -180,10 +209,13 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   // (one direction per lane, so no two lines share a segment where they leave the tank), a riser,
   // a run beside the header, and a step back onto it. Collinear lines would draw as one, and the
   // beads of two networks would ride the same track.
-  const nets = [...feeNets, "transfers"];
+  // The unlisted networks' line and the transfers' rise from Community: an unlisted network's
+  // wallets are not read into the Metagraphs tank, and a transfer fee is paid by its sender.
+  const nets = [...feeNets, UNLISTED_KEY, "transfers"];
+  const fromCommunity = new Set([UNLISTED_KEY, "transfers"]);
   const span = FLARE_X - 2 - (BURN_X0 + 1);
   nets.forEach((net, i) => {
-    const start = net === "transfers" ? anchors.get("liq.community")! : anchors.get("liq.metagraphs")!;
+    const start = fromCommunity.has(net) ? anchors.get("liq.community")! : anchors.get("liq.metagraphs")!;
     const ex = BURN_X0 + 1 + (nets.length > 1 ? (span * i) / (nets.length - 1) : 0);
     const z = DECK_Z + FEE_DZ_MIN + (nets.length > 1 ? ((FEE_DZ_MAX - FEE_DZ_MIN) * i) / (nets.length - 1) : 0);
     pipes.set(`fee.${net}`, [

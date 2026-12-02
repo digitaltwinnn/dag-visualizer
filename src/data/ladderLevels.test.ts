@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PLANT_BRACKETS, plantPartsLevel, blockCarryingNetworks, snapshotIsSubject, cohortOfProvider, cohortsLevel, countriesLevel, dataCarryingNetworks, latestTickOf, countryNodes, machinesOf, networksLevel, nodeOrder, nodesByCountry, registerNetworks, tickNetworksLevel, tickPolledRows } from "./ladderLevels";
+import { METAGRAPHS } from "@/src/engine/config";
+import { PLANT_BRACKETS, PLANT_FEE_NETS, plantPartsLevel, blockCarryingNetworks, snapshotIsSubject, cohortOfProvider, cohortsLevel, countriesLevel, dataCarryingNetworks, latestTickOf, countryNodes, machinesOf, networksLevel, nodeOrder, nodesByCountry, registerNetworks, tickNetworksLevel, tickPolledRows } from "./ladderLevels";
 import type { AnchorLogRow } from "./anchorLog";
 import type { MetaSnapRecord } from "./api";
 import type { CountryStat, GlobalSnapshot, MetaInfo, NodeRow } from "./types";
@@ -273,8 +274,10 @@ describe("the plant's levels", () => {
   });
   it("lists a bracket's parts as the layout orders them", () => {
     expect(plantPartsLevel("team", ["a"])).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "stk.team", "valve.team"]);
-    expect(plantPartsLevel("deck", ["a", "b"])).toEqual(["drop.protocol", "drop.stardust", "drop.validators", "drop.delegators", "manifold", "fee.a", "fee.b", "fee.transfers"]);
+    expect(plantPartsLevel("deck", ["a", "b"])).toEqual(["drop.protocol", "drop.stardust", "drop.validators", "drop.delegators", "manifold", "fee.a", "fee.b", "fee.unlisted", "fee.transfers"]);
     expect(plantPartsLevel("locked", ["a"])).toEqual([]);
+    // The fee lines' networks are the catalog's, in its order.
+    expect(PLANT_FEE_NETS).toEqual(METAGRAPHS.map((m) => m.id));
     expect(plantPartsLevel("bus", ["a"])).toEqual([]);
   });
 });

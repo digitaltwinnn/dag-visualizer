@@ -13,7 +13,9 @@
 // The Supply view's bracket and part cards (2026-12-02) are ONE pane, `PlantPartPane.tsx`, that pairs
 // on `hoverPlant` for the id of ITS OWN slot (the committed bracket, or the committed part) — the
 // plant's one channel, which the scene's tanks, frames and pipes ride; the Supply card pairs nothing
-// (the plant whole is no hover subject).
+// (the plant whole is no hover subject). A FEE LINE is a network (convention 9, Task 10), so the same
+// pane ALSO pairs a fee line's card on `hoverFilter` for that network — the one channel two cards
+// share by design, because the Metagraph card and a fee line's card ARE the same subject, a network.
 // Exempt, with its reason: `TrendInstantPane.tsx` pairs the network ROWS inside the Moment card on
 // `hoverFilter` (each row is a network, the subject it commits); the card itself pairs nothing. The
 // Data submitters card's network rows under All (`TrendSubmittersPane.tsx`, 2026-11-27) are the same
@@ -29,7 +31,7 @@ const CARD_CHANNELS: Record<string, readonly string[]> = {
   "components/inspector/MetaSnapPane.tsx": ["hoverMetaSnap"],
   "components/inspector/BlockPane.tsx": ["hoverBlock"],
   "components/inspector/DataBlockPane.tsx": ["hoverDataBlock", "hoverSubmitter"],
-  "components/inspector/PlantPartPane.tsx": ["hoverPlant"],
+  "components/inspector/PlantPartPane.tsx": ["hoverPlant", "hoverFilter"],
 };
 /** Panes whose pairings are rows inside the card, not the card (see the header). */
 const ROW_PAIRING = new Set(["components/inspector/TrendInstantPane.tsx", "components/inspector/TrendSubmittersPane.tsx"]);
@@ -53,9 +55,12 @@ describe("a subject card hovers its own subject", () => {
     const channels = pairedChannels(readFileSync("components/inspector/DataBlockPane.tsx", "utf8"));
     expect(channels).toEqual(["hoverDataBlock", "hoverSubmitter"]);
   });
-  it("the bracket and part cards pair on hoverPlant, each for its own slot's committed id", () => {
+  it("the bracket and part cards pair on hoverPlant, each for its own slot's committed id; a fee line also on its network", () => {
     const src = readFileSync("components/inspector/PlantPartPane.tsx", "utf8");
-    expect(pairedChannels(src)).toEqual(["hoverPlant"]);
+    expect(pairedChannels(src)).toEqual(["hoverPlant", "hoverFilter"]);
+    // The network pairing is the fee line's alone: keyed on `feeNetOf(id)`, and only when it names one.
+    expect(src).toMatch(/const net = feeNetOf\(id\)/);
+    expect(src).toMatch(/subjectPairing<string>\(hoverFilter, net,/);
     // The one pairing keys on the slot's own subject: the bracket card on the bracket, the part card on the part.
     expect(src).toMatch(/const id = useStore\(\(s\) => \(slot === "bracket" \? s\.plantBracket : s\.plantPart\)\)/);
     expect(src).toMatch(/subjectPairing<PlantId>\(hoverPlant, id,/);
@@ -66,6 +71,8 @@ describe("a subject card hovers its own subject", () => {
     const clashes: string[] = [];
     for (const [file, channels] of Object.entries(CARD_CHANNELS)) {
       for (const ch of channels) {
+        // A fee line's card and the Metagraph card are one subject, a network (see the header).
+        if (ch === "hoverFilter" && file === "components/inspector/PlantPartPane.tsx") continue;
         const prev = owner.get(ch);
         if (prev && prev !== file) clashes.push(`${ch}: ${prev} and ${file}`);
         owner.set(ch, file);

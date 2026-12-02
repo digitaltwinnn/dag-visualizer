@@ -19,15 +19,18 @@ import type { PipeId } from "./plantLayout";
 export const DENOMS: readonly number[] = [1, 10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9];
 
 const TOP = DENOMS[DENOMS.length - 1];
+/** The most top-denomination beads one train carries (10^12 $DAG, far past the whole supply): an
+ *  absurd amount from a bad read must not loop unbounded. The excess is not drawn. */
+export const MAX_TOP_BEADS = 1000;
 
 /** The denominations of an amount's digits, largest first, whole $DAG only. Above the top
- *  denomination the excess is carried as repeated top beads. */
+ *  denomination the excess is carried as repeated top beads, at most `MAX_TOP_BEADS` of them. */
 export function trainOf(amount: number): number[] {
   if (!Number.isFinite(amount) || amount < 1) return [];
   let rest = Math.floor(amount);
   const out: number[] = [];
   const tops = Math.floor(rest / TOP);
-  for (let i = 0; i < tops; i++) out.push(TOP);
+  for (let i = 0; i < Math.min(tops, MAX_TOP_BEADS); i++) out.push(TOP);
   rest -= tops * TOP;
   for (let p = DENOMS.length - 2; p >= 0; p--) {
     const n = Math.floor(rest / DENOMS[p]);
@@ -42,6 +45,29 @@ export function accumulate(remainder: number, amount: number): { whole: number; 
   const total = remainder + amount;
   const whole = Math.max(0, Math.floor(total + 1e-9));
   return { whole, remainder: Math.max(0, total - whole) };
+}
+
+/** EACH PIPE'S RUNNING REMAINDER (`accumulate`, one per pipe): a line whose events are under one
+ *  $DAG keeps its fraction and releases a bead each time a whole has built up. Event time only: the
+ *  map grows when a pipe first carries an amount. `clear` forgets every fraction (the view was left). */
+export class BeadRemainders {
+  private readonly byPipe = new Map<PipeId, number>();
+
+  /** Fold `amount` into `pipe`'s remainder; the whole $DAG now ready to release. */
+  take(pipe: PipeId, amount: number): number {
+    const a = accumulate(this.byPipe.get(pipe) ?? 0, Number.isFinite(amount) ? Math.max(0, amount) : 0);
+    this.byPipe.set(pipe, a.remainder);
+    return a.whole;
+  }
+
+  /** The fraction a pipe is holding (0 for a pipe that has carried nothing). */
+  held(pipe: PipeId): number {
+    return this.byPipe.get(pipe) ?? 0;
+  }
+
+  clear(): void {
+    this.byPipe.clear();
+  }
 }
 
 export class BeadFlow {
@@ -103,14 +129,14 @@ export class BeadFlow {
   /** Release an amount's train on a pipe. Event time: may grow the pipe table and the ring. */
   release(pipe: PipeId, amount: number, pathLength: number): void {
     if (!(pathLength > 0)) return;
-    const train = trainOf(amount);
+    const train = trainOf(amount); // event-time: the train's digits
     if (train.length === 0) return;
     let pi = this.pipeIndex.get(pipe);
     if (pi === undefined) {
       pi = this.pipeIds.length;
-      this.pipeIndex.set(pipe, pi);
-      this.pipeIds.push(pipe);
-      this.pipeNext.push(0);
+      this.pipeIndex.set(pipe, pi); // event-time: a pipe's first bead grows the table
+      this.pipeIds.push(pipe); // event-time
+      this.pipeNext.push(0); // event-time
     }
     const gap = this.pitch / this.speed;
     this.growPending(this.pCount + train.length);
@@ -194,10 +220,10 @@ export class BeadFlow {
     if (need <= cap) return;
     let next = cap;
     while (next < need) next *= 2;
-    const nPipe = new Int32Array(next);
-    const nEntry = new Float64Array(next);
-    const nLen = new Float64Array(next);
-    const nDenom = new Float64Array(next);
+    const nPipe = new Int32Array(next); // event-time: the ring grows inside `release` only
+    const nEntry = new Float64Array(next); // event-time
+    const nLen = new Float64Array(next); // event-time
+    const nDenom = new Float64Array(next); // event-time
     for (let i = 0; i < this.pCount; i++) {
       const at = (this.pHead + i) % cap;
       nPipe[i] = this.pPipe[at];

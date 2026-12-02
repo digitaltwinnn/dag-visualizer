@@ -59,13 +59,15 @@ import { CalloutSync, type CalloutState } from "./CalloutSync";
 import { Picking } from "./Picking";
 import { TrendStackSync, type TrendStackState } from "./TrendStackSync";
 import { PlantLabelSync, type PlantLabelRect } from "./PlantLabelSync";
-import type { PlantId } from "./domain/plantLayout";
+import { feeLineOfNet, type PlantId } from "./domain/plantLayout";
 import { tankReadings, type SupplyStocks } from "@/src/data/supplyStocks";
+import { supplyEvents } from "@/src/data/supplyEvents";
+import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { fitDistance, focusDepth, stackPoses, windowCount } from "./domain/trendStack";
 import { stackRoster } from "@/src/data/trendScope";
 import { DevTunePanel } from "./DevTunePanel";
 import { CameraDirector } from "./CameraDirector";
-import type { TickNetSel, GlobalSnapshot, NodeRow, PickDescriptor } from "@/src/data/types";
+import type { TickNetSel, GlobalSnapshot, NodeRow, PickDescriptor, SnapshotExact } from "@/src/data/types";
 import type { ClusterNode, DagCore, GeoMap, RouteMetagraph } from "@/src/data/types";
 import { breakpointOf } from "@/src/data/breakpoint";
 
@@ -224,6 +226,14 @@ export class Engine {
   private _activeMetaIds: Set<string> | null = new Set();
   private _sceneFeedHolds: (() => void)[] = [];
   private _lastFlashOrdinal = -1; // de-dupes the core flash to genuinely new global snapshots
+  /** THE SUPPLY BEADS' ENTRY (see `_syncSupplyFlow`): whether a view with `show.supplyPlant` is
+   *  current, the newest global ordinal known when it was entered (null until the live buffer has
+   *  answered — then its newest), and the globals whose trains already left. Only an exact read that
+   *  ARRIVES for a newer global releases beads; the reads already held, and the backlog of the
+   *  buffered window, feed the card's totals alone. */
+  private _supplyIn = false;
+  private _supplyEntryOrd: number | null = null;
+  private readonly _supplyReleased = new Set<number>();
   // The focused metagraph's hub record, cached on filter/mode change — kills the per-frame
   // `metas.find` the DoF read used to do every frame (Task 15 allocation fix).
   private _dofMeta: MetaHubRec | null = null;
@@ -652,6 +662,9 @@ export class Engine {
     // The Supply view's PLANT — built once; its levels arrive with the stocks (`_onSupply`), and
     // until the first reading lands its read tanks stand empty, acquiring (rule 10).
     this.plant = new SupplyView(this.ctx.scene, colors);
+    // The fee lines are the catalog's networks, from the one list the rail's levels read too.
+    this.plant.setLayout(PLANT_FEE_NETS);
+    this.plant.setSceneColors(this._sceneColorMap);
     this.plant.setLevels(Engine._plantShares(null));
 
     const engineSelf = this;
@@ -726,7 +739,7 @@ export class Engine {
     // The theme fan-out, in construction order. Each holds construction-time captures of one or
     // both palettes (materials, shader uniforms, baked vertex colours, canvas-texture labels);
     // everything else in the scene reads the mutated objects per frame and needs no call.
-    this._colorConsumers = [this.layers, this.globe, this.ledger];
+    this._colorConsumers = [this.layers, this.globe, this.ledger, this.plant];
     // A tile's identity comes from the POLLED feed (spec §6.1) — the Engine is the store/data
     // bridge, so the lookup lives here and the model stays pure. A tile the buffer can't name is
     // anonymous: drawn, but not pickable. `k` is the tile's index within ITS TICK.
@@ -1114,8 +1127,13 @@ export class Engine {
         // THE PLANT'S COMMIT AND HOVER. Both reach the plant's emphasis (the hover previews, never
         // commits — convention 9); a commit also re-resolves the camera, which holds the plant's one
         // pose and answers with the same-pose nudge (the ladder's `supplyOverview`).
-        if (st.plantBracket !== prev.plantBracket || st.plantPart !== prev.plantPart || st.hoverPlant !== prev.hoverPlant) {
-          this.plant.setEmphasis(st.plantPart ?? st.plantBracket, st.hoverPlant, viewNetwork(st));
+        // The network in view and a hovered network reach it too: a fee line IS its network
+        // (convention 9), so the filter keeps its line lit and a network row's hover previews it.
+        if (
+          st.plantBracket !== prev.plantBracket || st.plantPart !== prev.plantPart || st.hoverPlant !== prev.hoverPlant ||
+          st.hoverFilter !== prev.hoverFilter || viewNetwork(st) !== viewNetwork(prev)
+        ) {
+          this.plant.setEmphasis(st.plantPart ?? st.plantBracket, st.hoverPlant ?? Engine._feeLineHover(st.hoverFilter), viewNetwork(st));
           if ((st.plantBracket !== prev.plantBracket || st.plantPart !== prev.plantPart) && VIEW_POLICIES[st.mode].show.supplyPlant) {
             this._resolveFocus();
           }
@@ -1180,6 +1198,7 @@ export class Engine {
         if (st.exactMiss !== prev.exactMiss) this.ledger.setExactMisses(st.exactMiss);
         if (st.snapshotExact !== prev.snapshotExact) {
           if (this.mode === "ledger") this.ledger.setExact(st.snapshotExact);
+          if (this._supplyIn) this._releaseSupply(st.snapshotExact, prev.snapshotExact);
           // event-time: one pass per landing exact read, over a ~30-entry record. Gated on the
           // dev-only scale check itself (`_scaleWatchOn`) so production never walks the record.
           if (this._scaleWatchOn()) {
@@ -1296,6 +1315,8 @@ export class Engine {
     const onGlobal = (evt: { latest: GlobalSnapshot | null }) => {
       if (this.mode === "ledger") this._ledgerDirty = true; // a new tick landed on the chain
       const ord = evt.latest?.ordinal;
+      // The plant entered before the live buffer answered: its first answer is what was known.
+      if (this._supplyIn && this._supplyEntryOrd == null && ord != null) this._supplyEntryOrd = ord;
       if (ord == null || ord === this._lastFlashOrdinal) return;
       this._lastFlashOrdinal = ord;
       const anchored = evt.latest?.metagraphSnapshotCount ?? 0;
@@ -1370,8 +1391,6 @@ export class Engine {
     // `_colorConsumers` member: that list's contract is both setters, and the grid names no
     // network, so a no-op `setSceneColors` would be ceremony standing in for a fact.
     this.trends.setColors(this._colors);
-    // The plant likewise: structural ink only, no network of its own until the fee lines (Task 10).
-    this.plant.setColors(this._colors);
     this._bloomMul = theme === "light" ? LIGHT_LOOK.bloomMul : 1;
   }
 
@@ -1636,6 +1655,7 @@ export class Engine {
     // until the next pointermove — clear it as part of the switch.
     this.picking.clearHover();
     const policy = VIEW_POLICIES[mode];
+    this._syncSupplyFlow(policy.show.supplyPlant);
     // View-derived sim gates → the scene modules (the render loop reads the rest of the policy).
     // These + the filter dim / country clear apply IMMEDIATELY (the choreography defers only the
     // destination LAYOUT + the camera flight to the mid-flight boundary).
@@ -2849,6 +2869,46 @@ export class Engine {
     // …and the card's FORMAT (`trendStack.planeFormat`): the phone authors a narrower, squarer card.
     t.phone = tier === "phone";
     this.trendStack.sync(t);
+  }
+
+  // ---- the plant's beads ------------------------------------------------------------------------
+  /** Entering a view with the plant notes the newest global known; leaving drops every bead and
+   *  every pipe's fraction (event-time: a view switch). */
+  private _syncSupplyFlow(on: boolean): void {
+    if (on === this._supplyIn) return;
+    this._supplyIn = on;
+    this._supplyReleased.clear();
+    if (!on) {
+      this._supplyEntryOrd = null;
+      this.plant.clearBeads();
+      return;
+    }
+    let newest = getNetwork()?.latest?.ordinal ?? null;
+    if (newest != null) for (const k of Object.keys(useStore.getState().snapshotExact)) newest = Math.max(newest, Number(k));
+    this._supplyEntryOrd = newest;
+  }
+
+  /** THE BEADS LEAVE WHEN THE REAL EVENT HAPPENS (event-time: an exact read landed): each read that
+   *  arrived for a global newer than the view's entry releases its events once. Reduced motion
+   *  releases nothing — the beads stand still by not leaving, and the card's totals still count. */
+  private _releaseSupply(now: Readonly<Record<number, SnapshotExact>>, before: Readonly<Record<number, SnapshotExact>>): void {
+    const entry = this._supplyEntryOrd;
+    if (entry == null) return;
+    for (const k of Object.keys(now)) {
+      const ord = Number(k);
+      if (ord <= entry || before[ord] !== undefined || this._supplyReleased.has(ord)) continue;
+      this._supplyReleased.add(ord);
+      if (this._reduceMotion.matches) continue;
+      this.plant.release(supplyEvents(now[ord]!, { feeNets: PLANT_FEE_NETS }));
+    }
+  }
+
+  /** A hovered NETWORK's fee line, for the plant's hover: a listed network's own, the unlisted set's,
+   *  the DAG's transfers' line; none for a network the plant draws no line for. */
+  private static _feeLineHover(net: string | null): PlantId | null {
+    if (net == null) return null;
+    if (net !== "dag" && net !== UNLISTED_ID && !PLANT_FEE_NETS.includes(net)) return null;
+    return feeLineOfNet(net) as PlantId | null;
   }
 
   // ---- the plant's readouts ---------------------------------------------------------------------

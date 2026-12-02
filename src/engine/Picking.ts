@@ -16,6 +16,7 @@ import type { Globe } from "./scene/Globe";
 import type { HyperView } from "./scene/views/HyperView";
 import type { LedgerView } from "./scene/views/LedgerView";
 import type { SupplyView } from "./scene/views/SupplyView";
+import { feeNetOf } from "./domain/plantLayout";
 
 // PICKING — the raycast, the hover channels and the click's decision table (split out of Engine.ts
 // on 2026-10-24, the way CalloutSync and TrendStackSync were: ~250 lines that shared no state with
@@ -173,7 +174,9 @@ export class Picking {
     const metaSnapKey = p?.kind === "metaSnap" ? metaSnapHoverKey(p.sel.metaId, p.sel.ordinal) : null;
     // A BLOCK (the Blocks register) hovers on its own channel, by hash: one block, not its tick.
     const blockHash = p?.kind === "block" ? p.sel.hash : null;
-    const metaId = p?.kind === "meta" ? p.cfg?.id ?? null : null;    // hub → metagraph dim preview
+    // hub → metagraph dim preview; a Supply FEE LINE is its network too, so it also previews on the
+    // network channel (convention 9), beside its own plant channel below.
+    const metaId = p?.kind === "meta" ? p.cfg?.id ?? null : p?.kind === "plant" ? feeNetOf(p.id) : null;
     // A part or bracket of the Supply view's plant hovers on its own channel (convention 9: a
     // preview, never a commit — the click's table commits it).
     const plantId = p?.kind === "plant" ? p.id : null;
