@@ -5,6 +5,7 @@ import type { SnapshotExact, ChannelSnapRow } from "@/src/data/types";
 import { decodeBlocks, recordBlockHashes } from "./decodeBlocks";
 import { dataUpdatesOf } from "@/src/data/ledgerMeasure";
 import { exactRowOf, type StateChannelSnap } from "./exactRow";
+import { decodeRewards } from "./decodeRewards";
 import { fetchGlobalJson } from "./fetchGlobal";
 
 // THE EXACT READ, as a module (2026-11-07): the per-ordinal route's fetcher and its day-long cache,
@@ -32,9 +33,8 @@ async function fetchExact(ordinal: number): Promise<SnapshotExact> {
   if (!sc) throw new Error("no stateChannelSnapshots");
 
   // Rewards this snapshot distributes (each reward carries an `amount` in datum). Defensive: only
-  // sum if it's an array of {amount}; anything else → 0 (never fabricate). Verified shape:
-  // `value.rewards` is an array (type confirmed live), but empty on every sampled mainnet snapshot
-  // (2026-07-02) — no reward transactions currently observed, so this consistently resolves to 0.
+  // sum if it's an array of {amount}; anything else → 0 (never fabricate). `rewards` is non-empty on
+  // a TimeTrigger global only; `decodeRewards` reads the same array by destination class (the mint).
   const rawRewards = v.rewards;
   const rewardsDatum = Array.isArray(rawRewards)
     ? rawRewards.reduce(
@@ -97,6 +97,7 @@ async function fetchExact(ordinal: number): Promise<SnapshotExact> {
     perMeta,
     rows,
     ...decodeBlocks(v),
+    ...decodeRewards(v),
   };
 }
 
@@ -120,14 +121,14 @@ export const cachedBlockHashes = (ordinal: number) =>
   })();
 
 export const cachedExact = (ordinal: number) =>
-  // The cache key is versioned WITH the payload shape (v12: each data block's submitters; v11: an unreadable data block is `unread` and
+  // The cache key is versioned WITH the payload shape (v13: the mint, decoded from rewards; v12: each data block's submitters; v11: an unreadable data block is `unread` and
   // its snapshot's data updates unknown, review M3 2026-11-09; v10: one summary per data block; v9:
   // the state's shape and the dL1 signers; v8: an undecodable row's data updates unknown rather than
   // 0; v7: rows and perMeta carry the data updates,
   // D6 2026-11-07; v6: no tips, 2026-11-07; v5: each block's
   // transfers; v4: blocks + tips; v3: rows carry dataBytes, 2026-08-13; v2: signerCount) — entries
   // cached under an old key would otherwise carry a shape the client no longer reads for a day.
-  unstable_cache(() => fetchExact(ordinal), ["snapshot-exact-v12", String(ordinal)], {
+  unstable_cache(() => fetchExact(ordinal), ["snapshot-exact-v13", String(ordinal)], {
     revalidate: 86400, // ordinals are immutable; a day is plenty (success is cached, misses throw)
   })();
 

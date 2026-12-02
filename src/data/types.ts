@@ -1,4 +1,5 @@
 // Shapes coming off the data layer (src/data/api.ts, typed). Loose where the source is loose.
+import type { MintClass } from "@/src/data/supplyFacts";
 import type { BlockRead } from "@/src/engine/domain/blockBraid";
 import type { PlantId } from "@/src/engine/domain/plantLayout";
 
@@ -123,12 +124,23 @@ export interface DataBlockSummary {
 // available — it INCLUDES unlisted metagraphs (no directory needed). Served only inside the
 // route's ordinal window (app/api/snapshot/ordinalWindow.ts); a tick whose read fails or falls
 // outside it stays on the polled floor.
+/** What a TimeTrigger global MINTS, decoded from its `rewards[]` and `delegateRewards` (all in $DAG).
+ *  `byClass` sums to the whole mint; `delegators` is the same number as `byClass.delegators`;
+ *  `recipients` counts the reward transactions to validator wallets. */
+export interface MintRead {
+  byClass: Record<MintClass, number>;
+  recipients: number;
+  delegators: number;
+}
+
 export interface SnapshotExact {
   ordinal: number;
   anchored: number; // total metagraph snapshots (== metagraphSnapshotCount)
   channels: number; // distinct metagraphs that anchored
   totalFee: number; // datum — EXACT, including unlisted. The fee itself, not derived from anything.
   totalSizeKB: number; // measured serialized size (Σ content byte-array length), NOT derived from fee
+  /** The mint this global carries, absent when it carries no rewards (not a TimeTrigger). */
+  mint?: MintRead;
   rewardsDatum: number; // total rewards distributed by this snapshot, in datum (0 if absent/unverified)
   listedFee: number; // datum from metagraphs we track
   unlistedFee: number; // datum from metagraphs outside the public catalog

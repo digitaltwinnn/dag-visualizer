@@ -50,7 +50,7 @@ describe("exactRowOf", () => {
     expect(r.dataBlockRows?.[0].submitters).toEqual([{ id: O1, updates: 1 }]);
   });
 
-  it("keys the exact cache at v12", () => {
-    expect(readFileSync(new URL("./cachedExact.ts", import.meta.url), "utf8")).toContain('"snapshot-exact-v12"');
+  it("keys the exact cache at v13", () => {
+    expect(readFileSync(new URL("./cachedExact.ts", import.meta.url), "utf8")).toContain('"snapshot-exact-v13"');
   });
 });
