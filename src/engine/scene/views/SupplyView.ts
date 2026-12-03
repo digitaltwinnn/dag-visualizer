@@ -20,8 +20,8 @@
 // material (not all, just the staked ones) that should look frozen"). The plant's rig row is neutral.
 // Every vessel's GLASS takes one GLINT down its near wall from the rig's key direction (the one
 // vector, handed in by reference) and its contents are glossy, mirroring the studio env the chips use.
-// Only the STAKED vessels are frozen: their wall carries FROST (a milky body, patches creeping up from
-// the base and down from the rim, fine crystals — procedural, in the glass's own shader), their block
+// Only the STAKED CONTENTS are frozen — a near-white block; the glass is the same clear glass on
+// every vessel (frost on the wall was built and removed the same day: it read as dirt). The block
 // sits under a clear coat and wears a RIND, the glass's Fresnel skin, that whitens its edges on dark
 // and deepens them on paper. The base and rim band are lit metal. The STAGE LIGHT is claimed for the
 // subject TANK (hovered, else committed): a pool on one vessel.
@@ -105,15 +105,14 @@ import type { SceneView } from "./SceneView";
  *  scale lines (one per 10% of the supply), and `inset` how much of the vessel's radius the contents fill. `plate` is the gain a MEASURED ZERO's film takes
  *  on its fill: a plate is drawn, at the film's thickness and muted, so it never reads as the empty
  *  shell of a tank still being read (rule 10).
- *  THE FROZEN STAKE: `frostWall`/`frostWallPaper` how much frost a STAKED vessel's wall carries (a
- *  liquid tank's glass carries none); `glint`/`gloss` the strength and tightness
+ *  THE FROZEN STAKE: `glint`/`gloss` the strength and tightness
  *  of the highlight the rig's key lays down each vessel; `rindFrozen`/`rindPow` the Fresnel
  *  skin on the frozen block; `rough`/`roughFrozen` the contents' roughness, `coat` the
  *  stake's clear coat, `env`/`envPaper` how much of the studio env the contents and metal mirror;
  *  `metal`/`trimRough` the base and band. */
 export const PLANT_LOOK: Readonly<{
   glassBody: number; glassRim: number; glassBodyPaper: number; glassRimPaper: number; glassPow: number;
-  frostWall: number; frostWallPaper: number; glint: number; glintPaper: number; gloss: number;
+  glint: number; glintPaper: number; gloss: number;
   rindFrozen: number; rindPow: number;
   rough: number; roughFrozen: number; coat: number; env: number; envPaper: number; metal: number; trimRough: number;
   fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
@@ -123,11 +122,11 @@ export const PLANT_LOOK: Readonly<{
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
 }> = {
   glassBody: 0.01, glassRim: 0.18, glassBodyPaper: 0.03, glassRimPaper: 0.5, glassPow: 3,
-  frostWall: 0.55, frostWallPaper: 0.9, glint: 0.6, glintPaper: 0.8, gloss: 260,
+  glint: 0.6, glintPaper: 0.8, gloss: 260,
   rindFrozen: 0.75, rindPow: 3,
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
-  cap: 0.55, capLift: 0.3, frozen: 0.3, frozenPaper: 0.55, thaw: 0.5, trim: 0.3,
+  cap: 0.55, capLift: 0.3, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
   edge: 0.3, lid: 0.5, bracket: 0.5, scale: 0.1, inset: 0.93, plate: 0.35,
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
@@ -149,28 +148,24 @@ export const PLANT_LOOK: Readonly<{
 type GlassMaterial = THREE.ShaderMaterial & { uniforms: {
   uColor: { value: THREE.Color }; uHi: { value: THREE.Color }; uKey: { value: THREE.Vector3 };
   uOp: { value: number }; uBody: { value: number }; uRim: { value: number }; uPow: { value: number }; uSpec: { value: number }; uGloss: { value: number };
-  uFrost: { value: number }; uFrostCol: { value: THREE.Color }; uH: { value: number }; uSeed: { value: number }; uSlosh: { value: THREE.Vector2 };
+  uSlosh: { value: THREE.Vector2 };
 } };
 function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
   return new THREE.ShaderMaterial({ // event-time
     uniforms: {
       uColor: { value: new THREE.Color() }, uHi: { value: new THREE.Color() }, uKey: { value: keyDir }, // event-time
       uOp: { value: 1 }, uBody: { value: 0 }, uRim: { value: 0 }, uPow: { value: PLANT_LOOK.glassPow }, uSpec: { value: 0 }, uGloss: { value: PLANT_LOOK.gloss },
-      uFrost: { value: 0 }, uFrostCol: { value: new THREE.Color() }, uH: { value: 1 }, uSeed: { value: 0 }, uSlosh: { value: new THREE.Vector2() }, // event-time
+      uSlosh: { value: new THREE.Vector2() }, // event-time
     },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `
-      varying vec3 vN; varying vec3 vW; varying vec3 vP;
+      varying vec3 vN; varying vec3 vW;
       uniform vec2 uSlosh;
-      void main() { vP = position; vec3 p = position; p.y *= 1.0 + dot(uSlosh, p.xz); vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      void main() { vec3 p = position; p.y *= 1.0 + dot(uSlosh, p.xz); vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
       uniform vec3 uColor; uniform vec3 uHi; uniform vec3 uKey;
       uniform float uOp; uniform float uBody; uniform float uRim; uniform float uPow; uniform float uSpec; uniform float uGloss;
-      uniform float uFrost; uniform vec3 uFrostCol; uniform float uH; uniform float uSeed;
-      varying vec3 vN; varying vec3 vW; varying vec3 vP;
-      float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + 1.0), f.x), f.y); }
-      float fbm(vec2 p) { return 0.5 * vn(p) + 0.25 * vn(p * 2.1) + 0.125 * vn(p * 4.3) + 0.125 * vn(p * 8.7); }
+      varying vec3 vN; varying vec3 vW;
       void main() {
         vec3 N = normalize(vN); vec3 V = normalize(cameraPosition - vW);
         float front = dot(N, V) < 0.0 ? 0.0 : 1.0; // the glint lies on the near wall only
@@ -182,19 +177,6 @@ function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
         float s = front * uSpec * pow(max(dot(N, normalize(vec3(H.x, 0.0, H.z))), 0.0), uGloss);
         vec3 col = mix(uColor, uHi, s / (a + s + 1e-4));
         float al = a + s;
-        if (uFrost > 0.0) {
-          // FROST on the wall: a milky body, patches that creep up from the base and down from the
-          // rim, and fine crystals. Wall coordinates (arc length, height); the seam is at the back.
-          vec2 q = vec2(atan(vP.x, vP.z) * 1.75, vP.y) + uSeed * 7.31;
-          float y = clamp(vP.y / uH, 0.0, 1.0);
-          float creep = 0.6 * pow(1.0 - y, 2.2) + 0.45 * pow(y, 5.0);
-          float ice = smoothstep(0.5, 0.9, fbm(q * 1.6) * 0.65 + creep);
-          float grain = vn(q * 26.0) * vn(q * 61.0);
-          float crystal = smoothstep(0.4, 0.7, grain) * (0.2 + 0.8 * ice);
-          float f = uFrost * (0.04 + 0.4 * ice + 0.35 * crystal);
-          col = mix(col, uFrostCol, f / (al + f + 1e-4));
-          al += f;
-        }
         gl_FragColor = vec4(col, min(1.0, al) * uOp);
       }`,
   }) as GlassMaterial;
@@ -215,7 +197,6 @@ function sloshes(mat: THREE.Material, u: { value: THREE.Vector2 }): void {
     sh.vertexShader = "uniform vec2 uSlosh;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  transformed.y *= 1.0 + dot(uSlosh, transformed.xz);");
   };
 }
-const _white = new THREE.Color(1, 1, 1);
 /** Where the stage light stands over its tank: above, and toward the resting camera's side. */
 const SPOT_NORMAL = new THREE.Vector3(0.2, 0.82, 0.54).normalize();
 const _spotPos = new THREE.Vector3();
@@ -458,8 +439,6 @@ export class SupplyView implements SceneView {
       g.position.set(slot.x, slot.y, slot.z);
       g.visible = false;
       const shellMat = vesselGlass(this._keyDir);
-      shellMat.uniforms.uH.value = h;
-      shellMat.uniforms.uSeed.value = this._tanks.length;
       const shell = new THREE.Mesh(shellGeo, shellMat); // event-time
       shell.renderOrder = 2;
       shell.userData.pick = { kind: "plant", id: slot.id } satisfies PickDescriptor;
@@ -1041,14 +1020,11 @@ export class SupplyView implements SceneView {
       // The glass is the structure ink; its glint is the pale end of either ground, so on paper it
       // shows only over what the vessel holds.
       t.shellMat.uniforms.uColor.value.setHex(ink);
-      // Frost is the STAKED vessel's alone, and it is WHITE on both grounds (user, 2026-12-03): on
-      // paper it shows over the glass and the block, and fades into the page elsewhere.
-      t.shellMat.uniforms.uFrost.value = t.frosted ? (light ? PLANT_LOOK.frostWallPaper : PLANT_LOOK.frostWall) : 0;
-      t.shellMat.uniforms.uFrostCol.value.setHex(light ? this._colors.bg : this._colors.fg).lerp(_white, light ? 1 : 0);
       t.shellMat.uniforms.uHi.value.copy(pale);
       t.shellMat.uniforms.uSpec.value = light ? PLANT_LOOK.glintPaper : PLANT_LOOK.glint;
       // The rind: white edges on dark, deeper accent edges on paper (thick ice is bluer at its rim).
       t.rindMat.uniforms.uColor.value.setHex(light ? this._colors.core : this._colors.fg);
+      if (light) t.rindMat.uniforms.uColor.value.lerp(pale, 0.6);
       t.rindMat.uniforms.uHi.value.copy(pale);
       t.rindMat.uniforms.uRim.value = t.frosted ? PLANT_LOOK.rindFrozen : 0;
       t.rindMat.uniforms.uPow.value = PLANT_LOOK.rindPow;

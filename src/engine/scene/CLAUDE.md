@@ -904,10 +904,10 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   white, and the Engine blends it by the plant's presence like the other three lit views. Every
   vessel's glass takes a GLINT — a streak down the near wall from the rig's key direction, read across
   the vessel's axis (the one `keyDir` vector, by reference) — and the contents are glossy
-  `MeshPhysicalMaterial` mirroring the chips' studio env. Only a STAKED vessel is frozen: its wall
-  carries procedural FROST in the glass's own shader (`uFrost`: patches creeping from the base and
-  the rim, fine crystals; white on both grounds), its block sits under a clear coat
-  and wears a RIND (the glass's Fresnel material). The base, band and lid are lit metal. The STAGE
+  `MeshPhysicalMaterial` mirroring the chips' studio env. Only the STAKED CONTENTS are frozen: a
+  near-white block under a clear coat, wearing a RIND (the glass's Fresnel material). The glass is
+  the same clear glass on every vessel — procedural frost on the staked walls was built and removed
+  the same day (user: "just looks dirty and distracts"). The base, band and lid are lit metal. The STAGE
   LIGHT is claimed for the subject TANK only (hovered, else committed; `STAGE_LIGHTS.supply`), at the
   tank's eased focus — a bracket, a pipe or the deck claims nothing.
 - **The liquid sloshes; the stake does not** (user, 2026-12-03: "build the slosh"). A liquid tank's
