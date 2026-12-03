@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, SCALE_STEP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, scaleMarks, scaleTop,
+  FILM_MIN, FULL_AT, SCALE_STEP, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, scaleMarks, scaleTop,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -125,6 +125,21 @@ describe("plantLayout", () => {
     expect(deck.map((b) => b.side).sort()).toEqual(["in", "out"]);
     expect(L.brackets.some((b) => b.id === "locked" || b.id === "bus")).toBe(false);
     expect(L.scaleLines).toHaveLength(2);
+  });
+  it("each row stands on its own shelf: under its tanks' bases, past its outer tanks, Locked outside", () => {
+    const L = layoutPlant([]);
+    expect(L.shelves.map((s) => s.id)).toEqual(["shelf.liquid", "shelf.staked"]);
+    for (const s of L.shelves) {
+      const plane = s.id === "shelf.liquid" ? "liquid" : "staked";
+      for (const t of L.tanks.filter((t: TankSlot) => t.plane === plane)) {
+        expect(s.max[1]).toBeCloseTo(t.y - SHELF.drop);
+        expect(s.min[0]).toBeLessThan(t.x - t.w / 2);
+        expect(s.max[0]).toBeGreaterThan(t.x + t.w / 2);
+      }
+      expect(s.max[1] - s.min[1]).toBeCloseTo(SHELF.thick);
+      const locked = L.tanks.find((t: TankSlot) => t.id === "locked")!;
+      expect(locked.x - locked.w / 2).toBeGreaterThan(s.max[0]);
+    }
   });
   it("pipes exist for every id and stay in the frame", () => {
     const L = layoutPlant(["dor", "ded"]);

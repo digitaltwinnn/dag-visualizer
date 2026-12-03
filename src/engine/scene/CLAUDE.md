@@ -919,6 +919,12 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   and the rim, and reduced motion stands it level (`setStill`). The view's orbit is limited to match
   (`viewPolicy.maxPolarAngle` / `azimuthSpan`: never under the floor, never round the back), held by
   the Engine only while no flight or transition runs.
+- **Each row stands on its own SHELF, and the shelf says the row once** (user, 2026-12-03).
+  `plantLayout.shelves` is one slab under the liquid row and one under the staked row (Team to
+  Community; Locked outside both); the view draws them as furniture (never picked, never emphasised)
+  and anchors each one's name at the right end of its front edge (`shelf.liquid` / `shelf.staked`,
+  `LabelId`). `PlantLabels` names them "Liquid" and "Staked" — the Supply card's words — and a staked
+  tank's label is its readout alone.
 - **Fee lines have two paths.** A listed network's line runs from the deck to the burn header in its
   identity hue; while its owner wallet is unread, a second line (`communityLine`) rises from Community
   along the same lane for the beads of a payer-less network. The unlisted networks share one line

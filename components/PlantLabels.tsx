@@ -3,7 +3,7 @@
 import { useStore } from "@/src/store/store";
 import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
 import { bracketShare } from "@/src/data/supplyRows";
-import type { BracketId, PlantId } from "@/src/engine/domain/plantLayout";
+import type { BracketId, PlantId, ShelfId } from "@/src/engine/domain/plantLayout";
 import { plantName } from "@/src/data/plantNames";
 import { VIEW_POLICIES } from "@/src/engine/domain/viewPolicy";
 import { compactDag } from "@/src/util/format";
@@ -19,8 +19,9 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 // same reading the scene's level is drawn from (`tankReadings`); "reading…" before the first reading
 // lands (rule 10, never a number), "at least" on a sum some of whose wallets were not read, "at most"
 // on a remainder that still holds named wallets not read, "readings disagree" on a remainder the
-// readings drove below zero, and "0" on a measured zero — a staked plate says "none staked" under its
-// name (never Community's, a remainder). A bracket's foot states its share beside its name ("TEAM
+// readings drove below zero, and "0" on a measured zero. THE ROW IS SAID ONCE, ON ITS SHELF (user,
+// 2026-12-03): each row of tanks stands on a shelf named at its front edge, so a STAKED tank's label
+// is its readout alone — its column says whose it is, its shelf that it is staked. A bracket's foot states its share beside its name ("TEAM
 // 1.7%"), the sum of its tanks' with its bound (`bracketShare`, the explorer's own).
 //
 // Every tank `tankReadings` names is labelled: the whole plant once the holder groups are read,
@@ -37,9 +38,14 @@ function readout(r: TankReading | null | undefined): string {
   return `${boundWords(r, compactDag(r.amount))} · ${sharePercent(r.share)}`;
 }
 
-/** A named group's staked tank at a measured zero: a plate, named so under the tank's name. */
-const isStakedPlate = (id: PlantId, r: TankReading | null | undefined): boolean =>
-  r != null && r.amount === 0 && !r.floor && !r.ceiling && !r.disagree && id.slice(0, 4) === "stk." && id !== "stk.community";
+/** A staked tank: named by its column and its shelf, so its label carries no name of its own. */
+const isStaked = (id: PlantId): boolean => id.slice(0, 4) === "stk.";
+
+/** The shelves' names, the Supply card's own words for the two stocks. */
+const SHELVES: readonly { id: ShelfId; name: string }[] = [
+  { id: "shelf.liquid", name: "Liquid" },
+  { id: "shelf.staked", name: "Staked" },
+];
 
 export default function PlantLabels() {
   // Convention 7: the view this layer is FOR, read from the allow-list.
@@ -60,10 +66,15 @@ export default function PlantLabels() {
       {[...readings].map(([id, r]) => (
         <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
           <div className="-translate-x-1/2 -translate-y-full pb-1.5 text-center whitespace-nowrap leading-tight">
-            <div className="text-label text-muted-foreground">{plantName(id)}</div>
-            {isStakedPlate(id, r) && <div className="text-label text-muted-foreground">none staked</div>}
+            {!isStaked(id) && <div className="text-label text-muted-foreground">{plantName(id)}</div>}
             <div className="text-label text-foreground tabular-nums">{readout(r)}</div>
           </div>
+        </div>
+      ))}
+      {SHELVES.map(({ id, name }) => (
+        <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
+          {/* Just past the shelf's right end, level with its front edge. */}
+          <div className="-translate-y-1/2 pl-2 whitespace-nowrap text-label tracking-caps uppercase text-muted-foreground">{name}</div>
         </div>
       ))}
       {NAMED_BRACKETS.map((id) => {

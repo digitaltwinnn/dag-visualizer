@@ -19,6 +19,14 @@ export type PartId =
   | `fee.${string}`
   | `valve.${HolderGroup}`;
 export type PlantId = BracketId | PartId;
+/** The two shelves the tank rows stand on: named once each, so a tank's label need not say its row. */
+export type ShelfId = "shelf.liquid" | "shelf.staked";
+/** Everything that carries a label in the scene: the plant's subjects and the two shelves. */
+export type LabelId = PlantId | ShelfId;
+export interface Shelf { id: ShelfId; min: Vec3; max: Vec3 }
+/** How far a shelf runs past its outer tanks (x) and their depth (z), how far under a tank's base
+ *  its top lies (the vessel's base stands on it) and how thick it is. */
+export const SHELF = { padX: 1.1, padZ: 0.9, drop: 0.28, thick: 0.16 } as const;
 export type PipeId =
   | "mint.header"
   | `drop.${MintClass}`
@@ -43,6 +51,9 @@ export type PlantLayout = {
   /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
    *  between is the readings' (`scaleMarks`). */
   scaleLines: { plane: "liquid" | "staked"; y: number; h: number }[];
+  /** The two shelves: one slab under the liquid row, one under the staked row, the same span (Team to
+   *  Community), so they stack. Locked stands outside both, as it stands outside the brackets. */
+  shelves: Shelf[];
   /** Each liquid tank's short riser to the bus: from the tank's back face to the bus line. Static
    *  lines, no beads on them. */
   risers: Map<LiquidTank, Vec3[]>;
@@ -318,8 +329,14 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     anchors.set(`valve.${g}`, [sx, valveY, PLANT_Z]);
   }
 
+  const shelf = (id: ShelfId, y: number): Shelf => ({
+    id,
+    min: [LIQ_X.treasury - w / 2 - SHELF.padX, y - SHELF.drop - SHELF.thick, PLANT_Z - d / 2 - SHELF.padZ],
+    max: [COL_X.community + w / 2 + SHELF.padX, y - SHELF.drop, PLANT_Z + d / 2 + SHELF.padZ],
+  });
   return {
     tanks, brackets, pipes, anchors, risers, busT,
+    shelves: [shelf("shelf.liquid", LIQ_Y), shelf("shelf.staked", STK_Y)],
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },
       { plane: "staked", y: STK_Y, h },

@@ -81,7 +81,7 @@ import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow, BeadRemainders } from "../../domain/beads";
 import {
   FILM_MIN, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, scaleMarks, scaleTop, valveTankOf,
-  type BracketFrame, type BracketId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
+  type BracketFrame, type BracketId, type LabelId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
@@ -101,7 +101,7 @@ import type { SceneView } from "./SceneView";
  *  rest is `emissive`, their own glow, so the level reads the same under any rig), `cap` the surface
  *  disc, `capLift` how far the disc is lifted toward the pale end, `frozen` how far the stake is (`frozenPaper` on the light ground, where the rind darkens its edges instead of whitening them) and
  *  `thaw` how far its unbonding band comes back toward liquid, `trim` the base and the rim band,
- *  `edge` the rim hairlines, `lid` Locked's lid, `bracket` a bracket footprint's lines, `scale` the
+ *  `edge` the rim hairlines, `lid` Locked's lid, `bracket` a bracket footprint's lines, `shelf`/`shelfEdge` a shelf's slab and its outline, `scale` the
  *  scale lines (one per 10% of the supply), and `inset` how much of the vessel's radius the contents fill. `plate` is the gain a MEASURED ZERO's film takes
  *  on its fill: a plate is drawn, at the film's thickness and muted, so it never reads as the empty
  *  shell of a tank still being read (rule 10).
@@ -117,7 +117,7 @@ export const PLANT_LOOK: Readonly<{
   rough: number; roughFrozen: number; coat: number; env: number; envPaper: number; metal: number; trimRough: number;
   fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
   cap: number; capLift: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
-  edge: number; lid: number; bracket: number; scale: number; inset: number; plate: number;
+  edge: number; lid: number; bracket: number; shelf: number; shelfEdge: number; scale: number; inset: number; plate: number;
   pipe: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
 }> = {
@@ -127,7 +127,7 @@ export const PLANT_LOOK: Readonly<{
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
   cap: 0.55, capLift: 0.3, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
-  edge: 0.3, lid: 0.5, bracket: 0.5, scale: 0.16, inset: 0.93, plate: 0.35,
+  edge: 0.3, lid: 0.5, bracket: 0.5, shelf: 0.16, shelfEdge: 0.4, scale: 0.16, inset: 0.93, plate: 0.35,
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
   pipe: 0.8, machine: 0.5, pick: 0.45,
@@ -326,7 +326,11 @@ export class SupplyView implements SceneView {
   private readonly _slabMat = new THREE.MeshBasicMaterial();
   /** What a raycast may hit: the shown tanks' shells and every bracket's slab. Mutated in place. */
   private readonly _pickables: THREE.Object3D[] = [];
-  private _anchors: ReadonlyMap<PlantId, Vec3> = new Map();
+  private _anchors: ReadonlyMap<LabelId, Vec3> = new Map();
+  /** The two shelves' meshes (their materials are shared and ride the FadeSet). */
+  private _shelves: THREE.Object3D[] = [];
+  private readonly _shelfMat: THREE.MeshStandardMaterial;
+  private readonly _shelfEdgeMat: THREE.LineBasicMaterial;
   /** The last levels handed in, re-applied after a re-layout. */
   private _levels: ReadonlyMap<PlantId, number | null> = new Map();
   private _subject: PlantId | null = null;
@@ -388,6 +392,10 @@ export class SupplyView implements SceneView {
     scene.add(this.group);
     this._scaleMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
     this._fades.register(this._scaleMat, PLANT_LOOK.scale);
+    this._shelfMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, envMap: env, metalness: PLANT_LOOK.metal, roughness: PLANT_LOOK.trimRough });
+    this._shelfEdgeMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
+    this._fades.register(this._shelfMat, PLANT_LOOK.shelf);
+    this._fades.register(this._shelfEdgeMat, PLANT_LOOK.shelfEdge);
     this._beads = new BeadPool(this.group, BEAD_LOOK.capacity);
     this._beads.setColors(colors);
     this._beadPath = (pipe, t, out) => {
@@ -496,6 +504,21 @@ export class SupplyView implements SceneView {
       });
     }
 
+    // THE SHELVES (user, 2026-12-03: "each layer should sit on its own shelf, so we can just say on the
+    // shelf … once"): one slab under each row, named once at its front edge (`PlantLabels`), so a
+    // tank's label states its amount and not its row. Furniture: never picked, never emphasised.
+    for (const sh of L.shelves) {
+      const sx = sh.max[0] - sh.min[0], sy = sh.max[1] - sh.min[1], sz = sh.max[2] - sh.min[2];
+      const geo = new THREE.BoxGeometry(sx, sy, sz); // event-time
+      const edges = new THREE.EdgesGeometry(geo); // event-time
+      this._geo.push(geo, edges);
+      const slab = new THREE.Mesh(geo, this._shelfMat), outline = new THREE.LineSegments(edges, this._shelfEdgeMat); // event-time
+      for (const o of [slab, outline]) {
+        o.position.set((sh.min[0] + sh.max[0]) / 2, (sh.min[1] + sh.max[1]) / 2, (sh.min[2] + sh.max[2]) / 2);
+        this.group.add(o);
+        this._shelves.push(o);
+      }
+    }
     for (const f of L.brackets) this._frames.push(this._buildFrame(f));
     for (const [id, path] of L.pipes) this._buildPipe(id, path);
     this._buildRisers(L);
@@ -799,12 +822,12 @@ export class SupplyView implements SceneView {
   /** Where each label stands: a shown tank's readout over its top, a bracket's name at its foot
    *  (front edge, floor). The deck's two frames are one subject with one name, centred between
    *  them. A fresh map only when the shown set changes — the projector compares by reference. */
-  labelAnchors(): ReadonlyMap<PlantId, Vec3> {
+  labelAnchors(): ReadonlyMap<LabelId, Vec3> {
     return this._anchors;
   }
 
-  private _labelAnchors(): Map<PlantId, Vec3> {
-    const out = new Map<PlantId, Vec3>();
+  private _labelAnchors(): Map<LabelId, Vec3> {
+    const out = new Map<LabelId, Vec3>();
     const L = this._layout;
     if (!L) return out;
     for (const t of this._tanks) if (t.shown) {
@@ -818,6 +841,8 @@ export class SupplyView implements SceneView {
       else { cur.x0 = Math.min(cur.x0, f.min[0]); cur.x1 = Math.max(cur.x1, f.max[0]); cur.y = Math.min(cur.y, f.min[1]); cur.z = Math.max(cur.z, f.max[2]); }
     }
     for (const [id, f] of feet) out.set(id, [(f.x0 + f.x1) / 2, f.y, f.z]);
+    // A shelf's name stands at the right end of its front edge (the left end lies under the rail).
+    for (const sh of L.shelves) out.set(sh.id, [sh.max[0], sh.max[1], sh.max[2]]);
     return out;
   }
 
@@ -1024,6 +1049,9 @@ export class SupplyView implements SceneView {
     // white); on paper they are ink and keep it all.
     const lit = light ? 1 : PLANT_LOOK.diffuse;
     this._scaleMat.color.setHex(ink);
+    this._shelfMat.color.setHex(ink).lerp(pale, 0.45);
+    this._shelfMat.envMapIntensity = light ? PLANT_LOOK.envPaper : PLANT_LOOK.env;
+    this._shelfEdgeMat.color.setHex(ink);
     for (const t of this._tanks) {
       // The glass is the structure ink; its glint is the pale end of either ground, so on paper it
       // shows only over what the vessel holds.
@@ -1086,6 +1114,8 @@ export class SupplyView implements SceneView {
       f.slab.removeFromParent();
     }
     for (const l of this._scale) l.removeFromParent();
+    for (const o of this._shelves) o.removeFromParent();
+    this._shelves = [];
     for (const p of this._pipes) {
       p.mat.dispose();
       p.line.removeFromParent();
@@ -1115,6 +1145,8 @@ export class SupplyView implements SceneView {
     this._clear();
     this._beads.dispose();
     this._scaleMat.dispose();
+    this._shelfMat.dispose();
+    this._shelfEdgeMat.dispose();
     this._slabMat.dispose();
     this.group.removeFromParent();
   }

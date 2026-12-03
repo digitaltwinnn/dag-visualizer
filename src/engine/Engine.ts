@@ -59,7 +59,7 @@ import { CalloutSync, type CalloutState } from "./CalloutSync";
 import { Picking } from "./Picking";
 import { TrendStackSync, type TrendStackState } from "./TrendStackSync";
 import { PlantLabelSync, type PlantLabelRect } from "./PlantLabelSync";
-import { feeLineOfNet, type PlantId } from "./domain/plantLayout";
+import { feeLineOfNet, type LabelId, type PlantId } from "./domain/plantLayout";
 import { tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
 import { payerlessNets, payoutStep, supplyEvents } from "@/src/data/supplyEvents";
@@ -3003,7 +3003,7 @@ export class Engine {
    *  layer with the view, and a new reading never adds a label, only a new tank set does. The map
    *  is REPLACED on a rebuild, which is `PlantLabelSync`'s change signal. */
   private _plantRootEl: HTMLElement | null = null;
-  private _plantEls: Map<PlantId, HTMLElement> = new Map();
+  private _plantEls: Map<LabelId, HTMLElement> = new Map();
   private _plantElCount = -1;
   private readonly _plantRect: PlantLabelRect = { left: 0, top: 0, width: 0, height: 0 };
   private _syncPlantLabels(): void {
@@ -3024,8 +3024,8 @@ export class Engine {
     if (root.dataset.on !== flag) root.dataset.on = flag;
     if (!on) return;
     if (root.childElementCount !== this._plantElCount) {
-      const els = new Map<PlantId, HTMLElement>(); // event-time
-      for (const el of root.querySelectorAll<HTMLElement>("[data-plant-anchor]")) els.set(el.dataset.plantAnchor as PlantId, el);
+      const els = new Map<LabelId, HTMLElement>(); // event-time
+      for (const el of root.querySelectorAll<HTMLElement>("[data-plant-anchor]")) els.set(el.dataset.plantAnchor as LabelId, el);
       this._plantEls = els;
       this._plantElCount = root.childElementCount;
     }

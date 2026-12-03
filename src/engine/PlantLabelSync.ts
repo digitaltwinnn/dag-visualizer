@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { PlantId, Vec3 } from "./domain/plantLayout";
+import type { LabelId, Vec3 } from "./domain/plantLayout";
 
 // THE SUPPLY PLANT'S READOUTS, PLACED PER FRAME — `TrendStackSync`'s and `CalloutSync`'s sibling,
 // and the third instance of the one mechanism (2026-12-02). React renders one DOM label per tank
@@ -49,16 +49,16 @@ export class PlantLabelSync {
   private _top = NaN;
   private _width = NaN;
   private _height = NaN;
-  private _anchors: ReadonlyMap<PlantId, Vec3> | null = null;
-  private _els: ReadonlyMap<PlantId, PlantLabelEl> | null = null;
+  private _anchors: ReadonlyMap<LabelId, Vec3> | null = null;
+  private _els: ReadonlyMap<LabelId, PlantLabelEl> | null = null;
 
   /** Place every label over its anchor. A label with no anchor, or whose anchor is behind the
    *  camera, is hidden rather than placed. Per-frame; writes nothing while its inputs hold still. */
   write(
     camera: THREE.Camera,
     rect: PlantLabelRect,
-    anchors: ReadonlyMap<PlantId, Vec3>,
-    els: ReadonlyMap<PlantId, PlantLabelEl>,
+    anchors: ReadonlyMap<LabelId, Vec3>,
+    els: ReadonlyMap<LabelId, PlantLabelEl>,
   ): void {
     const moved = this._syncCamera(camera);
     if (
