@@ -459,7 +459,7 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   staking wallets, in that order; no balance read), asks L0 through the gateway for the 2 wallets asked
   longest ago, 1 s apart, and writes one transaction: each reading as JSON under its address
   (`{ staked, accrued, unbonding, at }` in $DAG) and `tried.<address>`, so the set goes round in about
-  three and a half hours and a wallet whose read fails keeps its last reading and still takes its turn.
+  three and a half hours and a wallet whose read fails keeps its last reading and still takes its turn; one left with no reading is asked again on the next run, in one slot only.
   `_cycle` is written once, when every wanted wallet has been asked (never on a short list — the labels
   or a network's record unread). A refusal ends the run, is stored as `_refused`, and every run answers
   `held` for the next 60 minutes: the sampler's breaker is stored because each run may be a cold

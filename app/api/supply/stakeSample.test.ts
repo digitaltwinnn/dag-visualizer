@@ -35,6 +35,13 @@ describe("dueWallets — the wallets asked longest ago", () => {
     expect(dueWallets([A, B, C, D], new Map([[A, 9], [B, 3], [C, 7], [D, 4]]))).toEqual([B, D]);
     expect(dueWallets([A, A, B], new Map(), 5)).toEqual([A, B]); // each wallet once
   });
+
+  it("gives one slot to a wallet that was asked and has no reading, and only one", () => {
+    const tried = new Map([[A, 9], [B, 8], [C, 3], [D, 4]]);
+    expect(dueWallets([A, B, C, D], tried, 2, (a) => a === A || a === B)).toEqual([B, C]);
+    // A never-asked wallet with no reading is not a retry: it is simply next in the queue.
+    expect(dueWallets([A, B, C, D], new Map([[A, 9]]), 2, (a) => a !== A)).toEqual([B, C]);
+  });
 });
 
 describe("runStakeSample — 2 wallets a run, stored", () => {

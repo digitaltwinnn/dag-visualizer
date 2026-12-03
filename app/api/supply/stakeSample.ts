@@ -14,8 +14,8 @@
 //
 // A RUN reads the `STAKE_BATCH` (2) wanted wallets asked longest ago (never asked first, then in the
 // queue's order), `STAKE_GAP_MS` apart, and writes what landed in one transaction. A wallet whose read
-// fails keeps its last reading and still takes its turn (`tried.`), so one bad wallet never starves the
-// rest. A refusal ends the run, is stored (`_refused`), and holds every run for `BREAKER_MS` — the
+// fails keeps its last reading and still takes its turn (`tried.`); a wallet left with NO reading is
+// asked again on the next run, in one slot only, so one bad wallet never starves the rest. A refusal ends the run, is stored (`_refused`), and holds every run for `BREAKER_MS` — the
 // breaker is stored because each cron run may be a cold instance.
 //
 // THE SET IS SERVED ONLY ONCE IT HAS BEEN ROUND (`_cycle`): until then the route hands the partition
@@ -73,13 +73,21 @@ export function storedStakes(hash: StoredHash | null): StoredStakes {
 }
 
 /** The wallets a run asks: the `n` wanted ones asked longest ago, a never-asked wallet first, ties in
- *  the queue's own order. */
-export function dueWallets(wanted: readonly string[], tried: ReadonlyMap<string, number>, n: number = STAKE_BATCH): string[] {
-  return [...new Set(wanted)]
+ *  the queue's own order. ONE slot goes first to a wallet that was asked and has no reading (`unread`,
+ *  the one asked longest ago): a read that timed out is asked again on the next run instead of a whole
+ *  round later, and it takes one slot only, so a wallet that keeps failing never stops the round. */
+export function dueWallets(
+  wanted: readonly string[],
+  tried: ReadonlyMap<string, number>,
+  n: number = STAKE_BATCH,
+  unread: (address: string) => boolean = () => false,
+): string[] {
+  const queue = [...new Set(wanted)]
     .map((address, i) => ({ address, i, at: tried.get(address) ?? -Infinity }))
     .sort((a, b) => a.at - b.at || a.i - b.i)
-    .slice(0, n)
     .map((w) => w.address);
+  const retry = queue.find((a) => tried.has(a) && unread(a));
+  return (retry == null ? queue : [retry, ...queue.filter((a) => a !== retry)]).slice(0, n);
 }
 
 /** What the route serves from a stored set: each wallet's reading once the set has been round, and
@@ -108,7 +116,7 @@ export async function runStakeSample(d: {
   const map: Record<string, string | number> = {};
   const tried = new Map(stored.tried);
   let read = 0, failed = 0, refused = false, asked = 0;
-  for (const address of dueWallets(d.wanted, stored.tried)) {
+  for (const address of dueWallets(d.wanted, stored.tried, STAKE_BATCH, (a) => !stored.readings.has(a))) {
     if (asked++) await d.sleep(STAKE_GAP_MS);
     try {
       const got = await d.read(address);
