@@ -1,9 +1,10 @@
-import type { SnapshotExact } from "@/src/data/types";
+import type { NodeRow, SnapshotExact } from "@/src/data/types";
 
 // THE VALIDATORS MANIFOLD'S READING (2026-12-03, Supply Task 19): who the live window's mint paid as a
 // validator, from the exact reads' `mint.validatorRewards` (an address and the $DAG it was paid). Pure.
-// The registry (`/node-params`) names no reward address, so a recipient is never matched to a node:
-// the rows are addresses, and nothing here guesses which node one belongs to (rule 10).
+// A recipient is matched to a node by the wallet address DERIVED from the node's peer id
+// (`nodeAddress.ts`, computed on the server and carried by `/api/node-names`); one that matches no
+// registered node stays a plain address row, and nothing here guesses.
 // A read that carries a mint but no `validatorRewards` (cached before v15) leaves the totals a floor
 // (`complete` false) and never adds a recipient that was not listed.
 
@@ -49,4 +50,15 @@ export function manifoldReading(
 /** What one address earned over the window (null when no listed read paid it: not the same as 0 earned). */
 export function earnedBy(reading: Pick<ManifoldReading, "rows">, address: string): number | null {
   return reading.rows.find((r) => r.address === address)?.amount ?? null;
+}
+
+/** Reward address → the registered peer id whose derived wallet it is. */
+export function peerByAddress(wallets: Readonly<Record<string, string>>): Map<string, string> {
+  return new Map(Object.entries(wallets).map(([peer, address]) => [address, peer]));
+}
+
+/** The app's node row for a registry peer id, matched across every layer id the machine carries;
+ *  null when the app's list holds none (the row is then not a commit). */
+export function nodeRowOfPeer(nodes: readonly NodeRow[], peerId: string): NodeRow | null {
+  return nodes.find((r) => r.id === peerId || r.ids?.includes(peerId)) ?? null;
 }

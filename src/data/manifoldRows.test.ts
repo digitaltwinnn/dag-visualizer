@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { earnedBy, manifoldReading } from "./manifoldRows";
-import type { SnapshotExact } from "./types";
+import { earnedBy, manifoldReading, nodeRowOfPeer, peerByAddress } from "./manifoldRows";
+import type { NodeRow, SnapshotExact } from "./types";
 
 const read = (rewards?: { address: string; amount: number }[]) =>
   ({ mint: { byClass: { protocol: 0, stardust: 0, validators: 0, delegators: 0 }, recipients: rewards?.length ?? 2, delegators: 0, validatorRewards: rewards } }) as unknown as SnapshotExact;
@@ -31,5 +31,18 @@ describe("manifoldReading", () => {
     const r = manifoldReading([{ ordinal: 1 }], { 1: read([{ address: "A", amount: 2 }]) });
     expect(earnedBy(r, "A")).toBe(2);
     expect(earnedBy(r, "Z")).toBeNull();
+  });
+});
+
+describe("resolving a recipient to a node", () => {
+  it("inverts the wallets map", () => {
+    expect(peerByAddress({ p1: "DAGa", p2: "DAGb" }).get("DAGb")).toBe("p2");
+    expect(peerByAddress({}).get("DAGa")).toBeUndefined();
+  });
+  it("finds the app's row by the primary id or any layer id, else null", () => {
+    const rows = [{ id: "p1" }, { id: "x", ids: ["x", "p2"] }] as unknown as NodeRow[];
+    expect(nodeRowOfPeer(rows, "p1")).toBe(rows[0]);
+    expect(nodeRowOfPeer(rows, "p2")).toBe(rows[1]);
+    expect(nodeRowOfPeer(rows, "p3")).toBeNull();
   });
 });

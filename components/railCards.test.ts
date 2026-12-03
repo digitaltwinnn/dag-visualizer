@@ -472,6 +472,11 @@ describe("ladderLevelOfSlot — the inverse read (which RUNG does a slot stand f
         else if (!(view === "supply" && slot === "context")) expect(LADDERS[view].some((r) => r.level === level)).toBe(true);
       }
   });
+  it("supply's Metagraph card has no rung in the ladder (the exemption above stays true)", () => {
+    const level = ladderLevelOfSlot("context");
+    expect(level).not.toBeNull();
+    expect(LADDERS.supply.some((r) => r.level === level)).toBe(false);
+  });
 });
 
 describe("focusSlotId — the focus rung both rails read", () => {
@@ -840,7 +845,7 @@ describe("the Supply view's lane", () => {
     // The bracket's gesture names no bracket: its eyebrow already says it (the copy rule below).
     expect(card("bracket").hint).toBe("Click one in the plant.");
     expect(card("part").hint).toBe("Click a tank or a pipe inside a bracket.");
-    expect(card("node").hint).toBe("Pick a validator on the manifold's card.");
+    expect(card("node").hint).toBe("Click a validator on the Validators card.");
   });
   it("the Supply card's head has no eyebrow, so folded it reads as one row naming \"Supply\" once", () => {
     // The folded-entry grammar is slot + name on one row; a head with no eyebrow (the AI card's) is its

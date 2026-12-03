@@ -427,7 +427,7 @@ function nodeHint(s: RailManifestState): string | null {
   }
   // The Supply view reaches a node through the manifold's card, which names the validators the
   // mint pays — the plant draws no node of its own.
-  if (VIEW_POLICIES[s.mode].show.supplyPlant) return "Pick a validator on the manifold's card.";
+  if (VIEW_POLICIES[s.mode].show.supplyPlant) return `${CLICK(s)} a validator on the Validators card.`;
   return null; // Snapshots holds no node slot (its lane); History none either
 }
 function snapHint(s: RailManifestState): string | null {

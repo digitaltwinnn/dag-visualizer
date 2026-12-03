@@ -12,14 +12,16 @@ import { useEffect, useState } from "react";
 // whose primary record is another layer.
 let cached: Record<string, string> | null = null;
 let cachedDelegated: Record<string, number> = {};
+let cachedWallets: Record<string, string> = {};
 let inflight: Promise<Record<string, string> | null> | null = null;
 
 async function load(): Promise<Record<string, string> | null> {
   try {
     const r = await fetch("/api/node-names");
     if (!r.ok) return null;
-    const j = (await r.json()) as { names: Record<string, string>; delegated?: Record<string, number> };
+    const j = (await r.json()) as { names: Record<string, string>; delegated?: Record<string, number>; wallets?: Record<string, string> };
     cachedDelegated = j.delegated ?? {};
+    cachedWallets = j.wallets ?? {};
     cached = j.names;
     return cached;
   } catch {
@@ -33,15 +35,17 @@ export interface NodeNamesState {
   names: Record<string, string> | null;
   /** Each registered validator's total delegated stake in $DAG, by peer id (an entry absent states none). */
   delegated: Record<string, number>;
+  /** Each registered validator's wallet address by peer id (derived from the peer id on the server). */
+  wallets: Record<string, string>;
   settled: boolean; // resolved, success OR failure — the acquiring/give-up distinction
 }
 export function useNodeNames(): NodeNamesState {
-  const [state, setState] = useState<NodeNamesState>(() => ({ names: cached, delegated: cachedDelegated, settled: cached != null }));
+  const [state, setState] = useState<NodeNamesState>(() => ({ names: cached, delegated: cachedDelegated, wallets: cachedWallets, settled: cached != null }));
   useEffect(() => {
     if (cached) return;
     let dead = false;
     (inflight ??= load()).then((v) => {
-      if (!dead) setState({ names: v, delegated: cachedDelegated, settled: true });
+      if (!dead) setState({ names: v, delegated: cachedDelegated, wallets: cachedWallets, settled: true });
     });
     return () => {
       dead = true;
@@ -75,6 +79,19 @@ export function nodeDelegated(
   for (const id of node.ids?.length ? node.ids : node.id ? [node.id] : []) {
     const v = delegated[id];
     if (v != null) return v;
+  }
+  return null;
+}
+
+/** A node's derived wallet address from the registry, matched across every layer id it carries. */
+export function walletOfNode(
+  wallets: Record<string, string>,
+  node: { id?: string | null; ids?: string[] } | null | undefined,
+): string | null {
+  if (!node) return null;
+  for (const id of node.ids?.length ? node.ids : node.id ? [node.id] : []) {
+    const v = wallets[id];
+    if (v) return v;
   }
   return null;
 }
