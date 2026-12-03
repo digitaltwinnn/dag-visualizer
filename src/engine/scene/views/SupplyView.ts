@@ -102,7 +102,7 @@ import type { SceneView } from "./SceneView";
  *  rest is `emissive`, their own glow, so the level reads the same under any rig), `cap` the surface
  *  disc, `capLift` how far the disc is lifted toward the pale end, `frozen` how far the stake is (`frozenPaper` on the light ground, where the rind darkens its edges instead of whitening them) and
  *  `thaw` how far its unbonding band comes back toward liquid, `trim` the base and the rim band,
- *  `edge` the rim hairlines, `lid` Locked's lid, `shelf`/`shelfEdge` a shelf's slab and its outline, `scale` the
+ *  `edge` the rim hairlines, `lid` Locked's lid, `shelf`/`shelfEdge` a shelf's slab and its outline, `divider`/`dividerEdge` an upright's (much fainter: it only marks a bay), `scale` the
  *  scale lines (one per 10% of the supply), and `inset` how much of the vessel's radius the contents fill. `plate` is the gain a MEASURED ZERO's film takes
  *  on its fill: a plate is drawn, at the film's thickness and muted, so it never reads as the empty
  *  shell of a tank still being read (rule 10).
@@ -118,7 +118,7 @@ export const PLANT_LOOK: Readonly<{
   rough: number; roughFrozen: number; coat: number; env: number; envPaper: number; metal: number; trimRough: number;
   fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
   cap: number; capLift: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
-  edge: number; lid: number; shelf: number; shelfEdge: number; scale: number; inset: number; plate: number;
+  edge: number; lid: number; shelf: number; shelfEdge: number; divider: number; dividerEdge: number; scale: number; inset: number; plate: number;
   pipe: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
 }> = {
@@ -128,7 +128,7 @@ export const PLANT_LOOK: Readonly<{
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
   cap: 0.55, capLift: 0.3, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
-  edge: 0.3, lid: 0.5, shelf: 0.16, shelfEdge: 0.4, scale: 0.16, inset: 0.93, plate: 0.35,
+  edge: 0.3, lid: 0.5, shelf: 0.16, shelfEdge: 0.4, divider: 0.035, dividerEdge: 0.12, scale: 0.16, inset: 0.93, plate: 0.35,
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
   pipe: 0.8, machine: 0.5, pick: 0.45,
@@ -330,6 +330,8 @@ export class SupplyView implements SceneView {
   private _shelves: THREE.Object3D[] = [];
   private readonly _shelfMat: THREE.MeshStandardMaterial;
   private readonly _shelfEdgeMat: THREE.LineBasicMaterial;
+  private readonly _dividerMat: THREE.MeshBasicMaterial;
+  private readonly _dividerEdgeMat: THREE.LineBasicMaterial;
   /** The last levels handed in, re-applied after a re-layout. */
   private _levels: ReadonlyMap<PlantId, number | null> = new Map();
   private _subject: PlantId | null = null;
@@ -395,6 +397,10 @@ export class SupplyView implements SceneView {
     this._shelfEdgeMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
     this._fades.register(this._shelfMat, PLANT_LOOK.shelf);
     this._fades.register(this._shelfEdgeMat, PLANT_LOOK.shelfEdge);
+    this._dividerMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+    this._dividerEdgeMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
+    this._fades.register(this._dividerMat, PLANT_LOOK.divider);
+    this._fades.register(this._dividerEdgeMat, PLANT_LOOK.dividerEdge);
     this._beads = new BeadPool(this.group, BEAD_LOOK.capacity);
     this._beads.setColors(colors);
     this._beadPath = (pipe, t, out) => {
@@ -518,12 +524,13 @@ export class SupplyView implements SceneView {
         this._shelves.push(o);
       }
     }
-    // The rack's uprights: one bay per bracket, drawn in the shelves' own material.
+    // The rack's uprights: one bay per bracket, far fainter than the shelves (user, 2026-12-03:
+    // "much subtler") — an unlit film and a hairline.
     for (const dv of L.dividers) {
       const geo = new THREE.BoxGeometry(dv.max[0] - dv.min[0], dv.max[1] - dv.min[1], dv.max[2] - dv.min[2]); // event-time
       const edges = new THREE.EdgesGeometry(geo); // event-time
       this._geo.push(geo, edges);
-      const panel = new THREE.Mesh(geo, this._shelfMat), outline = new THREE.LineSegments(edges, this._shelfEdgeMat); // event-time
+      const panel = new THREE.Mesh(geo, this._dividerMat), outline = new THREE.LineSegments(edges, this._dividerEdgeMat); // event-time
       for (const o of [panel, outline]) {
         o.position.set((dv.min[0] + dv.max[0]) / 2, (dv.min[1] + dv.max[1]) / 2, (dv.min[2] + dv.max[2]) / 2);
         this.group.add(o);
@@ -1057,6 +1064,8 @@ export class SupplyView implements SceneView {
     this._shelfMat.color.setHex(ink).lerp(pale, 0.45);
     this._shelfMat.envMapIntensity = light ? PLANT_LOOK.envPaper : PLANT_LOOK.env;
     this._shelfEdgeMat.color.setHex(ink);
+    this._dividerMat.color.setHex(ink);
+    this._dividerEdgeMat.color.setHex(ink);
     for (const t of this._tanks) {
       // The glass is the structure ink; its glint is the pale end of either ground, so on paper it
       // shows only over what the vessel holds.
@@ -1149,6 +1158,8 @@ export class SupplyView implements SceneView {
     this._scaleMat.dispose();
     this._shelfMat.dispose();
     this._shelfEdgeMat.dispose();
+    this._dividerMat.dispose();
+    this._dividerEdgeMat.dispose();
     this._slabMat.dispose();
     this.group.removeFromParent();
   }
