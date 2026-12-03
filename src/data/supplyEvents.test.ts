@@ -140,3 +140,17 @@ describe("who pays a fee line", () => {
     expect(ev.find((e) => e.pipe === "fee.transfers")!.fromGroup).toBeUndefined();
   });
 });
+
+describe("supplyEvents: the transfer bus", () => {
+  const xfers = (rows: [string, string, number][]) =>
+    ({ ordinal: 1, totalFee: 0, perMeta: {}, blocks: [{ fee: 0, transfers: rows.map(([from, to, amount]) => ({ from, to, amount, fee: 0 })) }] }) as unknown as SnapshotExact;
+  const placeOf = (a: string) => (a === "T" ? { group: "team" as const, tank: "treasury" as const } : a === "S" ? { group: "team" as const, tank: "stardust" as const } : a === "K" ? { group: "exchanges" as const, tank: "exchanges" as const } : null);
+  it("a crossing is one bus event between its two tanks; a move within is none", () => {
+    const ev = supplyEvents(xfers([["T", "K", 10], ["T", "K", 5], ["T", "S", 99]]), { feeNets: [], placeOf });
+    expect(ev.filter((e) => e.pipe === "bus")).toEqual([{ pipe: "bus", amount: 15, part: "bus", from: "treasury", to: "exchanges" }]);
+  });
+  it("without a placement no bus event is emitted", () => {
+    const ev = supplyEvents(xfers([["T", "K", 10]]), { feeNets: [] });
+    expect(ev.some((e) => e.pipe === "bus")).toBe(false);
+  });
+});

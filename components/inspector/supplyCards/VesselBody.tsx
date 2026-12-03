@@ -5,6 +5,8 @@ import { Empty, Fact, FactGroup } from "@/components/inspector/parts";
 import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
+import { TransferWindowSection } from "@/components/inspector/supplyCards/TransferParts";
+import { useSupplyTransfers } from "@/components/useSupplyTransfers";
 import { MintShare, TeamSentList, TeamSpending } from "@/components/inspector/supplyCards/TeamSent";
 import { LabelTable, LabelsCredit, MetagraphTable, Note, WalletTable, figureWords, walletsWord } from "@/components/inspector/supplyCards/holderParts";
 import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, metagraphRows, stakeFacts, tankWallets, unreadOf, unreadWords, type Holdings, type Unread } from "@/src/data/holderCards";
@@ -67,6 +69,10 @@ export default function VesselBody({ id }: { id: PlantId }) {
     : holders && !holders.labelsOk && LABEL_BORNE.has(id)
       ? <span className="text-muted-foreground">Labels unavailable</span>
       : <Empty why={NOT_READ} />;
+  // The live window's in and out: a holder bracket's (its tanks, with its "moved within") and a
+  // liquid tank's. Staked tanks and Locked move nothing on the bus.
+  const bracket = HOLDER_BRACKETS.has(id) ? (id as HolderGroup) : null;
+  const busTanks: readonly LiquidTank[] | null = bracket ? (bracket === "team" ? ["treasury", "stardust", "foundation"] : [bracket]) : id.slice(0, 4) === "liq." ? [id.slice(4) as LiquidTank] : null;
   const body = HOLDER_BRACKETS.has(id) ? (
     <BracketFacts group={id as HolderGroup} readings={readings} holders={holders} absent={absent} />
   ) : (
@@ -79,6 +85,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
   return (
     <>
       {body}
+      {busTanks && <Transfers holders={holders} tanks={busTanks} within={bracket ?? undefined} />}
       {dated && (
         <FactGroup className="mt-2.5">
           <Fact label="Wallets read"><Stamp ms={walletsAt} /></Fact>
@@ -87,6 +94,12 @@ export default function VesselBody({ id }: { id: PlantId }) {
       {credit && <LabelsCredit />}
     </>
   );
+}
+
+/** The live window's transfers for one card (the hook holds the global and exact feeds in the card's name). */
+function Transfers({ holders, tanks, within }: { holders: HolderPartition | null; tanks: readonly LiquidTank[]; within?: HolderGroup }) {
+  const w = useSupplyTransfers("Vessel card", holders);
+  return <TransferWindowSection w={w} tanks={tanks} within={within} />;
 }
 
 type Readings = ReturnType<typeof tankReadings>;

@@ -131,6 +131,31 @@ describe("BeadFlow", () => {
     f.step(0.5);
     expect(collect(f).map((b) => b.pipe)).toEqual(["fee.b"]);
   });
+  it("a segment runs between its two parameters, forwards or backwards, and frees its slot", () => {
+    const f = new BeadFlow(8, 0.5, 2);
+    f.release("bus", 1, 10, 0.2, 0.6); // 4 world units forward
+    f.release("bus", 1, 10, 0.9, 0.5); // 4 world units back
+    f.step(0.5); // 1 unit
+    const ts = collect(f).map((b) => b.t).sort((a, b) => a - b);
+    expect(ts[0]).toBeCloseTo(0.3, 10);
+    expect(ts[1]).toBeCloseTo(0.85, 10); // entered one gap (0.25 s) later: half a unit travelled
+    f.step(2); // past both ends
+    expect(f.live + f.queued).toBe(0);
+  });
+  it("pitch spacing holds on a segment, in world distance", () => {
+    const f = new BeadFlow(8, 0.5, 2);
+    f.release("bus", 3, 10, 0.8, 0.2);
+    f.step(1);
+    const ts = collect(f).map((b) => b.t).sort((a, b) => a - b); // running backwards: the head has the least t
+    expect(ts).toHaveLength(3);
+    expect((ts[1] - ts[0]) * 10).toBeCloseTo(0.5, 10);
+    expect(ts[0]).toBeCloseTo(0.8 - 2 / 10, 10); // the head has gone two world units from 0.8 toward 0.2
+  });
+  it("a zero-length segment releases nothing", () => {
+    const f = new BeadFlow(4, 0.5, 2);
+    f.release("bus", 5, 10, 0.4, 0.4);
+    expect(f.live + f.queued).toBe(0);
+  });
   it("releases nothing for an amount below 1 or a non-positive path", () => {
     const f = new BeadFlow(4, 0.5, 2);
     f.release("bus", 0.9, 10);

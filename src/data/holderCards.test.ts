@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { partitionHolders, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankWallets, unreadOf, unreadWords } from "./holderCards";
+import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankWallets, unreadOf, unreadWords } from "./holderCards";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 
 const S: SupplyStocks = { ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, at: 0 };
@@ -147,5 +147,18 @@ describe("feePayerFacts", () => {
   it("states no discount for a staking wallet that was not read, and no owner when none is published", () => {
     expect(feePayerFacts(h, "ded")).toEqual({ owner: null, staking: { address: "DAGonlystakingonlystakingonlystaking000", balance: null, discount: null } });
     expect(feePayerFacts(h, "pacaswap")).toEqual({ owner: null, staking: null });
+  });
+});
+
+describe("tankPlacement", () => {
+  const at = tankPlacement(H);
+  it("places a wallet in its group and liquid tank, by the same rule as the sent lists", () => {
+    expect(at("DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX")).toEqual({ group: "team", tank: "treasury" });
+    expect(at("DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U")).toEqual({ group: "team", tank: "foundation" });
+    expect(at("DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2")).toEqual({ group: "exchanges", tank: "exchanges" });
+    expect(at(DOR_OWNER)).toEqual({ group: "metagraphs", tank: "metagraphs" });
+  });
+  it("leaves an address the partition does not hold unplaced", () => {
+    expect(at("DAGnobodyatall")).toBeNull();
   });
 });

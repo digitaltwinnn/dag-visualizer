@@ -175,6 +175,8 @@ export class SupplyView implements SceneView {
   private _levels: ReadonlyMap<PlantId, number | null> = new Map();
   private _subject: PlantId | null = null;
   private _pipes: Pipe[] = [];
+  /** The bus risers' lines (they share the bus pipe's material). */
+  private _risers: THREE.Line[] = [];
   private readonly _pipeBy = new Map<PipeId, Pipe>();
   private _machines: Machine[] = [];
   /** The identity scene map (network → hue), handed in by the Engine. */
@@ -274,6 +276,7 @@ export class SupplyView implements SceneView {
 
     for (const f of L.brackets) this._frames.push(this._buildFrame(f));
     for (const [id, path] of L.pipes) this._buildPipe(id, path);
+    this._buildRisers(L);
     this._buildMachines(L);
 
     // The scale lines: 25% and 50% of a tank's height, across each plane behind its tanks, so a
@@ -316,6 +319,23 @@ export class SupplyView implements SceneView {
     this.group.add(lines, slab);
     this._pickables.push(slab);
     return { id: f.id, bracket: f.id, lines, mat, slab, presence: 1, presenceT: 1, focus: 0, focusT: 0 };
+  }
+
+  /** The short risers from each liquid tank to the bus: static lines in the bus's own material, so
+   *  they fade and light with it; no beads ride them. */
+  private _buildRisers(L: PlantLayout): void {
+    const bus = this._pipeBy.get("bus");
+    if (!bus) return;
+    for (const path of L.risers.values()) {
+      const flat: number[] = [];
+      for (const p of path) flat.push(p[0], p[1], p[2]);
+      const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(flat, 3)); // event-time
+      this._geo.push(geo);
+      const line = new THREE.Line(geo, bus.mat); // event-time
+      line.renderOrder = 3;
+      this.group.add(line);
+      this._risers.push(line);
+    }
   }
 
   /** One pipe: its line and, for a pipe that is a subject, a pick proxy along each segment. */
@@ -416,6 +436,16 @@ export class SupplyView implements SceneView {
     for (const e of events) {
       const p = this._pipeBy.get(e.pipe);
       if (!p) continue;
+      // A bus crossing runs on the segment between its two tanks' risers, with a remainder of its
+      // own per ordered tank pair (a fraction is the pair's, never another crossing's).
+      if (e.pipe === "bus") {
+        const t0 = e.from != null ? this._layout?.busT.get(e.from) : undefined;
+        const t1 = e.to != null ? this._layout?.busT.get(e.to) : undefined;
+        if (t0 == null || t1 == null) continue;
+        const whole = this._remainders.take(`bus:${e.from}>${e.to}`, e.amount);
+        if (whole > 0) this._flow.release("bus", whole, p.len, t0, t1);
+        continue;
+      }
       const whole = this._remainders.take(e.pipe, e.amount);
       if (whole > 0) this._flow.release(e.pipe, whole, p.len);
     }
@@ -646,6 +676,8 @@ export class SupplyView implements SceneView {
       p.line.removeFromParent();
       for (const x of p.proxies) x.removeFromParent();
     }
+    for (const l of this._risers) l.removeFromParent();
+    this._risers = [];
     for (const m of this._machines) { m.mat.dispose(); m.mesh.removeFromParent(); }
     for (const g of this._geo) g.dispose();
     // A re-layout's pipes are new: beads on the old ones are dropped with them.

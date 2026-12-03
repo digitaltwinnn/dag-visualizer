@@ -5,6 +5,23 @@ import {
 } from "./plantLayout";
 
 describe("plantLayout", () => {
+  it("every liquid tank has a riser to the bus and a bus parameter that places it on the bus line", () => {
+    const L = layoutPlant([]);
+    const bus = L.pipes.get("bus")!;
+    const tanks = L.tanks.filter((t) => t.plane === "liquid");
+    expect(L.risers.size).toBe(tanks.length);
+    expect(L.busT.size).toBe(tanks.length);
+    for (const t of tanks) {
+      const id = t.id.slice(4) as Parameters<typeof L.risers.get>[0];
+      const x = bus[0][0] + (bus[1][0] - bus[0][0]) * L.busT.get(id)!;
+      expect(x).toBeCloseTo(t.x, 10);
+      const r = L.risers.get(id)!;
+      expect(r.at(-1)![0]).toBe(t.x);
+      expect(r.at(-1)![2]).toBe(bus[0][2]);
+    }
+    expect(L.busT.get("treasury")).toBe(0);
+    expect(L.busT.get("community")).toBe(1);
+  });
   it("every tank is the one size", () => {
     const L = layoutPlant(["dor", "ded"]);
     for (const t of L.tanks) expect([t.w, t.h, t.d]).toEqual([TANK_SIZE.w, TANK_SIZE.h, TANK_SIZE.d]);

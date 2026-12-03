@@ -41,6 +41,12 @@ export type PlantLayout = {
   pipes: Map<PipeId, Vec3[]>;
   anchors: Map<PlantId, Vec3>;
   scaleLines: { plane: "liquid" | "staked"; y25: number; y50: number }[];
+  /** Each liquid tank's short riser to the bus: from the tank's back face to the bus line. Static
+   *  lines, no beads on them. */
+  risers: Map<LiquidTank, Vec3[]>;
+  /** Where each liquid tank's riser meets the bus, as a 0..1 parameter along the one `bus` pipe: a
+   *  crossing's beads run between its two tanks' parameters. */
+  busT: Map<LiquidTank, number>;
 };
 
 export const TANK_SIZE = { w: 4, h: 5, d: 3 } as const;
@@ -257,6 +263,13 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   const busY = LIQ_Y + h / 2;
   pipes.set("bus", [[LIQ_X.treasury, busY, BUS_Z], [COL_X.community, busY, BUS_Z]]);
   anchors.set("bus", [(LIQ_X.treasury + COL_X.community) / 2, busY, BUS_Z]);
+  const risers = new Map<LiquidTank, Vec3[]>();
+  const busT = new Map<LiquidTank, number>();
+  const busX0 = LIQ_X.treasury, busSpan = COL_X.community - LIQ_X.treasury;
+  for (const t of Object.keys(LIQ_X) as LiquidTank[]) {
+    risers.set(t, [[LIQ_X[t], busY, PLANT_Z - d / 2], [LIQ_X[t], busY, BUS_Z]]);
+    busT.set(t, (LIQ_X[t] - busX0) / busSpan);
+  }
 
   // Valves: lock down, payout up, one pair per column, straight vertical runs between its two tanks
   // (the team's staked tank stands under the middle liquid tank).
@@ -271,7 +284,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   }
 
   return {
-    tanks, brackets, pipes, anchors,
+    tanks, brackets, pipes, anchors, risers, busT,
     scaleLines: [
       { plane: "liquid", y25: LIQ_Y + h * 0.25, y50: LIQ_Y + h * 0.5 },
       { plane: "staked", y25: STK_Y + h * 0.25, y50: STK_Y + h * 0.5 },

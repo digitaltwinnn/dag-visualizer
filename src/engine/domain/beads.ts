@@ -47,21 +47,21 @@ export function accumulate(remainder: number, amount: number): { whole: number; 
   return { whole, remainder: Math.max(0, total - whole) };
 }
 
-/** EACH PIPE'S RUNNING REMAINDER (`accumulate`, one per pipe): a line whose events are under one
+/** EACH PIPE'S RUNNING REMAINDER (`accumulate`, one per key — a pipe, or for the bus a tank pair): a line whose events are under one
  *  $DAG keeps its fraction and releases a bead each time a whole has built up. Event time only: the
  *  map grows when a pipe first carries an amount. `clear` forgets every fraction (the view was left). */
 export class BeadRemainders {
-  private readonly byPipe = new Map<PipeId, number>();
+  private readonly byPipe = new Map<string, number>();
 
   /** Fold `amount` into `pipe`'s remainder; the whole $DAG now ready to release. */
-  take(pipe: PipeId, amount: number): number {
+  take(pipe: string, amount: number): number {
     const a = accumulate(this.byPipe.get(pipe) ?? 0, Number.isFinite(amount) ? Math.max(0, amount) : 0);
     this.byPipe.set(pipe, a.remainder);
     return a.whole;
   }
 
   /** The fraction a pipe is holding (0 for a pipe that has carried nothing). */
-  held(pipe: PipeId): number {
+  held(pipe: string): number {
     return this.byPipe.get(pipe) ?? 0;
   }
 
@@ -82,6 +82,8 @@ export class BeadFlow {
   private readonly dist: Float64Array;
   private readonly slotLen: Float64Array;
   private readonly slotDenom: Float64Array;
+  private readonly slotT0: Float64Array; // where on the pipe the bead starts (0..1)
+  private readonly slotDt: Float64Array; // signed span to its end (t1 - t0): a segment may run backwards
   private readonly free: Int32Array; // stack of free slot indices
   private freeCount: number;
   private liveCount = 0;
@@ -91,6 +93,8 @@ export class BeadFlow {
   private pEntry: Float64Array;
   private pLen: Float64Array;
   private pDenom: Float64Array;
+  private pT0: Float64Array;
+  private pDt: Float64Array;
   private pHead = 0;
   private pCount = 0;
 
@@ -109,6 +113,8 @@ export class BeadFlow {
     this.dist = new Float64Array(n);
     this.slotLen = new Float64Array(n);
     this.slotDenom = new Float64Array(n);
+    this.slotT0 = new Float64Array(n);
+    this.slotDt = new Float64Array(n);
     this.free = new Int32Array(n);
     for (let i = 0; i < n; i++) this.free[i] = n - 1 - i;
     this.freeCount = n;
@@ -117,6 +123,8 @@ export class BeadFlow {
     this.pEntry = new Float64Array(q);
     this.pLen = new Float64Array(q);
     this.pDenom = new Float64Array(q);
+    this.pT0 = new Float64Array(q);
+    this.pDt = new Float64Array(q);
   }
 
   get live(): number {
@@ -126,9 +134,13 @@ export class BeadFlow {
     return this.pCount;
   }
 
-  /** Release an amount's train on a pipe. Event time: may grow the pipe table and the ring. */
-  release(pipe: PipeId, amount: number, pathLength: number): void {
+  /** Release an amount's train on a pipe. Event time: may grow the pipe table and the ring. A train
+   *  may run on a SEGMENT of the pipe, from `t0` to `t1` (each 0..1, `t1 < t0` runs it backwards):
+   *  `pathLength` is the whole pipe's, and the beads travel only the segment's share of it. */
+  release(pipe: PipeId, amount: number, pathLength: number, t0 = 0, t1 = 1): void {
     if (!(pathLength > 0)) return;
+    const travel = pathLength * Math.abs(t1 - t0);
+    if (!(travel > 0)) return;
     const train = trainOf(amount); // event-time: the train's digits
     if (train.length === 0) return;
     let pi = this.pipeIndex.get(pipe);
@@ -146,7 +158,9 @@ export class BeadFlow {
       const at = (this.pHead + this.pCount) % this.pPipe.length;
       this.pPipe[at] = pi;
       this.pEntry[at] = entry;
-      this.pLen[at] = pathLength;
+      this.pLen[at] = travel;
+      this.pT0[at] = t0;
+      this.pDt[at] = t1 - t0;
       this.pDenom[at] = denom;
       this.pCount++;
     }
@@ -170,7 +184,7 @@ export class BeadFlow {
   forEachLive(fn: (slot: number, pipe: PipeId, t: number, denom: number) => void): void {
     for (let s = 0; s < this.capacity; s++) {
       if (this.active[s] === 0 || this.dist[s] < 0) continue;
-      fn(s, this.pipeIds[this.slotPipe[s]], this.dist[s] / this.slotLen[s], this.slotDenom[s]);
+      fn(s, this.pipeIds[this.slotPipe[s]], this.slotT0[s] + this.slotDt[s] * (this.dist[s] / this.slotLen[s]), this.slotDenom[s]);
     }
   }
 
@@ -205,6 +219,8 @@ export class BeadFlow {
       this.dist[s] = d;
       this.slotLen[s] = this.pLen[h];
       this.slotDenom[s] = this.pDenom[h];
+      this.slotT0[s] = this.pT0[h];
+      this.slotDt[s] = this.pDt[h];
       this.liveCount++;
       this.popPending();
     }
@@ -224,17 +240,23 @@ export class BeadFlow {
     const nEntry = new Float64Array(next); // event-time
     const nLen = new Float64Array(next); // event-time
     const nDenom = new Float64Array(next); // event-time
+    const nT0 = new Float64Array(next); // event-time
+    const nDt = new Float64Array(next); // event-time
     for (let i = 0; i < this.pCount; i++) {
       const at = (this.pHead + i) % cap;
       nPipe[i] = this.pPipe[at];
       nEntry[i] = this.pEntry[at];
       nLen[i] = this.pLen[at];
       nDenom[i] = this.pDenom[at];
+      nT0[i] = this.pT0[at];
+      nDt[i] = this.pDt[at];
     }
     this.pPipe = nPipe;
     this.pEntry = nEntry;
     this.pLen = nLen;
     this.pDenom = nDenom;
+    this.pT0 = nT0;
+    this.pDt = nDt;
     this.pHead = 0;
   }
 }

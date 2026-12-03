@@ -216,6 +216,20 @@ export function sentPlacement(h: HolderPartition, netName: (netId: string) => st
   return (address) => by.get(address) ?? null;
 }
 
+/** Where an address sits for the TRANSFER BUS: its group and liquid tank, from the same partition and
+ *  the same rule as `sentPlacement` (`groupOf`, through the one `placeOf`), without the names. An
+ *  address the partition does not hold (an unnamed wallet, or a locked one) is null; the caller's
+ *  rule says what that means (`supplyTransfers`: Community; Locked has its own list). */
+export function tankPlacement(h: HolderPartition): (address: string) => { group: HolderGroup; tank: LiquidTank } | null {
+  const place = placeOf(h);
+  const by = new Map<string, { group: HolderGroup; tank: LiquidTank }>();
+  for (const w of h.wallets) {
+    const p = place(w);
+    if (p) by.set(w.address, p);
+  }
+  return (address) => by.get(address) ?? null;
+}
+
 /** A listed network's fee line card: the wallet that pays its snapshot fees (its owner wallet, `null`
  *  when the records publish none) and the staking wallet whose balance earns the discount (`null`
  *  when none is published; a balance `null` when the wallet was not read — then no discount is

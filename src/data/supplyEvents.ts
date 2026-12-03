@@ -1,6 +1,7 @@
 import type { MintClass } from "@/src/data/supplyFacts";
 import { UNLISTED_FEE_LINE, communityLine, type PartId, type PipeId } from "@/src/engine/domain/plantLayout";
-import type { HolderGroup } from "@/src/data/supplyFacts";
+import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
+import { classifyTransfers, type PlaceOf } from "@/src/data/supplyTransfers";
 import type { MetagraphWallet } from "@/src/data/holderGroups";
 import type { SnapshotExact } from "@/src/data/types";
 import { metagraphById } from "@/src/data/network";
@@ -16,6 +17,9 @@ import { metagraphById } from "@/src/data/network";
 //  - each LISTED network's snapshot fees on its own fee line (`fee.<id>`), every network outside the
 //    catalog summed on the unlisted networks' line (its card says so);
 //  - the DAG's transfer fees (Σ blocks' fees) on the transfers' line;
+//  - each CROSSING between two holder brackets' tanks, one event on the bus (`from`/`to` the tanks);
+//    a transfer inside one bracket is no event, and with no placement (`ctx.placeOf`: the holders
+//    reading has not landed) there are no bus events at all;
 //  - the global's whole burn on the burn header, the train the flare receives.
 // WHO PAYS A SNAPSHOT FEE (Tessellation v3.6.2, read 2026-12-02). EVIDENCE: the owner-as-payer rule is
 // taken from a CODE COMMENT in `currency-l0/.../snapshot/CurrencySnapshotConsensusStateCreator.scala`
@@ -36,7 +40,16 @@ const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators"
 
 /** One release. A fee line's event also says where it rose from: `fromGroup`, and the owner wallet that
  *  pays (`payer`) when one is known. */
-export type SupplyEvent = { pipe: PipeId; amount: number; part: PartId | "deck"; fromGroup?: HolderGroup; payer?: string };
+export type SupplyEvent = {
+  pipe: PipeId;
+  amount: number;
+  part: PartId | "deck" | "bus";
+  fromGroup?: HolderGroup;
+  payer?: string;
+  /** A bus event's two tanks: the beads run from one to the other. */
+  from?: LiquidTank;
+  to?: LiquidTank;
+};
 export type SupplyEventCtx = {
   feeNets: readonly string[];
   /** Every listed network's wallets as the holders reading names them; absent before it lands, so
@@ -44,6 +57,8 @@ export type SupplyEventCtx = {
   metaWallets?: readonly MetagraphWallet[];
   /** The group an address counts in (a transfer's sender); an address it does not know is Community. */
   groupOf?: (address: string) => HolderGroup;
+  /** Where an address sits (its group and tank), for the bus; absent before the holders reading lands. */
+  placeOf?: PlaceOf;
 };
 
 /** A listed network's fee payer: its owner wallet's address, if the wallets name one. */
@@ -58,7 +73,7 @@ export function payerlessNets(feeNets: readonly string[], wallets: readonly Meta
 
 export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyEvent[] {
   const out: SupplyEvent[] = [];
-  const push = (pipe: PipeId, amount: number, part: PartId | "deck", who?: Pick<SupplyEvent, "fromGroup" | "payer">) => {
+  const push = (pipe: PipeId, amount: number, part: PartId | "deck" | "bus", who?: Pick<SupplyEvent, "fromGroup" | "payer">) => {
     if (Number.isFinite(amount) && amount > 0) out.push({ pipe, amount, part, ...who });
   };
   if (exact.mint) {
@@ -76,6 +91,11 @@ export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyE
   push(UNLISTED_FEE_LINE, fees.unlisted, UNLISTED_FEE_LINE, { fromGroup: "community" });
   const transfers = transferFees(exact);
   push("fee.transfers", transfers, "fee.transfers", transferSource(exact, ctx));
+  if (ctx.placeOf) {
+    for (const c of classifyTransfers(exact.blocks ?? [], ctx.placeOf).crossings) {
+      if (c.amount > 0) out.push({ pipe: "bus", amount: c.amount, part: "bus", from: c.from, to: c.to });
+    }
+  }
   push("burn.header", exact.totalFee / DATUM + transfers, "deck");
   return out;
 }

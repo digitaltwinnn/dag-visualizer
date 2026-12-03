@@ -63,7 +63,8 @@ import { feeLineOfNet, type PlantId } from "./domain/plantLayout";
 import { tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
 import { payerlessNets, supplyEvents } from "@/src/data/supplyEvents";
-import { sentPlacement } from "@/src/data/holderCards";
+import { sentPlacement, tankPlacement } from "@/src/data/holderCards";
+import type { PlaceOf } from "@/src/data/supplyTransfers";
 import type { HolderPartition, MetagraphWallet } from "@/src/data/holderGroups";
 import type { HolderGroup } from "@/src/data/supplyFacts";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
@@ -240,6 +241,8 @@ export class Engine {
   private _feeHolders: HolderPartition | null | undefined = undefined;
   private _metaWallets: readonly MetagraphWallet[] | undefined;
   private _groupOf: ((address: string) => HolderGroup) | undefined;
+  /** The address → group and tank lookup the bus events are classified with (same event-time build). */
+  private _placeOf: PlaceOf | undefined;
   private _supplyEntryOrd: number | null = null;
   private readonly _supplyReleased = new Set<number>();
   // The focused metagraph's hub record, cached on filter/mode change — kills the per-frame
@@ -2911,7 +2914,7 @@ export class Engine {
       if (ord <= entry || before[ord] !== undefined || this._supplyReleased.has(ord)) continue;
       this._supplyReleased.add(ord);
       if (this._reduceMotion.matches) continue;
-      this.plant.release(supplyEvents(now[ord]!, { feeNets: PLANT_FEE_NETS, metaWallets: this._metaWallets, groupOf: this._groupOf }));
+      this.plant.release(supplyEvents(now[ord]!, { feeNets: PLANT_FEE_NETS, metaWallets: this._metaWallets, groupOf: this._groupOf, placeOf: this._placeOf }));
     }
   }
 
@@ -2927,7 +2930,11 @@ export class Engine {
     if (h) {
       const place = sentPlacement(h, (id) => id);
       this._groupOf = (a) => place(a)?.group ?? "community";
-    } else this._groupOf = undefined;
+      this._placeOf = tankPlacement(h);
+    } else {
+      this._groupOf = undefined;
+      this._placeOf = undefined;
+    }
     this.plant.setPayerless(payerlessNets(PLANT_FEE_NETS, this._metaWallets));
   }
 
