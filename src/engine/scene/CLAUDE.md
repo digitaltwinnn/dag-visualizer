@@ -868,6 +868,47 @@ every frame to serve the occasional click. `scene/instancedBounds.test.ts` pins 
 lesson: it must strip COMMENTS before counting, because the notes at these sites quote three's API and
 a naive regex counted the prose, which let the test pass with the fix deliberately removed.
 
+## Supply — the plant
+
+`views/SupplyView.ts` draws `domain/plantLayout.ts`'s layout and decides none of it (spec:
+`docs/superpowers/specs/2026-12-01-supply-view-design.md`). It implements `SceneView`, never writes its
+root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names no `Mode`.
+
+- **Its doors, all event-time.** `setLayout(feeNets)` builds the tanks, bracket frames, pipes and valves
+  for the listed networks' fee lines (re-called when the catalog's fee set changes); `setLevels(shares)`
+  is the ONE door a tank's level goes through — a tank absent from the map is hidden, unpickable and
+  unlabelled, `null` stands EMPTY (its shell only, acquiring), a measured zero is a PLATE (the film drawn
+  muted); `setEmphasis(sel, hover, filterNet)` resolves the subject and the filter's line;
+  `release(events)` hands a global's events to the beads; `setUnbonding` / `setQueueRead` feed the staked
+  tanks' unbonding band and the payout valves' no-signal look.
+- **A level moves only when a reading lands** (rule 10): it is set, never eased toward a value nobody
+  measured, and an event (a lock, a delegation) wakes a valve or pulses an outline but never moves a
+  level. A share under the film's minimum is drawn at `FILM_MIN` and the readout states the real figure.
+- **Every tank is the same shell.** Liquid tanks one shell, staked tanks the same shell FROSTED (a
+  fainter fill behind a denser skin), Locked the shell with a closed lid; colour stays neutral, because
+  in a plant colour is for what moves. A staked tank holds an UNBONDING BAND at the top of its fill
+  (the group's unbonding share, not drawn while that reading is absent or zero).
+- **Fee lines have two paths.** A listed network's line runs from the deck to the burn header in its
+  identity hue; while its owner wallet is unread, a second line (`communityLine`) rises from Community
+  along the same lane for the beads of a payer-less network. The unlisted networks share one line
+  (`UNLISTED_FEE_LINE`), the transfers' line is `fee.transfers`. A hairline is a poor ray target, so each
+  pipe carries an invisible thicker PICK PROXY per segment.
+- **The filter lights its line.** `feeLineOfNet` maps the committed network to its line and
+  `feeLineDimmed` (both `plantLayout`, tested) says which pipes step back by the row's `dim`: only the
+  OTHER fee lines; tanks, mint pipes, valves and the bus never answer the filter.
+- **Valves.** Every lock/payout run stands DIM (`PLANT_LOOK.idle`) while idle, wakes while beads ride it
+  or within `wakeS` of a release, and eases at the shared rate. With the unbonding queue unread the
+  payout runs draw DOTTED — a different look from idle. Reduced motion releases nothing.
+- **Beads.** `domain/beads.ts`'s `BeadFlow` is the accounting (lanes per pipe segment, so trains on
+  disjoint bus segments never serialise; per-pair remainders on the bus; a FIFO for beads waiting for a
+  slot; never a dropped bead) and `objects/BeadPool.ts` draws it: ONE `InstancedMesh`, a fixed pool,
+  every drawn slot written or zero-scaled each frame (rule 5), ranged uploads, bounds handed open,
+  in the bloom set, not a pick target (a bead is not a subject — its pipe is).
+- **The readouts are DOM** (`components/PlantLabels.tsx` renders the words, `src/engine/PlantLabelSync.ts`
+  places them): the History planes' split again — the view derives world anchors
+  (`SupplyView.labelAnchors`), the sync projects them per frame with an idle skip and no store import,
+  React never re-renders for a camera move.
+
 ## The History view's ground
 
 `views/TrendsView.ts` is the ONLY thing History draws in WebGL, and it is one level plane: the DOT

@@ -14,14 +14,14 @@ Present tense only. Git carries the history; `.superpowers/sdd/progress.md` carr
 
 An interactive 3D visualizer of the Constellation Network ($DAG). Next.js (App Router) + React +
 TypeScript + Zustand for the page and panels, driving a **vanilla Three.js engine** (not
-react-three-fiber) on one persistent canvas. The active view is `mode` in the store — and the four
-3D views are also real URLs (`/hypergraph` / `/geography` / `/snapshots` / `/trends`, plus `/blocks`,
+react-three-fiber) on one persistent canvas. The active view is `mode` in the store — and the five
+3D views are also real URLs (`/hypergraph` / `/geography` / `/snapshots` / `/trends` / `/supply`, plus `/blocks`,
 the Snapshots view's second register): `components/views.ts` is the one view-vocabulary home (the
 views, and `BLOCKS_PAGE` with `pathFor`/`registerForPath` for the register) and
 `components/RouteSync.tsx` the URL↔mode bridge (shallow pushState, so a switch never reboots the
 engine; analytics see per-view routes).
 
-Four views drive the 3D scene:
+Five views drive the 3D scene:
 
 - **Hypergraph** (`hyper`) — abstract architecture: a glowing Global L0 core, the DAG's own validator
   shells around it, and the real metagraphs as orbiting hubs with their own L0 / cL1 / dL1 shells.
@@ -56,6 +56,24 @@ Four views drive the 3D scene:
   (`src/store/applyClickActions.ts`) is its one door. The area files carry it: the chamber in
   `src/engine/scene/CLAUDE.md`, the block window in `src/data/CLAUDE.md`, the routes in
   `app/api/CLAUDE.md`, the HUD in `components/CLAUDE.md`, the selection in `src/engine/domain/CLAUDE.md`.
+- **Supply** (`supply`, `/supply`; `docs/superpowers/specs/2026-12-01-supply-view-design.md`) — how much
+  $DAG there is and where it sits: a PLANT of three stacked levels — the FLOW DECK on top (the mint pump,
+  the four mint drops, the burn flare, the validators' manifold, the fee lines and the transfer bus), the
+  LIQUID level under it, the STAKED level under that, each liquid tank directly above its staked tank, with
+  a lock and a payout valve between each pair. Five holder BRACKETS stand across it — Team / Exchanges /
+  Bridge / Metagraphs / Community — and Locked (the protocol's own locked set) outside them. **Every tank
+  is the same size; its LEVEL is its share of the ledger supply and its readout is the amount**, so a
+  small holder is a thin film that states its real figure. **Beads at true scale** compare mint and burn
+  directly: one bead per power-of-ten denomination of an amount, one speed and one pitch on every pipe.
+  The **Inflow and outflow card** is the deck read whole — the window's mint, burn, split and net. Data:
+  the stocks and holder groups from `/api/live/supply` (L0 stock reads, DAGScan's labels, the block
+  explorer's balances), the window's mint, fees, transfers and staking events from the global snapshots'
+  exact reads (`/api/snapshot`), the unbonding queue from `/api/supply/unstakes`, a team wallet's sent
+  transfers from `/api/supply/sent/[address]`. The view's own areas: the plant in
+  `src/engine/scene/CLAUDE.md`, its selection in `src/engine/domain/CLAUDE.md`, its lane and cards in
+  `components/CLAUDE.md`, its reads in `src/data/CLAUDE.md` and `app/api/CLAUDE.md`. **Not built yet**:
+  the Gate AI note (the lane has no notes card), the design rounds (materials, lighting, phone layout),
+  the team trace, and a Briefing stop (the tour keeps its four).
 - **History** (`trend`) — the measured past: one CHART PLANE per network, receding into depth over a
   ground that draws each plane's footprint, with a shared time cursor marking one instant on every
   plane at once. The planes are DOM, not WebGL — `TrendChart`, the app's one chart —
@@ -69,7 +87,7 @@ Four views drive the 3D scene:
 
 **The Briefing** (2026-10-31, `domain/briefing.ts`, `components/Briefing.tsx`,
 `docs/superpowers/specs/2026-10-31-briefing-design.md`): `/` opens on Geography and plays every 3D
-view once — four stops, one per view, the Snapshots view in its Metagraph snapshots register (`BRIEFING_STOPS`; a register inside a view is not a stop) —
+view but Supply once — four stops, one per view, the Snapshots view in its Metagraph snapshots register (`BRIEFING_STOPS`; a register inside a view is not a stop) —
 one AI line per stop, on a cleared stage; a drag orbits the scene and holds the stop, and
 only Skip or Escape ends the tour. Only on `/`, once per browser session. `store.briefing` is the one channel: `useBootStage` stands the HUD
 down on it, `RouteSync` holds the URL so a stop is never a page view, and the Engine reads it for the
@@ -80,9 +98,9 @@ The placeholder is ONE consolidated `soon` Mode, at `/soon` (2026-09-04; the old
 wireframe GALLERY of the coming features, with no numbers, so it never reads as live data. The
 doc page (/about) is an overlay over the same bare stage, not a Mode.
 
-**The four 3D views are complementary projections of the same network: hyper = who/what, geo =
-where, ledger = when, trend = how it changed.** The ledger's Blocks register is the same WHEN one
-level down — the blocks a snapshot accepts — not a fifth projection. Structure belongs to hyper. Activity belongs to the
+**The five 3D views are complementary projections of the same network: hyper = who/what, geo =
+where, ledger = when, trend = how it changed, supply = how much.** The ledger's Blocks register is the same WHEN one
+level down — the blocks a snapshot accepts — not a sixth projection. Structure belongs to hyper. Activity belongs to the
 time pair, split by TENSE: the ledger is the live instrument — this tick, this anchoring, right now —
 and History is the measured record of the same quantities — one bucket per day, hour or five
 minutes, back to where the store's samples start. A rate you watch arrive is the ledger's; the
@@ -168,7 +186,7 @@ scope from the table.
    click semantics → `domain/pickActions.ts`, the unlisted network → `src/data/unlisted.ts`, the stage
    light → `scene/objects/StageLight.ts`. Don't grow a second copy in the Engine or a component.
 9. **The scene↔HUD hover pairing is sacrosanct.** The shared store channels (`hoverFilter`,
-   `hoverNodeId`, `hoverSnapOrd`, `hoverMetaSnap`, `hoverBlock`, `hoverDataBlock`, `hoverSubmitter`, `hoverCountry`, `hoverCohort`, `hoverNoteDay`),
+   `hoverNodeId`, `hoverSnapOrd`, `hoverMetaSnap`, `hoverBlock`, `hoverDataBlock`, `hoverSubmitter`, `hoverPlant`, `hoverCountry`, `hoverCohort`, `hoverNoteDay`),
    `.subject-paired`
    and the marker classes survive every refactor. Hovers preview, never commit. **A surface hovers the
    subject it would COMMIT** — `hoverSnapOrd` is a global tick, `hoverMetaSnap` one metagraph
@@ -279,8 +297,8 @@ Gotchas worth knowing before you burn time on them:
   A probe that drives the store this way reproduces what a click does only when it calls the same
   setters the executor would; to test a real gesture, dispatch real pointer events.
 
-- **The four 3D views ARE URL deep links** (2026-09-04): `/hypergraph`, `/geography`, `/snapshots`,
-  `/trends` boot straight into their view, and `/blocks` into the Snapshots view's Blocks register (`components/RouteSync.tsx` seeds the store from the pathname), so a
+- **The five 3D views ARE URL deep links** (2026-09-04): `/hypergraph`, `/geography`, `/snapshots`,
+  `/trends`, `/supply` boot straight into their view, and `/blocks` into the Snapshots view's Blocks register (`components/RouteSync.tsx` seeds the store from the pathname), so a
   one-shot screenshot of a view needs no store edit. In-app switches publish those paths by shallow
   pushState — never a navigation, the engine must survive. The placeholder is a URL too since
   2026-10-03 (`/soon` — a real static route, kept out of the sitemap and the footer's view links
@@ -356,13 +374,14 @@ gathers to the staging grids and fades on the doc overlay's own clock (`fleetFad
 
 | Path | Responsibility |
 |---|---|
-| `app/` | Next App Router. `globals.css` is **the one stylesheet**; `[view]/` serves the four routed 3D views (`/trends` is the History VIEW; its RAW is the stored buckets); `/about` is the **DOC OVERLAY** (2026-09-04) — it renders AppShell with a scrollable document layer over the live scene (`components/DocLayer.tsx`; content in `components/docs/`, opened/closed by store `docPage` with no engine reboot; /about still server-renders its prose for crawlers and carries the **experimental disclosure** that used to be an always-on banner, retired 2026-08-09: a permanent banner over a live instrument reads as an alarm). The footer's About entry toggles the overlay. (The `/design` styleguide was deleted on 2026-10-07 — user: users don't need it; the tokens live in `globals.css` and the components are their own reference.) `--warn-soft` is /about's amber (shared with the raw layer's JSON booleans and the pulse strip's STALE dot). `api/*` are the server-side data routes. |
+| `app/` | Next App Router. `globals.css` is **the one stylesheet**; `[view]/` serves the five routed 3D views (`/trends` is the History VIEW; its RAW is the stored buckets); `/about` is the **DOC OVERLAY** (2026-09-04) — it renders AppShell with a scrollable document layer over the live scene (`components/DocLayer.tsx`; content in `components/docs/`, opened/closed by store `docPage` with no engine reboot; /about still server-renders its prose for crawlers and carries the **experimental disclosure** that used to be an always-on banner, retired 2026-08-09: a permanent banner over a live instrument reads as an alarm). The footer's About entry toggles the overlay. (The `/design` styleguide was deleted on 2026-10-07 — user: users don't need it; the tokens live in `globals.css` and the components are their own reference.) `--warn-soft` is /about's amber (shared with the raw layer's JSON booleans and the pulse strip's STALE dot). `api/*` are the server-side data routes. |
 | `components/` | React panels, each reading/writing the store. `SceneCanvas` mounts the engine (dynamic-imported so Three never enters the server bundle). `components/explorer/` is the ONE explorer card (2026-09-26): every view's tool card is a description handed to `Explorer.tsx`, never a layout of its own — the design and its deviations are in `docs/superpowers/design/2026-09-26-explorer-card/`. |
 | `components/ui/` | The adopted shadcn/Radix primitives. |
 | `src/store/store.ts` | The Zustand store — mode, filter, selection, hover channels, `section`, phone UI state. |
 | `src/data/` | The live network data layer (`api.ts`'s typed `NetworkData` singleton, `network.ts`'s accessors), the pure row builders, the display vocabularies. No simulation. |
 | `src/engine/Engine.ts` | The imperative engine and the store bridge's main file: render loop, morph, camera, focus resolution, command bridge. |
 | `src/engine/Picking.ts` | Engine-layer, beside `CalloutSync`: the raycast, the hover channels and the click's decision table, behind the Engine's own gates (2026-10-24). |
+| `src/engine/PlantLabelSync.ts` | Engine-layer, the same mechanism's third instance: projects the Supply plant's tank and bracket anchors (`SupplyView.labelAnchors`) through the camera and writes one `translate3d` onto each `[data-plant-anchor]` per frame, with an idle skip (`components/PlantLabels.tsx` owns the words inside). |
 | `src/engine/TrendStackSync.ts` | Engine-layer, alongside `CalloutSync`: projects History's plane poses through the camera and writes each `[data-plane]`'s `matrix3d` per frame (above). |
 | `src/engine/config.ts` | **Pure static data only** — endpoints, the `COLORS` mirror, the `METAGRAPHS` catalog, poll tuning. No math, no derived tables, no UI copy. |
 | `src/engine/domain/` | Pure logic + data (below). |
@@ -448,7 +467,7 @@ is already applied centrally, so a claim must not multiply by its own fade again
 
 `StagedView` (`domain/stageLight.ts`) is the type that says which views stage a light — the three
 STRUCTURAL 3D views stage one, and History
-stages none: its only WebGL object is a hairline ground drawn with an unlit material, and the planes a
+stages none (Supply stages none yet and borrows the ledger's rig row, `sceneRig.ts`; its own light is a design round): its only WebGL object is a hairline ground drawn with an unlit material, and the planes a
 lamp would want to reach are DOM. The ledger's claim is **paper-only** (its dark chamber stays lit by its own glass and emissive
 snapshots, and emphasis there is the four colour dim tiers — on paper those need the lobe's help, see
 the lamp rule below). Claiming

@@ -248,6 +248,16 @@ The design rules behind the table, which the tests pin but don't explain:
   replaced committed the next card as the FOCUS, and the focus re-deal slid the old front back one
   slot, which read as a shuffle (user: "counterintuitive"). A standing focus is released through
   the table first, so the focus and the rotation never fight over slot one.
+- **The Supply plant's selection is two rungs under one table** (2026-12-02): `plantSelectActions` /
+  `plantClearActions` in `pickActions.ts` emit ONE `plant` action (`{ bracket, part }`, written together
+  — a part never stands without its bracket, and null/null is the release) and
+  `applyClickActions` applies it. A click on a bracket commits it (the same one again releases); a click
+  on a part commits its bracket and the part, the same part again steps back to the bracket; Locked and
+  the bus are bracket-rung subjects with no parts. `plantLayout.ts` is the ONE home of the plant's ids,
+  paths and pure rules (`bracketOf`, `partsOf`, `cardKindOf`, `levelOf`, `pipeSubject`, `feeLineOfNet`,
+  `feeLineDimmed`), and the ladder is node → part → bracket → all with ONE pose (`FOCI.supply`, camera
+  principle 2); a carried node holds as in the other views. `beads.ts` is the bead accounting, pure
+  (`trainOf`, `accumulate`, `BeadFlow`). `selectionBoundary.test.ts` holds every writer to the table.
 - **New click/select semantics go in the table with a test**, their effects in the executor, never
   inline. `components/selectionBoundary.test.ts` enforces this — and note the rule is **write**-based,
   so read-only facts cards cost nothing and every future explorer card inherits the table.

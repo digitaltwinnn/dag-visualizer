@@ -322,6 +322,53 @@ and the card shows "Data updates: N". This is structural, not per-network: probe
 channels over 12 live ticks, zero undecodable entries and three distinct payload shapes all rendering
 honestly through the same generic extraction.
 
+## The supply
+
+The Supply view's reads, each a pure module with its colocated test (the server halves are in
+`app/api/CLAUDE.md`). Amounts are $DAG throughout.
+
+- **The stocks** (`supplyStocks.ts`): ledger, total, circulated and delegated supply, one reading dated
+  `at`, and the one cut into Liquid, Staked and Locked. **`tankReadings` is the ONE source of every
+  tank's amount, share and bound** — the scene's levels, the readouts, the explorer rows and the cards all
+  read it, so none can state a figure another does not.
+- **Who holds it** (`holderGroups.ts`, `partitionHolders`): one wallet, ONE group, the first source that
+  names it — the protocol's locked set (no group, Locked stands outside) → the protocol's own team list
+  (`TEAM_WALLETS`, with `PROTOCOL_WALLET` and `STARDUST_WALLET` named) → a listed metagraph's owner or
+  staking wallet → its one DAGScan label (Exchanges, Bridge, Team Foundation) → Community, the REMAINDER,
+  so every $DAG is counted once. A wallet whose read failed is left out and counted `unread`, so its tank
+  is a floor; a tank none of whose wallets was read is not read; with the labels unavailable no label is
+  trusted and those tanks fold into Community and leave the stage.
+- **The live window** (`supplyWindow.ts`): `foldWindow` over the buffered globals and their exact reads
+  gives minted (total and by class), burned (snapshot fees and transfer fees) and net; **`useSupplyWindow`
+  (`components/`) is the one derivation** the deck card, the band, the fee and drop cards and the staking
+  card all read. SUMS over reads that did not all land are floors (`complete`); a quantity DERIVED from
+  two sums is bare with `windowNote`'s "N of M snapshots read". `windowAmount` is the card wording's one
+  rule for an absent, zero or floor amount.
+- **Events** (`supplyEvents.ts`): what a global's exact read releases on the plant's pipes — the mint on
+  the header and its drops, each network's snapshot fees on its fee line (`feesByLine`, unlisted summed on
+  one line), the transfers' fees, each crossing on the bus (`transferSource`), the staking events
+  (locks, collateral, delegations, withdrawals), the burn on the burn header. A payout has no event of its
+  own: `payoutStep` detects it when the epoch passes a queue entry's end epoch. Fees are paid by the
+  network's owner wallet (a code comment in Tessellation v3.6.2; the debit itself was not located).
+- **Transfers** (`supplyTransfers.ts`, `classifyTransfers`): a transfer between two groups CROSSES (a bus
+  event); inside one group it is "moved within" and draws nothing; into a locked wallet it is `toLocked`;
+  with no placement nothing is classified, never a Community guess.
+- **Staking** (`supplyStaking.ts`, `foldStaking`; `unbonding.ts`): per bracket locks, delegations,
+  withdrawals and payouts over the window. A withdrawal's amount is never in the snapshot — it is the
+  unbonding queue's, matched by `withdrawalAmount` on source AND a STRICT ordinal (the queue entry's
+  `acceptedOrdinal` is the carrying global − 1, verified from ONE real sample), else "amount not known";
+  an entry with no ordinal beside a sibling that carries a different one matches nothing. A payout
+  figure is a floor by construction (a paid entry leaves the queue).
+- **Team spending** (`teamSpending.ts`): a team wallet's sent transfers, de-duplicated by hash, summed over
+  30 days; the sum is a floor until a page reached back past the window.
+- **A node's wallet** (`nodeAddress.ts`, SERVER-ONLY, it hashes with `node:crypto`): the address derived from
+  a peer id by the protocol's key → address rule. The gate it passed: 32 of the mint fixture's 35 validator
+  recipients are derived addresses of registry nodes (in the review report, not a repo test). The route
+  ships the result (`wallets`); the client matches recipients through `manifoldRows.ts`.
+- **The exact read's cache key** is `snapshot-exact-v15` (`app/api/snapshot/cachedExact.ts` carries the
+  literal and the history): v13 added the mint, v14 the staking events and the global's epoch, v15 the
+  validators rewarded by address. Each bump also moves `exactRow.test.ts`'s pin.
+
 ## Who submits the data
 
 **One table, `src/data/submitters.ts`** (2026-11-27, pinned by `submitters.test.ts`): one row per network

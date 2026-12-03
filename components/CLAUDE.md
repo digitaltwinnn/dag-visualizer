@@ -2506,6 +2506,56 @@ seam and corner rules select on the same markers the thread measures:
 ⚠️ The card query is deliberately **depth-agnostic** (filtered to outermost panels): a `:scope >
 .ig-panel` form silently matches nothing once the ladder lane nests the cards.
 
+## The Supply view's lane and cards (2026-12-02)
+
+**One lane, one box.** The rail's lane is `supply` · `bracket` · `part` · `context` · `node`
+(`components/railCards.ts`): the **Supply card** (`inspector/SupplyPane.tsx`, the plant read whole —
+the ledger supply split into Liquid, Staked and Locked) is the lane's REST (`LANE_REST.supply`) and the
+view is ENTERED on it, a carried node and its ancestors folded to entries (`entryRestOf`,
+`overridesOnViewEntry`; a view with an AI note is entered on the note instead — `railCollapse.test.ts`).
+A committed bracket or part takes the box and the Supply card rests as an entry above it; the plant's two
+rungs are in the selection key, so a commit is a new moment and the pins drop. The Supply view has no AI
+note card yet (`aiNotes: false`).
+
+**Three bodies, one reading.** `PlantPartPane` keys the bracket and part cards by `cardKindOf`:
+`supplyCards/VesselBody` (a bracket, tank or Locked), `FlowBody` (a drop, a fee line, a valve pair, the
+bus) and `DeckBody` (the Inflow and outflow card). Every tank amount and share comes from
+`tankReadings` (`src/data/CLAUDE.md`), the one reading the scene's levels, the labels and the explorer
+rows are drawn from, and every window figure from `useSupplyWindow`, the one derivation, so a card and
+the scene cannot disagree. A fee-line card states what it burned and a drop card what it minted over the
+window (`windowAmount`).
+
+**Honesty, in the words (rule 10).** Before a reading lands the figure is the stars or "reading…", never
+a number. A SUM over reads or wallets that did not all land is a floor — "at least" — and a remainder
+that still holds unread named wallets a ceiling — "at most". A figure DERIVED from two sums (net, burned
+÷ minted) is shown bare with "N of M snapshots read" beside it (`windowNote`), because a missing read
+moves it either way. A tank the readings do not name is "not read yet", and with DAGScan's labels down
+it says "Labels unavailable". A remainder driven below zero says "readings disagree". A measured zero is
+a statement ("None staked", "Nothing burned since <time>"), never an omission.
+
+**Credits.** Every group or queue derived from DAGScan carries its source on its card — "Labels:
+DAGScan" and "Queue: DAGScan" (`supplyCards/holderParts`' `LABEL_CREDITED`); Community's staked tank and
+valve carry the labels credit because Community is defined by what the labels did not name.
+
+**The explorer** (`SupplyExplore.tsx`, a description for the one `Explorer`): two levels, the plant's own
+ladder — "Brackets", and under an opened bracket its parts; ONE measure (Share of the ledger supply, no
+control), figures bare, a bound's word ("at least", "at most") riding the row's tag. A fee line row pairs
+on `hoverPlant` and `hoverFilter` (it is a network); the rest on `hoverPlant` only.
+
+**The band** (`vitals/SupplyCells.tsx`) holds four cells — MINTED, BURNED, FEES ÷ MINT (with
+`RatioBar`, the break-even bar with a one-pixel minimum fill) and SUPPLY — over the same window as the
+Inflow and outflow card, each aside naming the window's start once in the reader's clock.
+
+**RAW** (`datasection/SupplyRecordsTable.tsx`, `src/data/supplyRecords.ts`) lists the window's records —
+rewards, fee payments, cross-bracket transfers, staking events — GROUPED BY GLOBAL. The lane has no
+snapshot card, so a global is a group, not a subject: its plate folds and commits nothing, and rows are
+records that neither commit nor hover. `recordPartyLabel` decides a party's name by the record's KIND
+(a fee row says "<Network> owner wallet", never the alias a wallet's other role would win).
+
+**The validators' card** (`ManifoldBody`) resolves each mint recipient to its node by the wallet address
+derived from the peer id (`/api/node-names`' `wallets`); a row commits the node only when the node list
+holds it, any other recipient is a plain address row.
+
 ## The subject callout & furniture labels
 
 **One split, decided in a spike (2026-08-15) and matching the user's own instinct: FURNITURE text is
