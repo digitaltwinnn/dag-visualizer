@@ -11,17 +11,19 @@ import { join } from "node:path";
 // budget never sees, and it looks like any ordinary fetch, which is why this is a test and not a
 // comment.
 //
-// Scope: every non-test `.ts`/`.tsx` under `app/` and `src/`, comments stripped (headers there explain
-// the path by name). The literal `/delegated-stakes/` may appear in the gateway's code and nowhere else.
-// No exemptions.
-const ROOTS = ["app", "src"];
+// Scope: every non-test `.ts`/`.tsx`/`.js`/`.mjs` under `app/`, `src/`, `components/`, `lib/` and
+// `scripts/`, comments stripped (headers there explain the path by name). The token is
+// `delegated-stakes` WITHOUT its slashes, so a URL built from pieces is caught too; it never collides
+// with the camelCase `delegatedStakes*` identifiers. It may appear in the gateway's code and nowhere
+// else. No exemptions.
+const ROOTS = ["app", "src", "components", "lib", "scripts"];
 const HOME = "app/api/supply/delegatedStakes.ts";
 
 const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) return name === "node_modules" ? [] : walk(p);
-    return /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [p] : [];
+    return /\.(ts|tsx|js|mjs)$/.test(name) && !/\.test\.(ts|tsx|js|mjs)$/.test(name) ? [p] : [];
   });
 
 const stripComments = (src: string): string =>
@@ -30,8 +32,8 @@ const stripComments = (src: string): string =>
 const posix = (p: string) => p.replace(/\\/g, "/");
 
 describe("the delegated-stakes path has one gateway", () => {
-  it("names `/delegated-stakes/` in exactly one non-test module's code: the gateway", () => {
-    const homes = ROOTS.flatMap(walk).map(posix).filter((f) => stripComments(readFileSync(f, "utf8")).includes("/delegated-stakes/"));
+  it("names `delegated-stakes` in exactly one non-test module's code: the gateway", () => {
+    const homes = ROOTS.flatMap(walk).map(posix).filter((f) => stripComments(readFileSync(f, "utf8")).includes("delegated-stakes"));
     expect(
       homes,
       `every request on L0's rate-limited /delegated-stakes/* goes through ${HOME} (its breaker and its pacing)`,

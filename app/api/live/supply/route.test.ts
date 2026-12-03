@@ -9,7 +9,21 @@ vi.mock("next/server", async (orig) => ({
   connection: async () => {},
   after: (fn: () => unknown) => { pending.push(fn); },
 }));
-vi.mock("next/cache", () => ({ unstable_cache: (fn: () => unknown) => fn }));
+// The data cache: the persisted stocks reading is kept across a module reset (a cold instance of the
+// same deployment); every other cached read runs through.
+const dataCache = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: () => Promise<unknown>, keys: string[]) => {
+    if (!keys[0]!.startsWith("supply-stocks-last")) return fn;
+    return async () => {
+      const k = keys.join("|");
+      if (dataCache.has(k)) return dataCache.get(k);
+      const v = await fn();
+      dataCache.set(k, v);
+      return v;
+    };
+  },
+}));
 
 let GET: () => Promise<Response>;
 const stocksAnswers: Record<string, unknown> = {
@@ -47,6 +61,7 @@ function upstream(over: Over = {}) {
 
 beforeEach(async () => {
   vi.resetModules(); // a fresh memo per test
+  dataCache.clear();
   pending.length = 0;
   ({ GET } = await import("./route"));
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -251,6 +266,49 @@ describe("/api/live/supply", () => {
       expect((await res.json()).limits.breakerOpenUntil).not.toBeNull();
     }
     expect(onPath()).toBe(before);
+  });
+  it("a cold start within 10 minutes of a persisted ledger read asks NO rewards-info, however many requests arrive at once", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const f = upstream();
+    vi.stubGlobal("fetch", f);
+    const first = GET();
+    await vi.advanceTimersByTimeAsync(7000);
+    const warm = await (await first).json();
+    const ledgerReads = () => f.mock.calls.filter((c) => String(c[0]).includes("rewards-info")).length;
+    expect(ledgerReads()).toBe(1);
+    // A cold instance (a restart, a new function instance): fresh modules, the same data cache.
+    vi.resetModules();
+    ({ GET } = await import("./route"));
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    const both = Promise.all([GET(), GET()]);
+    await vi.advanceTimersByTimeAsync(7000);
+    const answers = await Promise.all((await both).map((r) => r.json()));
+    expect(ledgerReads()).toBe(1); // the recalled ledger reading holds the read back
+    for (const a of answers) {
+      expect(a.stocks.ledgerAt).toBe(warm.stocks.ledgerAt);
+      expect(a.stocks.at).toBeGreaterThan(warm.stocks.at); // the open path was read afresh
+    }
+  });
+  it("a cold start serves the persisted reading while the ledger's path refuses", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const state: Over = {};
+    vi.stubGlobal("fetch", upstream(state));
+    const first = GET();
+    await vi.advanceTimersByTimeAsync(7000);
+    const warm = await (await first).json();
+    vi.resetModules();
+    ({ GET } = await import("./route"));
+    await vi.advanceTimersByTimeAsync(40 * 60_000);
+    state.ledgerStatus = 403;
+    const res = GET();
+    await vi.advanceTimersByTimeAsync(7000);
+    const answer = await res;
+    expect(answer.status).toBe(200);
+    const body = await answer.json();
+    expect(body.stocks.ledgerAt).toBe(warm.stocks.ledgerAt);
+    expect(body.limits.breakerOpenUntil).not.toBeNull();
   });
   it("is a 503 only when this instance has never held a complete reading", async () => {
     vi.stubGlobal("fetch", upstream({ ledgerStatus: 403 }));

@@ -6,8 +6,8 @@
 // reader's clock with its zone, so the band states one window. Rule 10: before the first exact read
 // the window cells say "reading…" (never a 0); while some reads have not landed a total is a floor
 // and says "at least"; a share over no mint is no reading. The Supply cell is the stocks' own
-// reading and is the one stock among the flows: the window's net beside it is COUNTED (minted −
-// burned), never a difference of two stock readings.
+// reading and is the one stock among the flows, dated by the ledger's own read (`ledgerAt`): the
+// window's net beside it is COUNTED (minted − burned), never a difference of two stock readings.
 
 import { BandCard, RatioBar } from "@/components/vitals/bandParts";
 import { StackedLead } from "@/components/vitals/viewCells";
@@ -35,7 +35,9 @@ export default function SupplyCells({ accent }: { accent: string }) {
 
   // A figure derived from two sums is never a floor: bare, with the reads that landed beside it.
   const note = windowNote(w);
-  const at = stocks ? stampParts(stocks.at) : null;
+  // The Supply cell's figure is the LEDGER supply, read at most every 10 minutes (and held for longer
+  // while L0's path is shut): its time is the ledger's own read, never the fresher flow pass's.
+  const at = stocks ? stampParts(stocks.ledgerAt) : null;
 
   return (
     <>

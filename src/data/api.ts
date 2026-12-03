@@ -512,18 +512,22 @@ export class NetworkData {
         const prev = this._supply;
         const stocks = newerStocks(prev?.stocks ?? null, s);
         // The holder groups ride beside the stocks; a body without a well-formed partition reads as
-        // none, never as a half-read one, and an answer with none (or an older one) KEEPS the last
-        // partition, its wallets cut again against the stocks kept (so the remainders follow the
-        // stocks and the named tanks keep their read, dated by `holdersAt`).
+        // none, never as a half-read one. An incoming partition replaces the held one only when its
+        // wallets were read STRICTLY later (`holdersAt`), or at the same time beside stocks that moved;
+        // otherwise the held partition stays, cut again against the stocks kept when they moved (so
+        // the remainders follow the stocks and the named tanks keep their read, dated by `holdersAt`).
         const h: unknown = json?.holders;
         const prevH = prev?.holders ?? null;
-        const incoming = isHolderPartition(h) && !(prevH?.holdersAt != null && (h.holdersAt == null || h.holdersAt < prevH.holdersAt)) ? h : null;
-        const pick = incoming ?? prevH;
-        const holders = !pick ? null
-          : pick === incoming && stocks === s ? incoming
-          : pick === prevH && stocks === prev?.stocks ? prevH
-          : repartition(stocks, pick);
-        if (stocks !== prev?.stocks || holders !== prevH) {
+        const stocksMoved = stocks !== prev?.stocks;
+        const valid = isHolderPartition(h);
+        const age = (p: { holdersAt: number | null }) => p.holdersAt ?? -Infinity;
+        const newerH = valid && (!prevH || age(h) > age(prevH));
+        const sameAgeH = valid && prevH != null && age(h) === age(prevH);
+        let holders: SupplyReading["holders"];
+        if (newerH) holders = stocks === s ? h : repartition(stocks, h);
+        else if (!stocksMoved || !prevH) holders = prevH;
+        else holders = sameAgeH && stocks === s ? h : repartition(stocks, prevH);
+        if (stocksMoved || holders !== prevH) {
           this._supply = { stocks, holders };
           this._emit("supply", this._supply);
         }

@@ -54,6 +54,8 @@ describe("newerStocks", () => {
     expect(ledger).toEqual({ ...held, ledger: 7, locked: 6, delegated: 5, ledgerAt: 150 });
     const both = { ...held, ledgerAt: 150, at: 300, total: 2 };
     expect(newerStocks(held, both)).toBe(both);
+    const sameLedger = { ...held, at: 300, total: 2 }; // the same ledger reading, a newer flow
+    expect(newerStocks(held, sameLedger)).toBe(sameLedger);
   });
 });
 

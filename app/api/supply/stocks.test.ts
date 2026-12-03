@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // A data cache that behaves like one: keyed by the function's source and the key parts (as
 // `unstable_cache` keys), a hit never calls the function, a throw caches nothing.
 const cache = new Map<string, unknown>();
+let cacheDown = false;
 vi.mock("next/cache", () => ({
   unstable_cache: (fn: () => Promise<unknown>, keys: string[]) => async () => {
+    if (cacheDown) throw new Error("data cache down");
     const k = `${fn.toString()}-${keys.join(",")}`;
     if (cache.has(k)) return cache.get(k);
     const v = await fn();
@@ -14,7 +16,7 @@ vi.mock("next/cache", () => ({
 }));
 
 import { DelegatedStakes, LEDGER_EVERY_MS } from "./delegatedStakes";
-import { StocksHold, readStocks } from "./stocks";
+import { PERSIST_SLOT_MS, RECALL_SLOTS, StocksHold, readStocks } from "./stocks";
 import type { SupplyStocks } from "@/src/data/supplyStocks";
 
 const L0 = "https://l0.test";
@@ -28,6 +30,7 @@ const T0 = 1_000_000;
 
 beforeEach(() => {
   cache.clear();
+  cacheDown = false;
   byPath.mockClear();
   vi.useFakeTimers();
   vi.setSystemTime(T0);
@@ -100,39 +103,53 @@ describe("StocksHold — the last complete reading", () => {
     await h.keep({ ...READ, at: T0 + 1, ledgerAt: T0 - 1, ledger: 1 });
     expect(h.held()).toEqual({ ...READ, at: T0 + 1 });
   });
-  it("a cold instance recalls the hour's reading from the data cache, once, and never over one it holds", async () => {
+  it("a cold instance recalls the newest persisted slot, once, and never over one it holds", async () => {
     const warm = new StocksHold();
     await warm.keep(READ);
-    vi.setSystemTime(T0 + 30 * 60_000);
+    vi.setSystemTime(T0 + 30 * 60_000); // three slots later
     const cold = new StocksHold();
     expect(await cold.recall()).toEqual(READ);
     expect(cold.held()).toEqual(READ);
-    // Nothing for this hour or the one before: no reading, and no second lookup.
-    cache.clear();
-    vi.setSystemTime(T0 + 3 * 3_600_000);
+    // A newer ledger read persists in its own slot, and a later cold start takes the newest.
+    const newer = { ...READ, ledgerAt: T0 + 30 * 60_000, at: T0 + 30 * 60_000, ledger: 4.05e9 };
+    await warm.keep(newer);
+    expect(await new StocksHold().recall()).toEqual(newer);
+    // Nothing in the last RECALL_SLOTS slots: no reading, and no second scan.
+    vi.setSystemTime(T0 + 30 * 60_000 + RECALL_SLOTS * PERSIST_SLOT_MS);
     const colder = new StocksHold();
     expect(await colder.recall()).toBeNull();
-    await warm.keep({ ...READ, at: T0 + 3 * 3_600_000 });
+    await warm.keep({ ...newer, ledgerAt: Date.now(), at: Date.now() });
     expect(await colder.recall()).toBeNull(); // recalled once
   });
-  it("recalls the previous hour's when the current one has none, and ignores a malformed entry", async () => {
-    const warm = new StocksHold();
-    await warm.keep(READ);
-    vi.setSystemTime(T0 + 3_600_000);
-    expect(await new StocksHold().recall()).toEqual(READ);
-    cache.clear();
-    const bad = new StocksHold();
-    await bad.keep({ ...READ, at: NaN } as SupplyStocks); // a reading no reader could use
+  it("concurrent first callers share ONE recall", async () => {
+    await new StocksHold().keep(READ);
+    vi.setSystemTime(T0 + 60_000);
+    const cold = new StocksHold();
+    const reads = cache.size;
+    const [a, b] = await Promise.all([cold.recall(), cold.recall()]);
+    expect(a).toEqual(READ);
+    expect(b).toEqual(READ);
+    expect(cache.size).toBe(reads); // one lookup, which hit
+  });
+  it("ignores a malformed persisted entry", async () => {
+    await new StocksHold().keep({ ...READ, at: NaN } as SupplyStocks); // a reading no reader could use
     expect(await new StocksHold().recall()).toBeNull();
   });
-  it("writes to the data cache at most once an hour per instance", async () => {
+  it("persists only when the ledger part is new: at most once per ledger read", async () => {
     const h = new StocksHold();
     await h.keep(READ);
     const size = cache.size;
-    await h.keep({ ...READ, at: T0 + 60_000 });
+    await h.keep({ ...READ, at: T0 + 60_000 }); // a fresh flow, the same ledger
     expect(cache.size).toBe(size);
-    vi.setSystemTime(T0 + 3_600_000);
-    await h.keep({ ...READ, at: T0 + 3_600_000 });
+    await h.keep({ ...READ, ledgerAt: T0 + PERSIST_SLOT_MS, at: T0 + PERSIST_SLOT_MS });
     expect(cache.size).toBe(size + 1);
+  });
+  it("a data-cache failure never fails a keep or a recall", async () => {
+    const h = new StocksHold();
+    cacheDown = true;
+    await expect(h.keep(READ)).resolves.toBeUndefined();
+    expect(h.held()).toBe(READ);
+    await expect(new StocksHold().recall()).resolves.toBeNull();
+    cacheDown = false;
   });
 });

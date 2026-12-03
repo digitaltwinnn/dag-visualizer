@@ -607,11 +607,12 @@ prod via `?stats`, so it never shows for real users).
 comes from L0's `/delegated-stakes/rewards-info`, and the L0 load balancer's CDN blocks that whole path
 for a source that asks too often — twice so far (2026-12-02, 2026-12-03), at a limit nobody knows;
 don't probe it. So every request on it goes through ONE gateway (`app/api/supply/delegatedStakes.ts`,
-held there by `delegatedStakesBoundary.test.ts`) with a budget of 6 ledger reads and 12 per-wallet
-stake reads an hour per instance, a fresh instance waiting ten minutes before its first stake read, and
-one breaker that shuts the path for an hour on any 403 or 429; and the view stays up on its last
-complete reading (held in memory and hourly in the data cache), dated, a 503 only for an instance that
-never had one. The trends stake sampler (`app/api/trends/stake.ts`, called hourly from
+held there by `delegatedStakesBoundary.test.ts`) with a budget of at most 18 requests an hour per warm
+instance (6 ledger reads, 12 per-wallet stake reads; instances multiply it), a fresh instance waiting ten
+minutes before its first stake read, and one breaker that shuts the path for an hour on any 403 or 429;
+and the view stays up on its last complete reading (held in memory and persisted per ledger read in the
+data cache, so a cold start recalls it — and skips its own ledger read when that one is under ten
+minutes old), dated, a 503 only for an instance that never had one. The trends stake sampler (`app/api/trends/stake.ts`, called hourly from
 `/api/trends/sample`) reads the delegated-stake REGISTRY, `/node-params`, a different path — as does
 `/api/node-names` — and never touches `/delegated-stakes/*`. `app/api/CLAUDE.md` has the detail.
 

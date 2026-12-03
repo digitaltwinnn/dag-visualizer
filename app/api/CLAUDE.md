@@ -407,12 +407,17 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   a pass that cannot complete is answered 200 with the last COMPLETE stocks reading the instance holds
   (`StocksHold`, `supply/stocks.ts`), its parts dated (`at` for total and circulated, `ledgerAt` for the
   ledger, delegated and `locked`); a 503 `no-store` only when the instance has never held one. The
-  reading is kept in memory and written once an hour per instance to the data cache (`unstable_cache`,
-  key `supply-stocks-last-v1` + the UTC hour — one closure both reads and writes, because the
-  function's source text is part of that cache's key), so a cold start recalls the current or the
-  previous hour's, up to two hours old and dated as such. The client reports the poll's data time from
-  the reading's own `at` (`NetworkData._fetchSupply`), so a held reading ages and the pulse strip's row
-  goes stale by its own rule; it takes each part only when newer than the one it holds. The holder side
+  reading is kept in memory and written to the data cache each time its ledger part is refreshed
+  (`unstable_cache`, key `supply-stocks-last-v2` + the 10-minute slot of `ledgerAt` — one closure both
+  reads and writes, because the function's source text is part of that cache's key; a cache failure is
+  logged, never the route's). A cold start recalls the newest of the last 12 slots (two hours), dated
+  as such, and every request on it awaits that ONE recall; a recalled `ledgerAt` under 10 minutes old
+  holds the cold start's own ledger read back, so a restart moments after a read spends none. The
+  client reports the poll's data time from the reading's own `at` (`NetworkData._fetchSupply`), so a
+  held reading ages and the pulse strip's row goes stale by its own rule; it takes each part only when
+  newer than the one it holds, and a partition only when its wallets were read strictly later (a
+  repeat answer moves and announces nothing). The band's Supply cell is dated by `ledgerAt`, the time of
+  the figure it shows; the Supply card states both times when they differ. The holder side
   failing, slow or throwing never makes a 503. **A level moves only when a reading lands**: each
   instance keeps the last wallet pass that landed and, while a new pass runs late or after one fails,
   answers with it re-partitioned against the stocks served and dated (`holdersAt`); `holders: null` only
@@ -427,10 +432,13 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   once a ~55 s supply window, and dev-server restarts resetting the in-memory refresh clock). Both
   times the stocks read threw and the view had no levels. So **every request on that path goes through
   ONE gateway, `supply/delegatedStakes.ts`**, held there by `supply/delegatedStakesBoundary.test.ts`
-  (the literal `/delegated-stakes/` in exactly that one non-test module's code under `app/` and `src/`),
-  and the budget is the gateway's: per instance, at most **6 `rewards-info` and 12 stake requests an
-  hour**. `rewards-info` is asked at most once every 10 minutes (an attempt counts, landed or not;
-  `ledgerIfDue`), and `locked` is taken in that pass — ledger less THAT pass's total — and carried as a
+  (the token `delegated-stakes` in exactly that one non-test module's code under `app/`, `src/`,
+  `components/`, `lib/` and `scripts/`, `.ts`/`.tsx`/`.js`/`.mjs`), and the budget is the gateway's:
+  **≤ 18 requests an hour per warm instance** (6 `rewards-info`, 12 stake). A cold instance spends at
+  most one `rewards-info` at once (none when it recalls a persisted reading under 10 minutes old) and at
+  most 16 requests in its first hour (no stake read in its first 10 minutes). N instances multiply
+  these — every guard is per instance. `rewards-info` is asked at most once every 10 minutes (an
+  attempt counts, landed or not; `ledgerIfDue`), and `locked` is taken in that pass — ledger less THAT pass's total — and carried as a
   value until the next ledger read (`src/data/supplyStocks.ts`). Per-wallet stake info (`StakeBook`) is
   read for about 42 wallets (the team list's 9, Team Foundation's, the exchanges, the bridge, the
   metagraphs' owner and staking wallets, in that order); each is cached 24 hours (`unstable_cache`, key
@@ -441,9 +449,9 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   staked tanks read "reading…" and Community's remainders say "at most". **One breaker for the path**:
   any 403 or 429 from any request on it shuts the whole path for 60 minutes per instance — no request
   is issued, the route serves its held readings, the stake book does not start — and when it closes one
-  request is allowed, a refusal of which opens it again. A refusal is never cached; any other stake
-  failure is cached for the bucket as UNREAD (never a zero), and a failed read keeps the wallet's last
-  reading. The partition dates each group's stake (`stakeAtOf`). **Never add a per-poll read on that
+  or two requests can go out (the ledger read and one stake read), and a refusal of either opens it
+  again. A refusal is never cached; any other stake failure is cached for the bucket as UNREAD (never a
+  zero), and a failed read keeps the wallet's last reading. The partition dates each group's stake (`stakeAtOf`). **Never add a per-poll read on that
   path** — the gateway makes it impossible by construction, and the boundary test keeps it so. The
   trends sampler's hourly stake read and `/api/node-names` read the delegated-stake REGISTRY
   (`/node-params`), a different path on the same host.

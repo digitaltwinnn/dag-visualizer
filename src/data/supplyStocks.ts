@@ -44,16 +44,17 @@ export function isSupplyStocks(v: unknown): v is SupplyStocks {
 
 /** The newest of two readings, part by part: the ledger part (ledger, delegated, locked, ledgerAt)
  *  from whichever was read later, the flow part (total, circulated, at) likewise. A reading no newer
- *  than what is held in either part moves nothing (rule 10: a level moves only when a reading lands);
- *  when nothing is newer the held object itself is answered, so a caller can tell. */
+ *  than what is held in either part moves nothing (rule 10: a level moves only when a reading lands):
+ *  the held object itself is answered, so a caller can tell; the incoming one is answered whole when
+ *  neither of its parts is older. */
 export function newerStocks(held: SupplyStocks | null, incoming: SupplyStocks): SupplyStocks {
   if (!held) return incoming;
-  const ledgerNew = incoming.ledgerAt > held.ledgerAt;
-  const flowNew = incoming.at > held.at;
-  if (!ledgerNew && !flowNew) return held;
-  if (ledgerNew && flowNew) return incoming;
-  const l = ledgerNew ? incoming : held;
-  const f = flowNew ? incoming : held;
+  if (incoming.ledgerAt <= held.ledgerAt && incoming.at <= held.at) return held;
+  // A part read at the same instant is the same reading: the incoming object stands whole when
+  // neither of its parts is older.
+  const l = incoming.ledgerAt >= held.ledgerAt ? incoming : held;
+  const f = incoming.at >= held.at ? incoming : held;
+  if (l === incoming && f === incoming) return incoming;
   return { ledger: l.ledger, delegated: l.delegated, locked: l.locked, ledgerAt: l.ledgerAt, total: f.total, circulated: f.circulated, at: f.at };
 }
 

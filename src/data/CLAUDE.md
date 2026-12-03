@@ -335,7 +335,8 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   10 minutes off a rate-limited path, total and circulated (dated `at`) every window; `locked` is HELD from
   the ledger's own pass (ledger − that pass's total, never `ledgerOld − totalNew`), shares divide by the
   held ledger, and Σ planes may exceed it by the mint since `ledgerAt` — expected, never a mismatch.
-  `newerStocks` takes each part only when newer, so a held or older answer moves no level.
+  `newerStocks` takes each part only when newer, so a held or older answer moves no level; the band's
+  Supply cell is dated by `ledgerAt`, the time of the figure it shows.
 - **Who holds it** (`holderGroups.ts`, `partitionHolders`): one wallet, ONE group, the first source that
   names it — the protocol's locked set (no group, Locked stands outside) → the protocol's own team list
   (`TEAM_WALLETS`, with `PROTOCOL_WALLET` and `STARDUST_WALLET` named) → a listed metagraph's owner or

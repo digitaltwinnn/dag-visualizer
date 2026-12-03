@@ -443,6 +443,41 @@ describe("NetworkData supply feed", () => {
     expect(seen.length).toBe(1); // nothing moved, nothing announced
     vi.unstubAllGlobals();
   });
+  it("a repeat 200 with the same reading times moves nothing and announces nothing", async () => {
+    const s1 = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 1, total: 3.9e9, circulated: 2.9e9, at: 1 };
+    const body = JSON.stringify({ stocks: s1, holders: partitionHolders(s1, [], true, { at: 1 }), memoAgeMs: 0 });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(body)));
+    const nd = new NetworkData();
+    const seen: unknown[] = [];
+    nd.on("supply", (r) => seen.push(r));
+    await nd._fetchSupply();
+    const kept = nd.supply();
+    await nd._fetchSupply();
+    await nd._fetchSupply();
+    expect(nd.supply()).toBe(kept);
+    expect(seen.length).toBe(1);
+    vi.unstubAllGlobals();
+  });
+  it("a strictly newer partition replaces the held one; one read at the same time beside moved stocks is taken whole", async () => {
+    const s1 = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 1, total: 3.9e9, circulated: 2.9e9, at: 1 };
+    const s2 = { ...s1, circulated: 2.95e9, at: 2 };
+    const kucoin = (liquid: number) => [{ address: "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2", label: "Kucoin Exchange", meta: null, liquid, staked: 0, accrued: 0, unbonding: 0, stakeAt: null }];
+    const replies = [
+      { stocks: s1, holders: partitionHolders(s1, kucoin(5e8), true, { at: 1 }) },
+      { stocks: s1, holders: partitionHolders(s1, kucoin(6e8), true, { at: 1 }) }, // same reading times: nothing moves
+      { stocks: s2, holders: partitionHolders(s2, kucoin(7e8), true, { at: 1 }) }, // moved stocks, same wallet time: taken whole
+      { stocks: s2, holders: partitionHolders(s2, kucoin(8e8), true, { at: 2 }) }, // strictly newer wallets
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...replies.shift(), memoAgeMs: 0 }))));
+    const nd = new NetworkData();
+    const seen: unknown[] = [];
+    nd.on("supply", (r) => seen.push(r));
+    const levels: number[] = [];
+    for (let i = 0; i < 4; i++) { await nd._fetchSupply(); levels.push(nd.supply()!.holders!.liquid.exchanges); }
+    expect(levels).toEqual([5e8, 5e8, 7e8, 8e8]);
+    expect(seen.length).toBe(3);
+    vi.unstubAllGlobals();
+  });
   it("a 200 carrying an OLDER reading moves nothing; each part is taken only when newer; the poll is dated by the reading", async () => {
     const now = Date.now();
     const held = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: now - 300_000, total: 3.9e9, circulated: 2.9e9, at: now - 1000 };

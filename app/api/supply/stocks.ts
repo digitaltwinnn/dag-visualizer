@@ -13,20 +13,28 @@
 // and carried as a value (`src/data/supplyStocks.ts` says why). A pass that cannot complete throws;
 // the route then serves the last complete reading it holds (`StocksHold`), dated.
 //
-// THE LAST COMPLETE READING OUTLIVES THE INSTANCE (`StocksHold`): it is kept in memory, and written
-// once an hour to the data cache (`unstable_cache`, key `supply-stocks-last-v1` + the hour), so a cold
-// start recalls the current or the previous hour's — a reading up to two hours old, honestly dated —
-// rather than answering 503 while the ledger's path is shut. `unstable_cache` is a read-through cache
+// THE LAST COMPLETE READING OUTLIVES THE INSTANCE (`StocksHold`): it is kept in memory, and written to
+// the data cache each time its LEDGER part is refreshed (at most once per 10 minutes; `unstable_cache`,
+// key `supply-stocks-last-v2` + the 10-minute slot of `ledgerAt`). A cold start recalls the newest of
+// the last `RECALL_SLOTS` slots (two hours), honestly dated, rather than answering 503 while the
+// ledger's path is shut — and a recalled `ledgerAt` under 10 minutes old holds the cold start's own
+// ledger read back (`ledgerIfDue`), so a cold start, a dev restart or a module re-evaluation spends no
+// `rewards-info` when one was read moments ago. Every request awaits the ONE recall, so a second request
+// arriving during it never starts a pass with nothing held. `unstable_cache` is a read-through cache
 // with no plain write, so ONE function both reads and writes: given no value it throws (a miss caches
 // nothing), given one it returns it (stored on a miss; a hit answers the stored one and keeps it).
 // Its source text is part of the key, which is why it is one closure and not a reader and a writer.
+// A data-cache failure is logged, never the route's failure.
 import { unstable_cache } from "next/cache";
 import { HOSTS } from "@/src/engine/config";
 import { isSupplyStocks, newerStocks, type SupplyStocks } from "@/src/data/supplyStocks";
 import { delegatedStakes, type DelegatedStakes } from "./delegatedStakes";
 
 const DATUM = 1e8;
-const HOUR_MS = 3_600_000;
+/** The persisted reading's slot: the ledger read's own interval (`LEDGER_EVERY_MS`). */
+export const PERSIST_SLOT_MS = 10 * 60_000;
+/** How many slots back a cold start looks: two hours. */
+export const RECALL_SLOTS = 12;
 
 export type GetJson = (url: string) => Promise<unknown>;
 
@@ -73,21 +81,20 @@ export async function readStocks(
   return { ...ledgerPart, total, circulated, at };
 }
 
-const lastGood = (value: SupplyStocks | null, hour: number): Promise<SupplyStocks> =>
+const lastGood = (value: SupplyStocks | null, slot: number): Promise<SupplyStocks> =>
   unstable_cache(
     async () => {
-      if (!value) throw new Error("supply: no held reading in this hour");
+      if (!value) throw new Error("supply: no held reading in this slot");
       return value;
     },
-    ["supply-stocks-last-v1", String(hour)],
+    ["supply-stocks-last-v2", String(slot)],
     { revalidate: 3 * 3600 },
   )();
 
 /** The instance's last COMPLETE stocks reading, and its copy in the data cache for a cold start. */
 export class StocksHold {
   private last: SupplyStocks | null = null;
-  private recalled = false;
-  private writtenHour = -1;
+  private recalling: Promise<SupplyStocks | null> | null = null;
 
   constructor(private readonly now: () => number = () => Date.now()) {}
 
@@ -96,36 +103,39 @@ export class StocksHold {
     return this.last;
   }
 
-  /** On a cold instance, once: the current or the previous hour's reading from the data cache. */
-  async recall(): Promise<SupplyStocks | null> {
-    if (this.last || this.recalled) return this.last;
-    this.recalled = true;
-    const hour = Math.floor(this.now() / HOUR_MS);
-    for (const h of [hour, hour - 1]) {
+  /** On a cold instance, once — every caller awaits the same recall: the newest reading persisted in
+   *  the last `RECALL_SLOTS` slots, newest slot first. */
+  recall(): Promise<SupplyStocks | null> {
+    this.recalling ??= this.scan();
+    return this.recalling;
+  }
+
+  private async scan(): Promise<SupplyStocks | null> {
+    const slot = Math.floor(this.now() / PERSIST_SLOT_MS);
+    for (let k = 0; k < RECALL_SLOTS && !this.last; k++) {
       try {
-        const v = await lastGood(null, h);
+        const v = await lastGood(null, slot - k);
         if (isSupplyStocks(v)) {
           if (!this.last) this.last = v;
           break;
         }
       } catch {
-        // a miss: nothing cached for that hour
+        // a miss (nothing persisted in that slot) or a cache failure: look one slot further back
       }
     }
     return this.last;
   }
 
-  /** Keep a complete reading when it is newer than the one held, and write it to the data cache once
-   *  an hour per instance (the first written in an hour stands there). */
+  /** Keep a complete reading when it is newer than the one held; persist it when its LEDGER part is
+   *  new (so at most once per ledger read). */
   async keep(s: SupplyStocks): Promise<void> {
-    const next = newerStocks(this.last, s);
-    if (next === this.last) return;
+    const prev = this.last;
+    const next = newerStocks(prev, s);
+    if (next === prev) return;
     this.last = next;
-    const hour = Math.floor(this.now() / HOUR_MS);
-    if (hour === this.writtenHour) return;
-    this.writtenHour = hour;
+    if (prev && next.ledgerAt === prev.ledgerAt) return;
     try {
-      await lastGood(next, hour);
+      await lastGood(next, Math.floor(next.ledgerAt / PERSIST_SLOT_MS));
     } catch (e) {
       console.error("supply: the reading was not written to the data cache", e instanceof Error ? e.message : e);
     }
