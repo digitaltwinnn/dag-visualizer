@@ -676,7 +676,7 @@ export class Engine {
     this.trends = new TrendsView(this.ctx.scene, colors);
     // The Supply view's PLANT — built once; its levels arrive with the stocks (`_onSupply`), and
     // until the first reading lands its read tanks stand empty, acquiring (rule 10).
-    this.plant = new SupplyView(this.ctx.scene, colors, this._stageLight, this._rig.keyDir, this.ctx.nodeEnv());
+    this.plant = new SupplyView(this.ctx.scene, colors, this._stageLight, this._rig.keyDir, this.ctx.nodeEnv(), this.ctx.camera);
     // The fee lines are the catalog's networks, from the one list the rail's levels read too.
     this.plant.setLayout(PLANT_FEE_NETS);
     this.plant.setSceneColors(this._sceneColorMap);
@@ -2384,6 +2384,13 @@ export class Engine {
     // camera by one frame — a visible drift-and-return on the hyper→geo flight (user,
     // 2026-07-17). Tween → roll ease → controls → altitude clamp, THEN the plane.
     this.cam.update(dt);
+    // The view's orbit limits (viewPolicy.maxPolarAngle / azimuthSpan) hold only at rest: a flight
+    // or a transition may start from a pose outside them, and a clamp there would snap the camera.
+    const held = !this.cam.flying && !this.transition.active();
+    const span = held ? policy.azimuthSpan : null;
+    this.ctx.controls.maxPolarAngle = held ? policy.maxPolarAngle : Math.PI - 0.25;
+    this.ctx.controls.minAzimuthAngle = span == null ? -Infinity : -span;
+    this.ctx.controls.maxAzimuthAngle = span == null ? Infinity : span;
     this.ctx.controls.update();
     // Altitude clamp (policy.minCamAlt): OrbitControls' minDistance is target-relative, and
     // the geo target is off-centre — so after the controls settle, push the camera back out
@@ -2675,7 +2682,10 @@ export class Engine {
     const plantActive = this._policy.show.supplyPlant ||
       (this.transition.active() && (plantSide(this.transition.from) || plantSide(this.transition.to)));
     this.plant.group.visible = plantActive && plantAlpha > 0.001;
-    if (this.plant.group.visible) this.plant.update(dt);
+    if (this.plant.group.visible) {
+      this.plant.setStill(this._reduceMotion.matches);
+      this.plant.update(dt);
+    }
     if (ledgerActive) {
       if (this._ledgerDirty) this._refreshLedger();
       this.ledger.setStill(this._reduceMotion.matches);

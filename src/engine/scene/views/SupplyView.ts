@@ -123,7 +123,7 @@ export const PLANT_LOOK: Readonly<{
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
 }> = {
   glassBody: 0.01, glassRim: 0.18, glassBodyPaper: 0.03, glassRimPaper: 0.5, glassPow: 3,
-  frostWall: 1, frostWallPaper: 1.8, glint: 0.6, glintPaper: 0.8, gloss: 260,
+  frostWall: 0.55, frostWallPaper: 0.9, glint: 0.6, glintPaper: 0.8, gloss: 260,
   rindFrozen: 0.75, rindPow: 3,
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
@@ -149,19 +149,20 @@ export const PLANT_LOOK: Readonly<{
 type GlassMaterial = THREE.ShaderMaterial & { uniforms: {
   uColor: { value: THREE.Color }; uHi: { value: THREE.Color }; uKey: { value: THREE.Vector3 };
   uOp: { value: number }; uBody: { value: number }; uRim: { value: number }; uPow: { value: number }; uSpec: { value: number }; uGloss: { value: number };
-  uFrost: { value: number }; uFrostCol: { value: THREE.Color }; uH: { value: number }; uSeed: { value: number };
+  uFrost: { value: number }; uFrostCol: { value: THREE.Color }; uH: { value: number }; uSeed: { value: number }; uSlosh: { value: THREE.Vector2 };
 } };
 function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
   return new THREE.ShaderMaterial({ // event-time
     uniforms: {
       uColor: { value: new THREE.Color() }, uHi: { value: new THREE.Color() }, uKey: { value: keyDir }, // event-time
       uOp: { value: 1 }, uBody: { value: 0 }, uRim: { value: 0 }, uPow: { value: PLANT_LOOK.glassPow }, uSpec: { value: 0 }, uGloss: { value: PLANT_LOOK.gloss },
-      uFrost: { value: 0 }, uFrostCol: { value: new THREE.Color() }, uH: { value: 1 }, uSeed: { value: 0 }, // event-time
+      uFrost: { value: 0 }, uFrostCol: { value: new THREE.Color() }, uH: { value: 1 }, uSeed: { value: 0 }, uSlosh: { value: new THREE.Vector2() }, // event-time
     },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `
       varying vec3 vN; varying vec3 vW; varying vec3 vP;
-      void main() { vP = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      uniform vec2 uSlosh;
+      void main() { vP = position; vec3 p = position; p.y *= 1.0 + dot(uSlosh, p.xz); vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
       uniform vec3 uColor; uniform vec3 uHi; uniform vec3 uKey;
       uniform float uOp; uniform float uBody; uniform float uRim; uniform float uPow; uniform float uSpec; uniform float uGloss;
@@ -198,6 +199,23 @@ function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
       }`,
   }) as GlassMaterial;
 }
+/** THE SLOSH (user, 2026-12-03: "build the slosh"). A liquid tank's surface is a plane that TIPS:
+ *  `tilt` is its slope along world x and z, a damped spring kicked by the camera's turn — an orbit
+ *  pushes the liquid along the camera's right, a pitch along its forward — which swings and settles
+ *  back LEVEL, so the level at rest is the measured one (rule 10: the surface's mean height never
+ *  moves, only its slope). The frozen stake does not slosh. `omega` rad/s, `damp` the damping ratio,
+ *  `kick` slope-speed per radian of camera turn, `max` the steepest slope; each tank's frequency is
+ *  spread a little so the row does not swing as one. Still under reduced motion. */
+export const SLOSH: Readonly<{ omega: number; damp: number; kick: number; max: number; spread: number }> = { omega: 6.5, damp: 0.11, kick: 2.6, max: 0.3, spread: 0.12 };
+/** Injects the slosh into a stock material's vertex stage: the unit-high contents' top tips, the
+ *  bottom stays on the base. `u` is the tank's shared uniform (slope ÷ the contents' height). */
+function sloshes(mat: THREE.Material, u: { value: THREE.Vector2 }): void {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uSlosh = u;
+    sh.vertexShader = "uniform vec2 uSlosh;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  transformed.y *= 1.0 + dot(uSlosh, transformed.xz);");
+  };
+}
+const _white = new THREE.Color(1, 1, 1);
 /** Where the stage light stands over its tank: above, and toward the resting camera's side. */
 const SPOT_NORMAL = new THREE.Vector3(0.2, 0.82, 0.54).normalize();
 const _spotPos = new THREE.Vector3();
@@ -239,6 +257,10 @@ interface Tank extends Unit {
   trimMat: THREE.MeshStandardMaterial;
   /** The contents' Fresnel skin (a child of the fill, so the level places it). */
   rindMat: GlassMaterial;
+  /** The slosh's uniform (shared by the fill, its surface and its rind), null on a frozen tank; the
+   *  surface's slope and its speed along x and z; this tank's own frequency. */
+  slosh: { value: THREE.Vector2 } | null;
+  tx: number; tz: number; vx: number; vz: number; omega: number;
   edgeMat: THREE.LineBasicMaterial;
   fill: THREE.Mesh;
   fillMat: THREE.MeshStandardMaterial;
@@ -359,13 +381,20 @@ export class SupplyView implements SceneView {
   private readonly _spot: StageLight;
   private readonly _keyDir: THREE.Vector3;
   private readonly _env: THREE.Texture;
+  /** The camera the slosh reads (its turn between frames), its last bearing and pitch, and whether
+   *  motion is reduced. */
+  private readonly _camera: THREE.Camera;
+  private _camAz = NaN;
+  private _camEl = 0;
+  private _still = false;
   /** The tank the stage light is claimed for: the subject, when it is a shown tank. */
   private _spotTank: Tank | null = null;
   /** The emphasis or the alpha changed since the last material write. */
   private _dirty = true;
   private _alphaSeen = -1;
 
-  constructor(scene: THREE.Scene, colors: SceneColors, spot: StageLight, keyDir: THREE.Vector3, env: THREE.Texture) {
+  constructor(scene: THREE.Scene, colors: SceneColors, spot: StageLight, keyDir: THREE.Vector3, env: THREE.Texture, camera: THREE.Camera) {
+    this._camera = camera;
     this._colors = colors;
     this._spot = spot;
     this._keyDir = keyDir;
@@ -452,6 +481,8 @@ export class SupplyView implements SceneView {
       const rind = new THREE.Mesh(rindGeo, rindMat); // event-time
       rind.renderOrder = 2;
       fill.add(cap, rind);
+      const slosh = frosted ? null : rindMat.uniforms.uSlosh;
+      if (slosh) { sloshes(fillMat, slosh); sloshes(capMat, slosh); }
       const trimMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, envMap: this._env, metalness: PLANT_LOOK.metal, roughness: PLANT_LOOK.trimRough }); // event-time
       const base = new THREE.Mesh(baseGeo, trimMat), band = new THREE.Mesh(bandGeo, trimMat); // event-time
       base.renderOrder = 3;
@@ -477,6 +508,7 @@ export class SupplyView implements SceneView {
       this._tanks.push({
         id: slot.id, bracket, slot, group: g, shell, shellMat, edgeMat, fill, fillMat, capMat, trimMat, rindMat, lidMat, frosted, shown: false, plate: false,
         gi: frosted ? groupIndex(slot.id) : -1, unb, unbMat, unbFrac: 0,
+        slosh, tx: 0, tz: 0, vx: 0, vz: 0, omega: SLOSH.omega * (1 + SLOSH.spread * Math.sin(this._tanks.length * 2.4)),
         presence: 1, presenceT: 1, focus: 0, focusT: 0,
       });
     }
@@ -888,6 +920,7 @@ export class SupplyView implements SceneView {
       if (this._unbPulse[i] > 0) { this._unbPulse[i] = Math.max(0, this._unbPulse[i] - dt); moving = true; }
     }
     this._beads.write(this._flow, this._beadPath, this._beadTint, this._fades.alpha);
+    this._slosh(dt);
     if (!moving && !this._dirty) return;
     this._dirty = false;
     const a = this._fades.alpha;
@@ -919,6 +952,47 @@ export class SupplyView implements SceneView {
     const idle = PLANT_LOOK.idle;
     for (const p of this._pipes) p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a * (p.valve ? idle + (1 - idle) * p.wake : 1);
     for (const m of this._machines) m.mat.opacity = Math.min(1, PLANT_LOOK.machine * (m.presence + boost * m.focus)) * a;
+  }
+
+  /** Reduced motion: the liquid stands level. */
+  setStill(still: boolean): void {
+    this._still = still;
+  }
+
+  /** The slosh's frame (see `SLOSH`): read the camera's turn, kick every liquid surface, step its
+   *  spring and write its slope. Allocation-free (rule 5). */
+  private _slosh(dt: number): void {
+    const e = this._camera.matrixWorld.elements;
+    // The camera looks down its −Z: the bearing and pitch of that axis, and its right (column 0).
+    const az = Math.atan2(e[8], e[10]), el = Math.asin(Math.max(-1, Math.min(1, e[9])));
+    let dAz = 0, dEl = 0;
+    if (!Number.isNaN(this._camAz) && !this._still) {
+      dAz = az - this._camAz;
+      if (dAz > Math.PI) dAz -= 2 * Math.PI; else if (dAz < -Math.PI) dAz += 2 * Math.PI;
+      dEl = el - this._camEl;
+    }
+    this._camAz = az;
+    this._camEl = el;
+    const rl = Math.hypot(e[0], e[2]) || 1, rx = e[0] / rl, rz = e[2] / rl;
+    // A turn pushes the liquid along the camera's right; a pitch along its horizontal forward.
+    const kx = SLOSH.kick * (dAz * rx + dEl * rz), kz = SLOSH.kick * (dAz * rz - dEl * rx);
+    const step = Math.min(dt, 0.05), zeta = SLOSH.damp, max = SLOSH.max;
+    for (const t of this._tanks) {
+      const u = t.slosh;
+      if (!u) continue;
+      if (this._still) { t.tx = t.tz = t.vx = t.vz = 0; u.value.set(0, 0); continue; }
+      const w = t.omega;
+      t.vx += kx + (-w * w * t.tx - 2 * zeta * w * t.vx) * step;
+      t.vz += kz + (-w * w * t.tz - 2 * zeta * w * t.vz) * step;
+      t.tx += t.vx * step;
+      t.tz += t.vz * step;
+      if (Math.abs(t.tx) < 1e-4 && Math.abs(t.tz) < 1e-4 && Math.abs(t.vx) < 1e-3 && Math.abs(t.vz) < 1e-3) { t.tx = t.tz = t.vx = t.vz = 0; u.value.set(0, 0); continue; }
+      // The slope the vessel can hold: under `max`, and never through the base or the rim.
+      const S = t.fill.scale.y, r = t.slot.w / 2;
+      const cap = Math.min(max, (0.9 * S) / r, (0.9 * Math.max(t.slot.h - S, 0)) / r);
+      const m = Math.hypot(t.tx, t.tz), k = m > cap && m > 0 ? cap / m : 1;
+      u.value.set((t.tx * k) / S, (t.tz * k) / S);
+    }
   }
 
   /** One unit's eased step toward its targets; true while it is still moving. */
@@ -967,11 +1041,10 @@ export class SupplyView implements SceneView {
       // The glass is the structure ink; its glint is the pale end of either ground, so on paper it
       // shows only over what the vessel holds.
       t.shellMat.uniforms.uColor.value.setHex(ink);
-      // Frost is the STAKED vessel's alone: white on dark, a pale accent on paper (white frost on a
-      // white page would not show).
+      // Frost is the STAKED vessel's alone, and it is WHITE on both grounds (user, 2026-12-03): on
+      // paper it shows over the glass and the block, and fades into the page elsewhere.
       t.shellMat.uniforms.uFrost.value = t.frosted ? (light ? PLANT_LOOK.frostWallPaper : PLANT_LOOK.frostWall) : 0;
-      t.shellMat.uniforms.uFrostCol.value.copy(pale);
-      if (light) t.shellMat.uniforms.uFrostCol.value.lerp(_ground.setHex(this._colors.core), 0.55);
+      t.shellMat.uniforms.uFrostCol.value.setHex(light ? this._colors.bg : this._colors.fg).lerp(_white, light ? 1 : 0);
       t.shellMat.uniforms.uHi.value.copy(pale);
       t.shellMat.uniforms.uSpec.value = light ? PLANT_LOOK.glintPaper : PLANT_LOOK.glint;
       // The rind: white edges on dark, deeper accent edges on paper (thick ice is bluer at its rim).

@@ -64,6 +64,14 @@ export interface ViewPolicy {
   // crossing" clamp; the Hypergraph relaxes it so the ring layout can be viewed straight from the
   // TOP (user). Applied by the Engine on a view change.
   minPolarAngle: number;
+  // The orbit's other two limits, held only while no flight or transition runs (the Engine opens
+  // them for a flight, whose start pose may lie outside). `maxPolarAngle`: how low the camera may
+  // go (radians from +Y; the stock clamp is π − 0.25, the pole on the far side). `azimuthSpan`:
+  // how far the camera may swing to either side of the resting bearing, null = all the way round.
+  // The Supply plant holds liquid, so it is never seen from under its floor or from behind (user,
+  // 2026-12-03): the liquid answers a camera move with a slosh and nothing more is asked of it.
+  maxPolarAngle: number;
+  azimuthSpan: number | null;
   // Does a pointer drag ORBIT the camera here? The stock controls everywhere but History
   // (user, 2026-09-26: "disable camera control, maybe keep zoom only, and always keep the trend
   // cards fixed in their implied 3D position — let the clicking of a background card do the
@@ -241,6 +249,8 @@ const FLAT: ViewPolicy = {
   minCamDist: 12,
   minCamAlt: null,
   minPolarAngle: 0.25,
+  maxPolarAngle: Math.PI - 0.25,
+  azimuthSpan: null,
   rotate: true,
   dragOrbitsSubject: false,
   metagraphCard: "filter",
@@ -298,6 +308,8 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     minCamDist: 12,
     minCamAlt: null,
     minPolarAngle: 0.25, // standard clamp: the structure is TILTED (HYPER_TILT), not the camera —
+    maxPolarAngle: Math.PI - 0.25,
+    azimuthSpan: null,
     // so hyper shares the overview pose with the other views and never needs the pole-crossing relax
     rotate: true,
     dragOrbitsSubject: false,
@@ -342,6 +354,8 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     minCamDist: 12,
     minCamAlt: 18, // above the land plateau (R 16 + LAND_H 1.0) + chip stacks — no zooming inside
     minPolarAngle: 0.25,
+    maxPolarAngle: Math.PI - 0.25,
+    azimuthSpan: null,
     rotate: false, // the drag orbits the subject (next line); two movers would fight
     dragOrbitsSubject: true,
     metagraphCard: "node",
@@ -393,6 +407,8 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     minCamDist: 12,
     minCamAlt: null,
     minPolarAngle: 0.25,
+    maxPolarAngle: Math.PI - 0.25,
+    azimuthSpan: null,
     rotate: true,
     dragOrbitsSubject: false,
     metagraphCard: "tickNet",
@@ -443,6 +459,8 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     minCamDist: 12,
     minCamAlt: null,
     minPolarAngle: 0.25,
+    maxPolarAngle: Math.PI - 0.25,
+    azimuthSpan: null,
     rotate: false,
     dragOrbitsSubject: false,
     metagraphCard: "plane",
@@ -490,6 +508,8 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     minCamDist: 12,
     minCamAlt: null,
     minPolarAngle: 0.25,
+    maxPolarAngle: Math.PI / 2 - 0.06,
+    azimuthSpan: 1.1,
     rotate: true,
     dragOrbitsSubject: false,
     metagraphCard: "feeLine",

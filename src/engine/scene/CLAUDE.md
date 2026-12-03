@@ -906,10 +906,18 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   the vessel's axis (the one `keyDir` vector, by reference) — and the contents are glossy
   `MeshPhysicalMaterial` mirroring the chips' studio env. Only a STAKED vessel is frozen: its wall
   carries procedural FROST in the glass's own shader (`uFrost`: patches creeping from the base and
-  the rim, fine crystals; white on dark, a pale accent on paper), its block sits under a clear coat
+  the rim, fine crystals; white on both grounds), its block sits under a clear coat
   and wears a RIND (the glass's Fresnel material). The base, band and lid are lit metal. The STAGE
   LIGHT is claimed for the subject TANK only (hovered, else committed; `STAGE_LIGHTS.supply`), at the
   tank's eased focus — a bracket, a pipe or the deck claims nothing.
+- **The liquid sloshes; the stake does not** (user, 2026-12-03: "build the slosh"). A liquid tank's
+  surface is a plane that TIPS — a damped spring per tank (`SLOSH`), kicked by the camera's turn
+  between frames and settling back level — written as one shared uniform into the fill, its surface
+  disc and its rind (`sloshes` injects it into the stock materials). Only the SLOPE moves: the
+  surface's mean height is the measured level throughout (rule 10), the slope is held inside the base
+  and the rim, and reduced motion stands it level (`setStill`). The view's orbit is limited to match
+  (`viewPolicy.maxPolarAngle` / `azimuthSpan`: never under the floor, never round the back), held by
+  the Engine only while no flight or transition runs.
 - **Fee lines have two paths.** A listed network's line runs from the deck to the burn header in its
   identity hue; while its owner wallet is unread, a second line (`communityLine`) rises from Community
   along the same lane for the beads of a payer-less network. The unlisted networks share one line
