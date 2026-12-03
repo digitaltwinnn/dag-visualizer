@@ -355,7 +355,12 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   one line), the transfers' fees, each crossing on the bus (`transferSource`), the staking events
   (locks, collateral, delegations, withdrawals), the burn on the burn header. A payout has no event of its
   own: `payoutStep` detects it when the epoch passes a queue entry's end epoch. Fees are paid by the
-  network's owner wallet (a code comment in Tessellation v3.6.2; the debit itself was not located).
+  network's owner wallet and credited to NO address (read in Tessellation v3.6.2, 2026-12-03:
+  `GlobalSnapshotStateChannelEventsProcessor.process` subtracts `head.fee` from the Owner message's
+  address and nothing adds it anywhere; `BlockAcceptanceLogic.processBalances` debits a transfer's
+  amount and fee from the source and credits only the amount). Total supply is a sum over balances,
+  token locks and stake rewards (`AddressService.calculateTotalSupply`), so a fee lowers it by the
+  fee. There is no burn wallet and no burn operation: "burned" here means exactly that debit.
 - **Transfers** (`supplyTransfers.ts`, `classifyTransfers`): a transfer between two groups CROSSES (a bus
   event); inside one group it is "moved within" and draws nothing; into a locked wallet it is `toLocked`;
   with no placement nothing is classified, never a Community guess.
