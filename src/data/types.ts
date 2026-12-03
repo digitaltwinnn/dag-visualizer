@@ -126,11 +126,13 @@ export interface DataBlockSummary {
 // outside it stays on the polled floor.
 /** What a TimeTrigger global MINTS, decoded from its `rewards[]` and `delegateRewards` (all in $DAG).
  *  `byClass` sums to the whole mint; `delegators` is the same number as `byClass.delegators`;
- *  `recipients` counts the reward transactions to validator wallets. */
+ *  `recipients` counts the reward transactions to validator wallets; `validatorRewards` lists them
+ *  (address and $DAG paid; absent on entries cached before v15). */
 export interface MintRead {
   byClass: Record<MintClass, number>;
   recipients: number;
   delegators: number;
+  validatorRewards?: { address: string; amount: number }[];
 }
 
 /** The staking EVENTS a global snapshot carries (all amounts in $DAG; a withdrawal's `amount` and

@@ -72,7 +72,7 @@ export default function SupplyExplore() {
       parent: "supply",
       crumb: { label: "Brackets" },
       // One measure, so no control: the heading names the unit and the figures are bare.
-      measure: { label: "Share of supply" },
+      measure: { label: "Share" },
       hasFigure: true,
       figureW: FIGURE_W,
       pager: <LiveFoot />,
@@ -87,7 +87,7 @@ export default function SupplyExplore() {
         key: "parts",
         parent: "bracket",
         crumb: { label: plantName(plantBracket), onRelease: () => applyClickActions(plantClearActions("part", current)) },
-        measure: { label: "Share of supply" },
+        measure: { label: "Share" },
         hasFigure: true,
         figureW: FIGURE_W,
         pager: <LiveFoot />,

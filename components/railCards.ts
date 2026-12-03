@@ -14,7 +14,8 @@ import { REGISTER_REST, REGISTER_SEAT } from "@/src/store/mode";
 // LADDERS is plain DATA (the domain focus-ladder rung tables) — importing it keeps this module
 // data-only; CohortSel rides along type-only (the store mirrors the same import).
 import { type FocusLevel, type CohortSel, type CompositionSel } from "@/src/engine/domain/focusLadder";
-import type { BracketId, PartId } from "@/src/engine/domain/plantLayout";
+import { feeNetOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
+import { UNLISTED_ID } from "@/src/data/unlistedId";
 // The ONE "is this Mode one of the 3D views" predicate, from the module that owns the type it
 // narrows to (convention 8). It is pure arithmetic over a string, so it keeps this module
 // data-only exactly as LADDERS does — and hand-rolling it here is the deny-list growth convention
@@ -146,8 +147,8 @@ const DISPLAY_LANE: Partial<Record<Mode, readonly string[]>> = {
   trend: ["notes", "context", "range", "submitters", "instant"],
   // THE SUPPLY VIEW (2026-12-02): the view's own card on top — the plant read whole, a slot with no
   // rung that always stands — then the plant's two rungs coarse→fine (a bracket, a part inside it),
-  // then a node carried in (the manifold's card names validators).
-  supply: ["supply", "bracket", "part", "node"],
+  // then the Metagraph card (a fee line's network, `metagraphCardNetwork`), then a node carried in (the manifold's card names validators).
+  supply: ["supply", "bracket", "part", "context", "node"],
 };
 
 export function ladderSlotIds(mode: Mode): string[] {
@@ -403,6 +404,7 @@ function contextHint(s: RailManifestState): string | null {
   if (s.mode === "ledger" && s.filter !== "all" && s.snap && s.tickHasFilter === false && s.filterLabel)
     return `${s.filterLabel} did not anchor into this snapshot.`;
   if (VIEW_POLICIES[s.mode].metagraphCard === "node") return "Pick one in the top-bar filter, or select a node.";
+  if (VIEW_POLICIES[s.mode].metagraphCard === "feeLine") return `${CLICK(s)} a fee line.`;
   return "Pick one in the top-bar filter.";
 }
 function nodeHint(s: RailManifestState): string | null {
@@ -526,6 +528,7 @@ export function metagraphCardNetwork(s: {
   trendFront?: string | null;
   inspect?: PickDescriptor | null;
   block?: BlockSel | null;
+  plantPart?: PartId | null;
 }): string {
   // A network the rail is browsing is the card's in the views that browse (`viewNetwork.ts`).
   if (s.railNet) return s.railNet;
@@ -542,6 +545,13 @@ export function metagraphCardNetwork(s: {
   // Metagraph card is the committed subject's network. A machine on two networks pages between
   // them (`siblingSet("context")`).
   if (from === "node" && s.filter === "all" && s.inspect) return pickNetId(s.inspect) ?? s.filter;
+  // IN SUPPLY it is the committed FEE LINE's network (2026-12-03): `fee.<net>` names a listed network,
+  // the filter is never written, and the DAG's own line (`fee.transfers`) and the unlisted set stand
+  // down to the filter, as does every part that is not a fee line.
+  if (from === "feeLine" && s.plantPart) {
+    const net = feeNetOf(s.plantPart);
+    if (net != null && net !== "dag" && net !== UNLISTED_ID) return net;
+  }
   return s.filter;
 }
 

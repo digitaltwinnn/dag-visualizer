@@ -51,6 +51,6 @@ describe("exactRowOf", () => {
   });
 
   it("keys the exact cache at v13", () => {
-    expect(readFileSync(new URL("./cachedExact.ts", import.meta.url), "utf8")).toContain('"snapshot-exact-v14"');
+    expect(readFileSync(new URL("./cachedExact.ts", import.meta.url), "utf8")).toContain('"snapshot-exact-v15"');
   });
 });

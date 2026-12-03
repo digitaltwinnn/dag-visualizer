@@ -468,7 +468,8 @@ describe("ladderLevelOfSlot — the inverse read (which RUNG does a slot stand f
       for (const slot of ladderSlotIds(view)) {
         const level = ladderLevelOfSlot(slot);
         if (!level) expect(["notes", "snap", "metaSnap", "block", "dataBlock", "range", "submitters", "instant", "supply"]).toContain(slot);
-        else expect(LADDERS[view].some((r) => r.level === level)).toBe(true);
+        // Supply's Metagraph card stands on a fee line's network and is no rung: the plant has one pose.
+        else if (!(view === "supply" && slot === "context")) expect(LADDERS[view].some((r) => r.level === level)).toBe(true);
       }
   });
 });
@@ -818,7 +819,7 @@ describe("the Supply view's lane", () => {
   const plant = (over: Partial<RailManifestState> = {}) => detailsCards(details({ mode: "supply", ...over }));
   const card = (id: string, over: Partial<RailManifestState> = {}) => plant(over).find((c) => c.id === id)!;
   it("runs supply → bracket → part → node, and rests on the Supply card", () => {
-    expect(ladderSlotIds("supply")).toEqual(["supply", "bracket", "part", "node"]);
+    expect(ladderSlotIds("supply")).toEqual(["supply", "bracket", "part", "context", "node"]);
     expect(LANE_REST.supply).toBe("supply");
   });
   it("the Supply card always stands, never a ghost, keyed on the view", () => {
@@ -860,5 +861,25 @@ describe("the Supply view's lane", () => {
     expect(focusSlotId(details({ mode: "supply" }))).toBe("supply");
     expect(focusSlotId({ ...details({ mode: "supply", plantBracket: "team", plantPart: "liq.treasury" }), selStack: ["part", "bracket"] })).toBe("part");
     expect(focusSlotId({ ...details({ mode: "supply", plantBracket: "team" }), selStack: ["bracket"] })).toBe("bracket");
+  });
+});
+
+describe("the Metagraph card in Supply (a committed fee line)", () => {
+  it("stands on the fee line's listed network, and the filter stays All", () => {
+    const s = { mode: "supply" as Mode, filter: "all", plantPart: "fee.dor" as const };
+    expect(metagraphCardNetwork(s)).toBe("dor");
+    expect(s.filter).toBe("all");
+    const card = detailsCards(details({ mode: "supply", filter: "all", plantPart: "fee.dor" })).find((c) => c.id === "context")!;
+    expect(card.present).toBe(true);
+    expect(card.subjectKey).toBe("dor");
+  });
+  it("stands on the filter for the DAG's own line, any other part and no commit", () => {
+    expect(metagraphCardNetwork({ mode: "supply", filter: "all", plantPart: "fee.transfers" })).toBe("all");
+    expect(metagraphCardNetwork({ mode: "supply", filter: "dag", plantPart: "liq.treasury" })).toBe("dag");
+    expect(metagraphCardNetwork({ mode: "supply", filter: "dag" })).toBe("dag");
+  });
+  it("its ghost names the fee line", () => {
+    const g = detailsCards(details({ mode: "supply", filter: "all" })).find((c) => c.id === "context")!;
+    expect(g.hint).toBe("Click a fee line.");
   });
 });

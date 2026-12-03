@@ -6,6 +6,7 @@ import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { LockedReceived, TransferWindowSection } from "@/components/inspector/supplyCards/TransferParts";
+import ManifoldBody from "@/components/inspector/supplyCards/ManifoldBody";
 import { StakedTankStaking } from "@/components/inspector/supplyCards/StakingParts";
 import { useSupplyTransfers } from "@/components/useSupplyTransfers";
 import { MintShare, TeamSentList, TeamSpending } from "@/components/inspector/supplyCards/TeamSent";
@@ -34,7 +35,7 @@ import { compactDag, midHash } from "@/src/util/format";
 //     window's staking (`StakingParts`) — a plate adds those lines only when they are not all zero —
 //     and on Community staked the unbonding queue, credited "Queue: DAGScan";
 //   · Locked: its two kinds, and why neither can move.
-// The manifold holds no balance of its own (the spec: "the manifold: none").
+// The manifold holds no balance of its own (the spec: "the manifold: none"): `ManifoldBody` states what passed through it.
 
 const NOT_READ = "Not read yet";
 const HOLDER_BRACKETS: ReadonlySet<string> = new Set<HolderGroup>(["team", "exchanges", "bridge", "metagraphs", "community"]);
@@ -53,13 +54,7 @@ const HOLDERS_STALE_MS = 90_000;
 
 export default function VesselBody({ id }: { id: PlantId }) {
   const supply = useSupplyStocks("Vessel card", id !== "manifold");
-  if (id === "manifold") {
-    return (
-      <FactGroup>
-        <Fact label="Active validators"><Empty why={NOT_READ} /></Fact>
-      </FactGroup>
-    );
-  }
+  if (id === "manifold") return <ManifoldBody />;
   const holders = supply?.holders ?? null;
   const readings = tankReadings(supply?.stocks ?? null, holders);
   const credit = holders?.labelsOk === true && LABEL_CREDITED.has(id);

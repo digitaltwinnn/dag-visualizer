@@ -18,6 +18,13 @@ describe("decodeRewards", () => {
   it("counts the validator reward transactions", () => {
     expect(decodeRewards(FIXTURE).mint!.recipients).toBe(35);
   });
+  it("lists who the validator rewards went to, in $DAG", () => {
+    const list = decodeRewards(FIXTURE).mint!.validatorRewards!;
+    expect(list).toHaveLength(35);
+    expect(list.every((r) => /^DAG/.test(r.address) && r.amount > 0)).toBe(true);
+    expect(list.reduce((a, r) => a + r.amount, 0)).toBeCloseTo(decodeRewards(FIXTURE).mint!.byClass.validators, 6);
+    expect(list[0]).toEqual({ address: "DAG0MiKaMdywByYKfegkiT4ir9LiirhyKa5gaozc", amount: 0.85097584 });
+  });
   it("a snapshot with no rewards has no mint", () => {
     expect(decodeRewards({ rewards: [] }).mint).toBeUndefined();
     expect(decodeRewards(undefined).mint).toBeUndefined();

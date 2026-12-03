@@ -11,7 +11,7 @@ import type { MintRead } from "@/src/data/types";
 // Amounts are datum (1e8 per $DAG) on the wire and $DAG here. On the fixture the shares of the epoch
 // total were protocol 30.00%, Stardust 25.00%, validators 13.50%, delegators 31.50%.
 // Classes: protocol = the protocol wallet, stardust = the Stardust primary, validators = every other
-// `rewards` destination (the 10% plus the 3.5% commission both land on node wallets, drawn as one
+// `rewards` destination, each also listed by address in `validatorRewards` (the 10% plus the 3.5% commission both land on node wallets, drawn as one
 // drop), delegators = the `delegateRewards` sum. Absent rewards stay absent (rule 10): no `mint`.
 
 const DATUM = 1e8;
@@ -26,6 +26,7 @@ export function decodeRewards(value: unknown): { mint?: MintRead } {
   if (rewards.length === 0) return {};
   const byClass: Record<MintClass, number> = { protocol: 0, stardust: 0, validators: 0, delegators: 0 };
   let recipients = 0;
+  const validatorRewards: { address: string; amount: number }[] = [];
   for (const r of rewards) {
     const a = num(r?.amount);
     if (r?.destination === PROTOCOL) byClass.protocol += a;
@@ -33,6 +34,7 @@ export function decodeRewards(value: unknown): { mint?: MintRead } {
     else {
       byClass.validators += a;
       recipients++;
+      if (typeof r?.destination === "string") validatorRewards.push({ address: r.destination, amount: a / DATUM });
     }
   }
   const dr = v.delegateRewards && typeof v.delegateRewards === "object" ? (v.delegateRewards as Record<string, unknown>) : {};
@@ -45,5 +47,5 @@ export function decodeRewards(value: unknown): { mint?: MintRead } {
     validators: byClass.validators / DATUM,
     delegators: byClass.delegators / DATUM,
   };
-  return { mint: { byClass: out, recipients, delegators: out.delegators } };
+  return { mint: { byClass: out, recipients, delegators: out.delegators, validatorRewards } };
 }

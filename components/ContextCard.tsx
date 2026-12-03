@@ -52,10 +52,10 @@ export default function ContextCard({
   const trendFocus = useStore((s) => s.trendFocus);
   const chartStack = useStore((s) => VIEW_POLICIES[s.mode].chartStack);
   // …and in GEOGRAPHY a card standing on the committed node's network has nothing of its own to
-  // clear: the node card's × releases the node (2026-10-18).
+  // clear: the node card's × releases the node (2026-10-18); in SUPPLY the part card's × releases the fee line.
   const cardFrom = useStore((s) => VIEW_POLICIES[s.mode].metagraphCard);
   const railNet = useStore((s) => s.railNet);
-  const onNode = cardFrom === "node" && filter !== appFilter && !railNet;
+  const onNode = (cardFrom === "node" || cardFrom === "feeLine") && filter !== appFilter && !railNet;
   // …nor in Snapshots when it stands on a committed DAG block's network (`cardOnDagBlock`, 2026-11-20).
   const onDagBlock = useStore((s) => VIEW_POLICIES[s.mode].metagraphCard === "tickNet" && cardOnDagBlock(s));
   // A commit finer than the filter has its × even on the filter's own network.
