@@ -874,7 +874,7 @@ a naive regex counted the prose, which let the test pass with the fix deliberate
 `docs/superpowers/specs/2026-12-01-supply-view-design.md`). It implements `SceneView`, never writes its
 root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names no `Mode`.
 
-- **Its doors, all event-time.** `setLayout(feeNets)` builds the tanks, bracket footprints, pipes and valves
+- **Its doors, all event-time.** `setLayout(feeNets)` builds the tanks, shelves, bracket pick slabs, pipes and valves
   for the listed networks' fee lines (re-called when the catalog's fee set changes); `setLevels(shares)`
   is the ONE door a tank's level goes through — a tank absent from the map is hidden, unpickable and
   unlabelled, `null` stands EMPTY (its shell only, acquiring), a measured zero is a PLATE (the film drawn
@@ -899,7 +899,8 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   amount FROZEN — the tone taken most of the way to pale (`frozen`), denser, no lid — so the two rows
   differ by substance. Its UNBONDING BAND at the top of the fill is the frozen tone halfway back to
   liquid (`thaw`; not drawn while that reading is absent or zero). Locked alone wears a closed lid.
-  A bracket is its FOOTPRINT on the floor, not a cage around its tanks.
+  A bracket DRAWS NOTHING of its own (its footprint went once the shelves stood, user 2026-12-03):
+  its column, its name at the foot and an invisible pick slab are the bracket.
 - **Plain light, frozen material** (user, 2026-12-03: "simple lights and it's the material (not all,
   just the staked ones) that should look frozen"). The plant's rig row (`SCENE_RIG.supply`) is neutral
   white, and the Engine blends it by the plant's presence like the other three lit views. Every
@@ -923,8 +924,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   `plantLayout.shelves` is one slab under the liquid row and one under the staked row (Team to
   Community; Locked outside both); the view draws them as furniture (never picked, never emphasised)
   and anchors each one's name at the right end of its front edge (`shelf.liquid` / `shelf.staked`,
-  `LabelId`). `PlantLabels` names them "Liquid" and "Staked" — the Supply card's words — and a staked
-  tank's label is its readout alone.
+  `LabelId`). `PlantLabels` names them "Liquid" and "Staked" — the Supply card's words — and a tank
+  that is its bracket's only one on its row is labelled with its readout alone: the bracket's name
+  stands once, at the foot. Team's three liquid tanks and Locked keep their names.
 - **Fee lines have two paths.** A listed network's line runs from the deck to the burn header in its
   identity hue; while its owner wallet is unread, a second line (`communityLine`) rises from Community
   along the same lane for the beads of a payer-less network. The unlisted networks share one line

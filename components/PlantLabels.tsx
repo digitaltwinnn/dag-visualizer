@@ -3,7 +3,7 @@
 import { useStore } from "@/src/store/store";
 import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
 import { bracketShare } from "@/src/data/supplyRows";
-import type { BracketId, PlantId, ShelfId } from "@/src/engine/domain/plantLayout";
+import { bracketOf, isBracketId, type BracketId, type PlantId, type ShelfId } from "@/src/engine/domain/plantLayout";
 import { plantName } from "@/src/data/plantNames";
 import { VIEW_POLICIES } from "@/src/engine/domain/viewPolicy";
 import { compactDag } from "@/src/util/format";
@@ -38,8 +38,12 @@ function readout(r: TankReading | null | undefined): string {
   return `${boundWords(r, compactDag(r.amount))} · ${sharePercent(r.share)}`;
 }
 
-/** A staked tank: named by its column and its shelf, so its label carries no name of its own. */
-const isStaked = (id: PlantId): boolean => id.slice(0, 4) === "stk.";
+/** WHETHER A TANK'S LABEL CARRIES A NAME. Its column is named once, at the bracket's foot, and its row
+ *  once, on the shelf — so a tank that is its bracket's only one on its row states its numbers alone
+ *  (user, 2026-12-03). A name stays where it says something the foot does not: Team's three liquid
+ *  tanks, and Locked, which stands in no bracket. */
+const isNamed = (id: PlantId): boolean =>
+  isBracketId(id) || (id.slice(0, 4) !== "stk." && plantName(id) !== plantName(bracketOf(id)));
 
 /** The shelves' names, the Supply card's own words for the two stocks. */
 const SHELVES: readonly { id: ShelfId; name: string }[] = [
@@ -66,7 +70,7 @@ export default function PlantLabels() {
       {[...readings].map(([id, r]) => (
         <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
           <div className="-translate-x-1/2 -translate-y-full pb-1.5 text-center whitespace-nowrap leading-tight">
-            {!isStaked(id) && <div className="text-label text-muted-foreground">{plantName(id)}</div>}
+            {isNamed(id) && <div className="text-label text-muted-foreground">{plantName(id)}</div>}
             <div className="text-label text-foreground tabular-nums">{readout(r)}</div>
           </div>
         </div>

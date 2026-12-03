@@ -14,7 +14,8 @@
 // says the KIND: LIQUID is the accent, translucent, under a paler surface disc; STAKED is the same
 // $DAG FROZEN — the accent lifted toward the pale end of the ground, denser, no lid; its UNBONDING
 // band, at the top of the block, is halfway back to liquid (it is thawing); Locked is liquid under a
-// CLOSED LID. A bracket is a FOOTPRINT on the floor under its tanks, not a cage around them.
+// CLOSED LID. A bracket draws nothing of its own: its column, the two shelves and its name at the foot
+// say it.
 //
 // PLAIN LIGHT, FROZEN MATERIAL (round 1's lighting; user 2026-12-03: "simple lights and it's the
 // material (not all, just the staked ones) that should look frozen"). The plant's rig row is neutral.
@@ -101,7 +102,7 @@ import type { SceneView } from "./SceneView";
  *  rest is `emissive`, their own glow, so the level reads the same under any rig), `cap` the surface
  *  disc, `capLift` how far the disc is lifted toward the pale end, `frozen` how far the stake is (`frozenPaper` on the light ground, where the rind darkens its edges instead of whitening them) and
  *  `thaw` how far its unbonding band comes back toward liquid, `trim` the base and the rim band,
- *  `edge` the rim hairlines, `lid` Locked's lid, `bracket` a bracket footprint's lines, `shelf`/`shelfEdge` a shelf's slab and its outline, `scale` the
+ *  `edge` the rim hairlines, `lid` Locked's lid, `shelf`/`shelfEdge` a shelf's slab and its outline, `scale` the
  *  scale lines (one per 10% of the supply), and `inset` how much of the vessel's radius the contents fill. `plate` is the gain a MEASURED ZERO's film takes
  *  on its fill: a plate is drawn, at the film's thickness and muted, so it never reads as the empty
  *  shell of a tank still being read (rule 10).
@@ -117,7 +118,7 @@ export const PLANT_LOOK: Readonly<{
   rough: number; roughFrozen: number; coat: number; env: number; envPaper: number; metal: number; trimRough: number;
   fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
   cap: number; capLift: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
-  edge: number; lid: number; bracket: number; shelf: number; shelfEdge: number; scale: number; inset: number; plate: number;
+  edge: number; lid: number; shelf: number; shelfEdge: number; scale: number; inset: number; plate: number;
   pipe: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
 }> = {
@@ -127,7 +128,7 @@ export const PLANT_LOOK: Readonly<{
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
   cap: 0.55, capLift: 0.3, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
-  edge: 0.3, lid: 0.5, bracket: 0.5, shelf: 0.16, shelfEdge: 0.4, scale: 0.16, inset: 0.93, plate: 0.35,
+  edge: 0.3, lid: 0.5, shelf: 0.16, shelfEdge: 0.4, scale: 0.16, inset: 0.93, plate: 0.35,
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
   pipe: 0.8, machine: 0.5, pick: 0.45,
@@ -259,8 +260,6 @@ interface Tank extends Unit {
 }
 
 interface Frame extends Unit {
-  lines: THREE.LineSegments;
-  mat: THREE.LineBasicMaterial;
   slab: THREE.Mesh;
 }
 
@@ -556,25 +555,20 @@ export class SupplyView implements SceneView {
     this._applySubject();
   }
 
-  /** A bracket: its FOOTPRINT on the floor as lines, and an invisible slab there that picks it. */
+  /** A bracket: an invisible slab on its floor that picks it. It draws NOTHING (user, 2026-12-03: the
+   *  footprints went once the shelves stood) — its name at the foot and its column say it. */
   private _buildFrame(f: BracketFrame): Frame {
-    const sx = f.max[0] - f.min[0], sy = f.max[1] - f.min[1], sz = f.max[2] - f.min[2];
-    const cx = (f.min[0] + f.max[0]) / 2, cy = (f.min[1] + f.max[1]) / 2, cz = (f.min[2] + f.max[2]) / 2;
-    const floor = new THREE.PlaneGeometry(sx, sz).rotateX(-Math.PI / 2).translate(0, -sy / 2, 0); // event-time
-    const edgeGeo = new THREE.EdgesGeometry(floor); // event-time
-    floor.dispose();
+    const sx = f.max[0] - f.min[0], sz = f.max[2] - f.min[2];
+    const cx = (f.min[0] + f.max[0]) / 2, cz = (f.min[2] + f.max[2]) / 2;
     const slabGeo = new THREE.BoxGeometry(sx, SLAB_H, sz); // event-time
-    this._geo.push(edgeGeo, slabGeo);
-    const mat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false }); // event-time
-    const lines = new THREE.LineSegments(edgeGeo, mat); // event-time
-    lines.position.set(cx, cy, cz);
+    this._geo.push(slabGeo);
     const slab = new THREE.Mesh(slabGeo, this._slabMat); // event-time
     slab.position.set(cx, f.min[1] + SLAB_H / 2, cz);
     slab.visible = false;
     slab.userData.pick = { kind: "plant", id: f.id } satisfies PickDescriptor;
-    this.group.add(lines, slab);
+    this.group.add(slab);
     this._pickables.push(slab);
-    return { id: f.id, bracket: f.id, lines, mat, slab, presence: 1, presenceT: 1, focus: 0, focusT: 0 };
+    return { id: f.id, bracket: f.id, slab, presence: 1, presenceT: 1, focus: 0, focusT: 0 };
   }
 
   /** The short risers from each liquid tank to the bus: static lines in the bus's own material, so
@@ -960,7 +954,6 @@ export class SupplyView implements SceneView {
       t.fillMat.emissiveIntensity = PLANT_LOOK.emissive * lift * plate;
       if (t.lidMat) t.lidMat.opacity = PLANT_LOOK.lid * p;
     }
-    for (const f of this._frames) f.mat.opacity = Math.min(1, PLANT_LOOK.bracket * (f.presence + boost * f.focus)) * a;
     const idle = PLANT_LOOK.idle;
     for (const p of this._pipes) p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a * (p.valve ? idle + (1 - idle) * p.wake : 1);
     for (const m of this._machines) m.mat.opacity = Math.min(1, PLANT_LOOK.machine * (m.presence + boost * m.focus)) * a;
@@ -1086,7 +1079,6 @@ export class SupplyView implements SceneView {
       }
       if (t.lidMat) t.lidMat.color.setHex(ink);
     }
-    for (const f of this._frames) f.mat.color.setHex(ink);
     // The pipes: structural ink, a fee line in its network's hue, the delegators' drop FROST (the
     // ink lifted toward the paler end of the ground — white on dark, the page on paper).
     const frost = _frostCol.setHex(ink).lerp(_frostTo.setHex(isLightGround(this._colors) ? this._colors.bg : this._colors.fg), BEAD_LOOK.frost).getHex();
@@ -1109,8 +1101,6 @@ export class SupplyView implements SceneView {
       t.group.removeFromParent();
     }
     for (const f of this._frames) {
-      f.mat.dispose();
-      f.lines.removeFromParent();
       f.slab.removeFromParent();
     }
     for (const l of this._scale) l.removeFromParent();
