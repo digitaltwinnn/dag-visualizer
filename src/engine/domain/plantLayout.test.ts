@@ -141,6 +141,22 @@ describe("plantLayout", () => {
       expect(locked.x - locked.w / 2).toBeGreaterThan(s.max[0]);
     }
   });
+  it("the uprights make one bay per bracket: two ends and one between each pair, clear of every tank, spanning both rows", () => {
+    const L = layoutPlant([]);
+    expect(L.dividers).toHaveLength(6); // five brackets: four between, two ends
+    const racked = L.tanks.filter((t: TankSlot) => t.plane !== "locked");
+    for (const d of L.dividers) {
+      for (const t of racked) expect(d.max[0] < t.x - t.w / 2 || d.min[0] > t.x + t.w / 2).toBe(true);
+      expect(d.min[1]).toBe(L.shelves[1].min[1]);
+      expect(d.max[1]).toBeGreaterThan(Math.max(...racked.map((t) => t.y + t.h)));
+    }
+    // Between two neighbouring uprights stand the tanks of exactly one bracket.
+    const xs = L.dividers.map((d) => (d.min[0] + d.max[0]) / 2);
+    for (let i = 1; i < xs.length; i++) {
+      const inBay = racked.filter((t) => t.x > xs[i - 1] && t.x < xs[i]).map((t) => (isBracketId(t.id) ? t.id : bracketOf(t.id)));
+      expect(new Set(inBay).size).toBe(1);
+    }
+  });
   it("pipes exist for every id and stay in the frame", () => {
     const L = layoutPlant(["dor", "ded"]);
     const need: PipeId[] = ["mint.header", "burn.header", "bus", "drop.protocol", "drop.stardust", "drop.validators", "lock.team", "payout.community"];

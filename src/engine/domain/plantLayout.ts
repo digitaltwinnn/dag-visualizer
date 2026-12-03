@@ -54,6 +54,10 @@ export type PlantLayout = {
   /** The two shelves: one slab under the liquid row, one under the staked row, the same span (Team to
    *  Community), so they stack. Locked stands outside both, as it stands outside the brackets. */
   shelves: Shelf[];
+  /** The rack's uprights (user, 2026-12-03: "vertical shelves"): one panel at each end of the shelves
+   *  and one between each pair of neighbouring brackets, from under the staked shelf to over the
+   *  liquid tanks — so each bracket is one BAY holding its tanks on both rows. */
+  dividers: { min: Vec3; max: Vec3 }[];
   /** Each liquid tank's short riser to the bus: from the tank's back face to the bus line. Static
    *  lines, no beads on them. */
   risers: Map<LiquidTank, Vec3[]>;
@@ -334,9 +338,17 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     min: [LIQ_X.treasury - w / 2 - SHELF.padX, y - SHELF.drop - SHELF.thick, PLANT_Z - d / 2 - SHELF.padZ],
     max: [COL_X.community + w / 2 + SHELF.padX, y - SHELF.drop, PLANT_Z + d / 2 + SHELF.padZ],
   });
+  const shelves = [shelf("shelf.liquid", LIQ_Y), shelf("shelf.staked", STK_Y)];
+  const bays = GROUPS.map((g) => brackets.find((b) => b.id === g)!);
+  const cuts = [shelves[0].min[0] + SHELF.thick / 2, shelves[0].max[0] - SHELF.thick / 2];
+  for (let i = 1; i < bays.length; i++) cuts.push((bays[i - 1].max[0] + bays[i].min[0]) / 2);
+  const dividers = cuts.sort((a, b) => a - b).map((x) => ({
+    min: [x - SHELF.thick / 2, shelves[1].min[1], shelves[1].min[2]] as Vec3,
+    max: [x + SHELF.thick / 2, LIQ_Y + h + SHELF.drop, shelves[1].max[2]] as Vec3,
+  }));
   return {
-    tanks, brackets, pipes, anchors, risers, busT,
-    shelves: [shelf("shelf.liquid", LIQ_Y), shelf("shelf.staked", STK_Y)],
+    tanks, brackets, pipes, anchors, risers, busT, dividers,
+    shelves,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },
       { plane: "staked", y: STK_Y, h },

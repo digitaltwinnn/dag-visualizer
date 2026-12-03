@@ -518,6 +518,18 @@ export class SupplyView implements SceneView {
         this._shelves.push(o);
       }
     }
+    // The rack's uprights: one bay per bracket, drawn in the shelves' own material.
+    for (const dv of L.dividers) {
+      const geo = new THREE.BoxGeometry(dv.max[0] - dv.min[0], dv.max[1] - dv.min[1], dv.max[2] - dv.min[2]); // event-time
+      const edges = new THREE.EdgesGeometry(geo); // event-time
+      this._geo.push(geo, edges);
+      const panel = new THREE.Mesh(geo, this._shelfMat), outline = new THREE.LineSegments(edges, this._shelfEdgeMat); // event-time
+      for (const o of [panel, outline]) {
+        o.position.set((dv.min[0] + dv.max[0]) / 2, (dv.min[1] + dv.max[1]) / 2, (dv.min[2] + dv.max[2]) / 2);
+        this.group.add(o);
+        this._shelves.push(o);
+      }
+    }
     for (const f of L.brackets) this._frames.push(this._buildFrame(f));
     for (const [id, path] of L.pipes) this._buildPipe(id, path);
     this._buildRisers(L);
