@@ -51,7 +51,9 @@ export type PlantLayout = {
   busT: Map<LiquidTank, number>;
 };
 
-export const TANK_SIZE = { w: 4, h: 5, d: 3 } as const;
+/** A tank's box: a ROUND vessel stands in it, so `w` and `d` are both its diameter (design round 1,
+ *  user 2026-12-03). */
+export const TANK_SIZE = { w: 3.5, h: 5, d: 3.5 } as const;
 /** The thinnest level drawn, as a fraction of tank height. */
 export const FILM_MIN = 0.01;
 /** Height of the header just above the staked tanks, where the delegators' drop ends. */

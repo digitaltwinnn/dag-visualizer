@@ -874,7 +874,7 @@ a naive regex counted the prose, which let the test pass with the fix deliberate
 `docs/superpowers/specs/2026-12-01-supply-view-design.md`). It implements `SceneView`, never writes its
 root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names no `Mode`.
 
-- **Its doors, all event-time.** `setLayout(feeNets)` builds the tanks, bracket frames, pipes and valves
+- **Its doors, all event-time.** `setLayout(feeNets)` builds the tanks, bracket footprints, pipes and valves
   for the listed networks' fee lines (re-called when the catalog's fee set changes); `setLevels(shares)`
   is the ONE door a tank's level goes through — a tank absent from the map is hidden, unpickable and
   unlabelled, `null` stands EMPTY (its shell only, acquiring), a measured zero is a PLATE (the film drawn
@@ -890,10 +890,15 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   SCALE LINES behind each plane mark every 10% of the ledger supply on that scale (`scaleMarks`; a
   fixed pool of 9 per plane, placed in `setLevels`). The scale moves only when a reading lands. The
   transfer bus runs along the liquid tanks' FLOOR, behind them, so no pipe lies on a scale line.
-- **Every tank is the same shell.** Liquid tanks one shell, staked tanks the same shell FROSTED (a
-  fainter fill behind a denser skin), Locked the shell with a closed lid; colour stays neutral, because
-  in a plant colour is for what moves. A staked tank holds an UNBONDING BAND at the top of its fill
-  (the group's unbonding share, not drawn while that reading is absent or zero).
+- **Every tank is the same round GLASS VESSEL** (design round 1, user 2026-12-03: "glass and liquid",
+  liquid variant C, container 3). An open cylinder standing in `TANK_SIZE`'s box (`w`/`d` are its
+  diameter) on a base, a band around its rim; the glass is one unlit fresnel material (`vesselGlass`)
+  that firms toward the sides, with its own numbers per ground (`PLANT_LOOK.glass*` / `glass*Paper`).
+  LIQUID is the accent colour, translucent, under a paler surface disc; a STAKED tank holds the same
+  amount FROZEN — the tone taken most of the way to pale (`frozen`), denser, no lid — so the two rows
+  differ by substance. Its UNBONDING BAND at the top of the fill is the frozen tone halfway back to
+  liquid (`thaw`; not drawn while that reading is absent or zero). Locked alone wears a closed lid.
+  A bracket is its FOOTPRINT on the floor, not a cage around its tanks.
 - **Fee lines have two paths.** A listed network's line runs from the deck to the burn header in its
   identity hue; while its owner wallet is unread, a second line (`communityLine`) rises from Community
   along the same lane for the beads of a payer-less network. The unlisted networks share one line

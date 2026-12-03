@@ -1,15 +1,20 @@
-// THE SUPPLY VIEW'S PLANT — the tanks, the bracket frames and the scale lines (2026-12-02, Phase 1's
-// "basics": plain materials, no shaders). The design is the spec's "The plant" and "Encodings"
+// THE SUPPLY VIEW'S PLANT — the tanks, the bracket footprints and the scale lines (2026-12-02; the
+// vessels' look is design round 1's, 2026-12-03). The design is the spec's "The plant" and "Encodings"
 // (docs/superpowers/specs/2026-12-01-supply-view-design.md); every position and size is
 // `domain/plantLayout.ts`'s, so this module draws a layout and decides none of it.
 //
 // EVERY TANK IS THE SAME SIZE AND THE LEVEL IS ITS SHARE of the ledger supply, one scale on both
 // planes — the LARGEST tank standing 90% full (`scaleTop`, user 2026-12-03), every other in
 // proportion, and a scale line at each 10% of the supply (`scaleMarks`). `levelOf`: a share under
-// the film's minimum is drawn at the film, and the readout states the real figure. Size carries the KIND instead: liquid tanks are one shell, staked tanks the
-// same shell FROSTED (a fainter fill behind a denser skin — "frozen" liquidity), Locked the shell
-// with a CLOSED LID. Colour stays neutral: in a plant, colour is for what moves (the ISA-101
-// principle the spec maps onto the app's tokens), and nothing moves here yet.
+// the film's minimum is drawn at the film, and the readout states the real figure.
+//
+// GLASS AND LIQUID (design round 1, user 2026-12-03: "glass and liquid", then option C, then the round
+// vessel). Every tank is ONE round glass vessel on a base with a rim band (`vesselGlass`: a clear body
+// that firms toward the sides seen at an angle, so the vessel reads without an outline). What it holds
+// says the KIND: LIQUID is the accent, translucent, under a paler surface disc; STAKED is the same
+// $DAG FROZEN — the accent lifted toward the pale end of the ground, denser, no lid; its UNBONDING
+// band, at the top of the block, is halfway back to liquid (it is thawing); Locked is liquid under a
+// CLOSED LID. A bracket is a FOOTPRINT on the floor under its tanks, not a cage around them.
 //
 // ⚠️ A TANK WITH NO READING SOURCE IS NOT ON THE STAGE. With the holder groups read every tank has
 // one; without them (their reads failed wholesale) only three do — Community (all of circulated
@@ -76,26 +81,33 @@ import { FadeSet } from "../objects/FadeSet";
 import type { SceneView } from "./SceneView";
 
 /** THE PLANT'S LOOK — every level a material starts from, before the view alpha and the emphasis.
- *  Opacities unless named otherwise. `shell`/`frostShell` are a tank's skin (the frost is denser),
- *  `fill`/`frost` its contents (the frost is fainter), `edge` its outline, `lid` Locked's lid,
- *  `bracket` a bracket frame's lines, `scale` the scale lines (one per 10% of the supply), `emissive` the fills' own glow (the
- *  plant is lit by no view's rig, so its tone must not depend on the light), and `inset` how much
- *  of the shell's width and depth the contents fill. `plate` is the gain a MEASURED ZERO's film takes
+ *  Opacities unless named otherwise. `glassBody`/`glassRim`/`glassPow` are the vessel's glass (its
+ *  flat body, how far it firms at a grazing angle, and how late — the `Paper` pair is the light
+ *  ground's, heavier, because there the glass is ink on a bright page and on dark it is added light); `fill`/`frost` its contents (liquid,
+ *  and the denser frozen stake), `paperFill` the gain both take on the light ground (there the liquid
+ *  is ink and needs the body), `diffuse` how much of the lit colour the contents keep on dark (the
+ *  rest is `emissive`, their own glow, so the level reads the same under any rig), `cap` the surface
+ *  disc, `capLift` how far the disc is lifted toward the pale end, `frozen` how far the stake is and
+ *  `thaw` how far its unbonding band comes back toward liquid, `trim` the base and the rim band,
+ *  `edge` the rim hairlines, `lid` Locked's lid, `bracket` a bracket footprint's lines, `scale` the
+ *  scale lines (one per 10% of the supply), and `inset` how much of the vessel's radius the contents fill. `plate` is the gain a MEASURED ZERO's film takes
  *  on its fill: a plate is drawn, at the film's thickness and muted, so it never reads as the empty
- *  shell of a tank still being read (rule 10). `frostBare` is a STAKED tank's shell while it has no
- *  level to show (unread, or a zero or a floor of zero): the frosted shell's own density read as a
- *  full tank there (2026-12-02), so it stands near the plain shell's. Phase 1's first values, tuned live. */
+ *  shell of a tank still being read (rule 10). */
 export const PLANT_LOOK: Readonly<{
-  shell: number; frostShell: number; frostBare: number; fill: number; frost: number; edge: number; lid: number;
-  bracket: number; scale: number; emissive: number; inset: number; plate: number;
+  glassBody: number; glassRim: number; glassBodyPaper: number; glassRimPaper: number; glassPow: number;
+  fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
+  cap: number; capLift: number; frozen: number; thaw: number; trim: number;
+  edge: number; lid: number; bracket: number; scale: number; inset: number; plate: number;
   pipe: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
 }> = {
-  shell: 0.06, frostShell: 0.16, frostBare: 0.05, fill: 0.8, frost: 0.4, edge: 0.6, lid: 0.55,
-  bracket: 0.35, scale: 0.2, emissive: 0.45, inset: 0.92, plate: 0.35,
+  glassBody: 0.01, glassRim: 0.18, glassBodyPaper: 0.03, glassRimPaper: 0.5, glassPow: 3,
+  fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
+  cap: 0.85, capLift: 0.45, frozen: 0.62, thaw: 0.5, trim: 0.3,
+  edge: 0.3, lid: 0.5, bracket: 0.5, scale: 0.1, inset: 0.93, plate: 0.35,
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
-  pipe: 0.5, machine: 0.5, pick: 0.45,
+  pipe: 0.8, machine: 0.5, pick: 0.45,
   // `idle` the gain an idle valve pair's lines take (no beads on it, no release for `wakeS` seconds).
   idle: 0.35,
   // `unbonding` the unbonding compartment's opacity (over the frost tone), `wakeS` how long a valve
@@ -103,6 +115,26 @@ export const PLANT_LOOK: Readonly<{
   // `pulse` how far it lifts the outline or the compartment at its start.
   unbonding: 0.7, wakeS: 2, pulseS: 1.2, pulse: 1.4,
 };
+
+/** THE VESSEL'S GLASS: a flat body plus a Fresnel term, so a round wall firms toward the sides the eye
+ *  sees at a grazing angle and the vessel reads as glass with no outline. Unlit on purpose: glass that
+ *  took the rig would turn the empty vessels into lit columns. `uOp` is the tank's presence. */
+type GlassMaterial = THREE.ShaderMaterial & { uniforms: { uColor: { value: THREE.Color }; uOp: { value: number }; uBody: { value: number }; uRim: { value: number }; uPow: { value: number } } };
+function vesselGlass(): GlassMaterial {
+  return new THREE.ShaderMaterial({ // event-time
+    uniforms: { uColor: { value: new THREE.Color() }, uOp: { value: 1 }, uBody: { value: 0 }, uRim: { value: 0 }, uPow: { value: PLANT_LOOK.glassPow } }, // event-time
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `
+      varying vec3 vN; varying vec3 vV;
+      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `
+      uniform vec3 uColor; uniform float uOp; uniform float uBody; uniform float uRim; uniform float uPow;
+      varying vec3 vN; varying vec3 vV;
+      void main() { float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(uColor, (uBody + uRim * pow(f, uPow)) * uOp); }`,
+  }) as GlassMaterial;
+}
+/** A round part's segments: enough that the rim is a circle at the resting pose. */
+const ROUND_SEG = 64;
 
 /** A payout run's dash (world units): solid while the unbonding queue is read (a huge dash, no gap),
  *  dotted while it is not — the no-signal look, the hoops' own device. */
@@ -133,7 +165,10 @@ interface Tank extends Unit {
   slot: TankSlot;
   group: THREE.Group;
   shell: THREE.Mesh;
-  shellMat: THREE.MeshStandardMaterial;
+  shellMat: GlassMaterial;
+  /** The surface disc on the contents, and the base and rim band. */
+  capMat: THREE.MeshBasicMaterial;
+  trimMat: THREE.MeshBasicMaterial;
   edgeMat: THREE.LineBasicMaterial;
   fill: THREE.Mesh;
   fillMat: THREE.MeshStandardMaterial;
@@ -142,8 +177,6 @@ interface Tank extends Unit {
   shown: boolean;
   /** A measured zero: the fill stands at the film, muted by `PLANT_LOOK.plate`. */
   plate: boolean;
-  /** No level to show: unread (`null`) or zero. A frosted shell then stands at `PLANT_LOOK.frostBare`. */
-  bare: boolean;
   /** A staked tank's holder-group index (the pulse timers'), -1 for every other tank. */
   gi: number;
   /** A staked tank's unbonding compartment (null on every other tank), and its share of the fill. */
@@ -295,20 +328,26 @@ export class SupplyView implements SceneView {
     const L = layoutPlant(feeNets);
     this._layout = L;
 
-    // The one tank's geometry: a box standing on its base (the layout's y is the base centre).
-    const { w, h, d } = L.tanks[0];
-    const shellGeo = new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0); // event-time
-    const edgeGeo = new THREE.EdgesGeometry(shellGeo); // event-time
-    const fillGeo = new THREE.BoxGeometry(w * PLANT_LOOK.inset, 1, d * PLANT_LOOK.inset).translate(0, 0.5, 0); // event-time
-    const lidGeo = new THREE.BoxGeometry(w * 1.04, 0.2, d * 1.04).translate(0, h + 0.1, 0); // event-time
-    this._geo.push(shellGeo, edgeGeo, fillGeo, lidGeo);
+    // The one vessel's geometry: a round wall standing on its base (the layout's y is the base
+    // centre; `w` is the diameter), its two rim circles as hairlines, the contents a unit-high
+    // cylinder scaled to the level with a surface disc at its top, a base, a rim band, a lid.
+    const { w, h } = L.tanks[0];
+    const r = w / 2, ri = r * PLANT_LOOK.inset;
+    const shellGeo = new THREE.CylinderGeometry(r, r, h, ROUND_SEG, 1, true).translate(0, h / 2, 0); // event-time
+    const edgeGeo = new THREE.EdgesGeometry(shellGeo, 30); // event-time
+    const fillGeo = new THREE.CylinderGeometry(ri, ri, 1, ROUND_SEG).translate(0, 0.5, 0); // event-time
+    const capGeo = new THREE.CircleGeometry(ri, ROUND_SEG).rotateX(-Math.PI / 2).translate(0, 1, 0); // event-time
+    const baseGeo = new THREE.CylinderGeometry(r * 1.1, r * 1.1, 0.28, ROUND_SEG).translate(0, -0.14, 0); // event-time
+    const bandGeo = new THREE.CylinderGeometry(r * 1.03, r * 1.03, 0.16, ROUND_SEG, 1, true).translate(0, h - 0.08, 0); // event-time
+    const lidGeo = new THREE.CylinderGeometry(r * 1.04, r * 1.04, 0.2, ROUND_SEG).translate(0, h + 0.1, 0); // event-time
+    this._geo.push(shellGeo, edgeGeo, fillGeo, capGeo, baseGeo, bandGeo, lidGeo);
 
     for (const slot of L.tanks) {
       const frosted = slot.plane === "staked";
       const g = new THREE.Group(); // event-time
       g.position.set(slot.x, slot.y, slot.z);
       g.visible = false;
-      const shellMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 0.6, metalness: 0, side: THREE.DoubleSide }); // event-time
+      const shellMat = vesselGlass();
       const shell = new THREE.Mesh(shellGeo, shellMat); // event-time
       shell.renderOrder = 2;
       shell.userData.pick = { kind: "plant", id: slot.id } satisfies PickDescriptor;
@@ -319,7 +358,16 @@ export class SupplyView implements SceneView {
       const fill = new THREE.Mesh(fillGeo, fillMat); // event-time
       fill.renderOrder = 1;
       fill.visible = false;
-      g.add(fill, shell, edges);
+      // The surface rides the contents (a child of the unit fill, so the level's scale places it).
+      const capMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); // event-time
+      const cap = new THREE.Mesh(capGeo, capMat); // event-time
+      cap.renderOrder = 2;
+      fill.add(cap);
+      const trimMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); // event-time
+      const base = new THREE.Mesh(baseGeo, trimMat), band = new THREE.Mesh(bandGeo, trimMat); // event-time
+      base.renderOrder = 3;
+      band.renderOrder = 3;
+      g.add(fill, shell, edges, base, band);
       let unb: THREE.Mesh | null = null, unbMat: THREE.MeshStandardMaterial | null = null;
       if (frosted) {
         unbMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 0.8, metalness: 0 }); // event-time
@@ -338,7 +386,7 @@ export class SupplyView implements SceneView {
       this.group.add(g);
       const bracket = isBracketId(slot.id) ? slot.id : bracketOf(slot.id);
       this._tanks.push({
-        id: slot.id, bracket, slot, group: g, shell, shellMat, edgeMat, fill, fillMat, lidMat, frosted, shown: false, plate: false, bare: true,
+        id: slot.id, bracket, slot, group: g, shell, shellMat, edgeMat, fill, fillMat, capMat, trimMat, lidMat, frosted, shown: false, plate: false,
         gi: frosted ? groupIndex(slot.id) : -1, unb, unbMat, unbFrac: 0,
         presence: 1, presenceT: 1, focus: 0, focusT: 0,
       });
@@ -377,13 +425,13 @@ export class SupplyView implements SceneView {
     this._applySubject();
   }
 
-  /** A bracket frame: its box as lines, and an invisible slab on its floor that picks it. */
+  /** A bracket: its FOOTPRINT on the floor as lines, and an invisible slab there that picks it. */
   private _buildFrame(f: BracketFrame): Frame {
     const sx = f.max[0] - f.min[0], sy = f.max[1] - f.min[1], sz = f.max[2] - f.min[2];
     const cx = (f.min[0] + f.max[0]) / 2, cy = (f.min[1] + f.max[1]) / 2, cz = (f.min[2] + f.max[2]) / 2;
-    const box = new THREE.BoxGeometry(sx, sy, sz); // event-time
-    const edgeGeo = new THREE.EdgesGeometry(box); // event-time
-    box.dispose();
+    const floor = new THREE.PlaneGeometry(sx, sz).rotateX(-Math.PI / 2).translate(0, -sy / 2, 0); // event-time
+    const edgeGeo = new THREE.EdgesGeometry(floor); // event-time
+    floor.dispose();
     const slabGeo = new THREE.BoxGeometry(sx, SLAB_H, sz); // event-time
     this._geo.push(edgeGeo, slabGeo);
     const mat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false }); // event-time
@@ -575,8 +623,6 @@ export class SupplyView implements SceneView {
       // drawn muted; anything else is its level.
       const plate = shown && share === 0;
       if (plate !== t.plate) { t.plate = plate; this._dirty = true; }
-      const bare = share == null || share === 0;
-      if (bare !== t.bare) { t.bare = bare; this._dirty = true; }
       const level = this._levelOf(t);
       t.fill.visible = shown && level > 0;
       this._placeFill(t, level);
@@ -753,21 +799,24 @@ export class SupplyView implements SceneView {
     const a = this._fades.alpha;
     const boost = FOCUS_ROWS.supply.boost;
     const pulseS = PLANT_LOOK.pulseS, pulseK = PLANT_LOOK.pulse;
+    const body = isLightGround(this._colors) ? PLANT_LOOK.paperFill : 1;
     for (const t of this._tanks) {
       if (!t.shown) continue;
       const p = t.presence * a;
       const lift = t.presence + boost * t.focus;
-      t.shellMat.opacity = (t.frosted ? (t.bare ? PLANT_LOOK.frostBare : PLANT_LOOK.frostShell) : PLANT_LOOK.shell) * p;
+      t.shellMat.uniforms.uOp.value = p;
+      t.trimMat.opacity = PLANT_LOOK.trim * p;
       // A delegation pulses the outline; a withdrawal with no compartment standing pulses it too.
       const unbPulse = t.gi >= 0 ? this._unbPulse[t.gi] / pulseS : 0;
       const edgePulse = t.gi >= 0 ? Math.max(this._tankPulse[t.gi] / pulseS, t.unb?.visible ? 0 : unbPulse) : 0;
       t.edgeMat.opacity = Math.min(1, PLANT_LOOK.edge * lift * (1 + pulseK * edgePulse)) * a;
       if (t.unbMat) {
-        t.unbMat.opacity = Math.min(1, PLANT_LOOK.unbonding * p * (1 + pulseK * unbPulse));
+        t.unbMat.opacity = Math.min(1, PLANT_LOOK.unbonding * body * p * (1 + pulseK * unbPulse));
         t.unbMat.emissiveIntensity = PLANT_LOOK.emissive * lift * (1 + pulseK * unbPulse);
       }
       const plate = t.plate ? PLANT_LOOK.plate : 1;
-      t.fillMat.opacity = (t.frosted ? PLANT_LOOK.frost : PLANT_LOOK.fill) * p * plate;
+      t.fillMat.opacity = Math.min(1, (t.frosted ? PLANT_LOOK.frost : PLANT_LOOK.fill) * body) * p * plate;
+      t.capMat.opacity = PLANT_LOOK.cap * p * plate;
       t.fillMat.emissiveIntensity = PLANT_LOOK.emissive * lift * plate;
       if (t.lidMat) t.lidMat.opacity = PLANT_LOOK.lid * p;
     }
@@ -808,25 +857,39 @@ export class SupplyView implements SceneView {
   }
 
   /** Every material's colour for the ground it is on (event-time: construction, a theme flip, a
-   *  re-layout). Lines are the structure ink (what hyper's hoops are made of); the contents are
-   *  the muted ink, neutral, glowing a little by themselves. */
+   *  re-layout). Lines and glass are the structure ink (what hyper's hoops are made of); the contents
+   *  are the accent — liquid as it is, the stake frozen toward the pale end of the ground (white on
+   *  dark, the page on paper), its unbonding band part-way back. */
   private _restyle(): void {
     const ink = structureInk(this._colors);
-    const body = this._colors.muted;
+    const light = isLightGround(this._colors);
+    const pale = _pale.setHex(light ? this._colors.bg : this._colors.fg);
+    // On dark the contents keep only `diffuse` of the lit colour (the rig would wash the level to
+    // white); on paper they are ink and keep it all.
+    const lit = light ? 1 : PLANT_LOOK.diffuse;
     this._scaleMat.color.setHex(ink);
     for (const t of this._tanks) {
-      t.shellMat.color.setHex(ink);
+      t.shellMat.uniforms.uColor.value.setHex(ink);
+      t.shellMat.uniforms.uBody.value = light ? PLANT_LOOK.glassBodyPaper : PLANT_LOOK.glassBody;
+      t.shellMat.uniforms.uRim.value = light ? PLANT_LOOK.glassRimPaper : PLANT_LOOK.glassRim;
       t.edgeMat.color.setHex(ink);
-      t.fillMat.color.setHex(body);
-      t.fillMat.emissive.setHex(body);
+      t.trimMat.color.setHex(ink).lerp(_ground.setHex(this._colors.bg), 0.4);
+      const tone = _tone.setHex(this._colors.core);
+      if (t.frosted) tone.lerp(pale, PLANT_LOOK.frozen);
+      t.fillMat.emissive.copy(tone);
+      t.fillMat.color.copy(tone).multiplyScalar(lit);
+      t.capMat.color.copy(tone).lerp(pale, PLANT_LOOK.capLift);
+      if (t.unbMat) {
+        tone.lerp(_ground.setHex(this._colors.core), PLANT_LOOK.thaw);
+        t.unbMat.emissive.copy(tone);
+        t.unbMat.color.copy(tone).multiplyScalar(lit);
+      }
       if (t.lidMat) t.lidMat.color.setHex(ink);
     }
     for (const f of this._frames) f.mat.color.setHex(ink);
     // The pipes: structural ink, a fee line in its network's hue, the delegators' drop FROST (the
     // ink lifted toward the paler end of the ground — white on dark, the page on paper).
     const frost = _frostCol.setHex(ink).lerp(_frostTo.setHex(isLightGround(this._colors) ? this._colors.bg : this._colors.fg), BEAD_LOOK.frost).getHex();
-    // The unbonding compartment wears the frost too: what leaves the stake is the valves' tone.
-    for (const t of this._tanks) if (t.unbMat) { t.unbMat.color.setHex(frost); t.unbMat.emissive.setHex(frost); }
     for (const p of this._pipes) {
       // The transfers' line is the DAG's, in the structural colour (the spec's: transfer fees join the
       // header in the structural colour).
@@ -842,7 +905,7 @@ export class SupplyView implements SceneView {
   /** Tear the plant down to an empty root (a re-layout, and dispose). */
   private _clear(): void {
     for (const t of this._tanks) {
-      t.shellMat.dispose(); t.edgeMat.dispose(); t.fillMat.dispose(); t.lidMat?.dispose(); t.unbMat?.dispose();
+      t.shellMat.dispose(); t.edgeMat.dispose(); t.fillMat.dispose(); t.capMat.dispose(); t.trimMat.dispose(); t.lidMat?.dispose(); t.unbMat?.dispose();
       t.group.removeFromParent();
     }
     for (const f of this._frames) {
@@ -887,4 +950,7 @@ export class SupplyView implements SceneView {
 
 const _frostCol = new THREE.Color();
 const _frostTo = new THREE.Color();
+const _pale = new THREE.Color();
+const _ground = new THREE.Color();
+const _tone = new THREE.Color();
 
