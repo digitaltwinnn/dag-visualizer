@@ -92,6 +92,17 @@ export function flowEnds(id: PlantId, opts: { community?: boolean } = {}): FlowE
   return [];
 }
 
+/** A PART'S NAME ON THE SCENE, said short where its column already says whose it is: Team's tanks stand
+ *  over the foot name "Team", so "Stardust Collective" and "Team Foundation" are "Stardust" and
+ *  "Foundation" there (user, 2026-12-03). The cards keep `plantName`'s full words. */
+const SCENE_NAMES: Readonly<Record<string, string>> = {
+  "liq.stardust": "Stardust",
+  "liq.foundation": "Foundation",
+};
+export function plantSceneName(id: PlantId): string {
+  return SCENE_NAMES[id] ?? plantName(id);
+}
+
 /** A FEE LINE AS A ROW of the deck card's burn table: the network it is, said short — a listed
  *  network's name, "Unlisted networks", "Transfers". Every other id is its `plantName`. */
 const ROW_NAMES: Readonly<Record<string, string>> = {

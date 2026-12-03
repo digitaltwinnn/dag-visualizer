@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flowEnds, plantName, plantRowName } from "./plantNames";
+import { flowEnds, plantName, plantRowName, plantSceneName } from "./plantNames";
 import { PARTS_OF, cardKindOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
 import { METAGRAPHS } from "@/src/engine/config";
 
@@ -76,6 +76,16 @@ describe("flowEnds — a flow's from → to, read off the layout", () => {
   });
   it("the bus runs between holder brackets", () => {
     expect(flowEnds("bus")).toEqual([{ label: "Flow", from: "A holder bracket", to: "Another holder bracket" }]);
+  });
+});
+
+describe("plantSceneName — a part's short name on the scene", () => {
+  it("shortens Team's tanks, whose column already says Team, and keeps every other name", () => {
+    expect(plantSceneName("liq.treasury")).toBe("Treasury");
+    expect(plantSceneName("liq.stardust")).toBe("Stardust");
+    expect(plantSceneName("liq.foundation")).toBe("Foundation");
+    expect(plantSceneName("locked")).toBe(plantName("locked"));
+    expect(plantSceneName("deck")).toBe(plantName("deck"));
   });
 });
 

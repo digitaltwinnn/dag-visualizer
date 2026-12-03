@@ -951,6 +951,14 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   places them): the History planes' split again — the view derives world anchors
   (`SupplyView.labelAnchors`), the sync projects them per frame with an idle skip and no store import,
   React never re-renders for a camera move.
+- **Each fact once, in a fixed place, the rest on hover** (user, 2026-12-03: the labels "make it very
+  busy and they often overlap"). A tank's label hangs under the FRONT EDGE of its shelf (below the
+  tank, clear of the pipes and the deck's title) and states its AMOUNT alone — its level already draws
+  the share, and a measured zero says nothing at rest. The column's name and its share (muted) stand
+  at the bracket's foot, under the staked row's amounts; the deck's name stands OVER the deck. Team's
+  liquid tanks are said short on the scene (`plantNames.plantSceneName`: "Stardust", "Foundation"; the
+  cards keep the full names). The hovered or committed tank — or every tank of a hovered or committed
+  bracket — states the whole line, name, amount and share.
 
 ## The History view's ground
 

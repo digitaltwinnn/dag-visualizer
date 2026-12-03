@@ -81,7 +81,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow, BeadRemainders } from "../../domain/beads";
 import {
-  FILM_MIN, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, scaleMarks, scaleTop, valveTankOf,
+  FILM_MIN, SHELF, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, scaleMarks, scaleTop, valveTankOf,
   type BracketFrame, type BracketId, type LabelId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -843,17 +843,21 @@ export class SupplyView implements SceneView {
     const out = new Map<LabelId, Vec3>();
     const L = this._layout;
     if (!L) return out;
+    // A tank's label hangs under the FRONT EDGE of the shelf it stands on, below the tank: clear of the
+    // pipes over its top and of the deck's title (user, 2026-12-03). Locked stands on no shelf and
+    // takes the same height, so the staked row's amounts read on one line.
     for (const t of this._tanks) if (t.shown) {
-      const a = L.anchors.get(t.id);
-      if (a) out.set(t.id, a);
+      const sl = t.slot;
+      out.set(t.id, [sl.x, sl.y - SHELF.drop - SHELF.thick, sl.z + sl.d / 2 + SHELF.padZ]);
     }
-    const feet = new Map<BracketId, { x0: number; x1: number; y: number; z: number }>();
+    // A bracket's name stands at its foot; the deck's stands OVER it, at its top back edge.
+    const feet = new Map<BracketId, { x0: number; x1: number; y: number; y1: number; z: number }>();
     for (const f of L.brackets) {
       const cur = feet.get(f.id);
-      if (!cur) feet.set(f.id, { x0: f.min[0], x1: f.max[0], y: f.min[1], z: f.max[2] });
-      else { cur.x0 = Math.min(cur.x0, f.min[0]); cur.x1 = Math.max(cur.x1, f.max[0]); cur.y = Math.min(cur.y, f.min[1]); cur.z = Math.max(cur.z, f.max[2]); }
+      if (!cur) feet.set(f.id, { x0: f.min[0], x1: f.max[0], y: f.min[1], y1: f.max[1], z: f.max[2] });
+      else { cur.x0 = Math.min(cur.x0, f.min[0]); cur.x1 = Math.max(cur.x1, f.max[0]); cur.y = Math.min(cur.y, f.min[1]); cur.y1 = Math.max(cur.y1, f.max[1]); cur.z = Math.max(cur.z, f.max[2]); }
     }
-    for (const [id, f] of feet) out.set(id, [(f.x0 + f.x1) / 2, f.y, f.z]);
+    for (const [id, f] of feet) out.set(id, [(f.x0 + f.x1) / 2, id === "deck" ? f.y1 : f.y, f.z]);
     // A shelf's name stands at the right end of its front edge (the left end lies under the rail).
     for (const sh of L.shelves) out.set(sh.id, [sh.max[0], sh.max[1], sh.max[2]]);
     return out;
