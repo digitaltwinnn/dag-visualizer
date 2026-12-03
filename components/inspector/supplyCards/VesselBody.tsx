@@ -6,6 +6,7 @@ import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { LockedReceived, TransferWindowSection } from "@/components/inspector/supplyCards/TransferParts";
+import { QueueCredit, StakedTankStaking } from "@/components/inspector/supplyCards/StakingParts";
 import { useSupplyTransfers } from "@/components/useSupplyTransfers";
 import { MintShare, TeamSentList, TeamSpending } from "@/components/inspector/supplyCards/TeamSent";
 import { LabelTable, LabelsCredit, MetagraphTable, Note, WalletTable, figureWords, walletsWord } from "@/components/inspector/supplyCards/holderParts";
@@ -29,7 +30,9 @@ import { compactDag, midHash } from "@/src/util/format";
 //   · a holder bracket: Owns (its tanks on both planes), Can spend (its liquid tanks), Share of supply,
 //     then its own section — Exchanges per exchange, Bridge by label, Metagraphs per network,
 //     Community's remainder sentence, its labelled-not-grouped wallets and any disagreement;
-//   · a team tank: its wallets by name; a staked tank: principal, accruing, unbonding;
+//   · a team tank: its wallets by name; a staked tank: principal, accruing, unbonding, then the live
+//     window's staking (`StakingParts`) — a plate adds those lines only when they are not all zero —
+//     and on Community staked the unbonding queue, credited "Queue: DAGScan";
 //   · Locked: its two kinds, and why neither can move.
 // The manifold holds no balance of its own (the spec: "the manifold: none").
 
@@ -95,6 +98,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
         </FactGroup>
       )}
       {credit && <LabelsCredit />}
+      {id === "stk.community" && <QueueCredit />}
     </>
   );
 }
@@ -194,6 +198,7 @@ function TankFacts({ id, readings, holders, absent }: { id: PlantId; readings: R
       </FactGroup>
       {holders && listed && family === "liq" && <LiquidSection tank={name as LiquidTank} holders={holders} />}
       {holders && listed && family === "stk" && <StakeSection group={name as HolderGroup} holders={holders} plate={plate} />}
+      {listed && family === "stk" && <StakedTankStaking group={name as HolderGroup} holders={holders} plate={plate} />}
       {id === "locked" && <LockedSection holders={holders} />}
     </>
   );

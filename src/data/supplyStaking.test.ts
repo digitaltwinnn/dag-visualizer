@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etaWords, foldStaking, nextPayouts, stakingIdle } from "./supplyStaking";
+import { etaWords, foldStaking, nextPayouts, stakingIdle, windowEpochs } from "./supplyStaking";
 import type { PlaceOf } from "./supplyTransfers";
 import type { SnapshotExact, StakingRead } from "./types";
 import type { Unbonding } from "./unbonding";
@@ -64,6 +64,9 @@ describe("foldStaking", () => {
     expect(w.epochNow).toBe(2981107);
     expect(w.secondsPerEpoch).toBeCloseTo((3 * 3600) / (2981107 - 2979633), 6);
     expect(foldStaking([TICKS[1]!], EXACT, placeOf, QUEUE).secondsPerEpoch).toBeNull();
+    // The same reading needs no placement: the queue's card reads it with the labels unavailable.
+    expect(windowEpochs(TICKS, EXACT)).toEqual({ first: 2979633, now: 2981107, secondsPerEpoch: w.secondsPerEpoch });
+    expect(windowEpochs([], EXACT)).toEqual({ first: null, now: null, secondsPerEpoch: null });
   });
   it("an unread tick is a floor: incomplete, and adds nothing", () => {
     const w = foldStaking([...TICKS, { ordinal: 7465900, ts: T0 + 4 * 3_600_000 }], EXACT, placeOf, QUEUE);

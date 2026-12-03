@@ -55,6 +55,35 @@ const emptyGroup = (payouts: boolean): GroupStaking => ({
   payouts: payouts ? { count: 0, amount: 0 } : null,
 });
 
+/** THE WINDOW'S EPOCHS: the first and newest epoch the landed reads state (each tick once), and the
+ *  epoch's length measured from them (time span ÷ epoch span) — null with fewer than two reads stating
+ *  an epoch, or no epoch span between them. */
+export type WindowEpochs = { first: number | null; now: number | null; secondsPerEpoch: number | null };
+
+export function windowEpochs(
+  ticks: readonly { ordinal: number; ts: number }[],
+  exact: Readonly<Record<number, SnapshotExact>>,
+): WindowEpochs {
+  const seen = new Set<number>();
+  let lo: { epoch: number; ts: number } | null = null, hi: { epoch: number; ts: number } | null = null;
+  let reads = 0;
+  for (const t of ticks) {
+    if (seen.has(t.ordinal)) continue;
+    seen.add(t.ordinal);
+    const epoch = exact[t.ordinal]?.epoch;
+    if (epoch == null || !Number.isFinite(epoch)) continue;
+    reads++;
+    if (!lo || epoch < lo.epoch || (epoch === lo.epoch && t.ts < lo.ts)) lo = { epoch, ts: t.ts };
+    if (!hi || epoch > hi.epoch || (epoch === hi.epoch && t.ts > hi.ts)) hi = { epoch, ts: t.ts };
+  }
+  const span = lo && hi ? hi.epoch - lo.epoch : 0;
+  return {
+    first: lo?.epoch ?? null,
+    now: hi?.epoch ?? null,
+    secondsPerEpoch: reads >= 2 && span > 0 ? (hi!.ts - lo!.ts) / 1000 / span : null,
+  };
+}
+
 export function foldStaking(
   ticks: readonly { ordinal: number; ts: number }[],
   exact: Readonly<Record<number, SnapshotExact>>,
@@ -65,9 +94,6 @@ export function foldStaking(
   const groupOf = (a: string): HolderGroup => placeOf(a)?.group ?? "community";
   let since: number | null = null;
   let read = 0;
-  // The epochs the landed reads state, with their times: the payout span and the epoch's length.
-  let lo: { epoch: number; ts: number } | null = null, hi: { epoch: number; ts: number } | null = null;
-  let epochReads = 0;
   const landed: { ordinal: number; e: SnapshotExact }[] = [];
   for (const t of ticks) {
     if (seen.has(t.ordinal)) continue;
@@ -77,13 +103,9 @@ export function foldStaking(
     read++;
     if (since == null || t.ts < since) since = t.ts;
     landed.push({ ordinal: t.ordinal, e });
-    if (e.epoch != null && Number.isFinite(e.epoch)) {
-      epochReads++;
-      if (!lo || e.epoch < lo.epoch || (e.epoch === lo.epoch && t.ts < lo.ts)) lo = { epoch: e.epoch, ts: t.ts };
-      if (!hi || e.epoch > hi.epoch || (e.epoch === hi.epoch && t.ts > hi.ts)) hi = { epoch: e.epoch, ts: t.ts };
-    }
   }
-  const payoutsKnown = queue != null && lo != null && hi != null;
+  const epochs = windowEpochs(ticks, exact);
+  const payoutsKnown = queue != null && epochs.first != null && epochs.now != null;
   const byGroup = Object.fromEntries(GROUPS.map((g) => [g, emptyGroup(payoutsKnown)])) as Record<HolderGroup, GroupStaking>;
   const nodes = new Map<HolderGroup, Map<string, NodeStake>>();
   for (const { ordinal, e } of landed) {
@@ -116,20 +138,19 @@ export function foldStaking(
   }
   for (const [grp, m] of nodes) byGroup[grp].delegations.byNode = [...m.values()].sort((a, b) => b.amount - a.amount);
   if (payoutsKnown) {
-    for (const u of payoutsBetween(queue, lo!.epoch, hi!.epoch)) {
+    for (const u of payoutsBetween(queue, epochs.first!, epochs.now!)) {
       const p = byGroup[groupOf(u.source)].payouts!;
       p.count++; p.amount += u.principal + u.rewards;
     }
   }
-  const epochSpan = lo && hi ? hi.epoch - lo.epoch : 0;
   return {
     byGroup,
     since,
     ticks: seen.size,
     read,
     complete: seen.size > 0 && read === seen.size,
-    epochNow: hi?.epoch ?? null,
-    secondsPerEpoch: epochReads >= 2 && epochSpan > 0 ? (hi!.ts - lo!.ts) / 1000 / epochSpan : null,
+    epochNow: epochs.now,
+    secondsPerEpoch: epochs.secondsPerEpoch,
   };
 }
 
