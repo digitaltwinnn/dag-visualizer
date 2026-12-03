@@ -47,7 +47,7 @@ export default function DeckBody({ id: _id }: { id: PlantId }) {
     return (
       <FactGroup>
         <Fact label="Minted"><NodeStars count={3} /></Fact>
-        <Fact label="Burned"><NodeStars count={3} /></Fact>
+        <Fact label="Fees"><NodeStars count={3} /></Fact>
       </FactGroup>
     );
   }
@@ -104,7 +104,7 @@ export default function DeckBody({ id: _id }: { id: PlantId }) {
 
       <SectionLabel label="Out" className="mt-3" />
       <FactGroup className="mt-1.5">
-        <Fact label="Burned">{total(burned)}</Fact>
+        <Fact label="Fees">{total(burned)}</Fact>
         <Fact label="Rate">{rate(rates?.burned)}</Fact>
       </FactGroup>
       {burnRows.length > 0 && (
@@ -118,8 +118,8 @@ export default function DeckBody({ id: _id }: { id: PlantId }) {
 
       <SectionLabel label="The comparison" className="mt-3" />
       <FactGroup className="mt-1.5">
-        <Fact label="Minted − burned">{dag(w.net)}</Fact>
-        <Fact label="Burned ÷ minted">{share ?? <Empty why="Nothing minted in the window yet" />}</Fact>
+        <Fact label="Minted − fees">{dag(w.net)}</Fact>
+        <Fact label="Fees ÷ minted">{share ?? <Empty why="Nothing minted in the window yet" />}</Fact>
         {note && <Fact label="Read">{note}</Fact>}
       </FactGroup>
 

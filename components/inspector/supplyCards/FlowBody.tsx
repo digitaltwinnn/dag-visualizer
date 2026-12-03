@@ -57,16 +57,16 @@ function ValveBody({ group, holders }: { group: HolderGroup; holders: HolderPart
   );
 }
 
-/** A drop's or a fee line's amount over the window; `Burned` for a fee line, `Minted` for a drop. */
+/** A drop's or a fee line's amount over the window; `Fees` for a fee line, `Minted` for a drop. */
 function WindowAmountFact({ id }: { id: PlantId }) {
   const { ticks, exact, w } = useSupplyWindow("Flow card");
   const lines = useMemo(() => feesByLine(ticks, exact, { feeNets: PLANT_FEE_NETS }), [ticks, exact]);
   const drop = id.slice(0, 5) === "drop.";
   const amount = drop ? w.mintedByClass[id.slice(5) as MintClass] : (lines.get(id as PipeId) ?? 0);
-  const label = drop ? "Minted" : "Burned";
+  const label = drop ? "Minted" : "Fees";
   const a = windowAmount(amount, w);
   if (a.state === "absent") return <Fact label={label}><NodeStars count={3} /></Fact>;
-  if (a.state === "zero") return <Fact label={label}>Nothing {drop ? "minted" : "burned"} since <Stamp ms={a.since} /></Fact>;
+  if (a.state === "zero") return <Fact label={label}>{drop ? "Nothing minted" : "No fees"} since <Stamp ms={a.since} /></Fact>;
   return <Fact label={label}>{`${a.floor ? "at least " : ""}${compactDag(a.amount)} $DAG`}</Fact>;
 }
 

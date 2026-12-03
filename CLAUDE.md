@@ -57,8 +57,7 @@ Five views drive the 3D scene:
   `src/engine/scene/CLAUDE.md`, the block window in `src/data/CLAUDE.md`, the routes in
   `app/api/CLAUDE.md`, the HUD in `components/CLAUDE.md`, the selection in `src/engine/domain/CLAUDE.md`.
 - **Supply** (`supply`, `/supply`; `docs/superpowers/specs/2026-12-01-supply-view-design.md`) — how much
-  $DAG there is and where it sits: a PLANT of three stacked levels — the FLOW DECK on top (the mint pump,
-  the four mint drops, the burn flare, the validators' manifold, the fee lines and the transfer bus), the
+  $DAG there is and where it sits: a PLANT of three stacked levels — the FLOW DECK on top (the INPUT terminal and the mint header with its four drops, the validators' manifold, the fee lines fanning in to the OUTPUT terminal, and the transfer bus — **no "burn" and no flame**: the protocol has no burn operation, a fee is debited and credited to no one, so user-facing copy says "Fees" and "Output"; `burn` survives in identifiers only), the
   LIQUID level under it, the STAKED level under that, each liquid tank directly above its staked tank, with
   a lock and a payout valve between each pair. Five holder BRACKETS stand across it — Team / Exchanges /
   Bridge / Metagraphs / Community — and Locked (the protocol's own locked set) outside them. **Every tank

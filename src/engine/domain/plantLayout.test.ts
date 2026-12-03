@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, SCALE_STEP, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, scaleMarks, scaleTop,
+  FILM_MIN, FULL_AT, IO_PLATE, SCALE_STEP, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, scaleMarks, scaleTop,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -115,6 +115,16 @@ describe("plantLayout", () => {
     expect(stubs.map((st) => [st[1][0], st[1][1]])).toEqual(tops);
     for (const st of stubs) expect(st[0][1]).toBe(header[0][1]);
   });
+  it("Input and Output stand on one line: the mint header's height and the fee lanes' middle", () => {
+    const L = layoutPlant(["dor", "ded"]);
+    const [tin, tout] = L.terminals;
+    expect([tin.id, tout.id]).toEqual(["io.in", "io.out"]);
+    expect(tin.at[1]).toBe(tout.at[1]);
+    const mint = L.pipes.get("mint.header")!, out = L.pipes.get("burn.header")!;
+    expect(mint[0][1]).toBe(tin.at[1]); expect(out.at(-1)![1]).toBe(tout.at[1]);
+    // Each plate butts its pipe: Input ends where the mint header starts, Output starts where the neck ends.
+    expect(tin.at[0] + IO_PLATE.w / 2).toBeCloseTo(mint[0][0]); expect(tout.at[0] - IO_PLATE.w / 2).toBeCloseTo(out.at(-1)![0]);
+  });
   it("bracketOf places every part in its bracket", () => {
     expect(bracketOf("liq.treasury")).toBe("team");
     expect(bracketOf("liq.exchanges")).toBe("exchanges");
@@ -194,7 +204,9 @@ describe("plantLayout", () => {
     expect(new Set(leave).size).toBe(fees.length);
     const lanes = fees.map((f) => f.at(-2)![1]);
     expect(new Set(lanes).size).toBe(fees.length);
-    for (const y of lanes) expect(y).toBeGreaterThan(b0[1]);
+    // The Output stands at the stack's middle, so the lanes fan in to it from above and below.
+    expect(Math.min(...lanes)).toBeLessThan(b0[1]); expect(Math.max(...lanes)).toBeGreaterThan(b0[1]);
+    expect((Math.min(...lanes) + Math.max(...lanes)) / 2).toBeCloseTo(b0[1], 6);
     for (const f of fees) for (const p of f.slice(1)) expect(p[2]).toBe(b0[2]);
   });
   it("the fee lanes nest and fan in to one collector before the flare", () => {

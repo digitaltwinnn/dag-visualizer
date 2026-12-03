@@ -64,7 +64,7 @@ export const VIEWS: readonly ViewDef[] = [
     id: "supply",
     name: "Supply",
     slug: "supply",
-    desc: "How much $DAG there is, what the mint adds and the burn removes, and who holds it.",
+    desc: "How much $DAG there is, what the mint adds and fees remove, and who holds it.",
   },
   // ONE consolidated entry (user, 2026-09-04): three dimmed dead buttons spent bar width saying
   // the same nothing — the generic soon view's Blueprint gallery names what is coming instead.

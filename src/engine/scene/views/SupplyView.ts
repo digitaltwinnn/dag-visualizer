@@ -81,7 +81,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, SHELF, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, scaleMarks, scaleTop, valveTankOf,
+  FILM_MIN, IO_PLATE, SHELF, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, scaleMarks, scaleTop, valveTankOf,
   type BracketFrame, type BracketId, type LabelId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -131,7 +131,7 @@ export const PLANT_LOOK: Readonly<{
   edge: 0.3, lid: 0.5, shelf: 0.16, shelfEdge: 0.4, wall: 0.09, wallEdge: 0.3, scale: 0.16, inset: 0.93, plate: 0.35,
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
-  pipe: 0.8, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.1, tubeRimPaper: 0.95, tubeR: 0.13, machine: 0.5, pick: 0.45,
+  pipe: 0.8, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.1, tubeRimPaper: 0.95, tubeR: 0.13, machine: 0.16, pick: 0.45,
   // `idle` the gain an idle valve pair's lines take (no beads on it, no release for `wakeS` seconds).
   idle: 0.35,
   // `unbonding` the unbonding compartment's opacity (over the frost tone), `wakeS` how long a valve
@@ -293,7 +293,7 @@ interface Pipe extends Unit {
   on: boolean;
 }
 
-/** The pump or the flare: a solid stand-in picking the deck. */
+/** An Input or Output terminal's plate, picking the deck. */
 interface Machine extends Unit {
   mesh: THREE.Mesh;
   mat: THREE.MeshBasicMaterial;
@@ -717,24 +717,31 @@ export class SupplyView implements SceneView {
     for (const m of this._machines) this._pickables.push(m.mesh);
   }
 
-  /** The mint pump at the mint header's start and the flare at the burn header's end: plain solid
-   *  stand-ins (a box, a cone), both the deck's — the pump and the flare open the Inflow and outflow
-   *  card. */
+  /** THE INPUT AND OUTPUT TERMINALS (user, 2026-12-03: "show as Input and Output … PLC type of
+   *  representation … no flame"): a flat plate with a pointed right end at each end of the deck — the
+   *  flow-diagram terminal — one where the mint enters, one where the fees leave, both pointing along
+   *  the flow. The words on them are DOM (`PlantLabels`). Both are the deck's: a click opens the Inflow
+   *  and outflow card. The protocol has no burn operation (a fee is debited and credited to no one),
+   *  so nothing here is a flame. */
   private _buildMachines(L: PlantLayout): void {
-    const pump = L.pipes.get("mint.header")?.[0];
-    const flare = L.pipes.get("burn.header")?.at(-1);
-    const add = (geo: THREE.BufferGeometry, at: Vec3, lift: number) => {
-      this._geo.push(geo);
-      const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }); // event-time
+    const { w, h, tip } = IO_PLATE;
+    for (const t of L.terminals) {
+      const shape = new THREE.Shape(); // event-time
+      shape.moveTo(-w / 2, -h / 2); shape.lineTo(w / 2 - tip, -h / 2); shape.lineTo(w / 2, 0); shape.lineTo(w / 2 - tip, h / 2); shape.lineTo(-w / 2, h / 2); shape.closePath();
+      const geo = new THREE.ShapeGeometry(shape); // event-time
+      const edge = new THREE.BufferGeometry().setFromPoints(shape.getPoints()); // event-time
+      this._geo.push(geo, edge);
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); // event-time
       const mesh = new THREE.Mesh(geo, mat); // event-time
-      mesh.position.set(at[0], at[1] + lift, at[2]);
+      mesh.position.set(t.at[0], t.at[1], t.at[2]);
       mesh.renderOrder = 3;
       mesh.userData.pick = { kind: "plant", id: "deck" } satisfies PickDescriptor;
+      const outline = new THREE.LineLoop(edge, this._shelfEdgeMat); // event-time
+      outline.renderOrder = 4;
+      mesh.add(outline);
       this.group.add(mesh);
       this._machines.push({ id: "deck", bracket: "deck", mesh, mat, presence: 1, presenceT: 1, focus: 0, focusT: 0 });
-    };
-    if (pump) add(new THREE.BoxGeometry(1.2, 1.2, 1.2), pump, 0); // event-time
-    if (flare) add(new THREE.ConeGeometry(0.6, 1.8, 12), flare, 0.9); // event-time
+    }
   }
 
   /** A global's events (event-time: an exact read arrived for a global newer than the view's entry).
@@ -886,6 +893,8 @@ export class SupplyView implements SceneView {
       else { cur.x0 = Math.min(cur.x0, f.min[0]); cur.x1 = Math.max(cur.x1, f.max[0]); cur.y = Math.min(cur.y, f.min[1]); cur.y1 = Math.max(cur.y1, f.max[1]); cur.z = Math.max(cur.z, f.max[2]); }
     }
     for (const [id, f] of feet) out.set(id, [(f.x0 + f.x1) / 2, id === "deck" ? f.y1 : f.y, f.z]);
+    // The terminals' words stand on their plates.
+    for (const t of L.terminals) out.set(t.id, t.at);
     // A shelf's name stands at the right end of its front edge (the left end lies under the rail).
     for (const sh of L.shelves) out.set(sh.id, [sh.max[0], sh.max[1], sh.max[2]]);
     return out;

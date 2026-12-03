@@ -22,7 +22,12 @@ export type PlantId = BracketId | PartId;
 /** The two shelves the tank rows stand on: named once each, so a tank's label need not say its row. */
 export type ShelfId = "shelf.liquid" | "shelf.staked";
 /** Everything that carries a label in the scene: the plant's subjects and the two shelves. */
-export type LabelId = PlantId | ShelfId;
+/** The deck's two terminals: where $DAG enters the plant (the mint) and where it leaves (the fees). */
+export type IoId = "io.in" | "io.out";
+/** A terminal's plate: `w` wide, `h` high, its right end a point `tip` long (it points along the flow). */
+export const IO_PLATE = { w: 3.4, h: 1.5, tip: 0.75 } as const;
+export type Terminal = { id: IoId; at: Vec3 };
+export type LabelId = PlantId | ShelfId | IoId;
 export interface Shelf { id: ShelfId; min: Vec3; max: Vec3 }
 /** How far a shelf runs past its outer tanks (x) and their depth (z), how far under a tank's base
  *  its top lies (the vessel's base stands on it) and how thick it is. */
@@ -53,6 +58,8 @@ export type PlantLayout = {
   /** A pipe's BRANCHES: further runs drawn as part of it that no bead rides (the staked row's header
    *  and its stubs, the delegators' drop's). */
   branches: Map<PipeId, Vec3[][]>;
+  /** The Input and Output terminals' centres: one height, the mint header's and the fee lanes' middle. */
+  terminals: Terminal[];
   /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
    *  between is the readings' (`scaleMarks`). */
   scaleLines: { plane: "liquid" | "staked"; y: number; h: number }[];
@@ -95,16 +102,16 @@ const LIQ_X: Record<LiquidTank, number> = {
 const LOCKED_X = 24;
 const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, validators: -10, delegators: -3 };
 const MANIFOLD_X = DROP_X.validators;
-const MINT_X0 = -28;
-const BURN_X0 = 9, FLARE_X = 28;
+const MINT_X0 = -26.5;
+const BURN_X0 = 9, FLARE_X = 25;
 /** The fee lines' lanes are STACKED OVER the burn header, one above the next (user, 2026-12-03: "don't
  *  put pipes behind each other but on top so that they can all be seen from our camera angle"): the
  *  first runs `FEE_DY_MIN` above the header and each next one `FEE_DY` higher, all in the header's own
  *  plane, after a lift of `FEE_LIFT` off its tank's top. `FEE_RISE` is how far either side of its
  *  tank's centre a line's riser may stand. */
 const FEE_DY_MIN = 0.45, FEE_DY = 0.32, FEE_LIFT = 0.5, FEE_RISE = 1.2;
-/** The burn's collector: the fee lanes fan IN to one point this far before the flare (as they fan
- *  OUT of their tank), starting `FEE_FAN` before it, and one short header carries the burn on. */
+/** The output's collector: the fee lanes fan IN to one point this far before the Output terminal (as they fan
+ *  OUT of their tank), starting `FEE_FAN` before it, and one short header carries the fees on. */
 const BURN_NECK = 1.2, FEE_FAN = 2.6;
 /** How far behind the plant's plane the staked row's header runs (clear of the valve runs). */
 const STAKED_HEADER_DZ = -0.9;
@@ -276,17 +283,26 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     });
     anchors.set(g, [(xs[0] + xs[1]) / 2, STK_Y, PLANT_Z]);
   }
-  brackets.push({ id: "deck", side: "in", min: [MINT_X0 - 1, DECK_Y - 1, DECK_Z - 1.5], max: [DROP_X.delegators + 2, DECK_Y + 1, DECK_Z + 1.5] });
-  brackets.push({ id: "deck", side: "out", min: [BURN_X0 - 2, DECK_Y - 1, DECK_Z - 1.5], max: [FLARE_X + 2, DECK_Y + FEE_DY_MIN + FEE_DY * (feeNets.length + 2), DECK_Z + 1.5] });
-  anchors.set("deck", [0, DECK_Y, DECK_Z]);
+  // INPUT AND OUTPUT STAND ON ONE LINE (user, 2026-12-03): the fee lanes stack from `DECK_Y` up, the
+  // Output terminal stands at the stack's MIDDLE so the lanes fan in to it level, pointing right, and
+  // the mint header and its Input terminal run at that same height.
+  const lanes = feeNets.length + 2;
+  const ioY = DECK_Y + FEE_DY_MIN + (FEE_DY * (lanes - 1)) / 2;
+  const terminals: Terminal[] = [
+    { id: "io.in", at: [MINT_X0 - IO_PLATE.w / 2, ioY, DECK_Z] },
+    { id: "io.out", at: [FLARE_X + IO_PLATE.w / 2, ioY, DECK_Z] },
+  ];
+  brackets.push({ id: "deck", side: "in", min: [MINT_X0 - IO_PLATE.w, ioY - 1, DECK_Z - 1.5], max: [DROP_X.delegators + 2, ioY + 1, DECK_Z + 1.5] });
+  brackets.push({ id: "deck", side: "out", min: [BURN_X0 - 2, DECK_Y - 1, DECK_Z - 1.5], max: [FLARE_X + IO_PLATE.w, DECK_Y + FEE_DY_MIN + FEE_DY * lanes, DECK_Z + 1.5] });
+  anchors.set("deck", [0, ioY, DECK_Z]);
 
   // The deck: inflow.
-  pipes.set("mint.header", [[MINT_X0, DECK_Y, DECK_Z], [DROP_X.delegators, DECK_Y, DECK_Z]]);
+  pipes.set("mint.header", [[MINT_X0, ioY, DECK_Z], [DROP_X.delegators, ioY, DECK_Z]]);
   const liqTop = (t: LiquidTank) => anchors.get(`liq.${t}`)!;
-  pipes.set("drop.protocol", [[DROP_X.protocol, DECK_Y, DECK_Z], [...liqTop("treasury")]]);
-  pipes.set("drop.stardust", [[DROP_X.stardust, DECK_Y, DECK_Z], [...liqTop("stardust")]]);
+  pipes.set("drop.protocol", [[DROP_X.protocol, ioY, DECK_Z], [...liqTop("treasury")]]);
+  pipes.set("drop.stardust", [[DROP_X.stardust, ioY, DECK_Z], [...liqTop("stardust")]]);
   pipes.set("drop.validators", [
-    [DROP_X.validators, DECK_Y, DECK_Z], [MANIFOLD_X, LANE_Y, DECK_Z],
+    [DROP_X.validators, ioY, DECK_Z], [MANIFOLD_X, LANE_Y, DECK_Z],
     [LIQ_X.community, LANE_Y, DECK_Z], [...liqTop("community")],
   ]);
   // The delegators' drop runs down to the STAKED ROW'S HEADER: a pipe over the staked tanks with a
@@ -296,7 +312,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   // plane, clear of the valve runs.
   const hz = DECK_Z + STAKED_HEADER_DZ;
   pipes.set("drop.delegators", [
-    [DROP_X.delegators, DECK_Y, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, hz],
+    [DROP_X.delegators, ioY, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, hz],
   ]);
   const branches = new Map<PipeId, Vec3[][]>();
   branches.set("drop.delegators", [
@@ -309,7 +325,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   // The deck: outflow. Each fee line starts on its tank's anchor and ends on the burn header. Every
   // line runs on its OWN lane, stacked over the header in the header's plane: a short slanted lift
   // off the tank top to its own riser, the riser, a run to the right, and a slant IN to the burn's
-  // collector — the lanes converge on the flare the way they fan out of their tank (user,
+  // collector — the lanes converge on the Output terminal the way they fan out of their tank (user,
   // 2026-12-03). THE LANES NEST, so no line crosses another: a higher lane's riser stands further
   // LEFT than every lane under it, and every lane turns in at the same x. The two lines that rise from Community (the
   // unlisted networks' — their wallets are not read into the Metagraphs tank — and the transfers',
@@ -319,7 +335,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   const low = [UNLISTED_KEY, "transfers"];
   const nets = [...feeNets, ...low];
   const met = anchors.get("liq.metagraphs")!, com = anchors.get("liq.community")!;
-  const neck: Vec3 = [FLARE_X - BURN_NECK, DECK_Y, DECK_Z];
+  const neck: Vec3 = [FLARE_X - BURN_NECK, ioY, DECK_Z];
   const turnX = neck[0] - FEE_FAN;
   const n = feeNets.length;
   nets.forEach((net) => {
@@ -336,8 +352,8 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     // The same lane and end, rising from Community: the line a payer-less network's beads ride.
     if (!fromCommunity.has(net)) pipes.set(communityLine(`fee.${net}`), run(com));
   });
-  // The burn header is the collector's short neck into the flare.
-  pipes.set("burn.header", [[...neck], [FLARE_X, DECK_Y, DECK_Z]]);
+  // The `burn.header` pipe is the collector's short neck into the Output terminal.
+  pipes.set("burn.header", [[...neck], [FLARE_X, ioY, DECK_Z]]);
 
   // The bus runs along the liquid tanks' FLOOR, just behind them: a header at the base, off the
   // scale lines (it stood at half height until 2026-12-03, exactly on a scale line).
@@ -376,7 +392,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     return { id: g, min: [b.min[0] + WALL_GAP, shelves[1].min[1], wallZ] as Vec3, max: [b.max[0] - WALL_GAP, b.max[1], wallZ] as Vec3 };
   });
   return {
-    tanks, brackets, pipes, branches, anchors, risers, busT, walls,
+    tanks, brackets, pipes, branches, terminals, anchors, risers, busT, walls,
     shelves,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },

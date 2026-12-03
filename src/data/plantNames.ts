@@ -77,10 +77,10 @@ export function flowEnds(id: PlantId, opts: { community?: boolean } = {}): FlowE
   if (drop) return [{ label: "Flow", from: "Mint", to: drop }];
   // The transfers' and the unlisted networks' lines rise from Community (their payers are not read
   // into the Metagraphs tank).
-  if (id === "fee.transfers" || id === UNLISTED_FEE_LINE) return [{ label: "Flow", from: NAMES["liq.community"]!, to: "Burn" }];
+  if (id === "fee.transfers" || id === UNLISTED_FEE_LINE) return [{ label: "Flow", from: NAMES["liq.community"]!, to: "Output" }];
   const family = familyOf(id);
   // A listed network's line rises from Metagraphs, or from Community while its owner wallet is unread.
-  if (family === "fee") return [{ label: "Flow", from: NAMES[opts.community ? "liq.community" : "liq.metagraphs"]!, to: "Burn" }];
+  if (family === "fee") return [{ label: "Flow", from: NAMES[opts.community ? "liq.community" : "liq.metagraphs"]!, to: "Output" }];
   if (family === "valve") {
     const g = groupOf(id);
     return [

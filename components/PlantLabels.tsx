@@ -3,7 +3,7 @@
 import { useStore } from "@/src/store/store";
 import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
 import { bracketShare } from "@/src/data/supplyRows";
-import { bracketOf, isBracketId, type BracketId, type PlantId, type ShelfId } from "@/src/engine/domain/plantLayout";
+import { bracketOf, isBracketId, type BracketId, type IoId, type PlantId, type ShelfId } from "@/src/engine/domain/plantLayout";
 import { plantName, plantSceneName } from "@/src/data/plantNames";
 import { cn } from "@/lib/utils";
 import { VIEW_POLICIES } from "@/src/engine/domain/viewPolicy";
@@ -24,7 +24,7 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 //  - its COLUMN is named once, at the bracket's foot, with the bracket's share muted under the name;
 //  - a name on a tank only where the foot does not say it: Team's three liquid tanks (said short,
 //    `plantSceneName`) and Locked, which stands in no bracket;
-//  - the deck's name stands over the deck;
+//  - the deck's name stands over the deck, and its two terminals say Input (Mint) and Output (Fees);
 //  - the HOVERED or COMMITTED tank (or every tank of a hovered or committed bracket) states the whole
 //    line: name, amount and share ("Exchanges 690M · 17.1%").
 // Amounts and shares are `tankReadings`', the reading the scene's levels are drawn from.
@@ -64,6 +64,13 @@ const SHELVES: readonly { id: ShelfId; name: string }[] = [
   { id: "shelf.staked", name: "Staked" },
 ];
 
+/** The deck's two terminals: where $DAG enters the plant and where it leaves. The mint is the only
+ *  input; fees are the only output — debited from the payer and credited to no one. */
+const TERMINALS: readonly { id: IoId; name: string; what: string }[] = [
+  { id: "io.in", name: "Input", what: "Mint" },
+  { id: "io.out", name: "Output", what: "Fees" },
+];
+
 export default function PlantLabels() {
   // Convention 7: the view this layer is FOR, read from the allow-list.
   const on = useStore((s) => VIEW_POLICIES[s.mode].show.supplyPlant);
@@ -96,6 +103,15 @@ export default function PlantLabels() {
           </div>
         );
       })}
+      {TERMINALS.map(({ id, name, what }) => (
+        <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
+          {/* On the plate: what the terminal is, and under it what flows through. */}
+          <div className="-translate-x-1/2 -translate-y-1/2 text-center whitespace-nowrap leading-tight">
+            <div className="text-label tracking-caps uppercase text-foreground">{name}</div>
+            <div className="text-label text-muted-foreground">{what}</div>
+          </div>
+        </div>
+      ))}
       {SHELVES.map(({ id, name }) => (
         <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
           {/* Just past the shelf's right end, level with its front edge. */}

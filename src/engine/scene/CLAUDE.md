@@ -958,6 +958,13 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   **The lanes FAN IN to the flare as they fan out of their tank** (user, same day): every lane turns
   in at one x and slants to the burn's collector, and `burn.header` is the collector's short neck
   into the flare.
+- **INPUT and OUTPUT are TERMINALS on one line** (user, 2026-12-03: "drop the word and the flame …
+  show as Input and Output … PLC type of representation"). `plantLayout.terminals` places two flat
+  plates with a pointed right end (`IO_PLATE`, the flow-diagram terminal) at one height: the mint
+  header's, which is the fee lanes' MIDDLE (`ioY`), so the lanes fan in level from above and below
+  and point right. `PlantLabels` writes "Input / Mint" and "Output / Fees" on them (`IoId` anchors);
+  both pick the deck. They replaced a pump box and a flare cone. The word "burn" is identifiers-only:
+  the source read (`src/data/CLAUDE.md`, "The supply") found no burn operation.
 - **The delegators' drop lands on the STAKED ROW'S HEADER** (user, same day: the drop "goes down
   through the top layer into nowhere"): `plantLayout.branches` gives a pipe further runs drawn in
   its own material that no bead rides — a header just over the staked tanks and a stub into each.

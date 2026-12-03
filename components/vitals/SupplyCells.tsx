@@ -49,7 +49,7 @@ export default function SupplyCells({ accent }: { accent: string }) {
         {landed ? <span className="text-label text-muted-foreground whitespace-nowrap">{rate(rates?.minted)}</span> : state(READING)}
       </BandCard>
       <BandCard
-        label="Burned"
+        label="Fees"
         aside={since}
         lead={<StackedLead figure={compactDag(burnedOf(w))} prefix={floor} unit="$DAG" empty={!landed} />}
       >
@@ -72,7 +72,7 @@ export default function SupplyCells({ accent }: { accent: string }) {
         {landed ? (
           <span className="flex flex-col justify-center gap-1 min-w-0">
             <span className="text-label text-muted-foreground whitespace-nowrap">
-              minted − burned:{" "}
+              minted − fees:{" "}
               <span className="font-mono tabular-nums text-foreground">{w.net < 0 ? "−" : ""}{compactDag(Math.abs(w.net))} $DAG</span>
             </span>
             {note && <span className="text-label text-muted-foreground leading-none whitespace-nowrap">{note}</span>}
