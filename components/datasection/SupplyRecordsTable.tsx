@@ -17,21 +17,21 @@ import { Empty } from "@/components/inspector/parts";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { POLL } from "@/src/engine/config";
-import { getNetwork } from "@/src/data/network";
 import { sentPlacement, tankPlacement } from "@/src/data/holderCards";
 import { peerByAddress } from "@/src/data/manifoldRows";
 import { plantName } from "@/src/data/plantNames";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
-import { supplyRecords, type RecordFromGroup, type RecordKind, type RecordToGroup, type SupplyRecord } from "@/src/data/supplyRecords";
-import { globalPick, snapshotSelectActions, tickContextOf } from "@/src/engine/domain/pickActions";
-import { applyClickActions } from "@/src/store/applyClickActions";
+import { recordPartyLabel, supplyRecords, type PartyCtx, type RecordFromGroup, type RecordKind, type RecordToGroup, type SupplyRecord } from "@/src/data/supplyRecords";
 import { compactDag, midHash } from "@/src/util/format";
 import { relativeAge } from "@/src/util/relativeAge";
 
 // THE SUPPLY VIEW'S RAW TABLE (2026-12-03, Task 20): the live window's supply RECORDS — one row per
 // reward, fee payment, cross-bracket transfer and staking event (`src/data/supplyRecords.ts`, which
 // owns the rule) — GROUPED BY GLOBAL SNAPSHOT, newest first, as `BlocksTable` groups its transfers:
-// the shared plate selects/releases its global and its chevron folds, folded by default on a phone.
+// the shared plate FOLDS and unfolds, folded by default on a phone. THE SUPPLY LANE HAS NO SNAPSHOT
+// CARD, so a global here is a group, not a subject: the plate (the non-subject shape of `GroupToggle`)
+// commits nothing and carries no LIVE/PINNED mark; a selection written from here would be hidden state
+// that `FollowController` re-points and the Snapshots view inherits.
 // The window is 50 globals, rendered whole like the blocks' (no pager). Rows are records, not
 // subjects: they commit nothing and hover nothing.
 //
@@ -65,19 +65,18 @@ const KIND_WORDS: Record<RecordKind, string> = {
 };
 
 /** A group's words as a tag: a holder bracket by the plant's own name, plus the two staking ends. */
-const groupWord = (g: Exclude<RecordFromGroup | RecordToGroup, "mint" | "burn" | null>): string =>
+const groupWord = (g: Exclude<RecordFromGroup | RecordToGroup, "mint" | "burn" | "unbonding" | null>): string =>
   g === "locked" ? "Locked" : g === "staked" ? "Staked" : plantName(g);
-
-type Namer = (address: string) => string | null;
 
 /** One end of a record: Mint and Burn as plain words; an address by its name (else short, mono) with
  *  its group tag; an end with no address by the record's note. */
-function End({ address, group, note, name, phone }: { address: string | null; group: RecordFromGroup | RecordToGroup; note?: string; name: Namer; phone: boolean }) {
+function End({ address, group, label, phone }: { address: string | null; group: RecordFromGroup | RecordToGroup; label: string | null; phone: boolean }) {
   if (group === "mint") return <span className="text-foreground">Mint</span>;
   if (group === "burn") return <span className="text-foreground">Burn</span>;
+  if (group === "unbonding") return <span className="text-foreground">Unbonding</span>;
   const tag = group ? <span className="ml-1.5 text-label text-muted-foreground">{groupWord(group)}</span> : null;
   if (address) {
-    const named = name(address);
+    const named = label;
     return (
       <span className="inline-flex min-w-0 items-baseline">
         <span className={cn("truncate", named ? "text-foreground" : "font-mono tabular-nums text-foreground-dim")}>{named ?? midHash(address, phone ? 9 : 14)}</span>
@@ -85,19 +84,12 @@ function End({ address, group, note, name, phone }: { address: string | null; gr
       </span>
     );
   }
-  return note ? (
-    <span className="text-label text-muted-foreground">
-      {note}
-      {tag}
-    </span>
-  ) : (
-    <Empty />
-  );
+  return <Empty />;
 }
 
 /** The groups a row's money ran between, as the phone's one cell: "Team → Exchanges". */
 const groupsLine = (r: SupplyRecord): string => {
-  const w = (g: RecordFromGroup | RecordToGroup) => (g === "mint" ? "Mint" : g === "burn" ? "Burn" : g ? groupWord(g) : null);
+  const w = (g: RecordFromGroup | RecordToGroup) => (g === "mint" ? "Mint" : g === "burn" ? "Burn" : g === "unbonding" ? "Unbonding" : g ? groupWord(g) : null);
   return [w(r.fromGroup), w(r.toGroup)].filter(Boolean).join(" → ");
 };
 
@@ -109,8 +101,6 @@ export default function SupplyRecordsTable() {
   const queue = useUnstakes("SupplyRecordsTable");
   const { names, wallets } = useNodeNames();
   const miss = useStore((s) => s.exactMiss);
-  const snap = useStore((s) => s.snap);
-  const following = useStore((s) => s.following);
   const hoverSnapOrd = useStore((s) => s.hoverSnapOrd);
   const setHoverSnapOrdRaw = useStore((s) => s.setHoverSnapOrd);
   const now = useNowTick(1000);
@@ -124,11 +114,16 @@ export default function SupplyRecordsTable() {
     () => supplyRecords(ticks, exact, { feeNets: PLANT_FEE_NETS, metaWallets: holders?.metagraphs, placeOf, queue, netName: (id) => networkMark(id).label }),
     [ticks, exact, holders, placeOf, queue],
   );
-  // An address's name: a validator's alias (its wallet is derived from its peer id), else the
-  // protocol's or DAGScan's label. A node id (a delegation's target) is named by its alias too.
-  const name: Namer = (address) => {
-    const peer = peers.get(address);
-    return (peer ? nodeName(names, { id: peer }) : null) ?? nodeName(names, { id: address }) ?? labelOf?.(address)?.label ?? null;
+  // A row's parties are named by `recordPartyLabel` (the kind decides the precedence). An alias is a
+  // validator's (its wallet is derived from its peer id) or a node id's own.
+  const party: PartyCtx = {
+    metaWallets: holders?.metagraphs,
+    netName: (id) => networkMark(id).label,
+    alias: (address) => {
+      const peer = peers.get(address);
+      return (peer ? nodeName(names, { id: peer }) : null) ?? nodeName(names, { id: address });
+    },
+    label: (address) => labelOf?.(address)?.label ?? null,
   };
 
   const byOrdinal = useMemo(() => {
@@ -141,10 +136,9 @@ export default function SupplyRecordsTable() {
   const order = useMemo(() => [...new Set(ticks.map((t) => t.ordinal))].sort((a, b) => b - a), [ticks]);
 
   // Folded groups, as the log keeps them: open on the wider tiers, folded on the phone — except the
-  // committed global's own group.
+  // nothing here is committed.
   const [folded, setFolded] = useState<ReadonlySet<number>>(() => new Set());
-  const shownOrd = snap?.data.ordinal ?? null;
-  const isFolded = (ord: number) => folded.has(ord) !== (phone && ord !== shownOrd);
+  const isFolded = (ord: number) => folded.has(ord) !== phone;
   const toggleFold = (ord: number) =>
     setFolded((f) => {
       const n = new Set(f);
@@ -187,18 +181,10 @@ export default function SupplyRecordsTable() {
                     <GlobalGroupPlate
                       ordinal={ord}
                       age={ts != null ? relativeAge(now - ts) : null}
-                      selected={shownOrd === ord}
-                      following={following}
+                      selected={false}
+                      following={false}
                       open={!isFolded(ord)}
                       onToggle={() => toggleFold(ord)}
-                      onSelect={
-                        g
-                          ? () => {
-                              const st = useStore.getState();
-                              applyClickActions(snapshotSelectActions(globalPick(g), getNetwork()?.latest?.ordinal === ord, tickContextOf(st)));
-                            }
-                          : undefined
-                      }
                       onHover={(h) => setHoverSnapOrd(h ? ord : null)}
                     />
                   </TableCell>
@@ -213,12 +199,15 @@ export default function SupplyRecordsTable() {
                   ) : (
                     rows.map((r, i) => (
                       <TableRow key={i} className="text-body touch:h-11 hover:bg-transparent max-[700px]:grid max-[700px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[700px]:items-center max-[700px]:gap-x-2 max-[700px]:[&>td]:py-2">
-                        <TableCell className="text-foreground-dim whitespace-nowrap">{KIND_WORDS[r.kind]}</TableCell>
-                        <TableCell className={cn("min-w-0 max-w-0", PHONE_HIDDEN)}>
-                          <End address={r.from} group={r.fromGroup} note={r.note} name={name} phone={phone} />
+                        <TableCell className="text-foreground-dim">
+                          <span className="whitespace-nowrap">{KIND_WORDS[r.kind]}</span>
+                          {r.note && <span className="block text-label text-muted-foreground">{r.note}</span>}
                         </TableCell>
                         <TableCell className={cn("min-w-0 max-w-0", PHONE_HIDDEN)}>
-                          <End address={r.to} group={r.toGroup} note={r.note} name={name} phone={phone} />
+                          <End address={r.from} group={r.fromGroup} label={recordPartyLabel(r, "from", party)} phone={phone} />
+                        </TableCell>
+                        <TableCell className={cn("min-w-0 max-w-0", PHONE_HIDDEN)}>
+                          <End address={r.to} group={r.toGroup} label={recordPartyLabel(r, "to", party)} phone={phone} />
                         </TableCell>
                         <TableCell className={cn("text-label text-muted-foreground min-w-0 truncate", PHONE_ONLY)}>{groupsLine(r)}</TableCell>
                         <TableCell className="text-right tabular-nums whitespace-nowrap">

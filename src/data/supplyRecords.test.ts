@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { decodeRewards } from "@/app/api/snapshot/decodeRewards";
 import { decodeStaking } from "@/app/api/snapshot/decodeStaking";
 import type { MetagraphWallet } from "./holderGroups";
-import { DELEGATORS_NOTE, supplyRecords, type SupplyRecordsCtx } from "./supplyRecords";
+import { DELEGATORS_NOTE, recordPartyLabel, supplyRecords, type SupplyRecordsCtx } from "./supplyRecords";
 import type { PlaceOf } from "./supplyTransfers";
 import type { SnapshotExact } from "./types";
 import type { Unbonding } from "./unbonding";
@@ -122,12 +122,12 @@ describe("supplyRecords: staking, from the real staking globals", () => {
   });
   it("a node collateral lock is a row too", () => {
     const c = base(30, { staking: { locks: [], delegations: [], withdrawals: [], collateral: { locks: [{ source: STAKER, amount: 250000 }], withdrawals: [] } } });
-    expect(records(ex(c), [30]).records).toEqual([expect.objectContaining({ kind: "collateral", amount: 250000, from: STAKER })]);
+    expect(records(ex(c), [30]).records).toEqual([expect.objectContaining({ kind: "collateral", amount: 250000, from: STAKER, toGroup: "staked" })]);
   });
   it("a payout is detected between consecutive read globals' epochs, once, and only with the queue read", () => {
     const queue: Unbonding[] = [{ source: WITHDRAWER, principal: 1_000, rewards: 50, endEpoch: lock.epoch! + 1 }];
     const pay = records(all, [lock.ordinal, delegation.ordinal], { ...CTX, queue }).records.filter((r) => r.kind === "payout");
-    expect(pay).toEqual([expect.objectContaining({ ordinal: delegation.ordinal, to: WITHDRAWER, amount: 1_050 })]);
+    expect(pay).toEqual([expect.objectContaining({ ordinal: delegation.ordinal, to: WITHDRAWER, amount: 1_050, fromGroup: "unbonding" })]);
     expect(records(all, [lock.ordinal, delegation.ordinal], { ...CTX, queue: null }).records.some((r) => r.kind === "payout")).toBe(false);
   });
 });
@@ -152,5 +152,38 @@ describe("supplyRecords: the window", () => {
       staking: { locks: [{ source: STAKER, amount: 2 }], delegations: [], withdrawals: [], collateral: { locks: [], withdrawals: [] } },
     });
     expect(records(ex(e), [9]).records.map((r) => r.kind)).toEqual(["reward", "fee", "transfer", "lock"]);
+  });
+});
+
+describe("supplyRecords: transfer-fee source and party names", () => {
+  const blk = (ts: { from: string; fee: number }[]) =>
+    base(40, { blocks: [{ hash: "h", fee: 0.5, transfers: ts.map((t) => ({ to: "DAGz", amount: 1, ...t })) }] as never });
+  const fromGroup = (e: SnapshotExact, ctx: SupplyRecordsCtx = CTX) =>
+    records(ex(e), [40], ctx).records.find((r) => r.note === "Transfer fees")?.fromGroup;
+  it("names a group only when every fee-paying sender shares one; none otherwise or without a placement", () => {
+    expect(fromGroup(blk([{ from: TEAM, fee: 0.1 }, { from: TEAM, fee: 0.1 }]))).toBe("team");
+    expect(fromGroup(blk([{ from: TEAM, fee: 0.1 }, { from: EXCHANGE, fee: 0.1 }]))).toBeNull();
+    expect(fromGroup(blk([{ from: TEAM, fee: 0.1 }]), { ...CTX, placeOf: null })).toBeNull();
+  });
+  const party: Parameters<typeof recordPartyLabel>[2] = {
+    metaWallets: [{ netId: "dor", role: "owner", address: OWNER_DOR }, { netId: "usdc", role: "staking", address: "DAGstk" }],
+    netName: (id) => id.toUpperCase(),
+    alias: (a) => (a === OWNER_DOR ? "DOR - Node 1" : null),
+    label: (a) => (a === EXCHANGE ? "KuCoin" : null),
+  };
+  const rec = (o: object) => ({ ordinal: 1, kind: "transfer", from: null, to: null, fromGroup: null, toGroup: null, amount: 1, ...o }) as never;
+  it("a fee payer is its network's owner wallet even when the address is also a validator's", () => {
+    expect(recordPartyLabel(rec({ kind: "fee", from: OWNER_DOR, note: "DOR" }), "from", party)).toBe("DOR owner wallet");
+  });
+  it("a reward recipient: team wallet name, else alias, else the short address (null)", () => {
+    expect(recordPartyLabel(rec({ kind: "reward", to: TEAM }), "to", party)).toBe("Protocol wallet");
+    expect(recordPartyLabel(rec({ kind: "reward", to: OWNER_DOR }), "to", party)).toBe("DOR - Node 1");
+    expect(recordPartyLabel(rec({ kind: "reward", to: "DAGx" }), "to", party)).toBeNull();
+  });
+  it("transfer and staking parties: team name, network role, exchange label, else alias or the short address", () => {
+    expect(recordPartyLabel(rec({ from: OWNER_DOR }), "from", party)).toBe("DOR owner wallet");
+    expect(recordPartyLabel(rec({ kind: "lock", from: "DAGstk" }), "from", party)).toBe("USDC staking wallet");
+    expect(recordPartyLabel(rec({ to: EXCHANGE }), "to", party)).toBe("KuCoin");
+    expect(recordPartyLabel(rec({ to: "DAGx" }), "to", party)).toBeNull();
   });
 });

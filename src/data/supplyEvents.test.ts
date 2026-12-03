@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { feesByLine, payerOf, payerlessNets, payoutEvents, payoutStep, supplyEvents } from "./supplyEvents";
+import { feesByLine, payerOf, payerlessNets, payoutEvents, payoutStep, supplyEvents, transferSource } from "./supplyEvents";
 import type { Unbonding } from "./unbonding";
 import { decodeStaking } from "@/app/api/snapshot/decodeStaking";
 import type { SnapshotExact } from "./types";
@@ -255,5 +255,15 @@ describe("payoutStep (the Engine's epoch cursor)", () => {
   });
   it("no placement: nothing is classifiable, nothing released", () => {
     expect(payoutStep(10, 12, Q, undefined, true)).toEqual({ cursor: 12, events: [] });
+  });
+});
+
+describe("transferSource", () => {
+  const e = (froms: string[]) => ({ blocks: [{ fee: 1, transfers: froms.map((from) => ({ from, to: "x", amount: 1, fee: 0.1 })) }] }) as unknown as SnapshotExact;
+  it("names a group only when every fee-paying sender shares it", () => {
+    const groupOf = (a: string) => (a === "t" ? ("team" as const) : ("community" as const));
+    expect(transferSource(e(["t", "t"]), { feeNets: [], groupOf })).toEqual({ fromGroup: "team" });
+    expect(transferSource(e(["t", "c"]), { feeNets: [], groupOf })).toEqual({});
+    expect(transferSource(e(["t"]), { feeNets: [] })).toEqual({});
   });
 });

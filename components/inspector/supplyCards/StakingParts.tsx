@@ -66,6 +66,7 @@ function StakingLines({ g, floor, queueRead }: { g: GroupStaking; floor: boolean
     <FactGroup className="mt-1.5">
       {g.locks.count > 0 && <Fact label="Locked">{line(g.locks.count, "lock", "locks", g.locks.amount, floor)}</Fact>}
       {g.collateral.count > 0 && <Fact label="Collateral locked">{line(g.collateral.count, "lock", "locks", g.collateral.amount, floor)}</Fact>}
+      {g.collateralWithdrawals > 0 && <Fact label="Collateral withdrawn">{`${g.collateralWithdrawals.toLocaleString()} ${g.collateralWithdrawals === 1 ? "withdrawal" : "withdrawals"}`}</Fact>}
       {g.delegations.count > 0 && <Fact label="Delegated">{line(g.delegations.count, "delegation", "delegations", g.delegations.amount, floor)}</Fact>}
       {nodes.slice(0, TOP_VALIDATORS).map((n) => (
         <Fact key={n.node} label={<span className="pl-3">{nodeName(names, { id: n.node }) ?? <span className="font-mono">{midHash(n.node, 14)}</span>}</span>}>

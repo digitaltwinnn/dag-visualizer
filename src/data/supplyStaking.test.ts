@@ -120,3 +120,12 @@ describe("the coming payouts", () => {
     expect(etaWords(20 * 86_400_000)).toBe("≈ in 20 days");
   });
 });
+
+describe("foldStaking: collateral withdrawals", () => {
+  it("counts them as the records list them, and a group with only those is not idle", () => {
+    const e = read(1, undefined, { collateral: { locks: [], withdrawals: [{ source: STAKER, ref: "r", amount: null }] } });
+    const w = foldStaking([{ ordinal: 1, ts: T0 }], { 1: e }, placeOf, null);
+    expect(w.byGroup.team.collateralWithdrawals).toBe(1);
+    expect(stakingIdle(w.byGroup.team)).toBe(false);
+  });
+});

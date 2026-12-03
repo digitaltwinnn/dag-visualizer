@@ -228,7 +228,7 @@ function snapshotFees(e: SnapshotExact, feeNets: readonly string[]): { listed: M
 /** Where a global's transfer fees came from: the senders' one group when they all share it, else
  *  nothing is said (the line is one pipe for every sender). A fee-less transfer pays nothing and is
  *  not a sender here; with no `groupOf` the claim is Community's. */
-function transferSource(e: SnapshotExact, ctx: SupplyEventCtx): { fromGroup?: HolderGroup } {
+export function transferSource(e: SnapshotExact, ctx: SupplyEventCtx): { fromGroup?: HolderGroup } {
   if (!ctx.groupOf) return {};
   const groups = new Set<HolderGroup>();
   for (const b of e.blocks ?? []) for (const t of b.transfers ?? []) if (t.fee > 0) groups.add(ctx.groupOf(t.from));

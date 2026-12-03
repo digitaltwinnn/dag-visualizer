@@ -1,6 +1,6 @@
 import { TEAM_WALLETS, type HolderGroup } from "@/src/data/supplyFacts";
 import type { MetagraphWallet } from "@/src/data/holderGroups";
-import { feesByLine, payerOf } from "@/src/data/supplyEvents";
+import { feesByLine, payerOf, transferSource } from "@/src/data/supplyEvents";
 import { classifyTransfers, type PlaceOf } from "@/src/data/supplyTransfers";
 import type { SnapshotExact } from "@/src/data/types";
 import { payoutsBetween, withdrawalAmount, type Unbonding } from "@/src/data/unbonding";
@@ -27,7 +27,7 @@ import { plantRowName } from "@/src/data/plantNames";
 // A tick whose exact read has not landed lists no record and is reported in `unread`.
 
 export type RecordKind = "reward" | "fee" | "transfer" | "lock" | "collateral" | "delegation" | "withdrawal" | "payout";
-export type RecordFromGroup = HolderGroup | "mint" | null;
+export type RecordFromGroup = HolderGroup | "mint" | "unbonding" | null;
 export type RecordToGroup = HolderGroup | "burn" | "locked" | "staked" | null;
 
 export type SupplyRecord = {
@@ -125,13 +125,18 @@ function feeRows(
 ) {
   for (const [pipe, amount] of feesByLine([{ ordinal }], { [ordinal]: e }, { feeNets: ctx.feeNets })) {
     if (pipe === "fee.transfers") {
-      push({ kind: "fee", from: null, to: null, fromGroup: ctx.metaWallets ? "community" : null, toGroup: "burn", amount, note: "Transfer fees" });
+      // The plant's own rule (`transferSource`): a group only when every fee-paying sender shares one,
+      // and none at all without a placement (no sender can be placed).
+      const src = ctx.placeOf ? transferSource(e, { feeNets: ctx.feeNets, groupOf: (a) => groupOf(a) ?? "community" }) : {};
+      push({ kind: "fee", from: null, to: null, fromGroup: src.fromGroup ?? null, toGroup: "burn", amount, note: "Transfer fees" });
     } else if (pipe === UNLISTED_FEE_LINE) {
       push({ kind: "fee", from: null, to: null, fromGroup: ctx.metaWallets ? "community" : null, toGroup: "burn", amount, note: plantRowName(pipe, ctx.netName) });
     } else {
       const net = pipe.slice(4);
       const payer = payerOf(net, ctx.metaWallets) ?? null;
-      const fromGroup = payer ? (groupOf(payer) ?? "metagraphs") : ctx.metaWallets ? "community" : null;
+      // An owner wallet is a Metagraphs wallet BY CONSTRUCTION (`holderGroups.groupOf` places every
+      // metagraph wallet there), so it is true even with no placement; no payer known is Community's.
+      const fromGroup = payer ? "metagraphs" : ctx.metaWallets ? "community" : null;
       push({ kind: "fee", from: payer, to: null, fromGroup, toGroup: "burn", amount, note: ctx.netName(net) });
     }
   }
@@ -158,7 +163,7 @@ function stakingRows(
   const s = e.staking;
   if (!s) return;
   for (const l of s.locks) push({ kind: "lock", from: l.source, to: null, fromGroup: groupOf(l.source), toGroup: "staked", amount: l.amount });
-  for (const l of s.collateral.locks) push({ kind: "collateral", from: l.source, to: null, fromGroup: groupOf(l.source), toGroup: "locked", amount: l.amount, note: "node collateral" });
+  for (const l of s.collateral.locks) push({ kind: "collateral", from: l.source, to: null, fromGroup: groupOf(l.source), toGroup: "staked", amount: l.amount, note: "node collateral" });
   // A delegation moves no $DAG: it points an existing lock at a node, so its amount is what it delegates.
   for (const d of s.delegations) push({ kind: "delegation", from: d.source, to: d.node, fromGroup: groupOf(d.source), toGroup: null, amount: d.amount });
   for (const w of s.withdrawals) {
@@ -185,11 +190,38 @@ function payoutRows(
     if (epoch == null || !Number.isFinite(epoch)) continue;
     if (prev != null && epoch > prev) {
       const rows = payoutsBetween(queue, prev, epoch)
-        .map((u) => ({ kind: "payout" as const, from: null, to: u.source, fromGroup: null, toGroup: groupOf(u.source), amount: u.principal + u.rewards, note: "unbonding queue" }))
+        .map((u) => ({ kind: "payout" as const, from: null, to: u.source, fromGroup: "unbonding" as const, toGroup: groupOf(u.source), amount: u.principal + u.rewards, note: "unbonding queue" }))
         .filter((r) => positive(r.amount));
       if (rows.length) out.set(ordinal, rows);
     }
     prev = Math.max(prev ?? epoch, epoch);
   }
   return out;
+}
+
+/** What names one end of a record, in the order the row's KIND decides. */
+export type PartyCtx = {
+  metaWallets?: readonly MetagraphWallet[];
+  netName: (netId: string) => string;
+  /** A validator's (or a node id's) registered alias. */
+  alias: (address: string) => string | null;
+  /** DAGScan's label for an exchange, bridge or foundation wallet. */
+  label: (address: string) => string | null;
+};
+
+/** THE ONE PLACE A ROW'S PARTY IS NAMED (null: the caller shows the short address). The kind decides,
+ *  never lookup order: a fee's payer is "<Network> owner wallet" whatever else the address is (an
+ *  owner wallet may also be a validator's); a reward's recipient is the protocol or Stardust wallet,
+ *  else its validator's alias; a transfer's or staking event's party is its team wallet name, DAGScan's
+ *  label, the network's owner or staking wallet, else an alias. */
+export function recordPartyLabel(r: SupplyRecord, side: "from" | "to", ctx: PartyCtx): string | null {
+  const address = side === "from" ? r.from : r.to;
+  if (!address) return null;
+  if (r.kind === "fee") return r.note ? `${r.note} owner wallet` : null;
+  const team = TEAM_BY_ADDRESS.get(address);
+  if (team) return team;
+  if (r.kind === "reward") return ctx.alias(address);
+  const roles = (ctx.metaWallets ?? []).filter((w) => w.address === address);
+  if (roles.length) return [...new Set(roles.map((w) => `${ctx.netName(w.netId)} ${w.role} wallet`))].join(" and ");
+  return ctx.label(address) ?? ctx.alias(address);
 }

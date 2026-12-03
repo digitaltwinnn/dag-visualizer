@@ -27,6 +27,8 @@ export type NodeStake = { node: string; count: number; amount: number };
 export type GroupStaking = {
   locks: StakeLine;
   collateral: StakeLine;
+  /** Node collateral withdrawals started (the records list them; the snapshot states no amount here). */
+  collateralWithdrawals: number;
   delegations: StakeLine & { byNode: NodeStake[] };
   withdrawals: { count: number; amount: number; unknown: number };
   payouts: StakeLine | null;
@@ -50,6 +52,7 @@ const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagrap
 const emptyGroup = (payouts: boolean): GroupStaking => ({
   locks: { count: 0, amount: 0 },
   collateral: { count: 0, amount: 0 },
+  collateralWithdrawals: 0,
   delegations: { count: 0, amount: 0, byNode: [] },
   withdrawals: { count: 0, amount: 0, unknown: 0 },
   payouts: payouts ? { count: 0, amount: 0 } : null,
@@ -124,6 +127,7 @@ export function foldStaking(
       const g = byGroup[groupOf(l.source)].collateral;
       g.count++; g.amount += l.amount;
     }
+    for (const w of s.collateral.withdrawals) byGroup[groupOf(w.source)].collateralWithdrawals++;
     for (const d of s.delegations) {
       const grp = groupOf(d.source);
       const g = byGroup[grp].delegations;
@@ -161,7 +165,7 @@ export function foldStaking(
 
 /** Nothing staked, delegated, withdrawn or paid out in the window (a payout not knowable counts as none). */
 export function stakingIdle(g: GroupStaking): boolean {
-  return g.locks.count === 0 && g.collateral.count === 0 && g.delegations.count === 0 && g.withdrawals.count === 0 && (g.payouts?.count ?? 0) === 0;
+  return g.locks.count === 0 && g.collateral.count === 0 && g.collateralWithdrawals === 0 && g.delegations.count === 0 && g.withdrawals.count === 0 && (g.payouts?.count ?? 0) === 0;
 }
 
 /** Does a group's window state a figure that came from DAGScan's unbonding queue — a withdrawal's
