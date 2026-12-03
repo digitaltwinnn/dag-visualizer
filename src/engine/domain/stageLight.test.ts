@@ -8,7 +8,7 @@ describe("STAGE_LIGHTS", () => {
   // is not the same as staging a light. The dark chamber still stages nothing, and the gate that
   // says so lives at the claim site in LedgerView, which is where it can read the theme.
   it("has a row for every view that stages a light, and no others", () => {
-    expect(Object.keys(STAGE_LIGHTS).sort()).toEqual(["geo", "hyper", "ledger"]);
+    expect(Object.keys(STAGE_LIGHTS).sort()).toEqual(["geo", "hyper", "ledger", "supply"]);
   });
 
   // Hyper stages THREE subjects at three scales out of one row — the DAG core, a metagraph hub and

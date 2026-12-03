@@ -56,24 +56,25 @@ export class SceneRig {
   }
 
   /**
-   * Stage the frame's rig. `w*` are the same per-view furniture presences the StageLight's claims
+   * Stage the frame's rig, from the four views that hold lit geometry (History's row is inert: its
+   * ground is unlit). `w*` are the same per-view furniture presences the StageLight's claims
    * are scaled by, so the lighting fades between views exactly as the furniture does.
    *
    * ⚠️ When every weight is ~0 (mid-transition, or a flat "soon" view with the canvas fading) the
    * blend is UNDEFINED, not dark: the previous frame's mix stands. Normalising a zero would black
    * the scene out at the one moment it is most visible — the gather boundary.
    */
-  update(camera: THREE.Camera, target: THREE.Vector3, wHyper: number, wGeo: number, wLedger: number): void {
-    const total = wHyper + wGeo + wLedger;
+  update(camera: THREE.Camera, target: THREE.Vector3, wHyper: number, wGeo: number, wLedger: number, wSupply: number): void {
+    const total = wHyper + wGeo + wLedger + wSupply;
     if (total > 1e-3) {
-      const kh = wHyper / total, kg = wGeo / total, kl = wLedger / total;
-      const h = SCENE_RIG.hyper, g = SCENE_RIG.geo, l = SCENE_RIG.ledger;
+      const kh = wHyper / total, kg = wGeo / total, kl = wLedger / total, ks = wSupply / total;
+      const h = SCENE_RIG.hyper, g = SCENE_RIG.geo, l = SCENE_RIG.ledger, s = SCENE_RIG.supply;
       const m = this.mix;
       // Hoist rule: each row is read once per FRAME here, and every consumer below reads `m`.
-      for (const f of RIG_FIELDS) m[f] = h[f] * kh + g[f] * kg + l[f] * kl;
+      for (const f of RIG_FIELDS) m[f] = h[f] * kh + g[f] * kg + l[f] * kl + s[f] * ks;
       // The pitch-follow's reference blends by the same weights (and holds at zero weight, like
       // the mix itself) — see the delta below.
-      this.restEl = restPitch("hyper") * kh + restPitch("geo") * kg + restPitch("ledger") * kl;
+      this.restEl = restPitch("hyper") * kh + restPitch("geo") * kg + restPitch("ledger") * kl + restPitch("supply") * ks;
     }
     const m = this.mix;
     const paper = this.paper;

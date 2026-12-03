@@ -676,7 +676,7 @@ export class Engine {
     this.trends = new TrendsView(this.ctx.scene, colors);
     // The Supply view's PLANT — built once; its levels arrive with the stocks (`_onSupply`), and
     // until the first reading lands its read tanks stand empty, acquiring (rule 10).
-    this.plant = new SupplyView(this.ctx.scene, colors);
+    this.plant = new SupplyView(this.ctx.scene, colors, this._stageLight, this._rig.keyDir, this.ctx.nodeEnv());
     // The fee lines are the catalog's networks, from the one list the rail's levels read too.
     this.plant.setLayout(PLANT_FEE_NETS);
     this.plant.setSceneColors(this._sceneColorMap);
@@ -2593,13 +2593,13 @@ export class Engine {
     // The stage light's per-view PRESENCE, published BEFORE the view updates that claim it: a claim
     // is scaled by its view's furniture alpha, so a fading view's light fades with its furniture and
     // a dark view's claim is worth nothing. That is the whole off-switch — not claiming IS off.
-    this._stageLight.setPresence(hyperAlpha, this.transition.furnitureAlpha("geo"), ledgerAlpha);
-    // The RIG rides the same three presences — one room's lighting cross-fading into the next,
+    this._stageLight.setPresence(hyperAlpha, this.transition.furnitureAlpha("geo"), ledgerAlpha, plantAlpha);
+    // The RIG rides the same presences — one room's lighting cross-fading into the next,
     // rather than a cut at the transition boundary. Aimed from the camera (see domain/sceneRig),
     // so it is staged here, after the camera phase and before the views write their materials.
     this._rig.update(
       this.ctx.camera, this.ctx.controls.target,
-      hyperAlpha, this.transition.furnitureAlpha("geo"), ledgerAlpha,
+      hyperAlpha, this.transition.furnitureAlpha("geo"), ledgerAlpha, plantAlpha,
     );
 
     // ONE LIGHT, TWO CONSUMERS: the rig's key IS geo's sun (see GeoViewHost.sunUniform). Pushed

@@ -467,8 +467,8 @@ bug class the previous per-view-light + registry arrangement kept guarding again
 is already applied centrally, so a claim must not multiply by its own fade again.
 
 `StagedView` (`domain/stageLight.ts`) is the type that says which views stage a light — the three
-STRUCTURAL 3D views stage one, and History
-stages none (Supply stages none yet and borrows the ledger's rig row, `sceneRig.ts`; its own light is a design round): its only WebGL object is a hairline ground drawn with an unlit material, and the planes a
+STRUCTURAL 3D views and the Supply plant stage one (the plant for its subject tank, on its own cold rig row), and History
+stages none: its only WebGL object is a hairline ground drawn with an unlit material, and the planes a
 lamp would want to reach are DOM. The ledger's claim is **paper-only** (its dark chamber stays lit by its own glass and emissive
 snapshots, and emphasis there is the four colour dim tiers — on paper those need the lobe's help, see
 the lamp rule below). Claiming

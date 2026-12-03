@@ -3,8 +3,8 @@
 // deliberate tuning; the MECHANISM is shared.
 import type { View3D } from "./viewTransition";
 
-/** The views that stage a light: the three STRUCTURAL 3D views, each with a row. History stages
- *  none — its planes are DOM charts, lit by nothing in the scene. The ledger's is claimed ONLY
+/** The views that stage a light: the three STRUCTURAL 3D views and the Supply plant, each with a
+ *  row. History stages none — its planes are DOM charts, lit by nothing in the scene. The ledger's is claimed ONLY
  *  on a light ground (LedgerView gates the claim on `_paper`, and says so at the claim site), so on
  *  the dark ground the chamber still stages nothing and is lit by its own glass and emissive
  *  snapshots exactly as before. The reason it stages one at all on paper is the day glass: an
@@ -17,7 +17,7 @@ import type { View3D } from "./viewTransition";
  *  by three.js today, so the beam itself is invisible and only the glass reads it; that is why its
  *  intensity row is low. Keeping the row in this table rather than in the shader is what keeps it one
  *  home with the other views' lamps. */
-export type StagedView = Extract<View3D, "hyper" | "geo" | "ledger">;
+export type StagedView = Extract<View3D, "hyper" | "geo" | "ledger" | "supply">;
 
 export interface StageLightRow {
   angle: number;     // SpotLight cone half-angle (rad)
@@ -75,4 +75,9 @@ export const STAGE_LIGHTS: Readonly<Record<StagedView, Readonly<StageLightRow>>>
   // behind the lead slot. The cone and range only matter to a beam nothing here reads; the
   // intensity is what the glass's Blinn-Phong lobe spends.
   ledger: { angle: 0.7, distance: 60, intensity: 0.32, penumbra: 0.6, height: 5 },
+  // supply: a soft pool on ONE vessel — the hovered tank, else the committed one (design round 1,
+  // 2026-12-03). Staged above and in front of it, so the lamp lands on the face the camera sees and
+  // the contents take a cold highlight; the cone holds one tank and spills a little on its
+  // neighbours. A bracket subject claims nothing: its column is already answered by the dim.
+  supply: { angle: 0.42, distance: 40, intensity: 1.1, intensityPaper: 2.6, penumbra: 0.7, height: 11 },
 };
