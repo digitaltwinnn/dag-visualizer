@@ -187,7 +187,7 @@ reads deep for a data block. **A data block the decoder cannot read is UNREAD** 
 review M3, 2026-11-09; `snapshot-exact-v11`): its snapshot's `dataTxCount` is absent (unknown), so
 every sum of data updates and the register switch's data-block count read that tick as unread, never
 a 0. **Each data block also carries who submitted it** (`DataBlockSummary.submitters`,
-`snapshot-exact-v12`; see "Who submits the data" below).
+`snapshot-exact-v12`; v13 added the mint, decoded from rewards; v14 the staking events and the epoch; see "Who submits the data" below).
 
 **A block's parents come only from a FULL READ** of the snapshot that accepted it
 (`blockReads.ts`, `components/BlockReadsBridge.tsx`): one read per block-bearing snapshot in the

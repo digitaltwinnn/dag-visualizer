@@ -6,6 +6,7 @@ import { decodeBlocks, recordBlockHashes } from "./decodeBlocks";
 import { dataUpdatesOf } from "@/src/data/ledgerMeasure";
 import { exactRowOf, type StateChannelSnap } from "./exactRow";
 import { decodeRewards } from "./decodeRewards";
+import { decodeStaking } from "./decodeStaking";
 import { fetchGlobalJson } from "./fetchGlobal";
 
 // THE EXACT READ, as a module (2026-11-07): the per-ordinal route's fetcher and its day-long cache,
@@ -24,6 +25,7 @@ async function fetchExact(ordinal: number): Promise<SnapshotExact> {
   const v = (j.value ?? j) as {
     stateChannelSnapshots?: Record<string, StateChannelSnap[]>;
     rewards?: unknown;
+    epochProgress?: unknown;
   };
   // The global snapshot is the SAME Signed[] shape as the metagraph snapshots it anchors —
   // `proofs` are its validator signatures (item 10, 2026-08-06). Count only; the ids are the
@@ -84,6 +86,7 @@ async function fetchExact(ordinal: number): Promise<SnapshotExact> {
   }
   return {
     ordinal,
+    ...(typeof v.epochProgress === "number" && Number.isFinite(v.epochProgress) ? { epoch: v.epochProgress } : {}),
     anchored,
     channels: Object.keys(sc).length,
     totalFee,
@@ -98,6 +101,7 @@ async function fetchExact(ordinal: number): Promise<SnapshotExact> {
     rows,
     ...decodeBlocks(v),
     ...decodeRewards(v),
+    ...decodeStaking(v),
   };
 }
 
@@ -121,14 +125,14 @@ export const cachedBlockHashes = (ordinal: number) =>
   })();
 
 export const cachedExact = (ordinal: number) =>
-  // The cache key is versioned WITH the payload shape (v13: the mint, decoded from rewards; v12: each data block's submitters; v11: an unreadable data block is `unread` and
+  // The cache key is versioned WITH the payload shape (v14: the staking events, `epoch`; v13: the mint, decoded from rewards; v12: each data block's submitters; v11: an unreadable data block is `unread` and
   // its snapshot's data updates unknown, review M3 2026-11-09; v10: one summary per data block; v9:
   // the state's shape and the dL1 signers; v8: an undecodable row's data updates unknown rather than
   // 0; v7: rows and perMeta carry the data updates,
   // D6 2026-11-07; v6: no tips, 2026-11-07; v5: each block's
   // transfers; v4: blocks + tips; v3: rows carry dataBytes, 2026-08-13; v2: signerCount) — entries
   // cached under an old key would otherwise carry a shape the client no longer reads for a day.
-  unstable_cache(() => fetchExact(ordinal), ["snapshot-exact-v13", String(ordinal)], {
+  unstable_cache(() => fetchExact(ordinal), ["snapshot-exact-v14", String(ordinal)], {
     revalidate: 86400, // ordinals are immutable; a day is plenty (success is cached, misses throw)
   })();
 

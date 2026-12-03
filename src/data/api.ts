@@ -6,6 +6,7 @@
 import { dataTime } from "./liveAge";
 import { isHolderPartition, repartition, type SupplyReading } from "./holderGroups";
 import type { SupplyStocks } from "./supplyStocks";
+import type { Unbonding } from "./unbonding";
 import { META_CATCHUP_MAX, chainNeedsCatchUp, chainToRecord, globalsToAppend, missedGlobals, nextCatchUpLimit } from "./liveMerge";
 import type { LiveAnswer } from "@/src/data/types";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
@@ -64,6 +65,7 @@ export const BEAT_CAP = 120;
 // the two-homes drift class this repo keeps re-catching — change a label at the success site
 // and not its error twin and the registry silently grows two rows. Call sites pass the ID alone.
 const SUPPLY_POLL_MS = 60_000;
+const UNSTAKES_POLL_MS = 300_000; // the queue changes by the epoch (~6 min); the route's edge window is 5 min
 const FEEDS = {
   global: { label: "Global snapshots", everyMs: POLL.pollMs, when: null, tempoMs: POLL.pollMs },
   metasnaps: { label: "Metagraph snapshots", everyMs: POLL.pollMs, when: null, tempoMs: POLL.pollMs },
@@ -98,6 +100,9 @@ const FEEDS = {
   "api-supply": { label: "Supply stocks", everyMs: SUPPLY_POLL_MS, when: "while shown", tempoMs: SUPPLY_POLL_MS },
   // A team wallet's sent transfers (/api/supply/sent/[address]), read only while a team card is open:
   // no polling, one page per request, the edge window 60 s.
+  // The unbonding queue (/api/supply/unstakes, DAGScan): every pending stake withdrawal and its release
+  // epoch, polled every 5 min only while the Supply view holds it. A failed read is NO SIGNAL.
+  "api-unstakes": { label: "Unbonding queue", everyMs: UNSTAKES_POLL_MS, when: "while shown", tempoMs: UNSTAKES_POLL_MS },
   "api-supply-sent": { label: "Team transfers", everyMs: null, when: "while shown", tempoMs: null },
 } as const;
 export type FeedId = keyof typeof FEEDS;
@@ -186,6 +191,7 @@ export interface NetworkEvents {
   cluster: { l0: ClusterNode[]; l1: ClusterNode[]; dag: DagCore };
   anchor: { metaId: string; timestamps: string[]; seed: boolean };
   supply: SupplyReading;
+  unstakes: Unbonding[];
 }
 
 // One record in a metagraph's rolling snapshot buffer (metaSnaps).
@@ -315,6 +321,13 @@ export class NetworkData {
    *  not imported: `feedUse` type-imports this module, and a cycle here is a rule (noImportCycles). */
   private _supplyGate: { inUse: () => boolean; subscribe: (l: () => void) => () => void } | null = null;
 
+  /** The unbonding queue, null until a read lands; polled only while `api-unstakes` is held (the
+   *  supply poll's shape, its own gate). A failed read keeps the last queue. */
+  private _unstakes: Unbonding[] | null = null;
+  private _unstakesTimer: ReturnType<typeof setInterval> | null = null;
+  private _unsubUnstakes: (() => void) | null = null;
+  private _unstakesGate: { inUse: () => boolean; subscribe: (l: () => void) => () => void } | null = null;
+
   constructor() {
     this.live = false;
     this.lastGoodAt = null;
@@ -328,7 +341,7 @@ export class NetworkData {
     this.metagraphCount = METAGRAPHS.length;
     this.clusters = { l0: [], l1: [] };
     this.dagCore = null;
-    this.listeners = { global: [], status: [], cluster: [], anchor: [], supply: [] };
+    this.listeners = { global: [], status: [], cluster: [], anchor: [], supply: [], unstakes: [] };
     this._timer = null;
   }
 
@@ -458,6 +471,7 @@ export class NetworkData {
     this._timer = setInterval(() => this._tick(), POLL.pollMs);
     this._clusterTimer = setInterval(() => this._fetchClusters(), POLL.clusterMs);
     this._attachSupplyGate();
+    this._attachUnstakesGate();
   }
   /** Gate the supply poll on `api-supply` use: it runs only while something holds the feed. */
   gateSupply(inUse: () => boolean, subscribe: (l: () => void) => () => void): void {
@@ -509,7 +523,51 @@ export class NetworkData {
       reportPoll("api-supply", false); // keep the last reading: a level moves only when a reading lands
     }
   }
+  /** Gate the unbonding-queue poll on `api-unstakes` use, like `gateSupply`. */
+  gateUnstakes(inUse: () => boolean, subscribe: (l: () => void) => () => void): void {
+    this._unstakesGate = { inUse, subscribe };
+    if (this._timer) this._attachUnstakesGate();
+  }
+  private _attachUnstakesGate(): void {
+    const g = this._unstakesGate;
+    if (!g || this._unsubUnstakes) return;
+    this._unsubUnstakes = g.subscribe(() => this._syncUnstakesPoll());
+    this._syncUnstakesPoll();
+  }
+  /** The unbonding queue, or null before the first read lands (never a placeholder). */
+  unstakes(): Unbonding[] | null {
+    return this._unstakes;
+  }
+  private _syncUnstakesPoll(): void {
+    const used = this._unstakesGate?.inUse() ?? false;
+    if (used && !this._unstakesTimer) {
+      void this._fetchUnstakes();
+      this._unstakesTimer = setInterval(() => void this._fetchUnstakes(), UNSTAKES_POLL_MS);
+    } else if (!used && this._unstakesTimer) {
+      clearInterval(this._unstakesTimer);
+      this._unstakesTimer = null;
+    }
+  }
+  async _fetchUnstakes(): Promise<void> {
+    try {
+      const { json, at } = await this._fetchLive("/api/supply/unstakes");
+      const q: unknown = json?.queue;
+      if (Array.isArray(q) && q.every((u) => u && typeof u.source === "string" && [u.principal, u.rewards, u.endEpoch].every((n) => typeof n === "number" && Number.isFinite(n)))) {
+        this._unstakes = q as Unbonding[];
+        this._emit("unstakes", this._unstakes);
+        reportPoll("api-unstakes", true, at);
+        return;
+      }
+      reportPoll("api-unstakes", false);
+    } catch {
+      reportPoll("api-unstakes", false); // keep the last queue
+    }
+  }
   stop(): void {
+    if (this._unstakesTimer) clearInterval(this._unstakesTimer);
+    this._unstakesTimer = null;
+    this._unsubUnstakes?.();
+    this._unsubUnstakes = null;
     if (this._supplyTimer) clearInterval(this._supplyTimer);
     this._supplyTimer = null;
     this._unsubSupply?.();

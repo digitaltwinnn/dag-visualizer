@@ -1,0 +1,26 @@
+{
+ "value": {
+  "ordinal": 7457171,
+  "epochProgress": 2979633,
+  "tokenLockBlocks": [],
+  "activeDelegatedStakes": {},
+  "delegatedStakesWithdrawals": {
+   "DAG0bNEyf2gYocbbnL4h1rytaXnPkZy9DS5c6mvS": [
+    {
+     "value": {
+      "source": "DAG0bNEyf2gYocbbnL4h1rytaXnPkZy9DS5c6mvS",
+      "stakeRef": "35fa9e52af10d9047c4344e318d267a892027b4235eeb5e78d1d0acd1f0b4fb6"
+     },
+     "proofs": [
+      {
+       "id": "0aeedd5e7addf2ee04123788b575137b6587f03c409d3a2e660441ca21b6ad04f251b6ebfa561a05a71d7b5f105d2aedfbe73a0b33082d6329b64eae5f3a92a5",
+       "signature": "3044022012f075561ee277ab3082fb4095b93512177ff7f306745077531935d85893758702206fb997b6cf303a101ce3f8d0a65e3fe926c56bd3830df820de5c2cc6ef8d23b1"
+      }
+     ]
+    }
+   ]
+  },
+  "activeNodeCollaterals": {},
+  "nodeCollateralWithdrawals": {}
+ }
+}

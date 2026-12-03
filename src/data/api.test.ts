@@ -331,6 +331,39 @@ describe("block hashes", () => {
   });
 });
 
+describe("NetworkData unbonding feed", () => {
+  it("polls only while the gate says the feed is held, and keeps the last queue", async () => {
+    vi.useFakeTimers();
+    let held = false;
+    let ping: () => void = () => {};
+    const queue = [{ source: "DAGa", principal: 1, rewards: 0.1, endEpoch: 5 }];
+    const f = vi.fn(async (_u: string) => new Response(JSON.stringify({ queue })));
+    vi.stubGlobal("fetch", f);
+    const nd = new NetworkData();
+    nd.gateUnstakes(() => held, (l) => { ping = l; return () => {}; });
+    nd.start();
+    expect(nd.unstakes()).toBeNull();
+    expect(f.mock.calls.filter((c) => String(c[0]).includes("/api/supply/unstakes"))).toHaveLength(0);
+    held = true; ping();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(nd.unstakes()).toEqual(queue);
+    held = false; ping();
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(f.mock.calls.filter((c) => String(c[0]).includes("/api/supply/unstakes"))).toHaveLength(1);
+    expect(nd.unstakes()).toEqual(queue);
+    nd.stop();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  it("a malformed answer is no reading", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ queue: [{ source: "x" }] }))));
+    const nd = new NetworkData();
+    await nd._fetchUnstakes();
+    expect(nd.unstakes()).toBeNull();
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("NetworkData supply feed", () => {
   it("polls only while the gate says the feed is held, and keeps the last reading", async () => {
     vi.useFakeTimers();

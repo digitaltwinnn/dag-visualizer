@@ -133,8 +133,24 @@ export interface MintRead {
   delegators: number;
 }
 
+/** The staking EVENTS a global snapshot carries (all amounts in $DAG; a withdrawal's `amount` and
+ *  `rewards` are null from the decoder and resolved from the unbonding queue, `src/data/unbonding.ts`). */
+export interface StakingRead {
+  locks: { source: string; amount: number }[];
+  delegations: { source: string; node: string; amount: number }[];
+  withdrawals: { source: string; stakeRef: string; amount: number | null; rewards: number | null }[];
+  collateral: {
+    locks: { source: string; amount: number }[];
+    withdrawals: { source: string; ref: string; amount: number | null }[];
+  };
+}
+
 export interface SnapshotExact {
   ordinal: number;
+  /** The epoch this global sits in (`epochProgress`); absent on entries cached before v14. */
+  epoch?: number;
+  /** The staking events this global carries, absent when it carries none. */
+  staking?: StakingRead;
   anchored: number; // total metagraph snapshots (== metagraphSnapshotCount)
   channels: number; // distinct metagraphs that anchored
   totalFee: number; // datum — EXACT, including unlisted. The fee itself, not derived from anything.

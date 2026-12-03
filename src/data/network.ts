@@ -26,6 +26,7 @@ export function initNetwork(): NetworkData | null {
 
   net = new NetworkData();
   net.gateSupply(() => feedInUse("api-supply"), onFeedUse); // the supply poll runs only while the feed is held
+  net.gateUnstakes(() => feedInUse("api-unstakes"), onFeedUse); // so does the unbonding queue's
   const { setLive, setNodes, setLatestSnapshot, setActivity } =
     useStore.getState();
 
