@@ -219,8 +219,13 @@ export function sentPlacement(h: HolderPartition, netName: (netId: string) => st
 /** Where an address sits for the TRANSFER BUS: its group and liquid tank, from the same partition and
  *  the same rule as `sentPlacement` (`groupOf`, through the one `placeOf`), without the names. An
  *  address the partition does not hold (an unnamed wallet, or a locked one) is null; the caller's
- *  rule says what that means (`supplyTransfers`: Community; Locked has its own list). */
-export function tankPlacement(h: HolderPartition): (address: string) => { group: HolderGroup; tank: LiquidTank } | null {
+ *  rule says what that means (`supplyTransfers`: Community; Locked has its own list).
+ *
+ *  THE ONE RULE FOR MISSING LABELS: without DAGScan's labels the exchanges' and the bridge's wallets
+ *  fall to Community, so every transfer would be misread (team → exchange as team → Community). The
+ *  transfers are then NOT CLASSIFIABLE: the builder returns null, and no surface states a figure. */
+export function tankPlacement(h: HolderPartition): ((address: string) => { group: HolderGroup; tank: LiquidTank } | null) | null {
+  if (!h.labelsOk) return null;
   const place = placeOf(h);
   const by = new Map<string, { group: HolderGroup; tank: LiquidTank }>();
   for (const w of h.wallets) {

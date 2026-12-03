@@ -138,7 +138,7 @@ describe("BeadFlow", () => {
     f.step(0.5); // 1 unit
     const ts = collect(f).map((b) => b.t).sort((a, b) => a - b);
     expect(ts[0]).toBeCloseTo(0.3, 10);
-    expect(ts[1]).toBeCloseTo(0.85, 10); // entered one gap (0.25 s) later: half a unit travelled
+    expect(ts[1]).toBeCloseTo(0.8, 10); // its own lane: no delay behind the first train
     f.step(2); // past both ends
     expect(f.live + f.queued).toBe(0);
   });
@@ -150,6 +150,20 @@ describe("BeadFlow", () => {
     expect(ts).toHaveLength(3);
     expect((ts[1] - ts[0]) * 10).toBeCloseTo(0.5, 10);
     expect(ts[0]).toBeCloseTo(0.8 - 2 / 10, 10); // the head has gone two world units from 0.8 toward 0.2
+  });
+  it("trains on disjoint segments of one pipe enter together; on the same segment they queue a pitch apart", () => {
+    const f = new BeadFlow(16, 0.5, 2);
+    f.release("bus", 2, 10, 0.0, 0.3);
+    f.release("bus", 2, 10, 0.6, 1.0); // another lane: no delay behind the first
+    f.release("bus", 1, 10, 0.0, 0.3); // same lane as the first: behind its two beads
+    expect(collect(f)).toHaveLength(2); // the two heads have entered
+    f.step(0.25);
+    expect(collect(f)).toHaveLength(4); // each lane's second bead, together
+    f.step(0.25);
+    const a = collect(f).filter((b) => b.t < 0.3).map((b) => b.t * 10).sort((x, y) => y - x);
+    expect(a).toHaveLength(3);
+    expect(a[0] - a[1]).toBeCloseTo(0.5, 10);
+    expect(a[1] - a[2]).toBeCloseTo(0.5, 10);
   });
   it("a zero-length segment releases nothing", () => {
     const f = new BeadFlow(4, 0.5, 2);

@@ -24,7 +24,10 @@ const rowsOf = (side: Partial<Record<HolderGroup, number>>) =>
 
 /** A tank's or bracket's in and out over the live window, by counterpart bracket. `within` is the
  *  bracket's own "moved within" (a bracket card only). */
-export function TransferWindowSection({ w, tanks, within }: { w: TransferWindow | null; tanks: readonly LiquidTank[]; within?: HolderGroup }) {
+const UNAVAILABLE = <span className="text-muted-foreground">Labels unavailable</span>;
+
+export function TransferWindowSection({ w, tanks, within }: { w: TransferWindow | "labels" | null; tanks: readonly LiquidTank[]; within?: HolderGroup }) {
+  if (w === "labels") return <FactGroup className="mt-2.5"><Fact label="Over the live window">{UNAVAILABLE}</Fact></FactGroup>;
   if (w == null) return <FactGroup className="mt-2.5"><Fact label="Over the live window"><Empty why="Wallets not read yet" /></Fact></FactGroup>;
   if (w.read === 0 || w.since == null) return <FactGroup className="mt-2.5"><Fact label="Over the live window"><NodeStars count={3} /></Fact></FactGroup>;
   const floor = !w.complete;
@@ -40,9 +43,9 @@ export function TransferWindowSection({ w, tanks, within }: { w: TransferWindow 
       ) : (
         <FactGroup className="mt-1.5">
           <Fact label="Since"><Stamp ms={w.since} /></Fact>
-          <Fact label="In">{dag(flowTotal(f.in), floor)}</Fact>
+          {inRows.length > 0 && <Fact label="In">{dag(flowTotal(f.in), floor)}</Fact>}
           {inRows.map(([g, v]) => <Fact key={`in-${g}`} label={`from ${groupWord(g)}`}>{dag(v, floor)}</Fact>)}
-          <Fact label="Out">{dag(flowTotal(f.out), floor)}</Fact>
+          {outRows.length > 0 && <Fact label="Out">{dag(flowTotal(f.out), floor)}</Fact>}
           {outRows.map(([g, v]) => <Fact key={`out-${g}`} label={`to ${groupWord(g)}`}>{dag(v, floor)}</Fact>)}
           {moved > 0 && within && <Fact label={`Moved within ${groupWord(within)}`}>{dag(moved, floor)}</Fact>}
         </FactGroup>
@@ -53,7 +56,8 @@ export function TransferWindowSection({ w, tanks, within }: { w: TransferWindow 
 }
 
 /** The bus card's body: the window's crossings between brackets, largest first, and what went into Locked. */
-export function BusCrossings({ w }: { w: TransferWindow | null }) {
+export function BusCrossings({ w }: { w: TransferWindow | "labels" | null }) {
+  if (w === "labels") return <FactGroup><Fact label="Crossings">{UNAVAILABLE}</Fact></FactGroup>;
   if (w == null) return <FactGroup><Fact label="Crossings"><Empty why="Wallets not read yet" /></Fact></FactGroup>;
   if (w.read === 0 || w.since == null) return <FactGroup><Fact label="Crossings"><NodeStars count={3} /></Fact></FactGroup>;
   const floor = !w.complete;
@@ -82,5 +86,17 @@ export function BusCrossings({ w }: { w: TransferWindow | null }) {
       )}
       {note && <Note>{note}</Note>}
     </>
+  );
+}
+
+/** Locked's own line: what the window sent into it (a locked wallet can receive, never send). Omitted
+ *  at 0, and while the window cannot be said. */
+export function LockedReceived({ w }: { w: TransferWindow | "labels" | null }) {
+  if (w === "labels") return <FactGroup className="mt-2.5"><Fact label="Received over the live window">{UNAVAILABLE}</Fact></FactGroup>;
+  if (w == null || w.read === 0 || w.toLocked <= 0) return null;
+  return (
+    <FactGroup className="mt-2.5">
+      <Fact label="Received over the live window">{dag(w.toLocked, !w.complete)}</Fact>
+    </FactGroup>
   );
 }

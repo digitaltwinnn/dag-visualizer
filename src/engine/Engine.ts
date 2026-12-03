@@ -2930,7 +2930,7 @@ export class Engine {
     if (h) {
       const place = sentPlacement(h, (id) => id);
       this._groupOf = (a) => place(a)?.group ?? "community";
-      this._placeOf = tankPlacement(h);
+      this._placeOf = tankPlacement(h) ?? undefined; // no labels: no classification, no bus events
     } else {
       this._groupOf = undefined;
       this._placeOf = undefined;

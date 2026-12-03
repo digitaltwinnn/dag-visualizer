@@ -101,7 +101,10 @@ export class BeadFlow {
   // Pipe table; grows only inside `release`.
   private readonly pipeIndex = new Map<PipeId, number>();
   private readonly pipeIds: PipeId[] = [];
-  private readonly pipeNext: number[] = []; // earliest entry time of the pipe's next bead
+  /** Earliest entry time of the next bead, per LANE: a pipe and the segment a train runs on. Trains
+   *  space only against trains on the same lane; whole-pipe callers share one lane per pipe. */
+  private readonly laneIndex = new Map<string, number>();
+  private readonly laneNext: number[] = [];
 
   constructor(capacity: number, pitch: number, speed: number) {
     this.capacity = Math.max(1, Math.floor(capacity));
@@ -148,13 +151,19 @@ export class BeadFlow {
       pi = this.pipeIds.length;
       this.pipeIndex.set(pipe, pi); // event-time: a pipe's first bead grows the table
       this.pipeIds.push(pipe); // event-time
-      this.pipeNext.push(0); // event-time
+    }
+    const laneKey = `${pi}|${t0}|${t1}`; // event-time
+    let lane = this.laneIndex.get(laneKey);
+    if (lane === undefined) {
+      lane = this.laneNext.length;
+      this.laneIndex.set(laneKey, lane); // event-time: a lane's first train grows the table
+      this.laneNext.push(0); // event-time
     }
     const gap = this.pitch / this.speed;
     this.growPending(this.pCount + train.length);
     for (const denom of train) {
-      const entry = Math.max(this.now, this.pipeNext[pi]);
-      this.pipeNext[pi] = entry + gap;
+      const entry = Math.max(this.now, this.laneNext[lane]);
+      this.laneNext[lane] = entry + gap;
       const at = (this.pHead + this.pCount) % this.pPipe.length;
       this.pPipe[at] = pi;
       this.pEntry[at] = entry;
@@ -193,7 +202,7 @@ export class BeadFlow {
     for (let s = 0; s < this.capacity; s++) if (this.active[s] !== 0) this.freeSlot(s);
     this.pHead = 0;
     this.pCount = 0;
-    for (let i = 0; i < this.pipeNext.length; i++) this.pipeNext[i] = 0;
+    for (let i = 0; i < this.laneNext.length; i++) this.laneNext[i] = 0;
   }
 
   private freeSlot(s: number): void {

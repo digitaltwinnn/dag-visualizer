@@ -151,7 +151,7 @@ describe("feePayerFacts", () => {
 });
 
 describe("tankPlacement", () => {
-  const at = tankPlacement(H);
+  const at = tankPlacement(H)!;
   it("places a wallet in its group and liquid tank, by the same rule as the sent lists", () => {
     expect(at("DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX")).toEqual({ group: "team", tank: "treasury" });
     expect(at("DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U")).toEqual({ group: "team", tank: "foundation" });
@@ -160,5 +160,8 @@ describe("tankPlacement", () => {
   });
   it("leaves an address the partition does not hold unplaced", () => {
     expect(at("DAGnobodyatall")).toBeNull();
+  });
+  it("is not classifiable without DAGScan's labels", () => {
+    expect(tankPlacement({ ...H, labelsOk: false })).toBeNull();
   });
 });
