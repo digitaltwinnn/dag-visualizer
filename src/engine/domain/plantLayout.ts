@@ -26,6 +26,8 @@ export type LabelId = PlantId | ShelfId;
 export interface Shelf { id: ShelfId; min: Vec3; max: Vec3 }
 /** How far a shelf runs past its outer tanks (x) and their depth (z), how far under a tank's base
  *  its top lies (the vessel's base stands on it) and how thick it is. */
+/** How far a back wall stops short of its bracket's sides, so neighbouring walls never touch. */
+export const WALL_GAP = 0.15;
 export const SHELF = { padX: 1.1, padZ: 0.9, drop: 0.28, thick: 0.16 } as const;
 export type PipeId =
   | "mint.header"
@@ -54,10 +56,10 @@ export type PlantLayout = {
   /** The two shelves: one slab under the liquid row, one under the staked row, the same span (Team to
    *  Community), so they stack. Locked stands outside both, as it stands outside the brackets. */
   shelves: Shelf[];
-  /** The rack's uprights (user, 2026-12-03: "vertical shelves"): one panel at each end of the shelves
-   *  and one between each pair of neighbouring brackets, from under the staked shelf to over the
-   *  liquid tanks — so each bracket is one BAY holding its tanks on both rows. */
-  dividers: { min: Vec3; max: Vec3 }[];
+  /** THE BACK WALLS (user, 2026-12-03, option C over uprights): one flat panel behind each holder
+   *  bracket, at the shelves' back edge, from under the staked shelf to over the bracket's liquid
+   *  tanks — what says the upper and lower tank of a column are one subject. `min`/`max` share one z. */
+  walls: { id: HolderGroup; min: Vec3; max: Vec3 }[];
   /** Each liquid tank's short riser to the bus: from the tank's back face to the bus line. Static
    *  lines, no beads on them. */
   risers: Map<LiquidTank, Vec3[]>;
@@ -339,15 +341,13 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     max: [COL_X.community + w / 2 + SHELF.padX, y - SHELF.drop, PLANT_Z + d / 2 + SHELF.padZ],
   });
   const shelves = [shelf("shelf.liquid", LIQ_Y), shelf("shelf.staked", STK_Y)];
-  const bays = GROUPS.map((g) => brackets.find((b) => b.id === g)!);
-  const cuts = [shelves[0].min[0] + SHELF.thick / 2, shelves[0].max[0] - SHELF.thick / 2];
-  for (let i = 1; i < bays.length; i++) cuts.push((bays[i - 1].max[0] + bays[i].min[0]) / 2);
-  const dividers = cuts.sort((a, b) => a - b).map((x) => ({
-    min: [x - SHELF.thick / 2, shelves[1].min[1], shelves[1].min[2]] as Vec3,
-    max: [x + SHELF.thick / 2, LIQ_Y + h + SHELF.drop, shelves[1].max[2]] as Vec3,
-  }));
+  const wallZ = shelves[1].min[2];
+  const walls = GROUPS.map((g) => {
+    const b = brackets.find((f) => f.id === g)!;
+    return { id: g, min: [b.min[0] + WALL_GAP, shelves[1].min[1], wallZ] as Vec3, max: [b.max[0] - WALL_GAP, b.max[1], wallZ] as Vec3 };
+  });
   return {
-    tanks, brackets, pipes, anchors, risers, busT, dividers,
+    tanks, brackets, pipes, anchors, risers, busT, walls,
     shelves,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },

@@ -927,10 +927,10 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   `LabelId`). `PlantLabels` names them "Liquid" and "Staked" — the Supply card's words — and a tank
   that is its bracket's only one on its row is labelled with its readout alone: the bracket's name
   stands once, at the foot. Team's three liquid tanks and Locked keep their names.
-- **The shelves are a RACK: one bay per bracket** (user, 2026-12-03: "dividers, so basically vertical
-  shelves"). `plantLayout.dividers` is an upright at each end and one between each pair of
-  neighbouring brackets, from under the staked shelf to over the liquid tanks, drawn far fainter than
-  the shelves (an unlit film and a hairline) — what says the upper and lower tank of a column are one subject.
+- **A BACK WALL stands behind each holder bracket** (user, 2026-12-03: option C in the companion, over
+  uprights between the columns and over walls with no shelves). `plantLayout.walls` is one flat panel
+  per bracket at the shelves' back edge, spanning both of its rows; the view draws it as an unlit film
+  with a hairline. The wall says the group, the shelf says the row.
 - **Fee lines have two paths.** A listed network's line runs from the deck to the burn header in its
   identity hue; while its owner wallet is unread, a second line (`communityLine`) rises from Community
   along the same lane for the beads of a payer-less network. The unlisted networks share one line

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, SCALE_STEP, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, scaleMarks, scaleTop,
+  FILM_MIN, FULL_AT, SCALE_STEP, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, scaleMarks, scaleTop,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -141,21 +141,25 @@ describe("plantLayout", () => {
       expect(locked.x - locked.w / 2).toBeGreaterThan(s.max[0]);
     }
   });
-  it("the uprights make one bay per bracket: two ends and one between each pair, clear of every tank, spanning both rows", () => {
+  it("a back wall stands behind each holder bracket: both of its rows, behind every tank, apart from its neighbours", () => {
     const L = layoutPlant([]);
-    expect(L.dividers).toHaveLength(6); // five brackets: four between, two ends
-    const racked = L.tanks.filter((t: TankSlot) => t.plane !== "locked");
-    for (const d of L.dividers) {
-      for (const t of racked) expect(d.max[0] < t.x - t.w / 2 || d.min[0] > t.x + t.w / 2).toBe(true);
-      expect(d.min[1]).toBe(L.shelves[1].min[1]);
-      expect(d.max[1]).toBeGreaterThan(Math.max(...racked.map((t) => t.y + t.h)));
-    }
-    // Between two neighbouring uprights stand the tanks of exactly one bracket.
-    const xs = L.dividers.map((d) => (d.min[0] + d.max[0]) / 2);
-    for (let i = 1; i < xs.length; i++) {
-      const inBay = racked.filter((t) => t.x > xs[i - 1] && t.x < xs[i]).map((t) => (isBracketId(t.id) ? t.id : bracketOf(t.id)));
-      expect(new Set(inBay).size).toBe(1);
-    }
+    expect(L.walls.map((w) => w.id)).toEqual(["team", "exchanges", "bridge", "metagraphs", "community"]);
+    L.walls.forEach((w, i) => {
+      const mine = L.tanks.filter((t: TankSlot) => t.plane !== "locked" && bracketOf(t.id as PartId) === w.id);
+      expect(mine.length).toBeGreaterThan(1);
+      for (const t of mine) {
+        expect(w.min[0]).toBeLessThan(t.x - t.w / 2);
+        expect(w.max[0]).toBeGreaterThan(t.x + t.w / 2);
+        expect(w.max[1]).toBeGreaterThan(t.y + t.h);
+        expect(w.min[2]).toBeLessThan(t.z - t.d / 2);
+      }
+      expect(w.min[1]).toBe(L.shelves[1].min[1]);
+      expect(w.min[2]).toBe(w.max[2]);
+      if (i > 0) expect(w.min[0]).toBeGreaterThan(L.walls[i - 1].max[0]);
+      const b = L.brackets.find((f: BracketFrame) => f.id === w.id)!;
+      expect(w.min[0] - b.min[0]).toBeCloseTo(WALL_GAP);
+      expect(b.max[0] - w.max[0]).toBeCloseTo(WALL_GAP);
+    });
   });
   it("pipes exist for every id and stay in the frame", () => {
     const L = layoutPlant(["dor", "ded"]);
