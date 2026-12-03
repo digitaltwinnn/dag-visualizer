@@ -50,6 +50,9 @@ export type PlantLayout = {
   brackets: BracketFrame[];
   pipes: Map<PipeId, Vec3[]>;
   anchors: Map<PlantId, Vec3>;
+  /** A pipe's BRANCHES: further runs drawn as part of it that no bead rides (the staked row's header
+   *  and its stubs, the delegators' drop's). */
+  branches: Map<PipeId, Vec3[][]>;
   /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
    *  between is the readings' (`scaleMarks`). */
   scaleLines: { plane: "liquid" | "staked"; y: number; h: number }[];
@@ -74,7 +77,7 @@ export const TANK_SIZE = { w: 3.5, h: 5, d: 3.5 } as const;
 /** The thinnest level drawn, as a fraction of tank height. */
 export const FILM_MIN = 0.01;
 /** Height of the header just above the staked tanks, where the delegators' drop ends. */
-export const STAKED_HEADER_Y = 6;
+export const STAKED_HEADER_Y = 5.45;
 
 const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
 const TEAM_TANKS = ["treasury", "stardust", "foundation"] as const;
@@ -100,6 +103,11 @@ const BURN_X0 = 9, FLARE_X = 28;
  *  plane, after a lift of `FEE_LIFT` off its tank's top. `FEE_RISE` is how far either side of its
  *  tank's centre a line's riser may stand. */
 const FEE_DY_MIN = 0.45, FEE_DY = 0.32, FEE_LIFT = 0.5, FEE_RISE = 1.2;
+/** The burn's collector: the fee lanes fan IN to one point this far before the flare (as they fan
+ *  OUT of their tank), starting `FEE_FAN` before it, and one short header carries the burn on. */
+const BURN_NECK = 1.2, FEE_FAN = 2.6;
+/** How far behind the plant's plane the staked row's header runs (clear of the valve runs). */
+const STAKED_HEADER_DZ = -0.9;
 
 export const PARTS_OF: Record<BracketId, readonly PartId[]> = {
   deck: [...MINT_CLASSES.map((c): PartId => `drop.${c}`), "manifold"],
@@ -281,17 +289,29 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     [DROP_X.validators, DECK_Y, DECK_Z], [MANIFOLD_X, LANE_Y, DECK_Z],
     [LIQ_X.community, LANE_Y, DECK_Z], [...liqTop("community")],
   ]);
+  // The delegators' drop runs down to the STAKED ROW'S HEADER: a pipe over the staked tanks with a
+  // stub into each (user, 2026-12-03: the drop "goes down through the top layer into nowhere"). The
+  // beads end where the drop meets the header — the reward is the staked tanks', and how it splits
+  // between them is not read, so no bead picks a tank. The header runs just behind the plant's
+  // plane, clear of the valve runs.
+  const hz = DECK_Z + STAKED_HEADER_DZ;
   pipes.set("drop.delegators", [
-    [DROP_X.delegators, DECK_Y, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, DECK_Z],
+    [DROP_X.delegators, DECK_Y, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, hz],
+  ]);
+  const branches = new Map<PipeId, Vec3[][]>();
+  branches.set("drop.delegators", [
+    [[COL_X.team, STAKED_HEADER_Y, hz], [COL_X.community, STAKED_HEADER_Y, hz]],
+    ...GROUPS.map((g): Vec3[] => [[COL_X[g], STAKED_HEADER_Y, hz], [COL_X[g], STK_Y + h, hz]]),
   ]);
   anchors.set("manifold", [MANIFOLD_X, LANE_Y, DECK_Z]);
   for (const c of MINT_CLASSES) anchors.set(`drop.${c}`, pipes.get(`drop.${c}`)!.at(-1)!);
 
   // The deck: outflow. Each fee line starts on its tank's anchor and ends on the burn header. Every
   // line runs on its OWN lane, stacked over the header in the header's plane: a short slanted lift
-  // off the tank top to its own riser, the riser, a run over the header and a drop onto it.
-  // THE LANES NEST, so no line crosses another: a higher lane's riser stands further LEFT and its
-  // drop lands further RIGHT than every lane under it. The two lines that rise from Community (the
+  // off the tank top to its own riser, the riser, a run to the right, and a slant IN to the burn's
+  // collector — the lanes converge on the flare the way they fan out of their tank (user,
+  // 2026-12-03). THE LANES NEST, so no line crosses another: a higher lane's riser stands further
+  // LEFT than every lane under it, and every lane turns in at the same x. The two lines that rise from Community (the
   // unlisted networks' — their wallets are not read into the Metagraphs tank — and the transfers',
   // paid by the sender) take the two lowest lanes and the nearest drops past their own tank, so no
   // network's run passes through their risers.
@@ -299,24 +319,25 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   const low = [UNLISTED_KEY, "transfers"];
   const nets = [...feeNets, ...low];
   const met = anchors.get("liq.metagraphs")!, com = anchors.get("liq.community")!;
-  const comEnd = com[0] + FEE_RISE + 0.6; // the first drop, just past Community's own risers
+  const neck: Vec3 = [FLARE_X - BURN_NECK, DECK_Y, DECK_Z];
+  const turnX = neck[0] - FEE_FAN;
   const n = feeNets.length;
   nets.forEach((net) => {
     const lowAt = low.indexOf(net);
     const rank = lowAt >= 0 ? lowAt : low.length + feeNets.indexOf(net);
     const y = DECK_Y + FEE_DY_MIN + FEE_DY * rank;
     const start = fromCommunity.has(net) ? com : met;
-    // Risers: left to right is top to bottom. Drops: left to right is bottom to top.
+    // Risers: left to right is top to bottom.
     const k = lowAt >= 0 ? 1 - (lowAt + 0.5) / low.length : n > 1 ? 1 - (2 * feeNets.indexOf(net)) / (n - 1) : 0;
     const dx = lowAt >= 0 ? FEE_RISE * (lowAt === 0 ? 0.8 : 0.3) : FEE_RISE * k;
-    const ex = lowAt >= 0 ? comEnd + lowAt : comEnd + low.length + (n > 1 ? ((FLARE_X - 2 - comEnd - low.length) * feeNets.indexOf(net)) / (n - 1) : 0);
-    const run = (from: Vec3): Vec3[] => [[...from], [from[0] + dx, from[1] + FEE_LIFT, DECK_Z], [from[0] + dx, y, DECK_Z], [ex, y, DECK_Z], [ex, DECK_Y, DECK_Z]];
+    const run = (from: Vec3): Vec3[] => [[...from], [from[0] + dx, from[1] + FEE_LIFT, DECK_Z], [from[0] + dx, y, DECK_Z], [turnX, y, DECK_Z], [...neck]];
     pipes.set(`fee.${net}`, run(start));
     anchors.set(`fee.${net}`, start);
     // The same lane and end, rising from Community: the line a payer-less network's beads ride.
     if (!fromCommunity.has(net)) pipes.set(communityLine(`fee.${net}`), run(com));
   });
-  pipes.set("burn.header", [[BURN_X0, DECK_Y, DECK_Z], [FLARE_X, DECK_Y, DECK_Z]]);
+  // The burn header is the collector's short neck into the flare.
+  pipes.set("burn.header", [[...neck], [FLARE_X, DECK_Y, DECK_Z]]);
 
   // The bus runs along the liquid tanks' FLOOR, just behind them: a header at the base, off the
   // scale lines (it stood at half height until 2026-12-03, exactly on a scale line).
@@ -355,7 +376,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     return { id: g, min: [b.min[0] + WALL_GAP, shelves[1].min[1], wallZ] as Vec3, max: [b.max[0] - WALL_GAP, b.max[1], wallZ] as Vec3 };
   });
   return {
-    tanks, brackets, pipes, anchors, risers, busT, walls,
+    tanks, brackets, pipes, branches, anchors, risers, busT, walls,
     shelves,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },

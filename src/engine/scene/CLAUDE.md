@@ -955,6 +955,14 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   left and its drop lands further right than every lane under it, so no line crosses another, and
   the two lines rising from Community take the lowest lanes. The deck's out frame reaches over the
   stack. A payer-less network's Community variant keeps its lane and so can cross lower runs.
+  **The lanes FAN IN to the flare as they fan out of their tank** (user, same day): every lane turns
+  in at one x and slants to the burn's collector, and `burn.header` is the collector's short neck
+  into the flare.
+- **The delegators' drop lands on the STAKED ROW'S HEADER** (user, same day: the drop "goes down
+  through the top layer into nowhere"): `plantLayout.branches` gives a pipe further runs drawn in
+  its own material that no bead rides — a header just over the staked tanks and a stub into each.
+  The beads end where the drop meets the header: the reward is the staked tanks', and its split
+  between them is not read, so no bead picks a tank.
 - **Beads.** `domain/beads.ts`'s `BeadFlow` is the simulation (lanes per pipe segment, so beads on
   disjoint bus segments never serialise; a FIFO for beads waiting for a
   slot; never a dropped bead) and `objects/BeadPool.ts` draws it: ONE `InstancedMesh`, a fixed pool,

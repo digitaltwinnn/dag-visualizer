@@ -103,9 +103,17 @@ describe("plantLayout", () => {
     expect(cardKindOf("bus")).toBe("flow");
     expect(cardKindOf("locked")).toBe("vessel");
   });
-  it("the delegators' drop ends on the staked plane's back edge, not in a tank", () => {
-    const end = layoutPlant([]).pipes.get("drop.delegators")!.at(-1)!;
+  it("the delegators' drop ends on the staked row's header, which reaches every staked tank", () => {
+    const L = layoutPlant([]);
+    const end = L.pipes.get("drop.delegators")!.at(-1)!;
     expect(end[1]).toBeCloseTo(STAKED_HEADER_Y);
+    const [header, ...stubs] = L.branches.get("drop.delegators")!;
+    // The drop lands ON the header, and a stub runs from the header to each staked tank's top.
+    expect(end[1]).toBe(header[0][1]); expect(end[2]).toBe(header[0][2]);
+    expect(end[0]).toBeGreaterThan(header[0][0]); expect(end[0]).toBeLessThan(header[1][0]);
+    const tops = L.tanks.filter((t) => t.plane === "staked").map((t) => [t.x, t.y + t.h]);
+    expect(stubs.map((st) => [st[1][0], st[1][1]])).toEqual(tops);
+    for (const st of stubs) expect(st[0][1]).toBe(header[0][1]);
   });
   it("bracketOf places every part in its bracket", () => {
     expect(bracketOf("liq.treasury")).toBe("team");
@@ -189,14 +197,17 @@ describe("plantLayout", () => {
     for (const y of lanes) expect(y).toBeGreaterThan(b0[1]);
     for (const f of fees) for (const p of f.slice(1)) expect(p[2]).toBe(b0[2]);
   });
-  it("the fee lanes nest: no riser or drop crosses another line's run", () => {
+  it("the fee lanes nest and fan in to one collector before the flare", () => {
     const L = layoutPlant(["dor", "ded", "pacaswap", "elpaca"]);
     const fees = ["dor", "ded", "pacaswap", "elpaca", "unlisted", "transfers"].map((n) => L.pipes.get(`fee.${n}`)!);
+    const turns = new Set(fees.map((f) => f[3][0])), ends = new Set(fees.map((f) => f.at(-1)!.join(",")));
+    expect(turns.size).toBe(1); expect(ends.size).toBe(1);
+    expect(fees[0].at(-1)).toEqual(L.pipes.get("burn.header")![0]);
     for (const a of fees) for (const b of fees) {
       if (a === b) continue;
       const [x0, x1, y] = [Math.min(b[2][0], b[3][0]), Math.max(b[2][0], b[3][0]), b[2][1]];
-      // a's riser (x = a[2][0], up to its lane) and its drop (x = a[3][0], down from its lane).
-      for (const x of [a[2][0], a[3][0]]) if (a[2][1] > y) expect(x > x0 && x < x1, `${x} inside ${x0}..${x1}`).toBe(false);
+      // a's riser (x = a[2][0], up to its lane) never passes through a lower lane's run.
+      if (a[2][1] > y) expect(a[2][0] > x0 && a[2][0] < x1, `${a[2][0]} inside ${x0}..${x1}`).toBe(false);
     }
   });
   it("a column's lock valve runs down and its payout is the same run reversed", () => {

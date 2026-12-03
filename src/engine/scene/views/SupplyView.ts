@@ -609,6 +609,19 @@ export class SupplyView implements SceneView {
     }
   }
 
+  /** One glass tube from `a` to `b`, overrunning each end by its radius (event-time). */
+  private _tube(a: THREE.Vector3, b: THREE.Vector3, mat: THREE.Material): THREE.Mesh {
+    const R = PLANT_LOOK.tubeR;
+    const tg = new THREE.CylinderGeometry(R, R, a.distanceTo(b) + 2 * R, 16, 1, true); // event-time
+    this._geo.push(tg);
+    const tube = new THREE.Mesh(tg, mat); // event-time
+    tube.position.copy(a).add(b).multiplyScalar(0.5);
+    tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); // event-time
+    tube.renderOrder = 2;
+    this.group.add(tube);
+    return tube;
+  }
+
   /** One pipe: its line and, for a pipe that is a subject, a pick proxy along each segment. */
   private _buildPipe(pipe: PipeId, path: readonly Vec3[]): void {
     const id = pipeSubject(pipe);
@@ -633,7 +646,6 @@ export class SupplyView implements SceneView {
     // The axis line is drawn only on a payout run, where its dash is the NO SIGNAL state.
     const tubeMat = vesselGlass(this._keyDir);
     const tubes: THREE.Mesh[] = [];
-    const R = PLANT_LOOK.tubeR;
     const proxies: THREE.Mesh[] = [];
     const cum = new Float32Array(path.length); // event-time
     for (let i = 1; i < path.length; i++) {
@@ -651,14 +663,14 @@ export class SupplyView implements SceneView {
       proxy.userData.pick = { kind: "plant", id } satisfies PickDescriptor;
       this.group.add(proxy);
       proxies.push(proxy);
-      const tg = new THREE.CylinderGeometry(R, R, seg + 2 * R, 16, 1, true); // event-time
-      this._geo.push(tg);
-      const tube = new THREE.Mesh(tg, tubeMat); // event-time
-      tube.position.copy(proxy.position);
-      tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); // event-time
-      tube.renderOrder = 2;
-      this.group.add(tube);
-      tubes.push(tube);
+      tubes.push(this._tube(a, b, tubeMat));
+    }
+    // The pipe's branches: tubes of the same material that no bead rides, picking as the pipe does.
+    for (const run of this._layout?.branches.get(pipe) ?? []) {
+      for (let i = 1; i < run.length; i++) {
+        const a = new THREE.Vector3(...run[i - 1]), b = new THREE.Vector3(...run[i]); // event-time
+        tubes.push(this._tube(a, b, tubeMat));
+      }
     }
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: Pipe = {
