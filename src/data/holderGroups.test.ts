@@ -6,7 +6,7 @@ import {
   type MetagraphWallet, type WalletReading,
 } from "./holderGroups";
 
-const STOCKS: SupplyStocks = { ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, at: 0 };
+const STOCKS: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, locked: 0.084e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
 
 const DOR = "DAG0CyySf35ftDQDQBnd1bdQ9aPyUdacMghpnCuM";
 const DOR_OWNER = "DAG0o6WSyvc7XfzujwJB1e25mfyzgXoLYDD6wqnk";
@@ -197,6 +197,17 @@ describe("partitionHolders — the stake, read apart and older", () => {
     expect(q.liquid.community).toBeCloseTo(p.liquid.community + 1e6, 0);
     expect(q.unreadNets).toEqual(["n"]);
     expect(q.metagraphs).toEqual(p.metagraphs);
+  });
+  it("re-cut against a fresh pass beside a HELD ledger: the staked remainder follows the fresh total, never the held ledger", () => {
+    const p = partitionHolders(STOCKS, WALLETS, true, { at: 1 });
+    // The flow pass moved on by a mint; the ledger part (and its locked) is the one read earlier.
+    const fresh = { ...STOCKS, total: STOCKS.total + 2e6, at: 600_000 };
+    const q = repartition(fresh, p);
+    expect(q.staked.community).toBeCloseTo(p.staked.community + 2e6, 0);
+    expect(q.liquid.community).toBeCloseTo(p.liquid.community, 0);
+    expect(q.mismatch).toBeNull();
+    expect(q.stakedMismatch).toBeNull();
+    expect(stockPlanes(fresh).locked).toBe(STOCKS.locked); // held, not ledger − the new total
   });
   it("a partition every reader can use is recognised, and a malformed one is not", () => {
     const p = partitionHolders(STOCKS, WALLETS, true);

@@ -1,29 +1,74 @@
-// THE SUPPLY VIEW'S STOCKS — the four readings of the ledger the three planes are cut from, and
-// the one partition that cuts them. Pure: the server read lives in `app/api/supply/stocks.ts`.
+// THE SUPPLY VIEW'S STOCKS — the readings of the ledger the three planes are cut from, and the one
+// partition that cuts them. Pure: the server read lives in `app/api/supply/stocks.ts`.
 //
 // All in $DAG (the L0 answers in datum, 1e8 per $DAG; the conversion is the server's).
 //   ledger     — every $DAG the ledger holds, staked or not (`totalDagAmount`)
+//   delegated  — the $DAG delegated to validators (`totalDelegatedAmount`)
+//   locked     — the ledger's excess over the total, both read IN THE LEDGER'S PASS (held as a value)
+//   ledgerAt   — ms epoch the three above were read
 //   total      — the protocol's total supply (`total`)
 //   circulated — the supply that is liquid (`circulated`)
-//   delegated  — the $DAG delegated to validators (`totalDelegatedAmount`)
-//   at         — ms epoch the four were read
+//   at         — ms epoch total and circulated were read
+//
+// TWO PASSES OF DIFFERENT AGES (2026-12-03). The ledger figure comes from L0's rate-limited
+// `/delegated-stakes/rewards-info` and is read at most once every 10 minutes
+// (`app/api/supply/delegatedStakes.ts`); total and circulated come from an open path and keep the
+// feed's window. So a reading is two readings, each dated. `locked` is HELD from the ledger's pass —
+// never `ledgerOld − totalNew`, which would drift by every $DAG minted since and slowly distort a
+// figure that is really constant. Liquid and Staked come from the fresh pass, and every share takes
+// the held ledger as its denominator. Σ planes = total_now + locked = ledger + the mint since
+// `ledgerAt`: the planes may exceed the held ledger by that much, which is expected, not a mismatch,
+// and nothing clamps or flags it.
 import type { PlantId } from "@/src/engine/domain/plantLayout";
 import type { HolderGroup, LiquidTank } from "./supplyFacts";
 
-export type SupplyStocks = { ledger: number; total: number; circulated: number; delegated: number; at: number };
+export type SupplyStocks = {
+  ledger: number;
+  delegated: number;
+  locked: number;
+  ledgerAt: number;
+  total: number;
+  circulated: number;
+  at: number;
+};
 
-/** The three planes the ledger is cut into. They sum to `ledger` whenever the readings agree. */
+const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** Is this a stocks reading every reader can use — every amount and both times finite numbers? A
+ *  body that is not is no reading, never a half-used one. */
+export function isSupplyStocks(v: unknown): v is SupplyStocks {
+  if (!v || typeof v !== "object") return false;
+  const o = v as Record<string, unknown>;
+  return [o.ledger, o.delegated, o.locked, o.ledgerAt, o.total, o.circulated, o.at].every(finite);
+}
+
+/** The newest of two readings, part by part: the ledger part (ledger, delegated, locked, ledgerAt)
+ *  from whichever was read later, the flow part (total, circulated, at) likewise. A reading no newer
+ *  than what is held in either part moves nothing (rule 10: a level moves only when a reading lands);
+ *  when nothing is newer the held object itself is answered, so a caller can tell. */
+export function newerStocks(held: SupplyStocks | null, incoming: SupplyStocks): SupplyStocks {
+  if (!held) return incoming;
+  const ledgerNew = incoming.ledgerAt > held.ledgerAt;
+  const flowNew = incoming.at > held.at;
+  if (!ledgerNew && !flowNew) return held;
+  if (ledgerNew && flowNew) return incoming;
+  const l = ledgerNew ? incoming : held;
+  const f = flowNew ? incoming : held;
+  return { ledger: l.ledger, delegated: l.delegated, locked: l.locked, ledgerAt: l.ledgerAt, total: f.total, circulated: f.circulated, at: f.at };
+}
+
+/** The three planes the ledger is cut into. They sum to `ledger` plus the mint since `ledgerAt`. */
 export type StockPlanes = { liquid: number; staked: number; locked: number };
 
 /** Cut the ledger once: liquid is the circulating supply, staked is what the total holds beyond
- *  it, and locked is the ledger's excess over the total — the $DAG the protocol itself holds out
- *  of supply. Readings taken a moment apart can disagree; then staked clamps at 0 rather than
- *  going negative (and likewise locked), and the planes simply stop summing to the ledger. */
+ *  it, and locked is the ledger's excess over the total as the ledger's own pass read it (held, see
+ *  the header). Readings taken a moment apart can disagree; then staked clamps at 0 rather than
+ *  going negative (and likewise locked). */
 export function stockPlanes(s: SupplyStocks): StockPlanes {
   return {
     liquid: s.circulated,
     staked: Math.max(0, s.total - s.circulated),
-    locked: Math.max(0, s.ledger - s.total),
+    locked: Math.max(0, s.locked),
   };
 }
 

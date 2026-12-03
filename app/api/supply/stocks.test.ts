@@ -1,28 +1,138 @@
-import { describe, expect, it, vi } from "vitest";
-import { readStocks } from "./stocks";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// A data cache that behaves like one: keyed by the function's source and the key parts (as
+// `unstable_cache` keys), a hit never calls the function, a throw caches nothing.
+const cache = new Map<string, unknown>();
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: () => Promise<unknown>, keys: string[]) => async () => {
+    const k = `${fn.toString()}-${keys.join(",")}`;
+    if (cache.has(k)) return cache.get(k);
+    const v = await fn();
+    cache.set(k, v);
+    return v;
+  },
+}));
+
+import { DelegatedStakes, LEDGER_EVERY_MS } from "./delegatedStakes";
+import { StocksHold, readStocks } from "./stocks";
+import type { SupplyStocks } from "@/src/data/supplyStocks";
+
+const L0 = "https://l0.test";
 const answers: Record<string, unknown> = {
   "/dag/total-supply": { ordinal: 1, total: 395600000000000000 },
   "/dag/circulated-supply": { ordinal: 1, circulated: 292470000000000000 },
   "/delegated-stakes/rewards-info": { totalDagAmount: 404000000000000000, totalDelegatedAmount: 100000000000000000 },
 };
-const byPath = (url: string) => Promise.resolve(answers[new URL(url).pathname]);
+const byPath = vi.fn((url: string) => Promise.resolve(answers[new URL(url).pathname]));
+const T0 = 1_000_000;
+
+beforeEach(() => {
+  cache.clear();
+  byPath.mockClear();
+  vi.useFakeTimers();
+  vi.setSystemTime(T0);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const READ: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, locked: 4.04e9 - 3.956e9, ledgerAt: T0, total: 3.956e9, circulated: 2.9247e9, at: T0 };
 
 describe("readStocks", () => {
-  it("throws when any of the three reads fails, never a mixed reading", async () => {
-    const getJson = vi.fn()
-      .mockResolvedValueOnce({ total: 395600000000000000 })
-      .mockResolvedValueOnce({ circulated: 292470000000000000 })
-      .mockRejectedValueOnce(new Error("503"));
-    await expect(readStocks(getJson)).rejects.toThrow();
+  it("converts datum to $DAG, each field from its own endpoint; locked from the ledger and the SAME pass's total", async () => {
+    const s = await readStocks(byPath, null, new DelegatedStakes(), L0);
+    expect(s).toEqual({ ...READ, locked: expect.closeTo(READ.locked, 0) });
   });
-  it("converts datum to $DAG, each field from its own endpoint", async () => {
-    expect(await readStocks(byPath, "https://l0.test", () => 7)).toEqual({
-      ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, at: 7,
-    });
+  it("throws when total or circulated fails, never a mixed reading", async () => {
+    for (const bad of ["/dag/total-supply", "/dag/circulated-supply"]) {
+      const f = (u: string) => (new URL(u).pathname === bad ? Promise.reject(new Error(`503 ${u}`)) : byPath(u));
+      await expect(readStocks(f, READ, new DelegatedStakes(), L0)).rejects.toThrow("503");
+    }
   });
   it("throws on a body that is not an amount", async () => {
-    await expect(readStocks((u) => (u.endsWith("total-supply") ? Promise.resolve({ total: "x" }) : byPath(u)))).rejects.toThrow();
-    await expect(readStocks(() => Promise.resolve(null))).rejects.toThrow();
+    await expect(readStocks((u) => (u.endsWith("total-supply") ? Promise.resolve({ total: "x" }) : byPath(u)), null, new DelegatedStakes(), L0)).rejects.toThrow();
+    await expect(readStocks(() => Promise.resolve(null), null, new DelegatedStakes(), L0)).rejects.toThrow();
+  });
+  it("between ledger reads, holds the ledger part — locked included — while the total moves", async () => {
+    const g = new DelegatedStakes();
+    const first = await readStocks(byPath, null, g, L0);
+    vi.setSystemTime(T0 + 5 * 60_000);
+    const minted = (u: string) => (u.endsWith("total-supply") ? Promise.resolve({ total: 395700000000000000 }) : byPath(u));
+    const later = await readStocks(minted, first, g, L0);
+    expect(later.total).toBeCloseTo(3.957e9, 0);
+    expect(later.at).toBe(T0 + 5 * 60_000);
+    expect({ ledger: later.ledger, delegated: later.delegated, locked: later.locked, ledgerAt: later.ledgerAt })
+      .toEqual({ ledger: first.ledger, delegated: first.delegated, locked: first.locked, ledgerAt: T0 });
+    expect(later.locked).not.toBeCloseTo(later.ledger - later.total, 0); // never ledgerOld − totalNew
+    expect(byPath.mock.calls.filter((c) => String(c[0]).includes("rewards-info")).length).toBe(1);
+    // The next ledger read pairs with ITS pass's total.
+    vi.setSystemTime(T0 + LEDGER_EVERY_MS);
+    const next = await readStocks(minted, later, g, L0);
+    expect(next.ledgerAt).toBe(T0 + LEDGER_EVERY_MS);
+    expect(next.locked).toBeCloseTo(4.04e9 - 3.957e9, 0);
+  });
+  it("a failed ledger read keeps the held ledger part; with none held the pass cannot complete", async () => {
+    const down = (u: string) => (u.includes("rewards-info") ? Promise.reject(new Error(`500 ${u}`)) : byPath(u));
+    const held = { ...READ, ledgerAt: T0 - LEDGER_EVERY_MS, at: T0 - 60_000 };
+    const s = await readStocks(down, held, new DelegatedStakes(), L0);
+    expect(s).toMatchObject({ ledger: held.ledger, locked: held.locked, ledgerAt: held.ledgerAt, at: T0 });
+    await expect(readStocks(down, null, new DelegatedStakes(), L0)).rejects.toThrow("no ledger reading");
+    const refused = (u: string) => (u.includes("rewards-info") ? Promise.reject(new Error(`403 ${u}`)) : byPath(u));
+    expect((await readStocks(refused, held, new DelegatedStakes(), L0)).ledgerAt).toBe(held.ledgerAt);
+  });
+  it("a malformed ledger answer is no reading: the held one stands", async () => {
+    const odd = (u: string) => (u.includes("rewards-info") ? Promise.resolve({ totalDagAmount: "x" }) : byPath(u));
+    const held = { ...READ, ledgerAt: T0 - LEDGER_EVERY_MS };
+    expect((await readStocks(odd, held, new DelegatedStakes(), L0)).ledgerAt).toBe(held.ledgerAt);
+  });
+});
+
+describe("StocksHold — the last complete reading", () => {
+  it("keeps a newer reading, part by part, and never moves back", async () => {
+    const h = new StocksHold();
+    expect(h.held()).toBeNull();
+    await h.keep(READ);
+    expect(h.held()).toBe(READ);
+    await h.keep({ ...READ, at: T0 - 1, total: 1 });
+    expect(h.held()).toBe(READ);
+    await h.keep({ ...READ, at: T0 + 1, ledgerAt: T0 - 1, ledger: 1 });
+    expect(h.held()).toEqual({ ...READ, at: T0 + 1 });
+  });
+  it("a cold instance recalls the hour's reading from the data cache, once, and never over one it holds", async () => {
+    const warm = new StocksHold();
+    await warm.keep(READ);
+    vi.setSystemTime(T0 + 30 * 60_000);
+    const cold = new StocksHold();
+    expect(await cold.recall()).toEqual(READ);
+    expect(cold.held()).toEqual(READ);
+    // Nothing for this hour or the one before: no reading, and no second lookup.
+    cache.clear();
+    vi.setSystemTime(T0 + 3 * 3_600_000);
+    const colder = new StocksHold();
+    expect(await colder.recall()).toBeNull();
+    await warm.keep({ ...READ, at: T0 + 3 * 3_600_000 });
+    expect(await colder.recall()).toBeNull(); // recalled once
+  });
+  it("recalls the previous hour's when the current one has none, and ignores a malformed entry", async () => {
+    const warm = new StocksHold();
+    await warm.keep(READ);
+    vi.setSystemTime(T0 + 3_600_000);
+    expect(await new StocksHold().recall()).toEqual(READ);
+    cache.clear();
+    const bad = new StocksHold();
+    await bad.keep({ ...READ, at: NaN } as SupplyStocks); // a reading no reader could use
+    expect(await new StocksHold().recall()).toBeNull();
+  });
+  it("writes to the data cache at most once an hour per instance", async () => {
+    const h = new StocksHold();
+    await h.keep(READ);
+    const size = cache.size;
+    await h.keep({ ...READ, at: T0 + 60_000 });
+    expect(cache.size).toBe(size);
+    vi.setSystemTime(T0 + 3_600_000);
+    await h.keep({ ...READ, at: T0 + 3_600_000 });
+    expect(cache.size).toBe(size + 1);
   });
 });

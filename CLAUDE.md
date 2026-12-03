@@ -134,7 +134,7 @@ growing: a mechanical purity classifier was tried and rejected (its regex matche
 TEST-ONLY helpers shared by sibling tests (never imported by app code) and sits outside the scan,
 which reads `src/data/*.ts` only.
 
-Eighteen narrower boundary tests work the same way: `components/cardHoverBoundary.test.ts` (every rail subject card pairs on its own subject's hover channel, never a parent's — convention 9), `components/feedReadBoundary.test.ts` (every HUD read of a feed's data holds that feed, so the pulse strip's "in use here" is measured, not declared — `src/data/feedUse.ts`), `components/unlistedBoundary.test.ts` (the `"unlisted"`
+Nineteen narrower boundary tests work the same way: `app/api/supply/delegatedStakesBoundary.test.ts` (every request on L0's rate-limited `/delegated-stakes/*` goes through its one gateway, `delegatedStakes.ts`, which holds the path's budget and breaker — `app/api/CLAUDE.md`), `components/cardHoverBoundary.test.ts` (every rail subject card pairs on its own subject's hover channel, never a parent's — convention 9), `components/feedReadBoundary.test.ts` (every HUD read of a feed's data holds that feed, so the pulse strip's "in use here" is measured, not declared — `src/data/feedUse.ts`), `components/unlistedBoundary.test.ts` (the `"unlisted"`
 id literal has exactly two homes), `components/railLadderBoundary.test.ts` (every committable focus
 rung maps to a hinted rail card slot), `components/railTierBoundary.test.ts` (`data-focus` has two
 homes and the slab's geometry — the pager included — keys on `data-tier`),
@@ -170,8 +170,8 @@ import the tune contract or tweakpane, so a look stays a plain constant and its 
 `components/touchTierBoundary.test.ts` (the touch tier has ONE query — a coarse pointer on the
 phone or tablet tier — named once by the stylesheet's `touch:` variant and once by `useTouch`, and
 no utility rides Tailwind's pointer-only variant: a touch laptop's desktop rail is a mouse layout).
-`ls **/*Boundary.test.ts` is the live count: nineteen files, of which
-`components/selectionBoundary.test.ts` is rule 2's and the other eighteen are these.
+`ls **/*Boundary.test.ts` is the live count: twenty files, of which
+`components/selectionBoundary.test.ts` is rule 2's and the other nineteen are these.
 
 Each of these files opens with a header comment giving the rationale, the scope and every exemption
 with its reason. **That header is the rule's authoritative statement** — read it rather than inferring
@@ -602,6 +602,18 @@ four families' `keys.test.ts` files pin the strings — a changed segment orphan
 
 ⚠️ Web Vitals do NOT capture the WebGL frame rate — use the engine's stats.js for that (dev-only, or in
 prod via `?stats`, so it never shows for real users).
+
+⚠️ **The Supply view's stocks depend on a RATE-LIMITED upstream path** (2026-12-03). The ledger figure
+comes from L0's `/delegated-stakes/rewards-info`, and the L0 load balancer's CDN blocks that whole path
+for a source that asks too often — twice so far (2026-12-02, 2026-12-03), at a limit nobody knows;
+don't probe it. So every request on it goes through ONE gateway (`app/api/supply/delegatedStakes.ts`,
+held there by `delegatedStakesBoundary.test.ts`) with a budget of 6 ledger reads and 12 per-wallet
+stake reads an hour per instance, a fresh instance waiting ten minutes before its first stake read, and
+one breaker that shuts the path for an hour on any 403 or 429; and the view stays up on its last
+complete reading (held in memory and hourly in the data cache), dated, a 503 only for an instance that
+never had one. The trends stake sampler (`app/api/trends/stake.ts`, called hourly from
+`/api/trends/sample`) reads the delegated-stake REGISTRY, `/node-params`, a different path — as does
+`/api/node-names` — and never touches `/delegated-stakes/*`. `app/api/CLAUDE.md` has the detail.
 
 **The social card is a STATIC frame of the intro** (`app/opengraph-image.png` + `.alt.txt`, user
 2026-11-03): the Geography stop at 1200×630, globe turned to the US with Europe on the rim. It

@@ -328,9 +328,14 @@ The Supply view's reads, each a pure module with its colocated test (the server 
 `app/api/CLAUDE.md`). Amounts are $DAG throughout.
 
 - **The stocks** (`supplyStocks.ts`): ledger, total, circulated and delegated supply, one reading dated
-  `at`, and the one cut into Liquid, Staked and Locked. **`tankReadings` is the ONE source of every
+  `at` (its ledger part `ledgerAt`), and the one cut into Liquid, Staked and Locked. **`tankReadings` is the ONE source of every
   tank's amount, share and bound** — the scene's levels, the readouts, the explorer rows and the cards all
-  read it, so none can state a figure another does not.
+  read it, so none can state a figure another does not. **A reading is two passes of different ages**
+  (2026-12-03): the ledger part (`ledger`, `delegated`, `locked`, dated `ledgerAt`) is read at most every
+  10 minutes off a rate-limited path, total and circulated (dated `at`) every window; `locked` is HELD from
+  the ledger's own pass (ledger − that pass's total, never `ledgerOld − totalNew`), shares divide by the
+  held ledger, and Σ planes may exceed it by the mint since `ledgerAt` — expected, never a mismatch.
+  `newerStocks` takes each part only when newer, so a held or older answer moves no level.
 - **Who holds it** (`holderGroups.ts`, `partitionHolders`): one wallet, ONE group, the first source that
   names it — the protocol's locked set (no group, Locked stands outside) → the protocol's own team list
   (`TEAM_WALLETS`, with `PROTOCOL_WALLET` and `STARDUST_WALLET` named) → a listed metagraph's owner or

@@ -19,7 +19,7 @@
 //   · a wallet whose read failed is LEFT OUT of its tank's sum and counted in `unread`, so that tank
 //     is a floor ("at least") and the card says how many wallets it could not read — and a tank NONE
 //     of whose wallets was read is not read at all (`read` counts them; `tankReadings` says null);
-//   · the stake is cached hours longer than the balances (`app/api/supply/wallets.ts`, StakeBook):
+//   · the stake is cached hours longer than the balances (`app/api/supply/delegatedStakes.ts`, StakeBook):
 //     `stakeAt` is when the oldest stake reading the staked tanks sum was made;
 //   · Locked's two kinds are null (unknown, never 0) unless every wallet of that kind was read;
 //   · when DAGScan's labels cannot be read (`labelsOk` false) no label is trusted: exchanges, the

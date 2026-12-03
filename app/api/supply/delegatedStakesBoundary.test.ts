@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+// L0'S `/delegated-stakes/*` HAS ONE GATEWAY (2026-12-03 — the signerMatchBoundary idiom). The L0 load
+// balancer's CDN rate-limits that path, the limit is unknown, and it blocked this app twice (2026-12-02
+// and 2026-12-03), taking the Supply view down with it. The budget — `rewards-info` at most once every
+// 10 minutes, the stake book's 2 requests per 10 minutes, one breaker that shuts the whole path for an
+// hour on any 403 or 429 — holds only if every request on the path goes through
+// `app/api/supply/delegatedStakes.ts`. A second module building such a URL would be a per-poll read the
+// budget never sees, and it looks like any ordinary fetch, which is why this is a test and not a
+// comment.
+//
+// Scope: every non-test `.ts`/`.tsx` under `app/` and `src/`, comments stripped (headers there explain
+// the path by name). The literal `/delegated-stakes/` may appear in the gateway's code and nowhere else.
+// No exemptions.
+const ROOTS = ["app", "src"];
+const HOME = "app/api/supply/delegatedStakes.ts";
+
+const walk = (dir: string): string[] =>
+  readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) return name === "node_modules" ? [] : walk(p);
+    return /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [p] : [];
+  });
+
+const stripComments = (src: string): string =>
+  src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+const posix = (p: string) => p.replace(/\\/g, "/");
+
+describe("the delegated-stakes path has one gateway", () => {
+  it("names `/delegated-stakes/` in exactly one non-test module's code: the gateway", () => {
+    const homes = ROOTS.flatMap(walk).map(posix).filter((f) => stripComments(readFileSync(f, "utf8")).includes("/delegated-stakes/"));
+    expect(
+      homes,
+      `every request on L0's rate-limited /delegated-stakes/* goes through ${HOME} (its breaker and its pacing)`,
+    ).toEqual([HOME]);
+  });
+});

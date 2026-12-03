@@ -237,7 +237,7 @@ function StakeSection({ group, holders, plate }: { group: HolderGroup; holders: 
     );
   }
   const s = stakeFacts(holders, group);
-  // The stake is read hours apart from the balances beside it (cached 6 h, refreshed gently), so
+  // The stake is read hours apart from the balances beside it (cached 24 h, refreshed gently), so
   // the card says when; a stake not read yet says nothing more than its tank's "not read yet".
   const at0 = holders.stakeAtOf[group];
   const readAt = at0 != null && s.read > 0 ? <Fact label="Stake read"><Stamp ms={at0} /></Fact> : null;

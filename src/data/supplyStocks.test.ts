@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { HOLDER_TANKS, READ_TANKS, boundWords, sharePercent, stockPlanes, tankReadings, type SupplyStocks } from "./supplyStocks";
+import { HOLDER_TANKS, READ_TANKS, boundWords, isSupplyStocks, newerStocks, sharePercent, stockPlanes, tankReadings, type SupplyStocks } from "./supplyStocks";
 import { partitionHolders, type WalletReading } from "./holderGroups";
 
-const S: SupplyStocks = { ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, at: 0 };
+const S: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, locked: 0.084e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
 
 describe("stockPlanes", () => {
   it("partitions the ledger once", () => {
@@ -14,7 +14,46 @@ describe("stockPlanes", () => {
   it("never returns a negative plane", () => {
     const p = stockPlanes({ ...S, circulated: 3.99e9 }); // readings taken apart
     expect(p.staked).toBeGreaterThanOrEqual(0);
-    expect(stockPlanes({ ...S, total: 4.1e9 }).locked).toBe(0);
+    expect(stockPlanes({ ...S, locked: -1 }).locked).toBe(0);
+  });
+  it("holds locked from the ledger's pass while the total moves: the planes may exceed the held ledger by the mint", () => {
+    const later = { ...S, total: S.total + 3e6, at: 600_000 }; // the flow pass moved on; the ledger is held
+    const p = stockPlanes(later);
+    expect(p.locked).toBe(S.locked); // never ledgerOld − totalNew
+    expect(p.staked).toBeCloseTo(stockPlanes(S).staked + 3e6, 0);
+    expect(p.liquid + p.staked + p.locked - later.ledger).toBeCloseTo(3e6, 0); // the mint since ledgerAt
+  });
+});
+
+describe("isSupplyStocks", () => {
+  it("is every amount and both times as finite numbers", () => {
+    expect(isSupplyStocks(S)).toBe(true);
+    expect(isSupplyStocks(JSON.parse(JSON.stringify(S)))).toBe(true);
+    for (const k of ["ledger", "delegated", "locked", "ledgerAt", "total", "circulated", "at"] as const) {
+      expect(isSupplyStocks({ ...S, [k]: undefined })).toBe(false);
+      expect(isSupplyStocks({ ...S, [k]: "1" })).toBe(false);
+    }
+    expect(isSupplyStocks(null)).toBe(false);
+    expect(isSupplyStocks({ ...S, at: NaN })).toBe(false);
+  });
+});
+
+describe("newerStocks", () => {
+  const held: SupplyStocks = { ...S, ledgerAt: 100, at: 200 };
+  it("takes the first reading", () => {
+    expect(newerStocks(null, held)).toBe(held);
+  });
+  it("an answer no newer in either part moves nothing: the held object itself", () => {
+    expect(newerStocks(held, { ...held, total: 1, circulated: 1, ledger: 1 })).toBe(held);
+    expect(newerStocks(held, { ...held, ledgerAt: 50, at: 150, total: 1 })).toBe(held);
+  });
+  it("takes each part only from the reading that read it later", () => {
+    const flow = newerStocks(held, { ...held, ledgerAt: 50, ledger: 1, locked: 1, delegated: 1, total: 9, circulated: 8, at: 300 });
+    expect(flow).toEqual({ ...held, total: 9, circulated: 8, at: 300 });
+    const ledger = newerStocks(held, { ...held, ledgerAt: 150, ledger: 7, locked: 6, delegated: 5, total: 1, at: 100 });
+    expect(ledger).toEqual({ ...held, ledger: 7, locked: 6, delegated: 5, ledgerAt: 150 });
+    const both = { ...held, ledgerAt: 150, at: 300, total: 2 };
+    expect(newerStocks(held, both)).toBe(both);
   });
 });
 
@@ -28,6 +67,13 @@ describe("tankReadings", () => {
     expect(r.get("stk.community")!.share).toBeCloseTo(p.staked / S.ledger);
     expect(r.get("locked")!.amount).toBeCloseTo(p.locked);
   });
+  it("every share takes the HELD ledger as its denominator, the fresh pass's planes beside it", () => {
+    const later = { ...S, total: S.total + 3e6, circulated: S.circulated + 1e6, at: 600_000 };
+    const r = tankReadings(later);
+    expect(r.get("liq.community")!.share).toBeCloseTo(later.circulated / S.ledger);
+    expect(r.get("locked")).toEqual({ amount: S.locked, share: S.locked / S.ledger });
+    expect(r.get("stk.community")!.disagree).toBeUndefined();
+  });
   it("before the first reading, and on a ledger that reads nothing, every tank is unread — never a number", () => {
     for (const r of [tankReadings(null), tankReadings({ ...S, ledger: 0 })]) {
       expect([...r.keys()]).toEqual([...READ_TANKS]);
@@ -35,7 +81,7 @@ describe("tankReadings", () => {
     }
   });
   it("a measured zero stays a reading (a plate), not an absence", () => {
-    expect(tankReadings({ ...S, total: 4.1e9 }).get("locked")).toEqual({ amount: 0, share: 0 });
+    expect(tankReadings({ ...S, locked: 0 }).get("locked")).toEqual({ amount: 0, share: 0 });
   });
 });
 

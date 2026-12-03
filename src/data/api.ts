@@ -5,7 +5,7 @@
 
 import { dataTime } from "./liveAge";
 import { isHolderPartition, repartition, type SupplyReading } from "./holderGroups";
-import type { SupplyStocks } from "./supplyStocks";
+import { isSupplyStocks, newerStocks } from "./supplyStocks";
 import type { Unbonding } from "./unbonding";
 import { META_CATCHUP_MAX, chainNeedsCatchUp, chainToRecord, globalsToAppend, missedGlobals, nextCatchUpLimit } from "./liveMerge";
 import type { LiveAnswer } from "@/src/data/types";
@@ -504,23 +504,37 @@ export class NetworkData {
   async _fetchSupply(): Promise<void> {
     try {
       const { json, at } = await this._fetchLive("/api/live/supply");
-      const s = json?.stocks;
-      if (s && [s.ledger, s.total, s.circulated, s.delegated].every((n) => typeof n === "number" && Number.isFinite(n))) {
+      const s: unknown = json?.stocks;
+      if (isSupplyStocks(s)) {
+        // A LEVEL MOVES ONLY WHEN A NEWER READING LANDS (rule 10). The route may answer a HELD reading
+        // (its pass could not complete) or another instance's older one: each part — the ledger
+        // (`ledgerAt`) and the flow (`at`) — is taken only when newer than the part held.
+        const prev = this._supply;
+        const stocks = newerStocks(prev?.stocks ?? null, s);
         // The holder groups ride beside the stocks; a body without a well-formed partition reads as
-        // none, never as a half-read one. A level moves only when a reading lands (rule 10): an answer
-        // with none KEEPS the last partition, its wallets cut again against the fresh stocks (so the
-        // remainders follow the stocks and the named tanks keep their read, dated by `holdersAt`).
+        // none, never as a half-read one, and an answer with none (or an older one) KEEPS the last
+        // partition, its wallets cut again against the stocks kept (so the remainders follow the
+        // stocks and the named tanks keep their read, dated by `holdersAt`).
         const h: unknown = json?.holders;
-        const prev = this._supply?.holders ?? null;
-        const holders = isHolderPartition(h) ? h : prev ? repartition(s as SupplyStocks, prev) : null;
-        this._supply = { stocks: s, holders };
-        this._emit("supply", this._supply);
-        reportPoll("api-supply", true, at);
+        const prevH = prev?.holders ?? null;
+        const incoming = isHolderPartition(h) && !(prevH?.holdersAt != null && (h.holdersAt == null || h.holdersAt < prevH.holdersAt)) ? h : null;
+        const pick = incoming ?? prevH;
+        const holders = !pick ? null
+          : pick === incoming && stocks === s ? incoming
+          : pick === prevH && stocks === prev?.stocks ? prevH
+          : repartition(stocks, pick);
+        if (stocks !== prev?.stocks || holders !== prevH) {
+          this._supply = { stocks, holders };
+          this._emit("supply", this._supply);
+        }
+        // Dated by the reading's own time, never by "now": a held reading ages, and the pulse strip's
+        // row goes stale by its own rule.
+        reportPoll("api-supply", true, Math.min(at, s.at));
         return;
       }
       reportPoll("api-supply", false);
     } catch {
-      reportPoll("api-supply", false); // keep the last reading: a level moves only when a reading lands
+      reportPoll("api-supply", false); // a 503 or a failed poll keeps the last reading, stocks and holders
     }
   }
   /** Gate the unbonding-queue poll on `api-unstakes` use, like `gateSupply`. */

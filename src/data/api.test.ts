@@ -369,7 +369,7 @@ describe("NetworkData supply feed", () => {
     vi.useFakeTimers();
     let held = false;
     let ping: () => void = () => {};
-    const stocks = { ledger: 4, total: 3, circulated: 2, delegated: 1, at: 0 };
+    const stocks = { ledger: 4, delegated: 1, locked: 1, ledgerAt: 0, total: 3, circulated: 2, at: 0 };
     const f = vi.fn(async (_u: string) => new Response(JSON.stringify({ stocks, memoAgeMs: 0 })));
     vi.stubGlobal("fetch", f);
     const nd = new NetworkData();
@@ -390,7 +390,7 @@ describe("NetworkData supply feed", () => {
     vi.unstubAllGlobals();
   });
   it("carries the holder groups beside the stocks; a malformed partition reads as none", async () => {
-    const stocks = { ledger: 4e9, total: 3.9e9, circulated: 2.9e9, delegated: 1e9, at: 0 };
+    const stocks = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 0, total: 3.9e9, circulated: 2.9e9, at: 0 };
     const holders = partitionHolders(stocks, [], true);
     const bad = { liquid: {}, staked: {}, unread: {}, wallets: [] }; // would throw in every renderer
     for (const [body, want] of [[holders, holders], [bad, null]] as const) {
@@ -402,7 +402,7 @@ describe("NetworkData supply feed", () => {
     }
   });
   it("keeps the last partition when an answer carries none, re-cut against the fresh stocks", async () => {
-    const s1 = { ledger: 4e9, total: 3.9e9, circulated: 2.9e9, delegated: 1e9, at: 1 };
+    const s1 = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 1, total: 3.9e9, circulated: 2.9e9, at: 1 };
     const s2 = { ...s1, circulated: 2.95e9, at: 2 };
     const wallets = [{ address: "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2", label: "Kucoin Exchange", meta: null, liquid: 5e8, staked: 0, accrued: 0, unbonding: 0 }];
     const h1 = partitionHolders(s1, wallets, true, { at: 1 });
@@ -418,6 +418,60 @@ describe("NetworkData supply feed", () => {
     expect(kept.holders!.holdersAt).toBe(1); // dated by its own read
     await nd._fetchSupply(); // a malformed partition is none, too: the last one stays
     expect(nd.supply()!.holders!.liquid.exchanges).toBe(5e8);
+    vi.unstubAllGlobals();
+  });
+  it("a 503 or a failed poll keeps the last reading, stocks AND holders, and reports the poll failed", async () => {
+    const s1 = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 1, total: 3.9e9, circulated: 2.9e9, at: 1 };
+    const h1 = partitionHolders(s1, [], true, { at: 1 });
+    const replies: (() => Response)[] = [
+      () => new Response(JSON.stringify({ stocks: s1, holders: h1, memoAgeMs: 0 })),
+      () => new Response(JSON.stringify({ error: "live feed unavailable" }), { status: 503 }),
+      () => { throw new TypeError("network down"); },
+      () => new Response(JSON.stringify({ stocks: { ...s1, ledgerAt: undefined }, holders: null, memoAgeMs: 0 })), // the old shape
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => replies.shift()!()));
+    const nd = new NetworkData();
+    const seen: unknown[] = [];
+    nd.on("supply", (r) => seen.push(r));
+    await nd._fetchSupply();
+    const kept = nd.supply();
+    for (let i = 0; i < 3; i++) {
+      await nd._fetchSupply();
+      expect(nd.supply()).toBe(kept);
+      expect(pollHealthRows().find((r) => r.id === "api-supply")!.lastWasOk).toBe(false);
+    }
+    expect(seen.length).toBe(1); // nothing moved, nothing announced
+    vi.unstubAllGlobals();
+  });
+  it("a 200 carrying an OLDER reading moves nothing; each part is taken only when newer; the poll is dated by the reading", async () => {
+    const now = Date.now();
+    const held = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: now - 300_000, total: 3.9e9, circulated: 2.9e9, at: now - 1000 };
+    const h = partitionHolders(held, [], true, { at: now - 1000 });
+    const older = { ...held, ledger: 3e9, total: 3.8e9, ledgerAt: now - 900_000, at: now - 60_000 };
+    const newFlow = { ...older, total: 3.91e9, circulated: 2.91e9, at: now }; // a fresh flow beside an older ledger
+    const replies = [
+      { stocks: held, holders: h },
+      { stocks: older, holders: partitionHolders(older, [], true, { at: now - 60_000 }) },
+      { stocks: newFlow, holders: null },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...replies.shift(), memoAgeMs: 0 }))));
+    const nd = new NetworkData();
+    const seen: unknown[] = [];
+    nd.on("supply", (r) => seen.push(r));
+    await nd._fetchSupply();
+    const kept = nd.supply()!;
+    await nd._fetchSupply();
+    expect(nd.supply()).toBe(kept); // the older answer moved no level
+    expect(seen.length).toBe(1);
+    const row = pollHealthRows().find((r) => r.id === "api-supply")!;
+    expect(row.lastWasOk).toBe(true);
+    expect(row.lastOkAt).toBe(held.at); // dated by the reading, never "now"
+    expect(row.beats.some((b) => b.ok && b.at === older.at)).toBe(true); // the older answer's beat carries its own time
+    await nd._fetchSupply();
+    const merged = nd.supply()!;
+    expect(merged.stocks).toEqual({ ...held, total: 3.91e9, circulated: 2.91e9, at: now }); // the flow moved, the ledger part held
+    expect(merged.holders!.holdersAt).toBe(now - 1000); // the kept partition, re-cut
+    expect(merged.holders!.staked.community).toBeCloseTo(3.91e9 - 2.91e9, 0);
     vi.unstubAllGlobals();
   });
 

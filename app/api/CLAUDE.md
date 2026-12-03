@@ -398,31 +398,55 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   subject cards ask AFTER A DWELL (`ASK_DWELL_MS`, `components/notes/SubjectNote.tsx`): a key that
   changes under paging or a deck rotation is never written, so browsing cannot burst the Gate.
 - **`/api/live/supply`** (2026-12-02) is the Supply view's stocks and holder groups (`app/api/supply/`):
-  the three stock reads (`/dag/total-supply`, `/dag/circulated-supply`, `/delegated-stakes/rewards-info`)
-  under the shared feed's memo and a 60 s poll's edge window, and beside them the holder partition —
-  DAGScan's labels (a day's `unstable_cache`; a label search past its page cap throws, never a partial
-  group), each listed network's owner and staking wallet (a day), every grouped wallet's balance from
-  the block explorer (~50 wallets, 8 in flight, its own memo as long as the edge window, 6.5 s budget
-  from the request's start). A failed stocks read is a 503 `no-store`, answered before any holder work
-  is scheduled; the holder side failing, slow or throwing never makes one. **A level moves only when a
-  reading lands**: each instance keeps the last wallet pass that landed and, while a new pass runs late
-  or after one fails, answers with it re-partitioned against the fresh stocks and dated (`holdersAt`);
-  `holders: null` only when no pass has ever landed on the instance, and the client keeps its last
-  partition through a null (`NetworkData._fetchSupply`).
-  ⚠️ **L0's `/delegated-stakes/*` is rate-limited BY PATH at its CDN** (found 2026-12-02: ~30
-  per-wallet stake reads every ~55 s drew a CloudFront 403 on the whole path, `rewards-info`
-  included, and the Supply view went down with its stocks). The stocks read spends ONE request on that
-  path per window. Per-wallet stake info (`StakeBook`, `supply/wallets.ts`) is read for about 42
-  wallets (the team list's 9, the metagraphs' owner and staking wallets, the exchange, bridge and Team
-  Foundation wallets); each is cached 6 hours (`unstable_cache`, key `stake-info-v1` + address + the
-  6-hour bucket) and refreshed in the BACKGROUND (`after()`), serially, at least 300 ms between
-  requests, at most 12 requests a refresh, one refresh in flight per instance and at most one started
-  per 15 minutes — so **a cold book takes several refreshes, 15 minutes apart, to fill, by design**,
-  and until then those staked tanks read "reading…" and Community's remainders say "at most". A 403
-  or 429 ends a refresh and is never cached; any other failure is cached for the bucket as UNREAD
-  (never a zero), and a failed read keeps the wallet's last reading. The partition dates each group's
-  stake (`stakeAtOf`). **Never add a per-poll read on that path** — the trends sampler's hourly
-  `node-params` stake read shares the host.
+  the stocks (`/dag/total-supply` and `/dag/circulated-supply` on every pass, under the shared feed's
+  memo and a 60 s poll's edge window; the ledger figure from `rewards-info`, below) and beside them the
+  holder partition — DAGScan's labels (a day's `unstable_cache`; a label search past its page cap
+  throws, never a partial group), each listed network's owner and staking wallet (a day), every grouped
+  wallet's balance from the block explorer (~50 wallets, 8 in flight, its own memo as long as the edge
+  window, 6.5 s budget from the request's start). **The view stays up on its last reading** (2026-12-03):
+  a pass that cannot complete is answered 200 with the last COMPLETE stocks reading the instance holds
+  (`StocksHold`, `supply/stocks.ts`), its parts dated (`at` for total and circulated, `ledgerAt` for the
+  ledger, delegated and `locked`); a 503 `no-store` only when the instance has never held one. The
+  reading is kept in memory and written once an hour per instance to the data cache (`unstable_cache`,
+  key `supply-stocks-last-v1` + the UTC hour — one closure both reads and writes, because the
+  function's source text is part of that cache's key), so a cold start recalls the current or the
+  previous hour's, up to two hours old and dated as such. The client reports the poll's data time from
+  the reading's own `at` (`NetworkData._fetchSupply`), so a held reading ages and the pulse strip's row
+  goes stale by its own rule; it takes each part only when newer than the one it holds. The holder side
+  failing, slow or throwing never makes a 503. **A level moves only when a reading lands**: each
+  instance keeps the last wallet pass that landed and, while a new pass runs late or after one fails,
+  answers with it re-partitioned against the stocks served and dated (`holdersAt`); `holders: null` only
+  when no pass has ever landed on the instance, and the client keeps its last partition through a null.
+  The answer carries `limits` — `{ ledgerAt, stakeAt, breakerOpenUntil | null }` — so the path's
+  condition is visible.
+  ⚠️ **L0's `/delegated-stakes/*` is rate-limited BY PATH at its CDN, and the limit is UNKNOWN — do not
+  probe it.** Measured twice: on 2026-12-02 ~30 per-wallet stake reads every ~55 s drew a CloudFront
+  403 "Request blocked" on the whole path, `rewards-info` included, while `/dag/total-supply` and
+  `/dag/circulated-supply` on the same host answered 200; on 2026-12-03 it blocked again under the
+  pacing then in force (each wallet cached 6 h, 12 stake requests per 15-minute refresh, `rewards-info`
+  once a ~55 s supply window, and dev-server restarts resetting the in-memory refresh clock). Both
+  times the stocks read threw and the view had no levels. So **every request on that path goes through
+  ONE gateway, `supply/delegatedStakes.ts`**, held there by `supply/delegatedStakesBoundary.test.ts`
+  (the literal `/delegated-stakes/` in exactly that one non-test module's code under `app/` and `src/`),
+  and the budget is the gateway's: per instance, at most **6 `rewards-info` and 12 stake requests an
+  hour**. `rewards-info` is asked at most once every 10 minutes (an attempt counts, landed or not;
+  `ledgerIfDue`), and `locked` is taken in that pass — ledger less THAT pass's total — and carried as a
+  value until the next ledger read (`src/data/supplyStocks.ts`). Per-wallet stake info (`StakeBook`) is
+  read for about 42 wallets (the team list's 9, Team Foundation's, the exchanges, the bridge, the
+  metagraphs' owner and staking wallets, in that order); each is cached 24 hours (`unstable_cache`, key
+  `stake-info-v2` + address + the day bucket) and refreshed in the BACKGROUND (`after()`), serially, at
+  most 2 requests a refresh 1 s apart, one refresh in flight, at most one started per 10 minutes, and
+  **a fresh instance waits one whole interval before its first** (a cold start or a dev restart never
+  bursts) — so a cold book takes about three and a half hours to fill, by design, and until then those
+  staked tanks read "reading…" and Community's remainders say "at most". **One breaker for the path**:
+  any 403 or 429 from any request on it shuts the whole path for 60 minutes per instance — no request
+  is issued, the route serves its held readings, the stake book does not start — and when it closes one
+  request is allowed, a refusal of which opens it again. A refusal is never cached; any other stake
+  failure is cached for the bucket as UNREAD (never a zero), and a failed read keeps the wallet's last
+  reading. The partition dates each group's stake (`stakeAtOf`). **Never add a per-poll read on that
+  path** — the gateway makes it impossible by construction, and the boundary test keeps it so. The
+  trends sampler's hourly stake read and `/api/node-names` read the delegated-stake REGISTRY
+  (`/node-params`), a different path on the same host.
 - **`/api/supply/unstakes`** (2026-12-03) is the unbonding queue, DAGScan's `/unstakes` (100 a page, paged by
   offset until `total`) mapped to `{ queue: Unbonding[] }` (`supply/unstakes.ts`): `s-maxage=300`, no
   identifying headers, a failed, malformed or short read a 502 `no-store` (the payout valve says NO SIGNAL).

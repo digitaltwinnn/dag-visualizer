@@ -5,7 +5,7 @@ import { bracketShare, supplyBracketRows, supplyPartRows } from "./supplyRows";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 import { partitionHolders } from "./holderGroups";
 
-const stocks: SupplyStocks = { ledger: 1000, total: 900, circulated: 600, delegated: 200, at: 1 };
+const stocks: SupplyStocks = { ledger: 1000, delegated: 200, locked: 100, ledgerAt: 1, total: 900, circulated: 600, at: 1 };
 const read = tankReadings(stocks);
 const none = tankReadings(null);
 
@@ -34,7 +34,7 @@ describe("the supply explorer's rows", () => {
   it("a Community whose liquid tank is not read states no share; a staked tank not read makes it a floor; a measured zero is a reading", () => {
     expect(bracketShare("community", new Map([["liq.community", null], ["stk.community", { amount: 1, share: 0.1 }]]))).toBeNull();
     expect(bracketShare("community", new Map<PlantId, { amount: number; share: number } | null>([["liq.community", { amount: 1, share: 0.1 }], ["stk.community", null]]))).toEqual({ share: 0.1, floor: true });
-    const zero = tankReadings({ ...stocks, total: 1000 });
+    const zero = tankReadings({ ...stocks, locked: 0 });
     expect(bracketShare("locked", zero)).toEqual({ share: 0 });
   });
   it("a part's share is its tank's reading, else none", () => {
@@ -44,7 +44,7 @@ describe("the supply explorer's rows", () => {
     expect(rows.get("valve.community")).toBeNull();
   });
   it("with the holder groups, each bracket's share is the sum of its tanks on both planes", () => {
-    const big: SupplyStocks = { ledger: 1000, total: 900, circulated: 600, delegated: 200, at: 1 };
+    const big: SupplyStocks = { ledger: 1000, delegated: 200, locked: 100, ledgerAt: 1, total: 900, circulated: 600, at: 1 };
     const wallets = [
       { address: "DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", label: null, meta: null, liquid: 10, staked: 0, accrued: 0, unbonding: 0 },
       { address: "DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U", label: "Team Foundation", meta: null, liquid: 5, staked: 20, accrued: 2, unbonding: 3 },
@@ -63,7 +63,7 @@ describe("the supply explorer's rows", () => {
     expect(bracketShare("team", folded)!.share).toBeCloseTo(0.01, 9);
   });
   it("floors and ceilings survive the rollups: the bracket row and the part row carry them", () => {
-    const big: SupplyStocks = { ledger: 1000, total: 900, circulated: 600, delegated: 200, at: 1 };
+    const big: SupplyStocks = { ledger: 1000, delegated: 200, locked: 100, ledgerAt: 1, total: 900, circulated: 600, at: 1 };
     const wallets = [
       { address: "DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", label: null, meta: null, liquid: 10, staked: null, accrued: null, unbonding: null },
       { address: "DAG1nw5WkZdQf96Df3PkrjLxeHj2EV3oLkWPZQcD", label: null, meta: null, liquid: null, staked: 0, accrued: 0, unbonding: 0 },

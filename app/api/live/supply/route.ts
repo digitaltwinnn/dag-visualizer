@@ -2,31 +2,39 @@ import { NextResponse, after, connection } from "next/server";
 import { partitionHolders, type HolderPartition } from "@/src/data/holderGroups";
 import type { SupplyStocks } from "@/src/data/supplyStocks";
 import { sampledIds } from "@/src/net/lineage";
-import { readStocks } from "../../supply/stocks";
-import { readHolderWallets, stakeBook, withStakes } from "../../supply/wallets";
+import { delegatedStakes, stakeBook } from "../../supply/delegatedStakes";
+import { StocksHold, readStocks } from "../../supply/stocks";
+import { readHolderWallets, withStakes } from "../../supply/wallets";
 import { getJson, memo } from "../upstream";
 import { cacheControl, cacheWindow } from "../windows";
 
-// The supply stocks (total, circulated, ledger, delegated), read from the global L0, and the holder
-// groups cut from them (`partitionHolders`: DAGScan's labels, the protocol's team list, each listed
-// metagraph's wallets, every balance from the block explorer). Memoised and edge-cached for the
-// client's 60 s poll. A failed STOCKS read is a 503, never cached; the holders failing, slow or
-// throwing never make one.
+// The supply stocks (total, circulated, ledger, delegated, locked), read from the global L0, and the
+// holder groups cut from them (`partitionHolders`: DAGScan's labels, the protocol's team list, each
+// listed metagraph's wallets, every balance from the block explorer). Memoised and edge-cached for the
+// client's 60 s poll.
+//
+// THE VIEW STAYS UP ON ITS LAST READING (2026-12-03, the L0 path limit). A stocks pass that cannot
+// complete is answered 200 with the last COMPLETE reading this instance holds (`StocksHold`, recalled
+// from the data cache on a cold start), carrying when each part was read (`at`, `ledgerAt`); a 503 only
+// when no complete reading has ever been held here. The ledger figure is asked at most once every 10
+// minutes, and only through the one gateway to L0's `/delegated-stakes/*` (`supply/delegatedStakes.ts`);
+// `limits` states the path's condition — when the ledger and the stake were read, and until when the
+// gateway's breaker holds the path shut.
 //
 // ONE HOLDER PASS PER WINDOW: the balance reads (~50, 8 in flight, on the block explorer) run under
 // their own memo, as long as the edge window, so one pass serves every tab, and an answer waits
 // `HOLDER_BUDGET_MS` for it. A pass slower than that, or one that fails, is answered with the LAST pass
-// that landed on this instance, re-partitioned against the fresh stocks and dated (`holdersAt`); the
+// that landed on this instance, re-partitioned against the stocks served and dated (`holdersAt`); the
 // slow pass keeps running (`after`) and the next poll is served from its memo. `holders: null` only
 // when no pass has ever landed here. The stocks are read first and alone decide a 503, which is
 // answered before any holder work is scheduled.
 //
-// ⚠️ THE STAKE IS NEVER READ IN THIS REQUEST'S PATH. L0's `/delegated-stakes/*` is rate-limited by
-// path at its CDN, and the stocks read itself needs one of those requests (`rewards-info`). The
-// partition takes each wallet's stake from the instance's `stakeBook` (cached 6 h per wallet), and a
-// refresh of what is missing or stale is asked for in `after()` — serial, spaced, one in flight
-// (`app/api/supply/wallets.ts`). On a cold book the named staked tanks are unread and Community
-// staked holds the whole staked plane, said so by the partition's unread counts.
+// ⚠️ THE STAKE IS NEVER READ IN THIS REQUEST'S PATH. The partition takes each wallet's stake from the
+// instance's `stakeBook` (cached 24 h per wallet), and a refresh of what is missing or stale is asked
+// for in `after()` — at most 2 requests, 1 s apart, at most one refresh per 10 minutes, none in a fresh
+// instance's first 10 minutes, none while the breaker is open. On a cold book the named staked tanks
+// are unread and Community staked holds the whole staked plane, said so by the partition's unread
+// counts.
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
@@ -66,6 +74,9 @@ async function passFor(pass: Promise<{ value: Pass; ageMs: number }>, deadline: 
   return lastPass;
 }
 
+/** The instance's last complete stocks reading. */
+const hold = new StocksHold();
+
 export async function GET() {
   // Per request, never prerendered: the CDN caches the answer by its own Cache-Control.
   await connection();
@@ -73,12 +84,16 @@ export async function GET() {
   const pass = memo("supply-holders", HOLDERS_MS, () => readHolderWallets(sampledIds(), getJson));
   // A pass past the budget still lands — in the memo, and as the instance's last pass.
   after(() => pass.then((r) => remember(r.value, Date.now() - r.ageMs), () => {}));
-  const stocksRead = memo(`supply`, WINDOW.memoMs, () => readStocks(getJson));
-  let stocks: SupplyStocks, ageMs: number;
+  await hold.recall(); // a cold instance's last reading, from the data cache (once)
+  let fresh: { value: SupplyStocks; ageMs: number } | null = null;
   try {
-    ({ value: stocks, ageMs } = await stocksRead);
+    fresh = await memo(`supply`, WINDOW.memoMs, () => readStocks(getJson, hold.held()));
+    await hold.keep(fresh.value);
   } catch (e) {
-    console.error("live/supply: read failed", e);
+    console.error("live/supply: the stocks pass did not complete; serving the held reading", e instanceof Error ? e.message : e);
+  }
+  const stocks: SupplyStocks | null = hold.held();
+  if (!stocks) {
     return NextResponse.json({ error: "live feed unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
   const used = await passFor(pass, deadline);
@@ -87,11 +102,15 @@ export async function GET() {
     const r = used.value;
     try {
       holders = partitionHolders(stocks, withStakes(r.wallets, r.stakeWanted, stakeBook), r.labelsOk, { metagraphs: r.metagraphs, unreadNets: r.unreadNets, at: used.at });
-      // Ask for the stake the book lacks, after the answer has gone (at most one refresh per instance).
+      // Ask for the stake the book lacks, after the answer has gone (the book paces itself).
       after(() => stakeBook.refresh(r.stakeWanted, getJson) ?? undefined);
     } catch (e) {
       console.error("live/supply: holder partition failed", e);
     }
   }
-  return NextResponse.json({ stocks, holders, memoAgeMs: ageMs }, { headers: { "Cache-Control": cacheControl(WINDOW) } });
+  const limits = { ledgerAt: stocks.ledgerAt, stakeAt: holders?.stakeAt ?? null, breakerOpenUntil: delegatedStakes.breakerOpenUntil() };
+  // The memo's age dates this pass's reading; a held one is dated by its own `at` (the client reads
+  // both, and never reports a held reading as fresh).
+  const memoAgeMs = fresh && fresh.value.at === stocks.at ? fresh.ageMs : Math.max(0, Date.now() - stocks.at);
+  return NextResponse.json({ stocks, holders, limits, memoAgeMs }, { headers: { "Cache-Control": cacheControl(WINDOW) } });
 }

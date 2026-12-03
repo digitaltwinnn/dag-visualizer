@@ -18,12 +18,16 @@ import { compactDag } from "@/src/util/format";
 // gauge as its mark. The body is what is TRUE today, from the latest stock reading:
 //   · the ledger supply as the section's total, then the split by stock — Liquid, Staked, Locked —
 //     each with its share of the ledger and its amount (`stockPlanes`, the plant's own cut);
-//   · when it was read (`Stamp`);
+//   · when it was read (`Stamp`) — and, when the ledger figure was read more than two minutes apart
+//     from the rest (it is asked at most every 10 minutes, `app/api/supply/delegatedStakes.ts`), when
+//     that was too, so a held figure never reads as this minute's;
 //   · the mint rule.
 // Before the first reading lands every figure is the stars (rule 10, never a number). The net over
 // the live window is the Inflow and outflow card's, reached by the rail's step, not named here.
 
 const MINT_RULE = `${MINT_RATE * 100}% a year of supply, since ${MINT_SINCE}`;
+/** Past this apart, the ledger figure's own read time is stated beside the stocks'. */
+const APART_MS = 2 * 60_000;
 
 export default function SupplyPane({ collapsed, onToggle }: { collapsed?: boolean; onToggle?: () => void }) {
   const stocks = useSupplyStocks("Supply card")?.stocks ?? null;
@@ -65,6 +69,9 @@ export default function SupplyPane({ collapsed, onToggle }: { collapsed?: boolea
           </div>
           <FactGroup className="mt-2.5">
             <Fact label="Read">{read ? <Stamp ms={read.at} seconds /> : stars}</Fact>
+            {read && Math.abs(read.at - read.ledgerAt) > APART_MS && (
+              <Fact label="Ledger supply read"><Stamp ms={read.ledgerAt} seconds /></Fact>
+            )}
             <Fact label="Mint rule">{MINT_RULE}</Fact>
           </FactGroup>
         </div>
