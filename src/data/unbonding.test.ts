@@ -25,14 +25,21 @@ describe("withdrawalAmount", () => {
   it("is null when the queue has no entry (the card says amount not known)", () => {
     expect(withdrawalAmount(W("DAGz"), Q)).toBeNull();
   });
-  it("tells a source's several entries apart by the global that carried it, else null", () => {
-    const two: Unbonding[] = [
-      { source: "DAGa", principal: 1, rewards: 0, endEpoch: 5, acceptedOrdinal: 100 },
-      { source: "DAGa", principal: 2, rewards: 0, endEpoch: 6, acceptedOrdinal: 200 },
-    ];
+  const two: Unbonding[] = [
+    { source: "DAGa", principal: 1, rewards: 0, endEpoch: 5, acceptedOrdinal: 100 },
+    { source: "DAGa", principal: 2, rewards: 0, endEpoch: 6, acceptedOrdinal: 200 },
+  ];
+  it("tells a source's several entries apart by the global that carried it (accepted = ordinal - 1)", () => {
     expect(withdrawalAmount(W("DAGa"), two, 201)).toEqual({ principal: 2, rewards: 0 });
+    expect(withdrawalAmount(W("DAGa"), two, 101)).toEqual({ principal: 1, rewards: 0 });
     expect(withdrawalAmount(W("DAGa"), two)).toBeNull();
     expect(withdrawalAmount(W("DAGa"), two, 300)).toBeNull();
+  });
+  it("a single entry of another withdrawal is not this one's amount", () => {
+    const one: Unbonding[] = [{ source: "DAGa", principal: 9, rewards: 0, endEpoch: 6, acceptedOrdinal: 200 }];
+    expect(withdrawalAmount(W("DAGa"), one, 100)).toBeNull();
+    expect(withdrawalAmount(W("DAGa"), one, 201)).toEqual({ principal: 9, rewards: 0 });
+    expect(withdrawalAmount(W("DAGa"), one)).toEqual({ principal: 9, rewards: 0 });
   });
 });
 

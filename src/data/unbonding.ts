@@ -6,7 +6,9 @@ import type { StakingRead } from "./types";
 // The queue exposes no stake reference: a decoded withdrawal (`StakingRead.withdrawals`, amount null
 // by the controller ruling in `app/api/snapshot/decodeStaking.ts`) is matched on its source, and on
 // the global that carried it when a source holds several entries (`acceptedOrdinal` is the global
-// BEFORE it).
+// BEFORE it). Evidence for that offset (2026-12-03): global 7457171's one withdrawal (fixture
+// `staking-withdrawal-global.json`, source DAG0bNEy...) is DAGScan's row with acceptedOrdinal 7457170,
+// the only sample with both sides known, so it is a single observation, held as a strict offset.
 
 export type Unbonding = {
   source: string;
@@ -32,11 +34,12 @@ export function withdrawalAmount(
   ordinal?: number,
 ): { principal: number; rewards: number } | null {
   const mine = queue.filter((u) => u.source === withdrawal.source);
-  let hit: Unbonding | undefined = mine.length === 1 ? mine[0] : undefined;
-  if (!hit && mine.length > 1 && ordinal != null) {
-    const near = mine.filter((u) => u.acceptedOrdinal != null && u.acceptedOrdinal >= ordinal - 2 && u.acceptedOrdinal <= ordinal);
-    if (near.length === 1) hit = near[0];
-  }
+  // With the carrying global known, an entry that states its own accepted ordinal must match it
+  // (ordinal - 1); a payout that already left the queue must not read a LATER withdrawal of the same
+  // wallet. Without either ordinal the match is by source alone, and several entries are ambiguous.
+  const fits = (u: Unbonding) => ordinal == null || u.acceptedOrdinal == null || u.acceptedOrdinal === ordinal - 1;
+  const cands = mine.filter(fits);
+  const hit = cands.length === 1 ? cands[0] : undefined;
   return hit ? { principal: hit.principal, rewards: hit.rewards } : null;
 }
 
