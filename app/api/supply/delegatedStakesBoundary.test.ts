@@ -5,7 +5,7 @@ import { join } from "node:path";
 // L0'S `/delegated-stakes/*` HAS ONE GATEWAY (2026-12-03 — the signerMatchBoundary idiom). The L0 load
 // balancer's CDN rate-limits that path, the limit is unknown, and it blocked this app twice (2026-12-02
 // and 2026-12-03), taking the Supply view down with it. The budget — `rewards-info` at most once every
-// 10 minutes, the stake book's 2 requests per 10 minutes, one breaker that shuts the whole path for an
+// 10 minutes, the stake sampler's 2 requests per 10 minutes, one breaker that shuts the whole path for an
 // hour on any 403 or 429 — holds only if every request on the path goes through
 // `app/api/supply/delegatedStakes.ts`. A second module building such a URL would be a per-poll read the
 // budget never sees, and it looks like any ordinary fetch, which is why this is a test and not a

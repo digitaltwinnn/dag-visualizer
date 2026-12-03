@@ -26,7 +26,7 @@ export const bracketTanks = (b: BracketId): readonly PlantId[] => PARTS_OF[b].fi
 /** A bracket's holdings: CAN SPEND (its liquid tanks — Locked's own tank for Locked), OWNS (those and
  *  its staked tank) and its SHARE of the ledger supply (what it owns). Rule 10:
  *    · a liquid tank not read (or none on the stage) leaves the bracket without a reading: null;
- *    · a staked tank not read (a cold stake book) leaves Owns and the share a FLOOR built from the
+ *    · a staked tank not read (the stored stake set not yet round) leaves Owns and the share a FLOOR built from the
  *      tanks that were read — Can spend stands whole;
  *    · a floor or a ceiling on any tank it sums carries into the sum. */
 export type Holdings = { owns: Figure; canSpend: Figure; share: number };

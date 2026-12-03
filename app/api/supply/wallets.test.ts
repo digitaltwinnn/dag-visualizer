@@ -16,7 +16,7 @@ vi.mock("next/cache", () => ({
 
 import { LOCKED_ADDRESSES, TEAM_WALLETS } from "@/src/data/supplyFacts";
 import type { MetagraphWallet } from "@/src/data/holderGroups";
-import { POOL, datumOf, pooled, readHolderWallets, readMetagraphWallets, readWallets, stakeWanted, walletSeeds, withStakes } from "./wallets";
+import { POOL, datumOf, pooled, readHolderWallets, readMetagraphWallets, readStakeWanted, readWallets, stakeWanted, walletSeeds, withStakes } from "./wallets";
 
 beforeEach(() => { cache.clear(); cacheKeys.length = 0; });
 
@@ -178,6 +178,28 @@ describe("readHolderWallets", () => {
   it("fails the pass when no balance landed at all", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(readHolderWallets([], () => Promise.reject(new Error("down")))).rejects.toThrow();
+    err.mockRestore();
+  });
+});
+
+describe("readStakeWanted — the sampler's queue", () => {
+  const be = "https://be-mainnet.constellationnetwork.io";
+  it("names the stake queue without reading a balance or a stake, and says when the list is short", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const asked: string[] = [];
+    const getJson = (labelsDown: boolean) => async (u: string) => {
+      asked.push(u);
+      if (u.includes("dagscan")) {
+        if (labelsDown) throw new Error("503");
+        return { matchCount: 0, holders: [] };
+      }
+      if (u.startsWith(`${be}/currency/`)) return { data: [{ ownerAddress: DOR_OWNER }] };
+      throw new Error(`unexpected ${u}`);
+    };
+    expect((await readStakeWanted([DOR], getJson(true))).complete).toBe(false); // the labels unread: a short list
+    const whole = await readStakeWanted([DOR], getJson(false));
+    expect(whole).toEqual({ wanted: [...TEAM_WALLETS.map((w) => w.address), DOR_OWNER], complete: true });
+    expect(asked.some((u) => u.endsWith("/balance"))).toBe(false);
     err.mockRestore();
   });
 });

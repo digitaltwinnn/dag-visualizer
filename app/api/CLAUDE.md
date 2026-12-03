@@ -434,27 +434,38 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   ONE gateway, `supply/delegatedStakes.ts`**, held there by `supply/delegatedStakesBoundary.test.ts`
   (the token `delegated-stakes` in exactly that one non-test module's code under `app/`, `src/`,
   `components/`, `lib/` and `scripts/`, `.ts`/`.tsx`/`.js`/`.mjs`), and the budget is the gateway's:
-  **≤ 18 requests an hour per warm instance** (6 `rewards-info`, 12 stake). A cold instance spends at
-  most one `rewards-info` at once (none when it recalls a persisted reading under 10 minutes old) and at
-  most 16 requests in its first hour (no stake read in its first 10 minutes). N instances multiply
-  these — every guard is per instance. `rewards-info` is asked at most once every 10 minutes (an
-  attempt counts, landed or not; `ledgerIfDue`), and `locked` is taken in that pass — ledger less THAT pass's total — and carried as a
-  value until the next ledger read (`src/data/supplyStocks.ts`). Per-wallet stake info (`StakeBook`) is
-  read for about 42 wallets (the team list's 9, Team Foundation's, the exchanges, the bridge, the
-  metagraphs' owner and staking wallets, in that order); each is cached 24 hours (`unstable_cache`, key
-  `stake-info-v2` + address + the day bucket) and refreshed in the BACKGROUND (`after()`), serially, at
-  most 2 requests a refresh 1 s apart, one refresh in flight, at most one started per 10 minutes, and
-  **a fresh instance waits one whole interval before its first** (a cold start or a dev restart never
-  bursts) — so a cold book takes about three and a half hours to fill, by design, and until then those
-  staked tanks read "reading…" and Community's remainders say "at most". **One breaker for the path**:
-  any 403 or 429 from any request on it shuts the whole path for 60 minutes per instance — no request
-  is issued, the route serves its held readings, the stake book does not start — and when it closes one
-  or two requests can go out (the ledger read and one stake read), and a refusal of either opens it
-  again. A refusal is never cached; any other stake failure is cached for the bucket as UNREAD (never a
-  zero), and a failed read keeps the wallet's last reading. The partition dates each group's stake (`stakeAtOf`). **Never add a per-poll read on that
-  path** — the gateway makes it impossible by construction, and the boundary test keeps it so. The
-  trends sampler's hourly stake read and `/api/node-names` read the delegated-stake REGISTRY
-  (`/node-params`), a different path on the same host.
+  **6 `rewards-info` an hour per warm instance, and 12 stake requests an hour IN ALL** (the sampler's,
+  below). A cold instance spends at most one `rewards-info` at once (none when it recalls a persisted
+  reading under 10 minutes old). `rewards-info` is asked at most once every 10 minutes (an attempt
+  counts, landed or not; `ledgerIfDue`), and `locked` is taken in that pass — ledger less THAT pass's
+  total — and carried as a value until the next ledger read (`src/data/supplyStocks.ts`).
+  **Each wallet's stake is SAMPLED AND STORED** (2026-12-03, user: "can't we schedule this and store it
+  as a complete fact in upstash"; `supply/stakeSample.ts`): no instance of this route asks L0 for a
+  wallet's stake. The route reads the stored set (`stake:mainnet:wallets`, the read-only token, a memo
+  as long as the edge window; a failed store read is answered with the last set the instance read) and
+  hands the partition each wanted wallet's reading — and NONE until the set has first been round
+  (`_cycle`), so the staked tanks say "reading…" during the one first fill, never a partial sum. After
+  that a wallet with no reading (a new label, a read that keeps failing) is its group's stated floor.
+  The partition dates each group's stake (`stakeAtOf`). **One breaker for the path** per instance: any
+  403 or 429 on the ledger read shuts the path for 60 minutes, and a refusal the SAMPLER stored
+  (`_refused`) shuts every instance's ledger read for the same hour (`holdFrom`). **Never add a
+  per-poll read on that path** — the gateway makes it impossible by construction, and the boundary test
+  keeps it so. The trends sampler's hourly stake read and `/api/node-names` read the delegated-stake
+  REGISTRY (`/node-params`), a different path on the same host.
+- **`/api/supply/stakes/sample`** (2026-12-03) is the Vercel Cron behind those stored readings, every 10
+  minutes (`1,11,21,31,41,51 * * * *`, `CRON_SECRET` auth, failing closed, `maxDuration` 60). A run reads
+  the stake queue (`readStakeWanted`: the labels and the metagraph records, both cached a day — about
+  42 wallets: the team list's 9, Team Foundation's, the exchanges, the bridge, the metagraphs' owner and
+  staking wallets, in that order; no balance read), asks L0 through the gateway for the 2 wallets asked
+  longest ago, 1 s apart, and writes one transaction: each reading as JSON under its address
+  (`{ staked, accrued, unbonding, at }` in $DAG) and `tried.<address>`, so the set goes round in about
+  three and a half hours and a wallet whose read fails keeps its last reading and still takes its turn.
+  `_cycle` is written once, when every wanted wallet has been asked (never on a short list — the labels
+  or a network's record unread). A refusal ends the run, is stored as `_refused`, and every run answers
+  `held` for the next 60 minutes: the sampler's breaker is stored because each run may be a cold
+  instance. Production only by its secret (a preview has none). **To fill the set before a first
+  production run**, ask the route on a local dev server with the secret, once every 10 minutes — the
+  same pace; never faster.
 - **`/api/supply/unstakes`** (2026-12-03) is the unbonding queue, DAGScan's `/unstakes` (100 a page, paged by
   offset until `total`) mapped to `{ queue: Unbonding[] }` (`supply/unstakes.ts`): `s-maxage=300`, no
   identifying headers, a failed, malformed or short read a 502 `no-store` (the payout valve says NO SIGNAL).

@@ -25,6 +25,19 @@ vi.mock("next/cache", () => ({
   },
 }));
 
+// The stored stake set (`supply/stakeSample.ts`), as HGETALL would hand it back; null is no hash, a
+// throw the store down.
+const stakeHash = vi.hoisted(() => ({ value: null as Record<string, unknown> | null, down: false, reads: 0 }));
+vi.mock("../../trends/store", () => ({
+  readStore: () => ({
+    hgetall: async () => {
+      stakeHash.reads++;
+      if (stakeHash.down) throw new Error("store down");
+      return stakeHash.value;
+    },
+  }),
+}));
+
 let GET: () => Promise<Response>;
 const stocksAnswers: Record<string, unknown> = {
   "/dag/total-supply": { total: 395600000000000000 },
@@ -62,6 +75,7 @@ function upstream(over: Over = {}) {
 beforeEach(async () => {
   vi.resetModules(); // a fresh memo per test
   dataCache.clear();
+  Object.assign(stakeHash, { value: null, down: false, reads: 0 });
   pending.length = 0;
   ({ GET } = await import("./route"));
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -149,38 +163,62 @@ describe("/api/live/supply", () => {
     expect(failed.holders.liquid.exchanges).toBe(500e6);
     expect(failed.holders.holdersAt).toBe(after.holders.holdersAt);
   });
-  it("answers a failed stocks read with a 503 and schedules no stake refresh", async () => {
+  it("answers a failed stocks read with a 503", async () => {
     vi.stubGlobal("fetch", upstream({ stocksDown: true }));
     const res = await GET();
     expect(res.status).toBe(503);
     expect(pending.length).toBe(1); // only the pass's own landing, scheduled before the stocks were read
   });
-  it("never reads a wallet's stake in the request's path; a fresh instance asks for none in its first 10 minutes", async () => {
-    vi.useFakeTimers(); // the refresh's spacing never runs out here, so nothing leaves the test
+  it("never asks L0 for a wallet's stake: the partition takes it from the stored set, once that set has been round", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(5_000_000);
     const f = upstream();
     vi.stubGlobal("fetch", f);
     const ask = async () => {
-      pending.length = 0;
       const res = GET();
       await vi.advanceTimersByTimeAsync(0);
       return (await res).json();
     };
     const stakeReads = () => f.mock.calls.map((c) => new URL(String(c[0])).pathname).filter((p) => /^\/delegated-stakes\/DAG/.test(p));
-    const body = await ask();
+    // The first cycle still running: a partial set is never summed.
+    stakeHash.value = { [KUCOIN]: { staked: 100, accrued: 5, unbonding: 1, at: 4_000_000 } };
+    const cold = await ask();
+    expect(cold.holders.stakeAt).toBeNull();
+    expect(cold.holders.read.staked.exchanges).toBe(0);
+    // Round: the stored reading is the tank's, dated by its own read.
+    stakeHash.value = { ...stakeHash.value, _cycle: 4_500_000 };
+    await vi.advanceTimersByTimeAsync(61_000); // past the memo's window
+    const round = await ask();
+    expect(round.holders.staked.exchanges).toBe(106);
+    expect(round.holders.read.staked.exchanges).toBe(1);
+    expect(round.limits.stakeAt).toBe(round.holders.stakeAt);
+    expect(round.holders.stakeAtOf.exchanges).toBe(4_000_000);
+    // The store down: the last set this instance read stands.
+    stakeHash.down = true;
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect((await ask()).holders.staked.exchanges).toBe(106);
+    for (const fn of pending.splice(0)) void fn();
+    await vi.advanceTimersByTimeAsync(11 * 60_000);
     expect(stakeReads()).toEqual([]);
-    expect(body.holders.stakeAt).toBeNull(); // a cold book: no stake read yet
-    expect(body.holders.staked.team).toBe(0);
-    expect(body.holders.read.staked.team).toBe(0);
-    for (const fn of pending) void fn();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(stakeReads()).toEqual([]); // the fresh book waits its first interval: no burst at boot
-    await vi.advanceTimersByTimeAsync(10 * 60_000);
+  });
+  it("a refusal the sampler stored shuts this instance's ledger read too", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(5_000_000);
+    const f = upstream();
+    vi.stubGlobal("fetch", f);
+    const ask = async () => {
+      const res = GET();
+      await vi.advanceTimersByTimeAsync(0);
+      return (await res).json();
+    };
+    const ledgerReads = () => f.mock.calls.filter((c) => String(c[0]).includes("rewards-info")).length;
     await ask();
-    for (const fn of pending) void fn();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(stakeReads().length).toBe(1); // one wallet, then the gap
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(stakeReads().length).toBe(2); // and at most two a refresh
+    expect(ledgerReads()).toBe(1);
+    stakeHash.value = { _refused: 5_000_000 + 11 * 60_000 };
+    await vi.advanceTimersByTimeAsync(11 * 60_000);
+    const body = await ask();
+    expect(ledgerReads()).toBe(1); // due, and not asked
+    expect(body.limits.breakerOpenUntil).toBe(5_000_000 + 11 * 60_000 + 60 * 60_000);
   });
   it("answers 200 with the HELD reading and its times when a later pass cannot complete", async () => {
     vi.useFakeTimers();
@@ -260,7 +298,7 @@ describe("/api/live/supply", () => {
     const before = onPath();
     for (let i = 0; i < 50; i++) {
       await vi.advanceTimersByTimeAsync(60_000);
-      for (const fn of pending.splice(0)) void fn(); // the stake book would start here, were the path open
+      for (const fn of pending.splice(0)) void fn();
       const res = await ask();
       expect(res.status).toBe(200);
       expect((await res.json()).limits.breakerOpenUntil).not.toBeNull();

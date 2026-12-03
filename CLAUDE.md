@@ -571,11 +571,12 @@ the route caching above; **security headers** in `next.config.mjs` (a moderate C
 script/style for the Next runtime, `img https:` for logos, `connect https:` since the Constellation
 host set is open, plus telemetry; dev adds `unsafe-eval`/`ws:`/`http:`), added for reputation-scanner
 posture after a scanner NRD-isolated the fresh domain; Speed Insights + Analytics in the layout, both
-no-op off Vercel; and four Vercel Crons (`vercel.json`): a 15-minute one hitting `/api/trends/sample`,
+no-op off Vercel; and five Vercel Crons (`vercel.json`): a 15-minute one hitting `/api/trends/sample`,
 which merge-writes into Upstash Redis (the Vercel-native marketplace integration) holding the trends
 timeseries, and a quarter-hourly one (`7,22,37,52 * * * *`) hitting `/api/notes/warm`, which rewrites the AI notes
 that are due, under the same `CRON_SECRET`; a third (`3,18,33,48 * * * *`) samples the data
-submitters, and a fourth (`0 */2 * * *`) hitting `/api/views/send` signs the visitor record — see
+submitters, a fourth (`0 */2 * * *`) hitting `/api/views/send` signs the visitor record, and a fifth
+(every 10 minutes) hitting `/api/supply/stakes/sample` stores the holder wallets' stake — see
 `app/api/CLAUDE.md`.
 
 ⚠️ **Crons fire on the PRODUCTION deployment only — a PR preview is not production.** The preview
@@ -607,12 +608,13 @@ prod via `?stats`, so it never shows for real users).
 comes from L0's `/delegated-stakes/rewards-info`, and the L0 load balancer's CDN blocks that whole path
 for a source that asks too often — twice so far (2026-12-02, 2026-12-03), at a limit nobody knows;
 don't probe it. So every request on it goes through ONE gateway (`app/api/supply/delegatedStakes.ts`,
-held there by `delegatedStakesBoundary.test.ts`) with a budget of at most 18 requests an hour per warm
-instance (6 ledger reads, 12 per-wallet stake reads; instances multiply it), a fresh instance waiting ten
-minutes before its first stake read, and one breaker that shuts the path for an hour on any 403 or 429;
-and the view stays up on its last complete reading (held in memory and persisted per ledger read in the
-data cache, so a cold start recalls it — and skips its own ledger read when that one is under ten
-minutes old), dated, a 503 only for an instance that never had one. The trends stake sampler (`app/api/trends/stake.ts`, called hourly from
+held there by `delegatedStakesBoundary.test.ts`): at most 6 ledger reads an hour per warm instance, and
+each wallet's stake read by ONE sampler alone — the cron `/api/supply/stakes/sample`, 2 wallets every 10
+minutes, stored in Upstash (`stake:mainnet:wallets`) and served from there, so no visitor's request asks
+L0 for a stake; a 403 or 429 shuts the path for an hour (the sampler's refusal is stored and holds every
+instance); and the view stays up on its last complete reading (held in memory and persisted per ledger
+read in the data cache, so a cold start recalls it — and skips its own ledger read when that one is under
+ten minutes old), dated, a 503 only for an instance that never had one. The trends stake sampler (`app/api/trends/stake.ts`, called hourly from
 `/api/trends/sample`) reads the delegated-stake REGISTRY, `/node-params`, a different path — as does
 `/api/node-names` — and never touches `/delegated-stakes/*`. `app/api/CLAUDE.md` has the detail.
 

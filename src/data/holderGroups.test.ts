@@ -159,7 +159,7 @@ describe("partitionHolders — every $DAG counted once", () => {
 
 describe("partitionHolders — the stake, read apart and older", () => {
   const cold = WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null, stakeAt: null }));
-  it("a cold stake book: no named group's stake is read, and Community staked holds the whole staked plane", () => {
+  it("no stored stake set yet: no named group's stake is read, and Community staked holds the whole staked plane", () => {
     const p = partitionHolders(STOCKS, cold, true);
     expect(p.staked.community).toBeCloseTo(stockPlanes(STOCKS).staked, 0);
     expect(p.read.staked).toEqual({ team: 0, exchanges: 0, bridge: 0, metagraphs: 0, community: 0 });

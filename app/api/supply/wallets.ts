@@ -8,20 +8,20 @@
 //   be  GET /addresses/{a}/balance
 //         -> { data: { ordinal, balance, address } }   balance in DATUM, a number — or a STRING when
 //            it passes 2^53 (KuCoin's 500M $DAG wallet answers "50008429474927300")
-//   l0  each wallet's stake info — read ONLY through `delegatedStakes.ts`, the one gateway to L0's
-//       rate-limited `/delegated-stakes/*` (its `StakeBook`), never from here.
+//   l0  each wallet's stake info — read ONLY by the stake sampler (`stakeSample.ts`) through
+//       `delegatedStakes.ts`, the one gateway to L0's rate-limited `/delegated-stakes/*`, and served
+//       from the stored set; never read from here.
 //
 // TOLERANT PER WALLET: a wallet whose read fails is a null in its reading (`WalletReading`), so the
 // partition leaves it out of its tank and counts it — a floor, stated, never a silently smaller
 // number. At most `POOL` balance reads are in flight at once. The whole pass fails only when NO
 // balance landed (then there is nothing to partition, and the route serves the stocks alone).
-// The STAKE is read apart, rarely and serially (`StakeBook`, `delegatedStakes.ts`): never in the
-// balance pass.
+// The STAKE is read apart, by the sampler alone (`stakeSample.ts`): never in the balance pass.
 import { unstable_cache } from "next/cache";
 import { HOSTS } from "@/src/engine/config";
 import { groupOf, type MetagraphWallet, type WalletReading } from "@/src/data/holderGroups";
 import { LOCKED_ADDRESSES, TEAM_WALLETS } from "@/src/data/supplyFacts";
-import type { StakeBook } from "./delegatedStakes";
+import type { StakeReading } from "./delegatedStakes";
 import type { GetJson } from "./stocks";
 import { readLabels, type WalletLabel } from "./labels";
 
@@ -96,8 +96,8 @@ export async function readMetagraphWallets(
 export type WalletSeed = { address: string; label: string | null; meta: MetagraphWallet | null };
 
 /** Every seed's liquid balance, from the block explorer (`be`), at most `POOL` in flight. The stake
- *  is NOT read here (it is `StakeBook`'s, read rarely and serially): every stake field is null until
- *  `withStakes` fills it from the book. */
+ *  is NOT read here (it is the sampler's, stored): every stake field is null until `withStakes` fills
+ *  it from the stored set. */
 export async function readWallets(seeds: readonly WalletSeed[], getJson: GetJson, be: string = HOSTS.be): Promise<WalletReading[]> {
   const got = await pooled(seeds.map((s) => async () => {
     const v = datumOf(obj(obj(await getJson(`${be}/addresses/${s.address}/balance`))?.data)?.balance);
@@ -130,7 +130,7 @@ export function stakeWanted(seeds: readonly WalletSeed[]): string[] {
 }
 
 /** The wallets with each wanted one's stake filled from the book (null where it holds none). */
-export function withStakes(wallets: readonly WalletReading[], wanted: readonly string[], book: Pick<StakeBook, "get">): WalletReading[] {
+export function withStakes(wallets: readonly WalletReading[], wanted: readonly string[], book: { get(address: string): StakeReading | null }): WalletReading[] {
   const want = new Set(wanted);
   return wallets.map((w) => {
     const st = want.has(w.address) ? book.get(w.address) : null;
@@ -141,7 +141,7 @@ export function withStakes(wallets: readonly WalletReading[], wanted: readonly s
 /** The wallets the partition needs: every labelled wallet, the protocol's team list, every metagraph
  *  wallet and the locked set, each once (the first role a wallet is found in is its `meta`).
  *
- *  THE ORDER IS THE STAKE QUEUE'S (`stakeWanted` keeps it, and the book reads 2 wallets per 10
+ *  THE ORDER IS THE STAKE QUEUE'S (`stakeWanted` keeps it, and the sampler reads 2 wallets per 10
  *  minutes): the protocol's nine team wallets, then Team Foundation's label wallets (the wallet known
  *  to hold the team's stake), then exchanges, the bridge, the metagraphs' wallets, and last whatever
  *  else a label or the locked set names. */
@@ -155,19 +155,32 @@ export function walletSeeds(labels: readonly WalletLabel[] | null, metas: readon
   return [...new Set(order)].map((address) => ({ address, label: label.get(address) ?? null, meta: meta.get(address) ?? null }));
 }
 
+/** The wallets to read, from the labels and the metagraph records (both cached a day): no balance
+ *  and no stake is read. Unavailable labels are `labelsOk: false`, never a failure. */
+async function readSeeds(netIds: readonly string[], getJson: GetJson) {
+  const [labels, metas] = await Promise.all([
+    readLabels(getJson).catch((e) => { console.error("supply/labels: unavailable", e); return null; }),
+    readMetagraphWallets(netIds, getJson),
+  ]);
+  return { seeds: walletSeeds(labels, metas.wallets), labelsOk: labels != null, metas };
+}
+
+/** The stake queue alone, for the sampler: the wallets whose stake a staked tank counts, in the
+ *  queue's order, and whether the list is whole (the labels and every network's record were read). */
+export async function readStakeWanted(netIds: readonly string[], getJson: GetJson): Promise<{ wanted: string[]; complete: boolean }> {
+  const { seeds, labelsOk, metas } = await readSeeds(netIds, getJson);
+  return { wanted: stakeWanted(seeds), complete: labelsOk && metas.unread.length === 0 };
+}
+
 /** One pass of the holder reads: the labels (unavailable is `labelsOk: false`, never a failure), the
- *  metagraph wallets, then every wallet's balance — never its stake (`StakeBook`). Throws only when
+ *  metagraph wallets, then every wallet's balance — never its stake (the sampler's). Throws only when
  *  no balance landed. `stakeWanted` names the wallets whose stake the partition counts. */
 export async function readHolderWallets(
   netIds: readonly string[],
   getJson: GetJson,
 ): Promise<{ wallets: WalletReading[]; labelsOk: boolean; metagraphs: MetagraphWallet[]; unreadNets: string[]; stakeWanted: string[] }> {
-  const [labels, metas] = await Promise.all([
-    readLabels(getJson).catch((e) => { console.error("supply/labels: unavailable", e); return null; }),
-    readMetagraphWallets(netIds, getJson),
-  ]);
-  const seeds = walletSeeds(labels, metas.wallets);
+  const { seeds, labelsOk, metas } = await readSeeds(netIds, getJson);
   const wallets = await readWallets(seeds, getJson);
   if (!wallets.some((w) => w.liquid != null)) throw new Error("supply/wallets: no balance read");
-  return { wallets, labelsOk: labels != null, metagraphs: metas.wallets, unreadNets: metas.unread, stakeWanted: stakeWanted(seeds) };
+  return { wallets, labelsOk, metagraphs: metas.wallets, unreadNets: metas.unread, stakeWanted: stakeWanted(seeds) };
 }

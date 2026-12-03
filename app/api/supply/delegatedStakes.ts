@@ -10,18 +10,17 @@
 // of each caller's restraint. Per instance:
 //   · `rewards-info` (the ledger supply and the delegated total) at most once every
 //     `LEDGER_EVERY_MS` (10 minutes), an attempt counting whether it lands or not;
-//   · a wallet's stake info (`StakeBook`) cached `STAKE_TTL_MS` (24 hours) across instances; a refresh
-//     makes at most `STAKE_BATCH` (2) requests, `STAKE_GAP_MS` (1 s) apart, at most one refresh started
-//     per `STAKE_EVERY_MS` (10 minutes), one in flight, and a FRESH instance waits one whole interval
-//     before its first (a cold start or a dev restart never bursts);
-//   · so at most 6 `rewards-info` and 12 stake requests an hour;
+//   · a wallet's stake info is asked ONLY by the stake sampler (`stakeSample.ts`, behind the
+//     production cron `/api/supply/stakes/sample`): 2 wallets a run, 1 s apart, a run every 10 minutes, the readings stored in Upstash (`stake:mainnet:wallets`). No instance that
+//     serves a visitor asks for a wallet's stake at all — the route reads the stored set;
+//   · so at most 6 `rewards-info` an hour per instance, and 12 stake requests an hour IN ALL;
 //   · ONE BREAKER for the path: any 403 or 429 from any request here opens it for `BREAKER_MS`
 //     (60 minutes), and while it is open nothing on the path is asked at all — the route serves the
-//     readings it holds and the stake book does not start. When it closes, one request is allowed;
-//     a refusal of that one opens it again.
-// Nothing here runs in a request's path except the ledger read, which the stocks pass makes only
-// when it is due (`app/api/supply/stocks.ts`); the stake book runs only in `after()`.
-import { unstable_cache } from "next/cache";
+//     readings it holds and the sampler reads nothing. When it closes, one request is allowed; a
+//     refusal of that one opens it again. The breaker is per instance; the SAMPLER'S is stored
+//     beside its readings (`stakeSample.ts`), since each of its runs may be a cold instance.
+// Nothing here runs in a visitor's request path except the ledger read, which the stocks pass makes
+// only when it is due (`app/api/supply/stocks.ts`).
 import { HOSTS } from "@/src/engine/config";
 
 /** `stocks.ts`' `GetJson`, stated here: the gateway is a leaf of the supply modules (they import it,
@@ -39,14 +38,10 @@ const datumOf = (v: unknown): number | null => {
 export const LEDGER_EVERY_MS = 10 * 60_000;
 /** How long a 403 or 429 shuts the whole path, per instance. */
 export const BREAKER_MS = 60 * 60_000;
-/** How long a wallet's stake reading is cached, across instances (its cache bucket). */
-export const STAKE_TTL_MS = 24 * 3_600_000;
-/** The least time between two stake requests of one refresh. */
+/** The least time between two stake requests of one sampler run. */
 export const STAKE_GAP_MS = 1000;
-/** The least time between two refresh starts — and how long a fresh instance waits for its first. */
-export const STAKE_EVERY_MS = 10 * 60_000;
-/** At most this many stake REQUESTS a refresh makes (cache hits are free): a cold book of ~42
- *  wallets fills over about three and a half hours, by design. */
+/** At most this many stake requests a sampler run makes: a set of ~42 wallets is read round in about
+ *  three and a half hours at a run every 10 minutes. */
 export const STAKE_BATCH = 2;
 
 const LIMITED = /^(403|429) /;
@@ -99,35 +94,37 @@ export class DelegatedStakes {
     return this.ledgerRead;
   }
 
-  /** One wallet's stake info, as L0 sent it. Only `StakeBook` asks, under its pacing. */
-  stakeInfo(address: string, getJson: GetJson, l0: string = HOSTS.l0): Promise<unknown> {
-    return this.request(getJson, `${l0}/delegated-stakes/${address}/info`);
+  /** Shut the path as a refusal at `refusedAt` (ms epoch) would have: the stake sampler's breaker is
+   *  STORED (its instances are cold each run), and it hands the stored refusal to its gateway here. */
+  holdFrom(refusedAt: number): void {
+    this.openUntil = Math.max(this.openUntil, refusedAt + BREAKER_MS);
+  }
+
+  /** One wallet's stake, as L0 states it. Only the stake sampler asks, under its pacing. Throws
+   *  `PathRefused` on a refusal, any other error on a failed or malformed read. */
+  async stake(address: string, getJson: GetJson, l0: string = HOSTS.l0): Promise<StakeAmounts> {
+    return stakeOf(await this.request(getJson, `${l0}/delegated-stakes/${address}/info`));
   }
 }
 
 /** The instance's one gateway. */
 export const delegatedStakes = new DelegatedStakes();
 
-// ---- the stake book ----
+// ---- a wallet's stake ----
 //   l0  GET /delegated-stakes/{a}/info
 //         -> { address, activeDelegatedStakes: [{ amount, rewardAmount, totalBalance, ... }],
 //              pendingWithdrawals: [{ amount, rewardAmount, totalBalance, withdrawalEndEpoch, ... }] }
 //            all in datum. Principal = Σ active `amount`; accruing = Σ active `rewardAmount`;
 //            unbonding = Σ pending `amount + rewardAmount` (a withdrawal pays both out at its end epoch).
-// Stake positions move slowly (a lock is a deliberate act, unbonding takes ~21 days), so they are read
-// RARELY AND GENTLY (the pacing above). Each wallet's reading is cached across instances
-// (`unstable_cache`, key `stake-info-v2` + the address + the 24-hour bucket, so an entry never goes
-// stale-while-revalidating behind our back — a new bucket is a plain miss this loop paces). A refusal
-// (403, 429, the breaker) ends the refresh and is never cached; any other failure is cached for the
-// bucket as UNREAD (never a zero), so a wallet that keeps failing is asked once a day, not once per
-// refresh on every instance. A failed read keeps the wallet's last reading; with none, it is unread.
 
-/** One wallet's stake as the L0 states it, in $DAG, and when it was read (ms epoch). */
-export type StakeReading = { staked: number; accrued: number; unbonding: number; at: number };
+/** One wallet's stake as the L0 states it, in $DAG. */
+export type StakeAmounts = { staked: number; accrued: number; unbonding: number };
+/** The same, and when it was read (ms epoch). */
+export type StakeReading = StakeAmounts & { at: number };
 
 const obj = (j: unknown): Record<string, unknown> | null => (j && typeof j === "object" ? (j as Record<string, unknown>) : null);
 
-function stakeOf(j: unknown): Omit<StakeReading, "at"> {
+function stakeOf(j: unknown): StakeAmounts {
   const o = obj(j);
   const active = o?.activeDelegatedStakes, pending = o?.pendingWithdrawals;
   if (!Array.isArray(active) || !Array.isArray(pending)) throw new Error("stake info: malformed");
@@ -141,88 +138,3 @@ function stakeOf(j: unknown): Omit<StakeReading, "at"> {
   }, 0);
   return { staked: sum(active, "amount"), accrued: sum(active, "rewardAmount"), unbonding: sum(pending, "amount", "rewardAmount") };
 }
-
-/** A cached stake answer: a reading, or a read that failed (cached as unread for its bucket — never
- *  confused with a measured zero). */
-type CachedStake = StakeReading | { unread: true; at: number };
-
-export class StakeBook {
-  private readonly held = new Map<string, StakeReading>();
-  /** Wallets whose read failed in a bucket: not due again until it turns. */
-  private readonly unreadIn = new Map<string, number>();
-  private inflight: Promise<void> | null = null;
-  /** A fresh book counts as just started: its first refresh waits one whole `STAKE_EVERY_MS`. */
-  private lastStart: number;
-
-  constructor(
-    private readonly gate: DelegatedStakes = delegatedStakes,
-    private readonly now: () => number = () => Date.now(),
-    private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
-  ) {
-    this.lastStart = now();
-  }
-
-  /** A wallet's last stake reading, or null. */
-  get(address: string): StakeReading | null {
-    return this.held.get(address) ?? null;
-  }
-
-  /** The wallets among `addresses` with no reading, or one older than `STAKE_TTL_MS`. */
-  due(addresses: readonly string[]): string[] {
-    const t = this.now();
-    const bucket = Math.floor(t / STAKE_TTL_MS);
-    return addresses.filter((a) => {
-      if (this.unreadIn.get(a) === bucket) return false;
-      const h = this.held.get(a);
-      return !h || t - h.at >= STAKE_TTL_MS;
-    });
-  }
-
-  /** Start a refresh of the due wallets, unless one is in flight, one started (or the book was made)
-   *  within `STAKE_EVERY_MS`, the path's breaker is open, or none is due; the running refresh's
-   *  promise, else null. */
-  refresh(addresses: readonly string[], getJson: GetJson, l0: string = HOSTS.l0): Promise<void> | null {
-    if (this.inflight) return null;
-    const t = this.now();
-    if (t - this.lastStart < STAKE_EVERY_MS) return null;
-    if (this.gate.breakerOpenUntil() != null) return null;
-    const due = this.due(addresses);
-    if (!due.length) return null;
-    this.lastStart = t;
-    this.inflight = this.run(due, getJson, l0).finally(() => { this.inflight = null; });
-    return this.inflight;
-  }
-
-  private async run(addresses: readonly string[], getJson: GetJson, l0: string): Promise<void> {
-    let requested = false, requests = 0;
-    for (const a of addresses) {
-      if (requests >= STAKE_BATCH) break; // the rest wait for the next refresh
-      if (requested) await this.sleep(STAKE_GAP_MS);
-      requested = false;
-      const bucket = Math.floor(this.now() / STAKE_TTL_MS);
-      const read = async (): Promise<CachedStake> => {
-        requested = true;
-        requests++;
-        try {
-          return { ...stakeOf(await this.gate.stakeInfo(a, getJson, l0)), at: this.now() };
-        } catch (e) {
-          if (e instanceof PathRefused) throw e; // a refusal is not this wallet's answer: never cached
-          console.error(`supply/stake: ${a} unread`, e instanceof Error ? e.message : "");
-          return { unread: true, at: this.now() }; // cached for the bucket: not asked again until it turns
-        }
-      };
-      try {
-        const got = await unstable_cache(read, ["stake-info-v2", a, String(bucket)], { revalidate: STAKE_TTL_MS / 1000 })();
-        if ("unread" in got) this.unreadIn.set(a, bucket); // the last reading, if any, stands
-        else { this.held.set(a, got); this.unreadIn.delete(a); }
-      } catch (e) {
-        // A refusal ends the refresh; the last reading stands and the next waits its turn.
-        console.error(`supply/stake: refresh stopped at ${a}`, e instanceof Error ? e.message : "");
-        break;
-      }
-    }
-  }
-}
-
-/** The instance's one stake book. */
-export const stakeBook = new StakeBook();

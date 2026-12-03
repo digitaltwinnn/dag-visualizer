@@ -2,9 +2,12 @@ import { NextResponse, after, connection } from "next/server";
 import { partitionHolders, type HolderPartition } from "@/src/data/holderGroups";
 import type { SupplyStocks } from "@/src/data/supplyStocks";
 import { sampledIds } from "@/src/net/lineage";
-import { delegatedStakes, stakeBook } from "../../supply/delegatedStakes";
+import { delegatedStakes } from "../../supply/delegatedStakes";
+import { servedStakes, storedStakes, type StoredStakes } from "../../supply/stakeSample";
 import { StocksHold, readStocks } from "../../supply/stocks";
 import { readHolderWallets, withStakes } from "../../supply/wallets";
+import { stakeWalletsKeyOf } from "../../trends/keys";
+import { readStore } from "../../trends/store";
 import { getJson, memo } from "../upstream";
 import { cacheControl, cacheWindow } from "../windows";
 
@@ -29,12 +32,12 @@ import { cacheControl, cacheWindow } from "../windows";
 // when no pass has ever landed here. The stocks are read first and alone decide a 503, which is
 // answered before any holder work is scheduled.
 //
-// ⚠️ THE STAKE IS NEVER READ IN THIS REQUEST'S PATH. The partition takes each wallet's stake from the
-// instance's `stakeBook` (cached 24 h per wallet), and a refresh of what is missing or stale is asked
-// for in `after()` — at most 2 requests, 1 s apart, at most one refresh per 10 minutes, none in a fresh
-// instance's first 10 minutes, none while the breaker is open. On a cold book the named staked tanks
-// are unread and Community staked holds the whole staked plane, said so by the partition's unread
-// counts.
+// ⚠️ NO INSTANCE OF THIS ROUTE ASKS L0 FOR A WALLET'S STAKE. The partition takes each wallet's stake
+// from the STORED set (`supply/stakeSample.ts`: one production cron reads 2 wallets every 10 minutes
+// and writes them to Upstash), read here with the read-only token under a memo as long as the edge
+// window. Until the set has first been round the partition gets no stake at all (the staked tanks say
+// "reading…", never a partial sum); a store read that fails is answered with the last set this
+// instance read.
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
@@ -74,6 +77,18 @@ async function passFor(pass: Promise<{ value: Pass; ageMs: number }>, deadline: 
   return lastPass;
 }
 
+/** The stored stake set: this window's read, else the last one this instance read, else an empty
+ *  set (no stake served). It never throws. */
+let lastStakes: StoredStakes = storedStakes(null);
+async function stakesNow(): Promise<StoredStakes> {
+  try {
+    lastStakes = (await memo("supply-stakes", HOLDERS_MS, async () => storedStakes(await readStore().hgetall(stakeWalletsKeyOf())))).value;
+  } catch (e) {
+    console.error("live/supply: the stored stake set was not read; serving the last one", e instanceof Error ? e.message : e);
+  }
+  return lastStakes;
+}
+
 /** The instance's last complete stocks reading. */
 const hold = new StocksHold();
 
@@ -85,6 +100,10 @@ export async function GET() {
   // A pass past the budget still lands — in the memo, and as the instance's last pass.
   after(() => pass.then((r) => remember(r.value, Date.now() - r.ageMs), () => {}));
   await hold.recall(); // a cold instance's last reading, from the data cache (once)
+  // The stored stake set, and the sampler's refusal with it: a path that refused the sampler is shut
+  // for this instance's ledger read too.
+  const stakesRead = stakesNow().then((s) => { if (s.refusedAt != null) delegatedStakes.holdFrom(s.refusedAt); return s; });
+  await stakesRead;
   let fresh: { value: SupplyStocks; ageMs: number } | null = null;
   try {
     fresh = await memo(`supply`, WINDOW.memoMs, () => readStocks(getJson, hold.held()));
@@ -96,14 +115,12 @@ export async function GET() {
   if (!stocks) {
     return NextResponse.json({ error: "live feed unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
-  const used = await passFor(pass, deadline);
+  const [used, stakes] = await Promise.all([passFor(pass, deadline), stakesRead]);
   let holders: HolderPartition | null = null;
   if (used) {
     const r = used.value;
     try {
-      holders = partitionHolders(stocks, withStakes(r.wallets, r.stakeWanted, stakeBook), r.labelsOk, { metagraphs: r.metagraphs, unreadNets: r.unreadNets, at: used.at });
-      // Ask for the stake the book lacks, after the answer has gone (the book paces itself).
-      after(() => stakeBook.refresh(r.stakeWanted, getJson) ?? undefined);
+      holders = partitionHolders(stocks, withStakes(r.wallets, r.stakeWanted, servedStakes(stakes)), r.labelsOk, { metagraphs: r.metagraphs, unreadNets: r.unreadNets, at: used.at });
     } catch (e) {
       console.error("live/supply: holder partition failed", e);
     }
