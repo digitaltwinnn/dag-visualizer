@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { feesByLine, payerOf, payerlessNets, payoutEvents, supplyEvents } from "./supplyEvents";
+import { feesByLine, payerOf, payerlessNets, payoutEvents, payoutStep, supplyEvents } from "./supplyEvents";
 import type { Unbonding } from "./unbonding";
 import { decodeStaking } from "@/app/api/snapshot/decodeStaking";
 import type { SnapshotExact } from "./types";
@@ -221,9 +221,39 @@ describe("payoutEvents", () => {
     for (let i = 1; i < epochs.length; i++) for (const e of payoutEvents(Q, epochs[i - 1]!, epochs[i]!, placeOf)) seen.push(e.source!);
     expect(seen).toEqual(["DAGteam", "DAGnobody"]);
   });
-  it("a payout with no queue reading releases nothing (NO SIGNAL): the caller has no queue to pass", () => {
-    // The Engine passes no queue while `unstakes()` is null, so it calls nothing; an empty queue
-    // read is a measured "none due".
+  it("an empty queue (read, nothing pending) releases nothing", () => {
     expect(payoutEvents([], 2981105, 2981200, placeOf)).toEqual([]);
+  });
+});
+
+describe("payoutStep (the Engine's epoch cursor)", () => {
+  const Q: Unbonding[] = [{ source: "DAGteam", principal: 100, rewards: 5, endEpoch: 11 }];
+  const placeOf = (a: string) => (a === "DAGteam" ? { group: "team" as const, tank: "treasury" as const } : null);
+  it("releases the entries the epoch passed since the cursor, and advances it", () => {
+    const r = payoutStep(10, 12, Q, placeOf, true);
+    expect(r.cursor).toBe(12);
+    expect(r.events.map((e) => e.pipe)).toEqual(["payout.team"]);
+  });
+  it("a read with no epoch does not advance the cursor", () => {
+    expect(payoutStep(10, undefined, Q, placeOf, true)).toEqual({ cursor: 10, events: [] });
+    expect(payoutStep(10, null, Q, placeOf, true)).toEqual({ cursor: 10, events: [] });
+  });
+  it("an out-of-order or repeated epoch is no step", () => {
+    expect(payoutStep(12, 11, Q, placeOf, true)).toEqual({ cursor: 12, events: [] });
+    expect(payoutStep(12, 12, Q, placeOf, true)).toEqual({ cursor: 12, events: [] });
+  });
+  it("the first epoch only seats the cursor", () => {
+    expect(payoutStep(null, 12, Q, placeOf, true)).toEqual({ cursor: 12, events: [] });
+  });
+  it("reduced motion advances without releasing, so nothing replays later", () => {
+    const r = payoutStep(10, 12, Q, placeOf, false);
+    expect(r).toEqual({ cursor: 12, events: [] });
+    expect(payoutStep(r.cursor, 13, Q, placeOf, true).events).toEqual([]);
+  });
+  it("a payout with no queue reading (null) releases nothing (NO SIGNAL), and the cursor still advances", () => {
+    expect(payoutStep(10, 12, null, placeOf, true)).toEqual({ cursor: 12, events: [] });
+  });
+  it("no placement: nothing is classifiable, nothing released", () => {
+    expect(payoutStep(10, 12, Q, undefined, true)).toEqual({ cursor: 12, events: [] });
   });
 });

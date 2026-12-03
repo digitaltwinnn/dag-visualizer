@@ -6,10 +6,10 @@ import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { LockedReceived, TransferWindowSection } from "@/components/inspector/supplyCards/TransferParts";
-import { QueueCredit, StakedTankStaking } from "@/components/inspector/supplyCards/StakingParts";
+import { StakedTankStaking } from "@/components/inspector/supplyCards/StakingParts";
 import { useSupplyTransfers } from "@/components/useSupplyTransfers";
 import { MintShare, TeamSentList, TeamSpending } from "@/components/inspector/supplyCards/TeamSent";
-import { LabelTable, LabelsCredit, MetagraphTable, Note, WalletTable, figureWords, walletsWord } from "@/components/inspector/supplyCards/holderParts";
+import { LABEL_CREDITED, LabelTable, LabelsCredit, MetagraphTable, Note, WalletTable, figureWords, walletsWord } from "@/components/inspector/supplyCards/holderParts";
 import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, metagraphRows, stakeFacts, tankWallets, unreadOf, unreadWords, type Holdings, type Unread } from "@/src/data/holderCards";
 import type { HolderPartition } from "@/src/data/holderGroups";
 import { LOCKED_ADDRESSES, STRANDED_STARDUST, type HolderGroup, type LiquidTank } from "@/src/data/supplyFacts";
@@ -50,8 +50,6 @@ const LABEL_BORNE: ReadonlySet<string> = new Set(["exchanges", "bridge", "liq.fo
 /** A wallet pass older than the stocks by more than this is dated on the card. */
 const HOLDERS_STALE_MS = 90_000;
 
-/** The tanks DAGScan's labels place: their cards credit DAGScan. */
-const LABELLED: ReadonlySet<string> = new Set(["team", "exchanges", "bridge", "community", "liq.foundation", "liq.exchanges", "liq.bridge", "liq.community", "stk.team", "stk.exchanges", "stk.bridge"]);
 
 export default function VesselBody({ id }: { id: PlantId }) {
   const supply = useSupplyStocks("Vessel card", id !== "manifold");
@@ -64,7 +62,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
   }
   const holders = supply?.holders ?? null;
   const readings = tankReadings(supply?.stocks ?? null, holders);
-  const credit = holders?.labelsOk === true && LABELLED.has(id);
+  const credit = holders?.labelsOk === true && LABEL_CREDITED.has(id);
   // Why a part with no reading has none, once the stocks have landed: not read yet, or — for a part
   // that rests on DAGScan's labels — the labels could not be read.
   const absent: ReactNode = supply == null
@@ -86,6 +84,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
   // The wallets' balances can be older than the stocks beside them (a pass kept while a new one
   // runs, or after one failed): the card says when they were read.
   const walletsAt = holders?.holdersAt ?? null;
+  const stake = stakedOf(id, readings);
   const dated = walletsAt != null && supply != null && supply.stocks.at - walletsAt > HOLDERS_STALE_MS;
   return (
     <>
@@ -97,8 +96,8 @@ export default function VesselBody({ id }: { id: PlantId }) {
           <Fact label="Wallets read"><Stamp ms={walletsAt} /></Fact>
         </FactGroup>
       )}
-      {credit && <LabelsCredit />}
-      {id === "stk.community" && <QueueCredit />}
+      {/* A staked tank's staking section ends the card and carries its credits (queue and labels). */}
+      {stake ? <StakedTankStaking group={stake.group} holders={holders} plate={stake.plate} labels={credit} /> : credit && <LabelsCredit />}
     </>
   );
 }
@@ -115,6 +114,15 @@ function LockedTransfers({ holders }: { holders: HolderPartition | null }) {
 }
 
 type Readings = ReturnType<typeof tankReadings>;
+
+/** A staked tank on the stage: its group, and whether it is a "none staked" PLATE (a measured zero —
+ *  Community staked is a remainder, never a plate). Null for every other part. */
+function stakedOf(id: PlantId, readings: Readings): { group: HolderGroup; plate: boolean } | null {
+  if (id.slice(0, 4) !== "stk." || !readings.has(id)) return null;
+  const group = id.slice(4) as HolderGroup;
+  const r = readings.get(id) ?? null;
+  return { group, plate: group !== "community" && r != null && r.amount === 0 && !r.floor };
+}
 
 /** What was not read, in its own nouns, when anything was. */
 function NotRead({ u }: { u: Unread }) {
@@ -188,7 +196,7 @@ function TankFacts({ id, readings, holders, absent }: { id: PlantId; readings: R
   const dot = id.indexOf(".");
   const family = dot > 0 ? id.slice(0, dot) : "";
   const name = id.slice(dot + 1);
-  const plate = family === "stk" && name !== "community" && r != null && r.amount === 0 && !r.floor;
+  const plate = stakedOf(id, readings)?.plate ?? false;
   return (
     <>
       <FactGroup>
@@ -198,7 +206,6 @@ function TankFacts({ id, readings, holders, absent }: { id: PlantId; readings: R
       </FactGroup>
       {holders && listed && family === "liq" && <LiquidSection tank={name as LiquidTank} holders={holders} />}
       {holders && listed && family === "stk" && <StakeSection group={name as HolderGroup} holders={holders} plate={plate} />}
-      {listed && family === "stk" && <StakedTankStaking group={name as HolderGroup} holders={holders} plate={plate} />}
       {id === "locked" && <LockedSection holders={holders} />}
     </>
   );

@@ -4,6 +4,7 @@ import { Empty, Fact, FactGroup, FOOT_HASH, FootRow } from "@/components/inspect
 import { networkMark } from "@/components/explorer/nodeRow";
 import { BusCrossings } from "@/components/inspector/supplyCards/TransferParts";
 import { ValveStaking } from "@/components/inspector/supplyCards/StakingParts";
+import { LABEL_CREDITED } from "@/components/inspector/supplyCards/holderParts";
 import { useSupplyTransfers } from "@/components/useSupplyTransfers";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import type { HolderPartition } from "@/src/data/holderGroups";
@@ -36,12 +37,13 @@ function BusBody({ holders }: { holders: HolderPartition | null }) {
 /** A valve pair: between its group's liquid and staked tanks, both ways, then its window. */
 function ValveBody({ group, holders }: { group: HolderGroup; holders: HolderPartition | null }) {
   const name = plantName(group);
+  const labels = holders?.labelsOk === true && LABEL_CREDITED.has(`valve.${group}`);
   return (
     <>
       <FactGroup>
         <Fact label="Between">{`${name} ↔ ${name} staked`}</Fact>
       </FactGroup>
-      <ValveStaking group={group} holders={holders} />
+      <ValveStaking group={group} holders={holders} labels={labels} />
     </>
   );
 }

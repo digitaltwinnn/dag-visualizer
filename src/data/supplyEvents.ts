@@ -160,6 +160,29 @@ export function payoutEvents(queue: readonly Unbonding[], fromEpoch: number, toE
   return out;
 }
 
+/** THE PAYOUT CURSOR'S STEP (event-time: a new global's exact read arrived for the plant). `cursor` is
+ *  the epoch payouts were last detected up to (null before the first epoch is known); the step answers
+ *  the next cursor and the payout events to release. The rules, each one a reason a payout is never
+ *  said twice, late or guessed:
+ *    · a read stating no epoch is no step: the cursor stays;
+ *    · an epoch at or below the cursor (an out-of-order or repeated global) is no step;
+ *    · the first epoch only seats the cursor — there is no "before" to compare it with;
+ *    · with no queue reading (null — NO SIGNAL) or no placement the cursor ADVANCES and nothing is
+ *      released, so a queue that lands later never replays the epochs it missed;
+ *    · `release` false (reduced motion) advances the same way and releases nothing. */
+export function payoutStep(
+  cursor: number | null,
+  epoch: number | null | undefined,
+  queue: readonly Unbonding[] | null,
+  placeOf: PlaceOf | undefined,
+  release: boolean,
+): { cursor: number | null; events: SupplyEvent[] } {
+  if (epoch == null || !Number.isFinite(epoch)) return { cursor, events: [] };
+  if (cursor != null && epoch <= cursor) return { cursor, events: [] };
+  if (cursor == null || !queue || !placeOf || !release) return { cursor: epoch, events: [] };
+  return { cursor: epoch, events: payoutEvents(queue, cursor, epoch, placeOf) };
+}
+
 /** THE WINDOW'S BURN BY FEE LINE, for the Inflow and outflow card: each line's $DAG over the window's
  *  landed reads, the same split `supplyEvents` releases (one home for listed vs unlisted). A tick is
  *  counted once. Lines that burned nothing are absent. */

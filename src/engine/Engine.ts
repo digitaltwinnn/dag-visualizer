@@ -62,7 +62,7 @@ import { PlantLabelSync, type PlantLabelRect } from "./PlantLabelSync";
 import { feeLineOfNet, type PlantId } from "./domain/plantLayout";
 import { tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
-import { payerlessNets, payoutEvents, supplyEvents, type SupplyEvent } from "@/src/data/supplyEvents";
+import { payerlessNets, payoutStep, supplyEvents } from "@/src/data/supplyEvents";
 import { sentPlacement, tankPlacement, unbondingFractions } from "@/src/data/holderCards";
 import type { Unbonding } from "@/src/data/unbonding";
 import type { PlaceOf } from "@/src/data/supplyTransfers";
@@ -1349,9 +1349,14 @@ export class Engine {
     net?.on("supply", onSupply);
     this.unsub.push(() => net?.off("supply", onSupply));
     // THE UNBONDING QUEUE → each staked tank's unbonding compartment (event-time: the queue landed).
-    const onUnstakes = (queue: Unbonding[]) => this.plant.setUnbonding(Engine._plantUnbonding(net?.supply() ?? null, queue));
+    // …and the payout valves' no-signal look while it is not read (NO SIGNAL, never an idle valve).
+    const onUnstakes = (queue: Unbonding[]) => {
+      this.plant.setUnbonding(Engine._plantUnbonding(net?.supply() ?? null, queue));
+      this.plant.setQueueRead(true);
+    };
     net?.on("unstakes", onUnstakes);
     this.unsub.push(() => net?.off("unstakes", onUnstakes));
+    this.plant.setQueueRead(net?.unstakes() != null);
     const held = net?.supply() ?? null;
     if (held) onSupply(held);
     else this._feePayers(null);
@@ -2927,26 +2932,16 @@ export class Engine {
       if (ord <= entry || before[ord] !== undefined || this._supplyReleased.has(ord)) continue;
       this._supplyReleased.add(ord);
       const e = now[ord]!;
-      // The epoch advances under reduced motion too, so a payout is never said twice or late.
-      const payouts = this._payoutsTo(e.epoch);
-      if (this._reduceMotion.matches) continue;
+      // The payout cursor (`payoutStep`, its rules and tests): it advances under reduced motion too,
+      // so a payout is never said twice or late.
+      const still = this._reduceMotion.matches;
+      const step = payoutStep(this._supplyEpoch, e.epoch, getNetwork()?.unstakes() ?? null, this._placeOf, !still);
+      this._supplyEpoch = step.cursor;
+      const payouts = step.events;
+      if (still) continue;
       const events = supplyEvents(e, { feeNets: PLANT_FEE_NETS, metaWallets: this._metaWallets, groupOf: this._groupOf, placeOf: this._placeOf });
       this.plant.release(payouts.length ? [...events, ...payouts] : events);
     }
-  }
-
-  /** THE PAYOUTS A NEW GLOBAL'S EPOCH RELEASES (event-time): the queue entries whose end epoch passed
-   *  since the last animated global's epoch (`payoutEvents`, so each is detected once — the epoch only
-   *  moves forward). No queue reading, no placement, or no epoch on either side: none (NO SIGNAL —
-   *  never a guess). A queue entry DAGScan drops on its own is not an event. */
-  private _payoutsTo(epoch: number | undefined): SupplyEvent[] {
-    if (epoch == null) return [];
-    const from = this._supplyEpoch;
-    if (from != null && epoch <= from) return [];
-    this._supplyEpoch = epoch;
-    const queue = getNetwork()?.unstakes() ?? null;
-    if (from == null || !queue || !this._placeOf) return [];
-    return payoutEvents(queue, from, epoch, this._placeOf);
   }
 
   /** WHO PAYS EACH FEE LINE (event-time: a supply reading landed, or none yet): the metagraph wallets

@@ -41,7 +41,7 @@ export type StakingWindow = {
   /** The newest landed read's epoch, null when no read states one. */
   epochNow: number | null;
   /** Seconds per epoch, measured from the window's own reads (time span ÷ epoch span); null with fewer
-   *  than two reads stating an epoch, or no epoch span between them. */
+   *  than two reads stating an epoch, or an epoch span under `MIN_EPOCH_SPAN`. */
   secondsPerEpoch: number | null;
 };
 
@@ -55,9 +55,14 @@ const emptyGroup = (payouts: boolean): GroupStaking => ({
   payouts: payouts ? { count: 0, amount: 0 } : null,
 });
 
+/** The fewest epochs the window's reads must span before an epoch's length is stated: across a span of
+ *  one or two the boundaries alone can put the measure out by half or double, and a payout's "≈ in 5 h"
+ *  would be that far off; below it the card states the end epoch instead. */
+export const MIN_EPOCH_SPAN = 10;
+
 /** THE WINDOW'S EPOCHS: the first and newest epoch the landed reads state (each tick once), and the
  *  epoch's length measured from them (time span ÷ epoch span) — null with fewer than two reads stating
- *  an epoch, or no epoch span between them. */
+ *  an epoch, or an epoch span under `MIN_EPOCH_SPAN`. */
 export type WindowEpochs = { first: number | null; now: number | null; secondsPerEpoch: number | null };
 
 export function windowEpochs(
@@ -80,7 +85,7 @@ export function windowEpochs(
   return {
     first: lo?.epoch ?? null,
     now: hi?.epoch ?? null,
-    secondsPerEpoch: reads >= 2 && span > 0 ? (hi!.ts - lo!.ts) / 1000 / span : null,
+    secondsPerEpoch: reads >= 2 && span >= MIN_EPOCH_SPAN ? (hi!.ts - lo!.ts) / 1000 / span : null,
   };
 }
 
@@ -157,6 +162,12 @@ export function foldStaking(
 /** Nothing staked, delegated, withdrawn or paid out in the window (a payout not knowable counts as none). */
 export function stakingIdle(g: GroupStaking): boolean {
   return g.locks.count === 0 && g.collateral.count === 0 && g.delegations.count === 0 && g.withdrawals.count === 0 && (g.payouts?.count ?? 0) === 0;
+}
+
+/** Does a group's window state a figure that came from DAGScan's unbonding queue — a withdrawal's
+ *  amount, or a payout? Then its card credits the queue ("Queue: DAGScan"). */
+export function usesQueue(g: GroupStaking): boolean {
+  return g.withdrawals.count > g.withdrawals.unknown || (g.payouts?.count ?? 0) > 0;
 }
 
 /** One coming payout: its end epoch, what it releases, and how long until then in ms (null when the

@@ -171,23 +171,36 @@ describe("each staked tank's unbonding", () => {
     { source: "DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U", principal: 1e6, rewards: 0.1e6, endEpoch: 10 },
     { source: "DAGsomeone", principal: 23.8e6, rewards: 2.7e6, endEpoch: 11 },
   ];
-  it("a named group's is its wallets' own; Community's is the queue's principal less the named groups'", () => {
+  // Unbonding is principal PLUS rewards on both sides (L0's per-wallet figure, the queue's entries).
+  it("a named group's is its wallets' own; Community's is the queue's principal + rewards less the named groups'", () => {
     const u = unbondingByGroup(H, QUEUE);
-    expect(u.team).toBe(1e6);
-    expect(u.exchanges).toBe(0);
-    expect(u.community).toBeCloseTo(23.8e6, 0);
+    expect(u.team).toEqual({ amount: 1e6 });
+    expect(u.exchanges).toEqual({ amount: 0 });
+    expect(u.community.amount).toBeCloseTo(1e6 + 0.1e6 + 23.8e6 + 2.7e6 - 1e6, 0);
+    expect(u.community.ceiling).toBeUndefined();
+    expect(u.community.disagree).toBeUndefined();
   });
   it("no queue reading: Community's is null (NO SIGNAL); a group whose stake was not read is null", () => {
-    expect(unbondingByGroup(H, null).community).toBeNull();
+    expect(unbondingByGroup(H, null).community).toEqual({ amount: null });
     const cold = partitionHolders(S, WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null })), true, { metagraphs: METAS });
-    expect(unbondingByGroup(cold, QUEUE).team).toBeNull();
-    expect(unbondingByGroup(cold, QUEUE).community).toBeCloseTo(24.8e6, 0);
+    expect(unbondingByGroup(cold, QUEUE).team).toEqual({ amount: null });
+  });
+  it("Community's holds the queue entries of named wallets whose stake was not read: a ceiling", () => {
+    const cold = partitionHolders(S, WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null })), true, { metagraphs: METAS });
+    expect(unbondingByGroup(cold, QUEUE).community).toEqual({ amount: 27.6e6, ceiling: true });
+    // A named group with some of its wallets unread is a floor.
+    const half = partitionHolders(S, WALLETS.map((x) => (x.label === "Gate Exchange" ? { ...x, staked: null } : x)), true, { metagraphs: METAS });
+    expect(unbondingByGroup(half, QUEUE).exchanges).toEqual({ amount: 0, floor: true });
+  });
+  it("named groups exceeding the queue: the readings disagree, no figure (never a silent 0)", () => {
+    expect(unbondingByGroup(H, [{ source: "x", principal: 0.5e6, rewards: 0, endEpoch: 1 }]).community).toEqual({ amount: null, disagree: true });
+    expect(unbondingFractions(H, [{ source: "x", principal: 0.5e6, rewards: 0, endEpoch: 1 }]).community).toBeNull();
   });
   it("the compartment is the unbonding's share of its tank; nothing to draw in an empty tank", () => {
     const f = unbondingFractions(H, QUEUE);
     expect(f.team).toBeCloseTo(1e6 / 19e6, 12);
     expect(f.exchanges).toBeNull(); // a plate: zero staked
-    expect(f.community).toBeCloseTo(23.8e6 / H.staked.community, 12);
+    expect(f.community).toBeCloseTo((1.1e6 + 26.5e6 - 1e6) / H.staked.community, 12);
     expect(unbondingFractions(H, null).community).toBeNull();
   });
 });

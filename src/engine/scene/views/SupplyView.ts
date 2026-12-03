@@ -52,7 +52,8 @@
 // Community's has none — NO SIGNAL), or the outline when no compartment stands. The pulses are one
 // bounded timer per group in typed arrays. A level never moves on an event: a lock wakes its valve,
 // and the tank's level moves when the next holders reading lands (rule 10). Reduced motion: the Engine
-// releases nothing, so nothing wakes or pulses.
+// releases nothing, so nothing wakes or pulses. While the unbonding queue is not read the PAYOUT runs
+// draw dotted (`setQueueRead`), the no-signal look — distinct from an idle valve.
 //
 // ⚠️ IT NEVER WRITES ITS ROOT'S `visible` (rule 6): the Engine owns it, from
 // `viewPolicy.show.supplyPlant`. A tank's own group, a fill or a pick slab is this module's to show
@@ -101,6 +102,10 @@ export const PLANT_LOOK: Readonly<{
   // `pulse` how far it lifts the outline or the compartment at its start.
   unbonding: 0.7, wakeS: 2, pulseS: 1.2, pulse: 1.4,
 };
+
+/** A payout run's dash (world units): solid while the unbonding queue is read (a huge dash, no gap),
+ *  dotted while it is not — the no-signal look, the hoops' own device. */
+const PAYOUT_DASH = { on: { dashSize: 1e3, gapSize: 0 }, off: { dashSize: 0.18, gapSize: 0.22 } } as const;
 
 /** The holder brackets in the order the per-group timers index them. */
 const STAKE_GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
@@ -231,6 +236,9 @@ export class SupplyView implements SceneView {
    *  withdrawal's on its unbonding compartment. Bounded, allocated once (rule 5). */
   private readonly _tankPulse = new Float32Array(STAKE_GROUPS.length);
   private readonly _unbPulse = new Float32Array(STAKE_GROUPS.length);
+  /** The payout runs' dashed materials, and whether the unbonding queue is read (event-time). */
+  private readonly _payoutMats: THREE.LineDashedMaterial[] = [];
+  private _queueRead = false;
   /** The last unbonding shares handed in, re-applied after a re-layout. */
   private _unbonding: ReadonlyMap<PlantId, number | null> = new Map();
   /** The per-frame live-bead walk's callback, bound once (rule 5): marks the valves beads ride. */
@@ -352,6 +360,7 @@ export class SupplyView implements SceneView {
     this._restyle();
     this.setLevels(this._levels);
     this.setUnbonding(this._unbonding);
+    this.setQueueRead(this._queueRead);
     this._applySubject();
   }
 
@@ -400,8 +409,14 @@ export class SupplyView implements SceneView {
     for (const p of path) flat.push(p[0], p[1], p[2]);
     const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(flat, 3)); // event-time
     this._geo.push(geo);
-    const mat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false }); // event-time
+    // A payout run is dash-capable: it draws DOTTED while the unbonding queue is not read (NO SIGNAL —
+    // HyperView's empty-layer hoop device: the part exists, its reading does not), solid otherwise.
+    const payout = pipe.slice(0, 7) === "payout.";
+    const mat = payout
+      ? new THREE.LineDashedMaterial({ transparent: true, depthWrite: false, ...PAYOUT_DASH.off }) // event-time
+      : new THREE.LineBasicMaterial({ transparent: true, depthWrite: false }); // event-time
     const line = new THREE.Line(geo, mat); // event-time
+    if (payout) line.computeLineDistances();
     line.renderOrder = 3;
     this.group.add(line);
     const proxies: THREE.Mesh[] = [];
@@ -430,6 +445,7 @@ export class SupplyView implements SceneView {
       presence: 1, presenceT: 1, focus: 0, focusT: 0,
     };
     line.visible = unit.on;
+    if (payout) this._payoutMats.push(mat as THREE.LineDashedMaterial);
     this._pipes.push(unit);
     this._pipeBy.set(pipe, unit);
   }
@@ -492,13 +508,13 @@ export class SupplyView implements SceneView {
     for (const e of events) {
       const p = this._pipeBy.get(e.pipe);
       if (!p) continue;
-      // A staking event: a delegation pulses its staked tank's outline and wakes its valve (no
-      // beads — nothing moves); a withdrawal pulses the tank's unbonding compartment (a move inside
-      // the tank, no pipe). Locks, collateral and payouts run beads below and wake their valve.
+      // A staking event: a delegation pulses its staked tank's outline (nothing moves, so no beads
+      // and no valve wakes — the pulse is its acknowledgement); a withdrawal pulses the tank's
+      // unbonding compartment (a move inside the tank, no pipe). Locks, collateral and payouts run
+      // beads below and wake their valve.
       if (e.kind === "delegation" || e.kind === "withdrawal") {
         const gi = groupIndex(e.pipe);
         if (gi >= 0) (e.kind === "delegation" ? this._tankPulse : this._unbPulse)[gi] = PLANT_LOOK.pulseS;
-        if (e.kind === "delegation") p.hold = PLANT_LOOK.wakeS;
         this._dirty = true;
         continue;
       }
@@ -544,7 +560,7 @@ export class SupplyView implements SceneView {
       if (plate !== t.plate) { t.plate = plate; this._dirty = true; }
       const bare = share == null || share === 0;
       if (bare !== t.bare) { t.bare = bare; this._dirty = true; }
-      const level = share == null ? 0 : plate ? FILM_MIN : levelOf(share);
+      const level = this._levelOf(t);
       t.fill.visible = shown && level > 0;
       this._placeFill(t, level);
     }
@@ -566,10 +582,24 @@ export class SupplyView implements SceneView {
       const f = fracs.get(t.id);
       const frac = f != null && f > 0 ? Math.min(1, f) : 0;
       if (frac !== t.unbFrac) { t.unbFrac = frac; this._dirty = true; }
-      const share = this._levels.get(t.id);
-      const level = share == null ? 0 : t.plate ? FILM_MIN : levelOf(share);
-      this._placeFill(t, level);
+      this._placeFill(t, this._levelOf(t));
     }
+  }
+
+  /** A tank's drawn level from the last readings (a fraction of its height): none unread, the film for
+   *  a plate, else its share (`levelOf`). The one expression `setLevels` and `setUnbonding` read. */
+  private _levelOf(t: Tank): number {
+    const share = this._levels.get(t.id);
+    return share == null ? 0 : t.plate ? FILM_MIN : levelOf(share);
+  }
+
+  /** WHETHER THE UNBONDING QUEUE IS READ (event-time: the queue landed, or the view entered without
+   *  one). Unread, the payout valves draw DOTTED — no signal, distinct from an idle valve; the lock
+   *  valves are not the queue's and are unaffected. */
+  setQueueRead(read: boolean): void {
+    this._queueRead = read;
+    const dash = read ? PAYOUT_DASH.on : PAYOUT_DASH.off;
+    for (const m of this._payoutMats) { m.dashSize = dash.dashSize; m.gapSize = dash.gapSize; }
   }
 
   /** A tank's fill at `level` (a fraction of its height): a staked tank's unbonding share stands as a
@@ -799,6 +829,7 @@ export class SupplyView implements SceneView {
       for (const x of p.proxies) x.removeFromParent();
     }
     for (const l of this._risers) l.removeFromParent();
+    this._payoutMats.length = 0;
     this._risers = [];
     for (const m of this._machines) { m.mat.dispose(); m.mesh.removeFromParent(); }
     for (const g of this._geo) g.dispose();

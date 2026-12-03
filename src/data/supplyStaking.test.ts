@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etaWords, foldStaking, nextPayouts, stakingIdle, windowEpochs } from "./supplyStaking";
+import { MIN_EPOCH_SPAN, etaWords, foldStaking, nextPayouts, stakingIdle, usesQueue, windowEpochs } from "./supplyStaking";
 import type { PlaceOf } from "./supplyTransfers";
 import type { SnapshotExact, StakingRead } from "./types";
 import type { Unbonding } from "./unbonding";
@@ -68,6 +68,16 @@ describe("foldStaking", () => {
     expect(windowEpochs(TICKS, EXACT)).toEqual({ first: 2979633, now: 2981107, secondsPerEpoch: w.secondsPerEpoch });
     expect(windowEpochs([], EXACT)).toEqual({ first: null, now: null, secondsPerEpoch: null });
   });
+  it("states an epoch's length only across a span of at least MIN_EPOCH_SPAN epochs", () => {
+    const at = (span: number) => windowEpochs(
+      [{ ordinal: 1, ts: T0 }, { ordinal: 2, ts: T0 + span * 60_000 }],
+      { 1: read(1, 100), 2: read(2, 100 + span) },
+    );
+    expect(MIN_EPOCH_SPAN).toBe(10);
+    expect(at(MIN_EPOCH_SPAN).secondsPerEpoch).toBeCloseTo(60, 9);
+    expect(at(MIN_EPOCH_SPAN - 1).secondsPerEpoch).toBeNull();
+    expect(at(1).secondsPerEpoch).toBeNull();
+  });
   it("an unread tick is a floor: incomplete, and adds nothing", () => {
     const w = foldStaking([...TICKS, { ordinal: 7465900, ts: T0 + 4 * 3_600_000 }], EXACT, placeOf, QUEUE);
     expect(w.complete).toBe(false);
@@ -84,6 +94,14 @@ describe("foldStaking", () => {
     const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);
     expect(stakingIdle(w.byGroup.team)).toBe(false);
     expect(stakingIdle(w.byGroup.bridge)).toBe(true);
+  });
+  it("usesQueue: a withdrawal amount or a payout came from the queue (its card credits it)", () => {
+    const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);
+    expect(usesQueue(w.byGroup.community)).toBe(true); // a withdrawal the queue names
+    expect(usesQueue(w.byGroup.team)).toBe(true); // a payout
+    expect(usesQueue(w.byGroup.bridge)).toBe(false);
+    const unnamed = foldStaking(TICKS, EXACT, placeOf, null);
+    expect(usesQueue(unnamed.byGroup.community)).toBe(false); // amount not known: nothing from the queue
   });
 });
 
