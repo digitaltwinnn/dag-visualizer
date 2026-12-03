@@ -493,7 +493,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     rotate: true,
     dragOrbitsSubject: false,
     metagraphCard: "feeLine",
-    nodeList: true, // the manifold's validators commit a node, so the node list is published,
+    nodeList: true, // the manifold's validators commit a node, so the node list is published.
     vitalsLane: true,
     bandContent: "vitals",
     bandWindow: null,

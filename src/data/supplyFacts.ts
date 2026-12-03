@@ -38,6 +38,11 @@ export const MINT_SPLIT: Readonly<Record<MintClass, number>> = {
   delegators: 0.315,
 };
 
+/** The protocol wallet, which receives the protocol share of each mint (tessellation v3.6.2). */
+export const PROTOCOL_WALLET = "DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX";
+/** The Stardust Collective's primary wallet, which receives the Stardust share of each mint. */
+export const STARDUST_WALLET = "DAG8vD8BUhCpTnYXEadQVGhHjgxEZZiafbzwmKKh";
+
 /**
  * Wallets the protocol names as team holdings. Source: Constellation-Labs/tessellation v3.6.2,
  * modules/node-shared/src/main/scala/io/constellationnetwork/node/shared/config/MainnetRewardsConfig.scala
@@ -45,14 +50,14 @@ export const MINT_SPLIT: Readonly<Record<MintClass, number>> = {
  * The reward pools sit in the treasury tank: protocol-named, empty today.
  */
 export const TEAM_WALLETS: readonly { address: string; tank: TeamTank; name: string }[] = [
-  { address: "DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", tank: "treasury", name: "Protocol wallet" },
+  { address: PROTOCOL_WALLET, tank: "treasury", name: "Protocol wallet" },
   { address: "DAG3tC21XtXvoUD8hTMQzHm7T21MHahuFPVrPBtR", tank: "treasury", name: "Treasury wallet 1" },
   { address: "DAG1nw5WkZdQf96Df3PkrjLxeHj2EV3oLkWPZQcD", tank: "treasury", name: "Treasury wallet 3" },
   { address: "DAG77VVVRvdZiYxZ2hCtkHz68h85ApT5b2xzdTkn", tank: "treasury", name: "Soft staking pool" },
   { address: "DAG3RXBWBJq1Bf38rawASakLHKYMbRhsDckaGvGu", tank: "treasury", name: "Data pool" },
   { address: "DAG8jE4CHy9T2izWFEv8K6rp5hNJq11SyLEVYnt8", tank: "treasury", name: "IntegrationNet pool" },
   { address: "DAG0qE5tkz6cMUD5M2dkqgfV4TQCzUUdAP5MFM9P", tank: "treasury", name: "Testnet pool" },
-  { address: "DAG8vD8BUhCpTnYXEadQVGhHjgxEZZiafbzwmKKh", tank: "stardust", name: "Stardust primary" },
+  { address: STARDUST_WALLET, tank: "stardust", name: "Stardust primary" },
   { address: "DAG8VT7bxjs1XXBAzJGYJDaeyNxuThikHeUTp9XY", tank: "stardust", name: "Stardust secondary" },
 ];
 

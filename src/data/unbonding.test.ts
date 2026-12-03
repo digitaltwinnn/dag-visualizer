@@ -35,6 +35,19 @@ describe("withdrawalAmount", () => {
     expect(withdrawalAmount(W("DAGa"), two)).toBeNull();
     expect(withdrawalAmount(W("DAGa"), two, 300)).toBeNull();
   });
+  it("a mixed queue: an entry with no ordinal is no match once a sibling carries a different one", () => {
+    const mixed: Unbonding[] = [
+      { source: "DAGa", principal: 1, rewards: 0, endEpoch: 5, acceptedOrdinal: 100 },
+      { source: "DAGa", principal: 2, rewards: 0, endEpoch: 6 },
+    ];
+    expect(withdrawalAmount(W("DAGa"), mixed, 300)).toBeNull();
+    // A sibling that matches leaves the unordinaled entry a second candidate: ambiguous, not guessed.
+    expect(withdrawalAmount(W("DAGa"), mixed, 101)).toBeNull();
+    // Without an ordinal the source alone is ambiguous across two entries.
+    expect(withdrawalAmount(W("DAGa"), mixed)).toBeNull();
+    // An unordinaled entry alone still matches by source.
+    expect(withdrawalAmount(W("DAGa"), [mixed[1]!], 300)).toEqual({ principal: 2, rewards: 0 });
+  });
   it("a single entry of another withdrawal is not this one's amount", () => {
     const one: Unbonding[] = [{ source: "DAGa", principal: 9, rewards: 0, endEpoch: 6, acceptedOrdinal: 200 }];
     expect(withdrawalAmount(W("DAGa"), one, 100)).toBeNull();

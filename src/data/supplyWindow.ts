@@ -104,3 +104,17 @@ export function ratePerHour(
   const after = foldWindow(landed.slice(1), exact);
   return { minted: after.minted / hours, burned: burnedOf(after) / hours };
 }
+
+/** ONE LINE'S OR ONE CLASS'S AMOUNT OVER THE WINDOW, as a card states it: no read landed yet is
+ *  absent (never a 0); a measured 0 is a statement ("Nothing … since <time>"); anything else is the
+ *  amount, a floor ("at least") while some of the window's reads have not landed. */
+export type WindowAmount =
+  | { state: "absent" }
+  | { state: "zero"; since: number }
+  | { state: "amount"; amount: number; floor: boolean };
+
+export function windowAmount(amount: number | null | undefined, t: Pick<SupplyWindowTotals, "since" | "read" | "complete">): WindowAmount {
+  if (t.read === 0 || t.since == null || amount == null) return { state: "absent" };
+  if (amount === 0) return { state: "zero", since: t.since };
+  return { state: "amount", amount, floor: !t.complete };
+}

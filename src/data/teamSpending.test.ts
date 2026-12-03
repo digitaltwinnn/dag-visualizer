@@ -67,6 +67,15 @@ describe("classifySent", () => {
 });
 
 describe("the window", () => {
+  it("counts a hash once when two pages hold the same transfer", () => {
+    const hashed = { ...ROWS[0]!, hash: "h1" };
+    const dup = { rows: [hashed, hashed], exhausted: true };
+    const once = spendingOf([{ rows: [hashed], exhausted: true }], SINCE);
+    expect(spendingOf([dup], SINCE)).toEqual(once);
+    expect(spendingOf([{ rows: [hashed], exhausted: true }, { rows: [hashed], exhausted: true }], SINCE).total).toBe(once.total);
+    // A row with no hash is kept: two of them are two transfers.
+    expect(spendingOf([{ rows: [ROWS[0]!, ROWS[0]!], exhausted: true }], SINCE).total).toBe(2 * ROWS[0]!.amount);
+  });
   it("is 30 days", () => { expect(SPENDING_MS).toBe(SPENDING_DAYS * DAY); expect(SPENDING_DAYS).toBe(30); });
 });
 
@@ -83,6 +92,11 @@ describe("mergeSent", () => {
     expect(m.rows.map((x) => x.at)).toEqual([9, 8, 6]);
     expect(m.behind).toEqual([1]);
     expect(m.complete).toBe(false);
+  });
+  it("lists a hash once, and keeps rows that have none", () => {
+    const h = (at: number, hash?: string) => ({ at, hash });
+    const m = mergeSent([{ rows: [h(5, "x"), h(4)], exhausted: true }, { rows: [h(5, "x"), h(4)], exhausted: true }]);
+    expect(m.rows).toEqual([h(5, "x"), h(4), h(4)]);
   });
   it("names every wallet tied at the horizon, and holds everything back for a wallet not asked yet", () => {
     expect(mergeSent([{ rows: [r(7)], exhausted: false }, { rows: [r(7)], exhausted: false }]).behind).toEqual([0, 1]);

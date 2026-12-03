@@ -13,8 +13,8 @@ const NO_STORE = { "Cache-Control": "no-store" };
 export async function GET(req: Request, ctx: { params: Promise<{ address: string }> }) {
   const { address } = await ctx.params;
   const next = new URL(req.url).searchParams.get("next");
-  if (next != null && !isCursorShape(next)) return NextResponse.json({ error: "bad cursor" }, { status: 400, headers: NO_STORE });
   if (!(await isTeamAddress(address, getJson))) return NextResponse.json({ error: "unknown wallet" }, { status: 404 });
+  if (next != null && !isCursorShape(next)) return NextResponse.json({ error: "bad cursor" }, { status: 400, headers: NO_STORE });
   try {
     const page = await readSent(address, next, getJson);
     return NextResponse.json(page, { headers: { "Cache-Control": "public, s-maxage=60" } });

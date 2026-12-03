@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, communityLine, isCommunityLine, feeLineOfNet, feeNetOf, pipeSubject, cardKindOf, valveTankOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength,
+  FILM_MIN, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -151,6 +151,23 @@ describe("plantLayout", () => {
     expect(layoutPlant(nets).pipes.has(feeLineOfNet("DAGsomeoneelse", nets)!)).toBe(true);
     // The two are inverse on every fee line, so a hover runs both ways.
     for (const line of ["fee.dor", "fee.ded", UNLISTED_FEE_LINE, "fee.transfers"] as const) expect(feeLineOfNet(feeNetOf(line), nets)).toBe(line);
+  });
+  it("a filter keeps its own fee line lit and dims the other fee lines only", () => {
+    const nets = ["dor", "ded"];
+    const dimmed = (net: string | null, pipe: string) => feeLineDimmed(pipe, feeLineOfNet(net, nets));
+    expect(dimmed("dor", "fee.dor")).toBe(false);
+    expect(dimmed("dor", "fee.ded")).toBe(true);
+    expect(dimmed("dor", "fee.transfers")).toBe(true);
+    expect(dimmed("someone", "fee.dor")).toBe(true);
+    expect(dimmed("someone", UNLISTED_FEE_LINE)).toBe(false);
+    expect(dimmed("unlisted", UNLISTED_FEE_LINE)).toBe(false);
+    expect(dimmed("dag", "fee.transfers")).toBe(false);
+    expect(dimmed("dag", "fee.dor")).toBe(true);
+    for (const pipe of [...layoutPlant(nets).pipes.keys()]) {
+      expect(dimmed("all", pipe)).toBe(false);
+      expect(dimmed(null, pipe)).toBe(false);
+      if (pipe.slice(0, 4) !== "fee.") expect(dimmed("dor", pipe)).toBe(false);
+    }
   });
   it("a pipe picks as its subject: headers the deck, valve runs their valve, drops and fee lines themselves", () => {
     expect(pipeSubject("mint.header")).toBe("deck");

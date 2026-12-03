@@ -56,12 +56,25 @@ export function spendingBy(rows: readonly SentRow[], sinceMs: number, exhausted:
   return { total, byGroup, complete: exhausted || passed };
 }
 
+/** The rows whose hash is not in `seen` yet (added as they pass); a row without a hash is kept. */
+function dedupe<T extends { hash?: string }>(rows: readonly T[], seen: Set<string>): T[] {
+  return rows.filter((r) => {
+    if (r.hash == null) return true;
+    if (seen.has(r.hash)) return false;
+    seen.add(r.hash);
+    return true;
+  });
+}
+
 /** Several wallets' spending in one: the sums add, and the whole is complete only when EVERY wallet's
  *  list is (one wallet not yet read back far enough leaves the total a floor). */
 export function spendingOf(wallets: readonly { rows: readonly SentRow[]; exhausted: boolean }[], sinceMs: number): Spending {
   const out: Spending = { total: 0, byGroup: {}, complete: true };
+  // A transfer is counted once however many pages (or wallets' lists) hold it: rows are de-duplicated
+  // by hash, so "never double counted" does not lean on the upstream cursor being exclusive.
+  const seen = new Set<string>();
   for (const w of wallets) {
-    const s = spendingBy(w.rows, sinceMs, w.exhausted);
+    const s = spendingBy(dedupe(w.rows, seen), sinceMs, w.exhausted);
     out.total += s.total;
     out.complete &&= s.complete;
     for (const [g, v] of Object.entries(s.byGroup) as [HolderGroup, number][]) out.byGroup[g] = (out.byGroup[g] ?? 0) + v;
@@ -74,7 +87,7 @@ export function spendingOf(wallets: readonly { rows: readonly SentRow[]; exhaust
  *  nothing. The list stops at the HORIZON — the newest `at` any wallet still holding older pages has
  *  read back to — and says which wallets bound it (`behind`: their indices, the ones to page next).
  *  A wallet not asked yet (no rows, not exhausted) bounds it at the very top. */
-export function mergeSent<T extends { at: number }>(wallets: readonly { rows: readonly T[]; exhausted: boolean }[]): { rows: T[]; behind: number[]; complete: boolean } {
+export function mergeSent<T extends { at: number; hash?: string }>(wallets: readonly { rows: readonly T[]; exhausted: boolean }[]): { rows: T[]; behind: number[]; complete: boolean } {
   let horizon = -Infinity;
   const behind: number[] = [];
   wallets.forEach((w, i) => {
@@ -83,6 +96,7 @@ export function mergeSent<T extends { at: number }>(wallets: readonly { rows: re
     if (oldest > horizon) { horizon = oldest; behind.length = 0; }
     if (oldest === horizon) behind.push(i);
   });
-  const rows = wallets.flatMap((w) => w.rows.filter((r) => r.at >= horizon)).sort((a, b) => b.at - a.at);
+  const seen = new Set<string>();
+  const rows = dedupe(wallets.flatMap((w) => w.rows.filter((r) => r.at >= horizon)), seen).sort((a, b) => b.at - a.at);
   return { rows, behind, complete: behind.length === 0 };
 }

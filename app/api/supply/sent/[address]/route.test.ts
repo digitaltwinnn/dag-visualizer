@@ -77,5 +77,7 @@ describe("/api/supply/sent/[address]", () => {
   it("refuses a malformed cursor", async () => {
     vi.stubGlobal("fetch", upstream());
     expect((await get(PROTOCOL, "?next=a%20b%26c")).status).toBe(400);
+    // The address is checked first: a malformed cursor on a non-team address is a 404.
+    expect((await get(RANDOM, "?next=a%20b%26c")).status).toBe(404);
   });
 });

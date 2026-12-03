@@ -242,6 +242,12 @@ export function focusSlotId(s: LadderState): string | null {
  *  (`REGISTER_REST`). The Supply view rests on its own top card, the plant read whole. */
 export const LANE_REST: Partial<Record<Mode, string>> = { trend: "range", supply: "supply" };
 
+/** THE CARD A VIEW IS ENTERED ON WHEN IT HAS NO NOTE: its rest card, for a view whose policy carries
+ *  no AI note (`aiNotes`) — a view with a note is entered on the note (`overridesOnViewEntry`). */
+export function entryRestOf(mode: Mode): string | null {
+  return VIEW_POLICIES[mode].aiNotes ? null : (LANE_REST[mode] ?? null);
+}
+
 export interface RailCard {
   /** Stable id within the rail (also the tray-icon key + the render-map key). */
   id: string;

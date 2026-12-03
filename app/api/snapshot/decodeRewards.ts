@@ -1,5 +1,5 @@
 import type { MintClass } from "@/src/data/supplyFacts";
-import { TEAM_WALLETS } from "@/src/data/supplyFacts";
+import { PROTOCOL_WALLET, STARDUST_WALLET } from "@/src/data/supplyFacts";
 import type { MintRead } from "@/src/data/types";
 
 // THE MINT A GLOBAL SNAPSHOT CARRIES. Only a TimeTrigger global (about one in six) has rewards; the
@@ -15,8 +15,8 @@ import type { MintRead } from "@/src/data/types";
 // drop), delegators = the `delegateRewards` sum. Absent rewards stay absent (rule 10): no `mint`.
 
 const DATUM = 1e8;
-const PROTOCOL = TEAM_WALLETS.find((w) => w.name === "Protocol wallet")!.address;
-const STARDUST = TEAM_WALLETS.find((w) => w.name === "Stardust primary")!.address;
+const PROTOCOL = PROTOCOL_WALLET;
+const STARDUST = STARDUST_WALLET;
 
 const num = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) ? x : 0);
 

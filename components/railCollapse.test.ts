@@ -3,7 +3,7 @@ import {
   boxedSlotOf, displayOrder, isCollapsed, openBoxes, openDefaultOf, overridesOnNoteFold, overridesOnNoteStandDown, overridesOnSelection, overridesOnViewEntry, railSelectionKey, subjectRunEnd,
   type LaneCollapseState, type SelectionKeyState,
 } from "@/components/railCollapse";
-import { detailsCards, focusSlotId, ladderSlotIds, laneFootOf, type RailManifestState } from "@/components/railCards";
+import { detailsCards, entryRestOf, focusSlotId, ladderSlotIds, laneFootOf, type RailManifestState } from "@/components/railCards";
 import type { PickDescriptor } from "@/src/data/types";
 
 // THE RAIL'S COLLAPSE MACHINE BY OUTCOME (review M5, 2026-10-27). Each case builds the rail state the
@@ -33,7 +33,7 @@ type Overrides = Record<string, boolean | undefined>;
 function rail(m: RailManifestState, overrides: Overrides = {}, selStack: readonly string[] = []): LaneCollapseState {
   const cards = detailsCards(m);
   const present = (id: string) => cards.find((c) => c.id === id)?.present ?? false;
-  return { lane: ladderSlotIds(m.mode), present, focusId: focusSlotId({ ...m, selStack }), overrides };
+  return { lane: ladderSlotIds(m.mode), present, focusId: focusSlotId({ ...m, selStack }), overrides, rest: entryRestOf(m.mode) };
 }
 /** `store.setRailCollapseMany`: null deletes, a boolean sets. */
 function apply(o: Overrides, writes: Record<string, boolean | null>): Overrides {
@@ -417,6 +417,24 @@ describe("the Supply view: the rest card yields the box to a committed rung", ()
     // The commit is a new moment (the key moved), so the pins drop and the auto rule governs.
     const dropped = apply(entered, overridesOnSelection({ overrides: entered }));
     expect(openBoxes(rail(held, dropped, ["part", "bracket"]))).toEqual(["part"]);
+  });
+  it("a node carried in from another view enters on the Supply card, the carried cards folded", () => {
+    const m = supply({ inspect: nodePick, filter: "dor" });
+    const geo = rail(manifest({ mode: "geo", inspect: nodePick, filter: "dor", noteAbsent: true }), {}, ["node", "network"]);
+    const arriving = (o: Overrides) => rail(m, o, ["node", "network"]);
+    // Without the rest rule the node card, the finest present, would be the box.
+    const after = apply(geo.overrides, overridesOnViewEntry(arriving(geo.overrides)));
+    expect(openBoxes(arriving(after))).toEqual(["supply"]);
+    expect(isCollapsed(arriving(after), "node")).toBe(true);
+    expect(isCollapsed(arriving(after), "context")).toBe(true);
+  });
+  it("only a view with no note rests on its top card: History (note, rest range) and the others are unchanged", () => {
+    expect(entryRestOf("supply")).toBe("supply");
+    for (const mode of ["hyper", "geo", "ledger", "trend"] as const) expect(entryRestOf(mode)).toBeNull();
+    const trend = manifest({ mode: "trend" });
+    const after = apply({}, overridesOnViewEntry(rail(trend)));
+    expect(after.notes).toBe(false);
+    expect(openBoxes(rail(trend, after))).toEqual(["notes"]);
   });
   it("the reader can still open the Supply entry by hand: it becomes the one box", () => {
     const before = rail(supply({ plantBracket: "community", plantPart: "liq.community" }), {}, ["part", "bracket"]);

@@ -1,4 +1,4 @@
-import { TEAM_WALLETS, type HolderGroup } from "@/src/data/supplyFacts";
+import { PROTOCOL_WALLET, STARDUST_WALLET, TEAM_WALLETS, type HolderGroup } from "@/src/data/supplyFacts";
 import type { MetagraphWallet } from "@/src/data/holderGroups";
 import { feesByLine, payerOf, transferSource } from "@/src/data/supplyEvents";
 import { classifyTransfers, type PlaceOf } from "@/src/data/supplyTransfers";
@@ -62,8 +62,8 @@ export type SupplyRecords = {
 };
 
 const TEAM_BY_ADDRESS: ReadonlyMap<string, string> = new Map(TEAM_WALLETS.map((w) => [w.address, w.name]));
-const PROTOCOL = TEAM_WALLETS.find((w) => w.name === "Protocol wallet")!.address;
-const STARDUST = TEAM_WALLETS.find((w) => w.name === "Stardust primary")!.address;
+const PROTOCOL = PROTOCOL_WALLET;
+const STARDUST = STARDUST_WALLET;
 export const DELEGATORS_NOTE = "delegators' rewards, accrued in stake";
 
 const positive = (v: number) => Number.isFinite(v) && v > 0;

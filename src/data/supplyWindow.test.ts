@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { windowNote, burnShare, burnSharePercent, burnedOf, foldWindow, ratePerHour } from "./supplyWindow";
+import { windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, foldWindow, ratePerHour } from "./supplyWindow";
 import type { SnapshotExact } from "./types";
 
 const ex = (ordinal: number, totalFee: number, blockFee: number[], mint?: number): SnapshotExact =>
@@ -108,5 +108,21 @@ describe("windowNote", () => {
     expect(windowNote({ read: 3, ticks: 5, complete: false })).toBe("3 of 5 snapshots read");
     expect(windowNote({ read: 5, ticks: 5, complete: true })).toBeNull();
     expect(windowNote({ read: 0, ticks: 5, complete: false })).toBeNull();
+  });
+});
+
+describe("windowAmount", () => {
+  const t = { since: 100, read: 2, complete: true };
+  it("is absent before any read, or without an amount", () => {
+    expect(windowAmount(5, { since: null, read: 0, complete: false })).toEqual({ state: "absent" });
+    expect(windowAmount(null, t)).toEqual({ state: "absent" });
+    expect(windowAmount(undefined, t)).toEqual({ state: "absent" });
+  });
+  it("states a measured zero with the window's start", () => {
+    expect(windowAmount(0, t)).toEqual({ state: "zero", since: 100 });
+  });
+  it("is a floor while the window is incomplete", () => {
+    expect(windowAmount(3, t)).toEqual({ state: "amount", amount: 3, floor: false });
+    expect(windowAmount(3, { ...t, complete: false })).toEqual({ state: "amount", amount: 3, floor: true });
   });
 });

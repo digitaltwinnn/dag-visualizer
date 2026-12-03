@@ -24,7 +24,7 @@ import HeightEase from "@/components/HeightEase";
 import { useBreakpoint } from "@/components/useBreakpoint";
 import { useTouch } from "@/components/useTouch";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
-import { detailsCards, isSubjectSlot, ladderSlotIds, laneFootOf, noteCardAbsent, type RailCard } from "@/components/railCards";
+import { detailsCards, entryRestOf, isSubjectSlot, ladderSlotIds, laneFootOf, noteCardAbsent, type RailCard } from "@/components/railCards";
 import { CHILD_OF, childStep, rootOf, rootStep, type SiblingStep, blockStep, contextStep, dataBlockStep } from "@/components/railSiblings";
 import { displayOrder, isCollapsed, boxedSlotOf, overridesOnNoteFold, overridesOnNoteStandDown, overridesOnSelection, overridesOnViewEntry, railSelectionKey, subjectRunEnd, type LaneCollapseState } from "@/components/railCollapse";
 import { useSiblingState } from "@/components/useSiblingState";
@@ -533,7 +533,7 @@ export default function Inspector() {
   // nothing else can produce. With no focus rung the FIRST present ladder card opens by default.
   // The decision itself is pure (`railCollapse.ts`, tested by outcome): the default card, the auto
   // fold, the box.
-  const collapseState: LaneCollapseState = { lane: ladderIds, present: presentOf, focusId, overrides: railCollapse };
+  const collapseState: LaneCollapseState = { lane: ladderIds, present: presentOf, focusId, overrides: railCollapse, rest: entryRestOf(mode) };
   // …and the focus the lane has WITHOUT its note: the card folding the note opens (user, 2026-11-09 —
   // `overridesOnNoteFold`), the subject the callout names while the note is the box.
   const underNote = useLadderFocus(true);

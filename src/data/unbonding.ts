@@ -37,7 +37,10 @@ export function withdrawalAmount(
   // With the carrying global known, an entry that states its own accepted ordinal must match it
   // (ordinal - 1); a payout that already left the queue must not read a LATER withdrawal of the same
   // wallet. Without either ordinal the match is by source alone, and several entries are ambiguous.
-  const fits = (u: Unbonding) => ordinal == null || u.acceptedOrdinal == null || u.acceptedOrdinal === ordinal - 1;
+  // An entry WITHOUT an ordinal is no match either once a sibling of the same wallet carries a
+  // different one: the queue then shows this wallet's entries carry ordinals, and none matches.
+  const siblingMismatch = ordinal != null && mine.some((u) => u.acceptedOrdinal != null && u.acceptedOrdinal !== ordinal - 1);
+  const fits = (u: Unbonding) => ordinal == null || (u.acceptedOrdinal == null ? !siblingMismatch : u.acceptedOrdinal === ordinal - 1);
   const cands = mine.filter(fits);
   const hit = cands.length === 1 ? cands[0] : undefined;
   return hit ? { principal: hit.principal, rewards: hit.rewards } : null;

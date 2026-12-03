@@ -6,6 +6,8 @@ import {
   MINT_SINCE,
   MINT_SPLIT,
   STRANDED_STARDUST,
+  PROTOCOL_WALLET,
+  STARDUST_WALLET,
   TEAM_WALLETS,
   mintPerEpoch,
 } from "./supplyFacts";
@@ -26,6 +28,10 @@ describe("supplyFacts", () => {
     expect(Math.round(mintPerEpoch(4.04e9))).toBe(166);
   });
   it("names the protocol and Stardust wallets the mint pays", () => {
+    expect(PROTOCOL_WALLET).toBe("DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX");
+    expect(STARDUST_WALLET).toBe("DAG8vD8BUhCpTnYXEadQVGhHjgxEZZiafbzwmKKh");
+    expect(TEAM_WALLETS.find((w) => w.address === PROTOCOL_WALLET)?.name).toBe("Protocol wallet");
+    expect(TEAM_WALLETS.find((w) => w.address === STARDUST_WALLET)?.name).toBe("Stardust primary");
     expect(TEAM_WALLETS.find((w) => w.address === "DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX")?.tank).toBe("treasury");
     expect(TEAM_WALLETS.find((w) => w.address === "DAG8vD8BUhCpTnYXEadQVGhHjgxEZZiafbzwmKKh")?.tank).toBe("stardust");
   });

@@ -144,6 +144,12 @@ export function feeLineOfNet(net: string | null, feeNets: readonly string[]): Pi
   return feeNets.includes(net) ? `fee.${net}` : UNLISTED_FEE_LINE;
 }
 
+/** IS THIS PIPE DIMMED UNDER A FILTER'S LINE: only a fee line other than the filter's own steps back;
+ *  with no filter line (All, no network) nothing does, and a tank, mint pipe, valve or the bus never does. */
+export function feeLineDimmed(pipe: string, filterLine: PipeId | null): boolean {
+  return filterLine != null && familyOf(pipe) === "fee" && pipe !== filterLine;
+}
+
 const TEAM_LIQ = new Set<string>(TEAM_TANKS);
 /** The family of an id: the part before its first dot ("liq", "stk", "valve", "drop", "fee"). */
 const familyOf = (id: string): string => id.split(".")[0];

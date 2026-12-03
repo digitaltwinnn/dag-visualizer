@@ -63,7 +63,7 @@ import * as THREE from "three";
 import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { BeadFlow, BeadRemainders } from "../../domain/beads";
 import {
-  FILM_MIN, UNLISTED_FEE_LINE, bracketOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, valveTankOf,
+  FILM_MIN, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, valveTankOf,
   type BracketFrame, type BracketId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -680,7 +680,7 @@ export class SupplyView implements SceneView {
     for (const p of this._pipes) aim(p);
     for (const m of this._machines) aim(m);
     const off = 1 - FOCUS_ROWS.supply.dim;
-    for (const p of this._pipes) p.filterMul = p.fee && this._filterLine != null && p.id !== this._filterLine ? off : 1;
+    for (const p of this._pipes) p.filterMul = feeLineDimmed(p.id, this._filterLine) ? off : 1;
     this._dirty = true;
   }
 
