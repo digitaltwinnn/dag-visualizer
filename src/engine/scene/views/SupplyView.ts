@@ -5,7 +5,7 @@
 //
 // EVERY TANK IS THE SAME SIZE AND THE LEVEL IS ITS SHARE of the ledger supply, one scale on both
 // planes — the LARGEST tank standing 90% full (`scaleTop`, user 2026-12-03), every other in
-// proportion, and a scale line at each 10% of the supply (`scaleMarks`). `levelOf`: a share under
+// proportion, and a measuring mark on each vessel's glass at each 10% of the supply (`scaleMarks`). `levelOf`: a share under
 // the film's minimum is drawn at the film, and the readout states the real figure.
 //
 // GLASS AND LIQUID (design round 1, user 2026-12-03: "glass and liquid", then option C, then the round
@@ -127,7 +127,7 @@ export const PLANT_LOOK: Readonly<{
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
   cap: 0.55, capLift: 0.3, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
-  edge: 0.3, lid: 0.5, bracket: 0.5, scale: 0.1, inset: 0.93, plate: 0.35,
+  edge: 0.3, lid: 0.5, bracket: 0.5, scale: 0.3, inset: 0.93, plate: 0.35,
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
   pipe: 0.8, machine: 0.5, pick: 0.45,
@@ -299,6 +299,9 @@ interface Machine extends Unit {
 
 /** The most scale lines a plane can hold: one per 10% of the supply under a full tank. */
 const SCALE_LINES_MAX = 9;
+/** A measuring mark: the half-angle of its arc across the vessel's front (rad), and its segments. */
+const MARK_ARC = 0.55;
+const MARK_SEG = 12;
 
 export class SupplyView implements SceneView {
   /** The view root. ⚠️ Its `visible` is the ENGINE's (rule 6) — never written here. */
@@ -310,9 +313,10 @@ export class SupplyView implements SceneView {
   private _tanks: Tank[] = [];
   private _frames: Frame[] = [];
   /** The scale lines: their materials ride the FadeSet, built once per layout. */
-  private _scale: THREE.LineSegments[] = [];
-  /** Each plane's scale lines (a fixed pool, placed by `_placeScale`) with the plane's base and height. */
-  private _scaleRows: { y: number; h: number; lines: THREE.LineSegments[] }[] = [];
+  private _scale: THREE.Line[] = [];
+  /** Each tank's measuring marks (a fixed pool, placed by `_placeScale`) with its base and height, in
+   *  the tank's own frame. */
+  private _scaleRows: { y: number; h: number; lines: THREE.Line[] }[] = [];
   /** The share of the ledger supply a full tank holds (`scaleTop` of the last readings). */
   private _top = 1;
   private readonly _scaleMat: THREE.LineBasicMaterial;
@@ -497,24 +501,28 @@ export class SupplyView implements SceneView {
     this._buildRisers(L);
     this._buildMachines(L);
 
-    // The scale lines: one per 10% of the ledger supply, across each plane behind its tanks, so a
-    // level compares to its neighbours on one scale. A fixed pool per plane (at most 9 fit), placed
-    // when a reading lands (`_placeScale`): the scale follows the largest tank.
+    // The MEASURING MARKS: one per 10% of the ledger supply, drawn ON each vessel's glass as a short
+    // arc across its front (user, 2026-12-03: the lines behind the planes distracted; "subtle
+    // measurement lines on the glass containers itself make more sense"). A fixed pool per tank (at
+    // most 9 fit), placed when a reading lands (`_placeScale`): the scale follows the largest tank.
     this._scaleRows = [];
-    for (const sl of L.scaleLines) {
-      const row = L.tanks.filter((t) => t.plane === sl.plane);
-      const x0 = Math.min(...row.map((t) => t.x - t.w / 2)), x1 = Math.max(...row.map((t) => t.x + t.w / 2));
-      const z = Math.min(...row.map((t) => t.z - t.d / 2));
-      const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([x0, 0, z, x1, 0, z], 3)); // event-time
-      this._geo.push(geo);
-      const lines: THREE.LineSegments[] = [];
+    const arc: number[] = [];
+    for (let k = 0; k <= MARK_SEG; k++) {
+      const a = -MARK_ARC + (2 * MARK_ARC * k) / MARK_SEG;
+      arc.push(r * 1.003 * Math.sin(a), 0, r * 1.003 * Math.cos(a));
+    }
+    const markGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(arc, 3)); // event-time
+    this._geo.push(markGeo);
+    for (const t of this._tanks) {
+      const lines: THREE.Line[] = [];
       for (let i = 0; i < SCALE_LINES_MAX; i++) {
-        const line = new THREE.LineSegments(geo, this._scaleMat); // event-time
+        const line = new THREE.Line(markGeo, this._scaleMat); // event-time
+        line.renderOrder = 3;
         lines.push(line);
         this._scale.push(line);
-        this.group.add(line);
+        t.group.add(line);
       }
-      this._scaleRows.push({ y: sl.y, h: sl.h, lines });
+      this._scaleRows.push({ y: 0, h: t.slot.h, lines });
     }
 
     this._applyRouting();

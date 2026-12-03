@@ -887,8 +887,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **One scale, the largest tank 90% full** (user, 2026-12-03: "makes sense to have the biggest tank be
   90% full, so that they don't all look almost empty"): `plantLayout.scaleTop` takes the largest
   reading to `FULL_AT`, every tank on both planes stands in proportion (`levelOf(share, top)`), and the
-  SCALE LINES behind each plane mark every 10% of the ledger supply on that scale (`scaleMarks`; a
-  fixed pool of 9 per plane, placed in `setLevels`). The scale moves only when a reading lands. The
+  MEASURING MARKS on each vessel's glass — a short arc across its front — mark every 10% of the
+  ledger supply on that scale (`scaleMarks`; a fixed pool of 9 per tank, placed in `setLevels`; lines
+  behind the planes were removed, user 2026-12-03: "distracting"). The scale moves only when a reading lands. The
   transfer bus runs along the liquid tanks' FLOOR, behind them, so no pipe lies on a scale line.
 - **Every tank is the same round GLASS VESSEL** (design round 1, user 2026-12-03: "glass and liquid",
   liquid variant C, container 3). An open cylinder standing in `TANK_SIZE`'s box (`w`/`d` are its
