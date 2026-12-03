@@ -298,6 +298,10 @@ drawn side by side; log scale and a magnified inset were rejected in words.
 
 ### Beads: the direct comparison
 
+> **Superseded 2026-12-03 (user, design round 3):** beads are no longer denominations. A bead is one
+> event, every bead the same size, and the amounts are stated on the cards. The text below is the
+> original design, kept for the record.
+
 - **One bead system on every pipe, at one speed, at one spacing.** The unit never changes from pipe
   to pipe, so density and train length compare directly.
 - **Beads come in decimal DENOMINATIONS, like coins** (my call, forced by the staking and transfer

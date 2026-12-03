@@ -942,8 +942,13 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **Valves.** Every lock/payout run stands DIM (`PLANT_LOOK.idle`) while idle, wakes while beads ride it
   or within `wakeS` of a release, and eases at the shared rate. With the unbonding queue unread the
   payout runs draw DOTTED — a different look from idle. Reduced motion releases nothing.
-- **Beads.** `domain/beads.ts`'s `BeadFlow` is the accounting (lanes per pipe segment, so trains on
-  disjoint bus segments never serialise; per-pair remainders on the bus; a FIFO for beads waiting for a
+- **Pipes are TUBES, and a bead is one EVENT** (user, 2026-12-03). Each pipe draws a lit glass
+  cylinder per segment with a ball at each bend (`PLANT_LOOK.tube` / `tubeR`, one material per pipe,
+  riding the pipe's own opacity and hue); its line is the tube's axis and keeps the payout's dotted
+  NO SIGNAL state. `release` puts ONE uniform bead on a pipe per event with an amount — beads sized
+  by power of ten were built and removed (a log scale nobody reads as one); amounts are the cards'.
+- **Beads.** `domain/beads.ts`'s `BeadFlow` is the simulation (lanes per pipe segment, so beads on
+  disjoint bus segments never serialise; a FIFO for beads waiting for a
   slot; never a dropped bead) and `objects/BeadPool.ts` draws it: ONE `InstancedMesh`, a fixed pool,
   every drawn slot written or zero-scaled each frame (rule 5), ranged uploads, bounds handed open,
   in the bloom set, not a pick target (a bead is not a subject — its pipe is).

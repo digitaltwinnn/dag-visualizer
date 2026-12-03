@@ -64,8 +64,10 @@ Five views drive the 3D scene:
   Bridge / Metagraphs / Community — and Locked (the protocol's own locked set) outside them. **Every tank
   is the same size; its LEVEL is its share of the ledger supply, on one scale that stands the largest
   tank 90% full, and its readout is the amount**, so a small holder is a thin film that states its real
-  figure. **Beads at true scale** compare mint and burn
-  directly: one bead per power-of-ten denomination of an amount, one speed and one pitch on every pipe.
+  figure. **A bead is one EVENT, never an amount** (user, 2026-12-03:
+  sized by power of ten "people will not realise it is a logarithmic type of scale and expect honest
+  information"): every bead the same, one speed and one pitch on every pipe, so the scene shows the
+  FLOW — which lines are busy, how often — and the amounts are the cards' and the readouts'. The pipes are glass TUBES the beads run inside.
   The **Inflow and outflow card** is the deck read whole — the window's mint, burn, split and net. Data:
   the stocks and holder groups from `/api/live/supply` (L0 stock reads, DAGScan's labels, the block
   explorer's balances), the window's mint, fees, transfers and staking events from the global snapshots'

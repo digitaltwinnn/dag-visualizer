@@ -1,74 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DENOMS, MAX_TOP_BEADS, BeadFlow, BeadRemainders, accumulate, trainOf } from "./beads";
+import { BeadFlow } from "./beads";
 
 type Probe = { [k: string]: unknown };
 const collect = (f: BeadFlow) => {
-  const out: { slot: number; pipe: string; t: number; denom: number }[] = [];
-  f.forEachLive((slot, pipe, t, denom) => out.push({ slot, pipe, t, denom }));
+  const out: { slot: number; pipe: string; t: number }[] = [];
+  f.forEachLive((slot, pipe, t) => out.push({ slot, pipe, t }));
   return out;
 };
-
-describe("denominations", () => {
-  it("are 10^0 to 10^9", () => {
-    expect(DENOMS).toHaveLength(10);
-    expect(DENOMS[0]).toBe(1);
-    expect(DENOMS[9]).toBe(1e9);
-  });
-  it("releases an amount as its digits", () => {
-    expect(trainOf(166)).toEqual([100, 10, 10, 10, 10, 10, 10, 1, 1, 1, 1, 1, 1]);
-    expect(trainOf(850_000)).toEqual([...Array(8).fill(100_000), ...Array(5).fill(10_000)]);
-  });
-  it("carries nothing below one whole $DAG, or a non-amount", () => {
-    expect(trainOf(0.99)).toEqual([]);
-    expect(trainOf(-5)).toEqual([]);
-    expect(trainOf(NaN)).toEqual([]);
-    expect(trainOf(Infinity)).toEqual([]);
-    expect(trainOf(3.9)).toEqual([1, 1, 1]);
-  });
-  it("carries an amount above the top denomination as repeated top beads", () => {
-    expect(trainOf(2_000_000_005)).toEqual([1e9, 1e9, 1, 1, 1, 1, 1]);
-  });
-  it("bounds an absurd amount's train at MAX_TOP_BEADS top beads", () => {
-    const t = trainOf(1e300);
-    expect(t.length).toBeLessThanOrEqual(MAX_TOP_BEADS + 9 * (DENOMS.length - 1));
-    expect(t.filter((d) => d === 1e9)).toHaveLength(MAX_TOP_BEADS);
-  });
-});
-
-describe("accumulate", () => {
-  it("fractions build up into a whole bead", () => {
-    let r = 0, beads = 0;
-    for (let i = 0; i < 3; i++) { const a = accumulate(r, 0.47); beads += a.whole; r = a.remainder; }
-    expect(beads).toBe(1);
-    expect(r).toBeCloseTo(0.41, 10);
-  });
-  it("releases when float dust sits just under a whole, and never goes negative", () => {
-    const a = accumulate(0.9999999999, 0);
-    expect(a.whole).toBe(1);
-    expect(a.remainder).toBe(0);
-    expect(accumulate(0, 2.5)).toEqual({ whole: 2, remainder: 0.5 });
-  });
-});
-
-describe("BeadRemainders", () => {
-  it("keeps one running fraction per pipe", () => {
-    const r = new BeadRemainders();
-    expect(r.take("fee.a", 0.6)).toBe(0);
-    expect(r.take("fee.b", 0.6)).toBe(0);
-    expect(r.take("fee.a", 0.6)).toBe(1);
-    expect(r.held("fee.a")).toBeCloseTo(0.2, 10);
-    expect(r.held("fee.b")).toBeCloseTo(0.6, 10);
-    expect(r.take("mint.header", 166.4)).toBe(166);
-  });
-  it("ignores a non-amount and forgets everything on clear", () => {
-    const r = new BeadRemainders();
-    expect(r.take("bus", NaN)).toBe(0);
-    expect(r.take("bus", -3)).toBe(0);
-    r.take("bus", 0.5);
-    r.clear();
-    expect(r.held("bus")).toBe(0);
-  });
-});
 
 describe("BeadFlow", () => {
   it("one speed, one pitch on every pipe", () => {
@@ -112,8 +50,8 @@ describe("BeadFlow", () => {
   });
   it("a burst beyond the pool queues and drains in order, never dropping", () => {
     const f = new BeadFlow(8, 0.5, 2);
-    f.release("bus", 850_000, 10);
-    f.release("mint.header", 166, 10);
+    f.release("bus", 13, 10);
+    f.release("mint.header", 13, 10);
     expect(f.live + f.queued).toBe(13 + 13);
     expect(f.live).toBe(8);
     for (let i = 0; i < 200; i++) {
@@ -170,9 +108,10 @@ describe("BeadFlow", () => {
     f.release("bus", 5, 10, 0.4, 0.4);
     expect(f.live + f.queued).toBe(0);
   });
-  it("releases nothing for an amount below 1 or a non-positive path", () => {
+  it("releases nothing for a count below 1, a non-number or a non-positive path", () => {
     const f = new BeadFlow(4, 0.5, 2);
     f.release("bus", 0.9, 10);
+    f.release("bus", Number.NaN, 10);
     f.release("bus", 5, 0);
     f.release("bus", 5, -3);
     expect(f.live + f.queued).toBe(0);
@@ -196,7 +135,7 @@ describe("BeadFlow", () => {
   });
   it("clear drops every live and queued bead and resets pipe spacing", () => {
     const f = new BeadFlow(2, 0.5, 2);
-    f.release("bus", 111, 10);
+    f.release("bus", 3, 10);
     expect(f.live + f.queued).toBe(3);
     f.clear();
     expect(f.live + f.queued).toBe(0);
@@ -210,7 +149,7 @@ describe("BeadFlow", () => {
     const keys = ["active", "dist", "slotLen", "slotPipe", "free", "pPipe", "pEntry"];
     const before = keys.map((k) => p[k]);
     const ringLen = (p.pPipe as Int32Array).length;
-    f.release("bus", 850_000, 10);
+    f.release("bus", 13, 10);
     expect((p.pPipe as Int32Array).length).toBeGreaterThanOrEqual(ringLen);
     const grown = (p.pPipe as Int32Array).length;
     const pipes = (p.pipeIds as string[]).length;
@@ -221,9 +160,9 @@ describe("BeadFlow", () => {
   });
   it("the ring grows in release when a burst exceeds it", () => {
     const f = new BeadFlow(2, 0.5, 2);
-    f.release("bus", 8_888_888_888, 10); // 8 top + digits well past 16
+    f.release("bus", 80, 10); // well past the ring's 16
     const total = f.live + f.queued;
-    expect(total).toBe(trainOf(8_888_888_888).length);
+    expect(total).toBe(80);
     for (let i = 0; i < 2000; i++) f.step(0.1);
     expect(f.live + f.queued).toBe(0);
   });

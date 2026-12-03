@@ -53,8 +53,8 @@
 // burn headers as the deck, a valve's run as its valve, the bus as itself. The mint PUMP (a box at the
 // header's start) and the FLARE (a cone at the burn header's end) are stand-ins, both picking the deck.
 // The BEADS are one `BeadFlow` (the accounting, `domain/beads.ts`) drawn by one `BeadPool`; `release`
-// takes a global's events (`src/data/supplyEvents.ts`), folds each into its pipe's running remainder
-// and releases the whole $DAG as a train. Under a committed FILTER that network's fee line and its
+// takes a global's events (`src/data/supplyEvents.ts`) and releases ONE bead per event on its pipe
+// (a bead is an event, never an amount; the amounts are the cards'). Under a committed FILTER that network's fee line and its
 // beads keep full strength and every other fee line steps back by the row's `dim`; the mint is
 // unaffected (its pipes are no network's).
 //
@@ -79,7 +79,7 @@
 import * as THREE from "three";
 import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
-import { BeadFlow, BeadRemainders } from "../../domain/beads";
+import { BeadFlow } from "../../domain/beads";
 import {
   FILM_MIN, SHELF, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, scaleMarks, scaleTop, valveTankOf,
   type BracketFrame, type BracketId, type LabelId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
@@ -119,7 +119,7 @@ export const PLANT_LOOK: Readonly<{
   fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
   cap: number; capLift: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
   edge: number; lid: number; shelf: number; shelfEdge: number; wall: number; wallEdge: number; scale: number; inset: number; plate: number;
-  pipe: number; machine: number; pick: number; idle: number;
+  pipe: number; tube: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
 }> = {
   glassBody: 0.01, glassRim: 0.18, glassBodyPaper: 0.03, glassRimPaper: 0.5, glassPow: 3,
@@ -131,7 +131,7 @@ export const PLANT_LOOK: Readonly<{
   edge: 0.3, lid: 0.5, shelf: 0.16, shelfEdge: 0.4, wall: 0.09, wallEdge: 0.3, scale: 0.16, inset: 0.93, plate: 0.35,
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
-  pipe: 0.8, machine: 0.5, pick: 0.45,
+  pipe: 0.8, tube: 0.22, tubeR: 0.15, machine: 0.5, pick: 0.45,
   // `idle` the gain an idle valve pair's lines take (no beads on it, no release for `wakeS` seconds).
   idle: 0.35,
   // `unbonding` the unbonding compartment's opacity (over the frost tone), `wakeS` how long a valve
@@ -269,6 +269,9 @@ interface Pipe extends Unit {
   pipe: PipeId;
   line: THREE.Line;
   mat: THREE.LineBasicMaterial;
+  /** The pipe's BODY: a glass tube along each segment with a ball at each bend; the line is its axis. */
+  tubes: THREE.Mesh[];
+  tubeMat: THREE.MeshStandardMaterial;
   proxies: THREE.Mesh[];
   /** Flat xyz of the polyline's points, and the cumulative length at each point. */
   pts: Float32Array;
@@ -348,9 +351,8 @@ export class SupplyView implements SceneView {
   private _feeNets: readonly string[] = [];
   /** The networks whose payer wallet is unread: their line is the Community variant. */
   private _payerless: ReadonlySet<string> = new Set();
-  // The beads: the accounting and its drawing, and each pipe's running fraction.
+  // The beads: the simulation and its drawing.
   private readonly _flow = new BeadFlow(BEAD_LOOK.capacity, BEAD_LOOK.pitch, BEAD_LOOK.speed);
-  private readonly _remainders = new BeadRemainders();
   private readonly _beads: BeadPool;
   /** The beads' two per-frame lookups, bound once (rule 5). */
   private readonly _beadPath: (pipe: PipeId, t: number, out: THREE.Vector3) => void;
@@ -624,6 +626,11 @@ export class SupplyView implements SceneView {
     if (payout) line.computeLineDistances();
     line.renderOrder = 3;
     this.group.add(line);
+    // THE PIPE IS A TUBE (user, 2026-12-03: the pipes were "tiny and simple lines"): a lit glass
+    // cylinder along each segment and a ball at each bend, wide enough that the beads run INSIDE it.
+    const tubeMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 0.25, metalness: 0 }); // event-time
+    const tubes: THREE.Mesh[] = [];
+    const R = PLANT_LOOK.tubeR;
     const proxies: THREE.Mesh[] = [];
     const cum = new Float32Array(path.length); // event-time
     for (let i = 1; i < path.length; i++) {
@@ -641,15 +648,33 @@ export class SupplyView implements SceneView {
       proxy.userData.pick = { kind: "plant", id } satisfies PickDescriptor;
       this.group.add(proxy);
       proxies.push(proxy);
+      const tg = new THREE.CylinderGeometry(R, R, seg, 12, 1, true); // event-time
+      this._geo.push(tg);
+      const tube = new THREE.Mesh(tg, tubeMat); // event-time
+      tube.position.copy(proxy.position);
+      tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); // event-time
+      tube.renderOrder = 2;
+      this.group.add(tube);
+      tubes.push(tube);
+      if (i < path.length - 1) {
+        const jg = new THREE.SphereGeometry(R, 12, 8); // event-time
+        this._geo.push(jg);
+        const joint = new THREE.Mesh(jg, tubeMat); // event-time
+        joint.position.copy(b);
+        joint.renderOrder = 2;
+        this.group.add(joint);
+        tubes.push(joint);
+      }
     }
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: Pipe = {
-      id, bracket, pipe, line, mat, proxies, pts: new Float32Array(flat), cum, len: pipeLength(path), // event-time
+      id, bracket, pipe, line, mat, tubes, tubeMat, proxies, pts: new Float32Array(flat), cum, len: pipeLength(path), // event-time
       fee: feeNetOf(id) != null, filterMul: 1, hue: 0, on: !isCommunityLine(pipe),
       valve: valveTankOf(id) != null, wake: 0, wakeT: 0, hold: 0, live: false,
       presence: 1, presenceT: 1, focus: 0, focusT: 0,
     };
     line.visible = unit.on;
+    for (const t of tubes) t.visible = unit.on;
     if (payout) this._payoutMats.push(mat as THREE.LineDashedMaterial);
     this._pipes.push(unit);
     this._pipeBy.set(pipe, unit);
@@ -670,7 +695,7 @@ export class SupplyView implements SceneView {
       if (net == null || !this._feeNets.includes(net) || p.id === UNLISTED_FEE_LINE) continue;
       const community = isCommunityLine(p.pipe);
       const on = community === this._payerless.has(net);
-      if (on !== p.on) { p.on = on; p.line.visible = on; changed = true; }
+      if (on !== p.on) { p.on = on; p.line.visible = on; for (const t of p.tubes) t.visible = on; changed = true; }
     }
     if (!changed) return;
     this._syncPickables();
@@ -707,8 +732,9 @@ export class SupplyView implements SceneView {
   }
 
   /** A global's events (event-time: an exact read arrived for a global newer than the view's entry).
-   *  Each amount folds into its pipe's running remainder; the whole $DAG ready leaves as a train. A
-   *  pipe the layout does not hold carries nothing. */
+   *  ONE BEAD PER EVENT: a bead says something moved on this pipe, every bead the same; the amount is
+   *  the cards' (user, 2026-12-03). An event of no amount releases none; a pipe the layout does not
+   *  hold carries nothing. */
   release(events: readonly SupplyEvent[]): void {
     for (const e of events) {
       const p = this._pipeBy.get(e.pipe);
@@ -724,25 +750,21 @@ export class SupplyView implements SceneView {
         continue;
       }
       if (p.valve) p.hold = PLANT_LOOK.wakeS;
-      // A bus crossing runs on the segment between its two tanks' risers, with a remainder of its
-      // own per ordered tank pair (a fraction is the pair's, never another crossing's).
+      // A bus crossing runs on the segment between its two tanks' risers.
       if (e.pipe === "bus") {
         const t0 = e.from != null ? this._layout?.busT.get(e.from) : undefined;
         const t1 = e.to != null ? this._layout?.busT.get(e.to) : undefined;
         if (t0 == null || t1 == null) continue;
-        const whole = this._remainders.take(`bus:${e.from}>${e.to}`, e.amount);
-        if (whole > 0) this._flow.release("bus", whole, p.len, t0, t1);
+        if (e.amount > 0) this._flow.release("bus", 1, p.len, t0, t1);
         continue;
       }
-      const whole = this._remainders.take(e.pipe, e.amount);
-      if (whole > 0) this._flow.release(e.pipe, whole, p.len);
+      if (e.amount > 0) this._flow.release(e.pipe, 1, p.len);
     }
   }
 
-  /** Drop every bead and every pipe's fraction (the view was left, or motion is reduced). */
+  /** Drop every bead (the view was left, or motion is reduced). */
   clearBeads(): void {
     this._flow.clear();
-    this._remainders.clear();
     this._tankPulse.fill(0);
     this._unbPulse.fill(0);
     for (const p of this._pipes) { p.hold = 0; p.live = false; p.wakeT = 0; }
@@ -978,7 +1000,10 @@ export class SupplyView implements SceneView {
       if (t.lidMat) t.lidMat.opacity = PLANT_LOOK.lid * p;
     }
     const idle = PLANT_LOOK.idle;
-    for (const p of this._pipes) p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a * (p.valve ? idle + (1 - idle) * p.wake : 1);
+    for (const p of this._pipes) {
+      p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a * (p.valve ? idle + (1 - idle) * p.wake : 1);
+      p.tubeMat.opacity = p.mat.opacity * PLANT_LOOK.tube;
+    }
     for (const m of this._machines) m.mat.opacity = Math.min(1, PLANT_LOOK.machine * (m.presence + boost * m.focus)) * a;
   }
 
@@ -1114,6 +1139,9 @@ export class SupplyView implements SceneView {
       // The delegators' drop and the staking valves (their locks and payouts) wear the frost.
       p.hue = net != null ? (this._sceneMap[net] ?? ink) : p.pipe === "drop.delegators" || p.valve ? frost : ink;
       p.mat.color.setHex(p.hue);
+      p.tubeMat.color.setHex(p.hue);
+      p.tubeMat.emissive.setHex(p.hue);
+      p.tubeMat.emissiveIntensity = 0.35;
     }
     for (const m of this._machines) m.mat.color.setHex(ink);
     this._dirty = true;
@@ -1133,6 +1161,8 @@ export class SupplyView implements SceneView {
     this._shelves = [];
     for (const p of this._pipes) {
       p.mat.dispose();
+      p.tubeMat.dispose();
+      for (const t of p.tubes) t.removeFromParent();
       p.line.removeFromParent();
       for (const x of p.proxies) x.removeFromParent();
     }
@@ -1143,7 +1173,6 @@ export class SupplyView implements SceneView {
     for (const g of this._geo) g.dispose();
     // A re-layout's pipes are new: beads on the old ones are dropped with them.
     this._flow.clear();
-    this._remainders.clear();
     this._pipes = [];
     this._pipeBy.clear();
     this._machines = [];

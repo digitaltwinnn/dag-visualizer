@@ -256,8 +256,8 @@ The design rules behind the table, which the tests pin but don't explain:
   the bus are bracket-rung subjects with no parts. `plantLayout.ts` is the ONE home of the plant's ids,
   paths and pure rules (`bracketOf`, `partsOf`, `cardKindOf`, `levelOf`, `pipeSubject`, `feeLineOfNet`,
   `feeLineDimmed`), and the ladder is node → part → bracket → all with ONE pose (`FOCI.supply`, camera
-  principle 2); a carried node holds as in the other views. `beads.ts` is the bead accounting, pure
-  (`trainOf`, `accumulate`, `BeadFlow`). `selectionBoundary.test.ts` holds every writer to the table.
+  principle 2); a carried node holds as in the other views. `beads.ts` is the bead simulation, pure
+  (`BeadFlow`: one uniform bead per event). `selectionBoundary.test.ts` holds every writer to the table.
 - **New click/select semantics go in the table with a test**, their effects in the executor, never
   inline. `components/selectionBoundary.test.ts` enforces this — and note the rule is **write**-based,
   so read-only facts cards cost nothing and every future explorer card inherits the table.
