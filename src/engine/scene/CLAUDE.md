@@ -942,11 +942,19 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **Valves.** Every lock/payout run stands DIM (`PLANT_LOOK.idle`) while idle, wakes while beads ride it
   or within `wakeS` of a release, and eases at the shared rate. With the unbonding queue unread the
   payout runs draw DOTTED — a different look from idle. Reduced motion releases nothing.
-- **Pipes are TUBES, and a bead is one EVENT** (user, 2026-12-03). Each pipe draws a lit glass
-  cylinder per segment with a ball at each bend (`PLANT_LOOK.tube` / `tubeR`, one material per pipe,
-  riding the pipe's own opacity and hue); its line is the tube's axis and keeps the payout's dotted
-  NO SIGNAL state. `release` puts ONE uniform bead on a pipe per event with an amount — beads sized
-  by power of ten were built and removed (a log scale nobody reads as one); amounts are the cards'.
+- **Pipes are GLASS TUBES, and a bead is one EVENT** (user, 2026-12-03). Each pipe draws the vessels'
+  own glass (`vesselGlass`, no glint) as a cylinder per segment, overrunning each bend by the radius
+  (`PLANT_LOOK.tubeBody` / `tubeRim` and their paper pair, `tubeR`; one material per pipe on the
+  pipe's opacity and hue). A lit translucent tube with joint balls was built first and read "fuzzy".
+  The axis line draws only on a payout run, where its dash is the NO SIGNAL state. `release` puts ONE
+  uniform bead on a pipe per event with an amount — beads sized by power of ten were built and
+  removed (a log scale nobody reads as one); amounts are the cards'.
+- **The fee lanes STACK over the burn header and NEST** (user, same day: "don't put pipes behind each
+  other but on top so that they can all be seen from our camera angle"). One height per line in the
+  header's own plane (`plantLayout`'s `FEE_DY_MIN` / `FEE_DY`); a higher lane's riser stands further
+  left and its drop lands further right than every lane under it, so no line crosses another, and
+  the two lines rising from Community take the lowest lanes. The deck's out frame reaches over the
+  stack. A payer-less network's Community variant keeps its lane and so can cross lower runs.
 - **Beads.** `domain/beads.ts`'s `BeadFlow` is the simulation (lanes per pipe segment, so beads on
   disjoint bus segments never serialise; a FIFO for beads waiting for a
   slot; never a dropped bead) and `objects/BeadPool.ts` draws it: ONE `InstancedMesh`, a fixed pool,

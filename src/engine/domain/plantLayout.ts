@@ -94,9 +94,12 @@ const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, valida
 const MANIFOLD_X = DROP_X.validators;
 const MINT_X0 = -28;
 const BURN_X0 = 9, FLARE_X = 28;
-/** The fee lines' lanes: each runs this far in front of the burn header (world z), first to last,
- *  after a lift of `FEE_LIFT` off its tank's top. Inside the deck frame's half-depth (1.5). */
-const FEE_DZ_MIN = 0.3, FEE_DZ_MAX = 1.2, FEE_LIFT = 0.5;
+/** The fee lines' lanes are STACKED OVER the burn header, one above the next (user, 2026-12-03: "don't
+ *  put pipes behind each other but on top so that they can all be seen from our camera angle"): the
+ *  first runs `FEE_DY_MIN` above the header and each next one `FEE_DY` higher, all in the header's own
+ *  plane, after a lift of `FEE_LIFT` off its tank's top. `FEE_RISE` is how far either side of its
+ *  tank's centre a line's riser may stand. */
+const FEE_DY_MIN = 0.45, FEE_DY = 0.32, FEE_LIFT = 0.5, FEE_RISE = 1.2;
 
 export const PARTS_OF: Record<BracketId, readonly PartId[]> = {
   deck: [...MINT_CLASSES.map((c): PartId => `drop.${c}`), "manifold"],
@@ -266,7 +269,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     anchors.set(g, [(xs[0] + xs[1]) / 2, STK_Y, PLANT_Z]);
   }
   brackets.push({ id: "deck", side: "in", min: [MINT_X0 - 1, DECK_Y - 1, DECK_Z - 1.5], max: [DROP_X.delegators + 2, DECK_Y + 1, DECK_Z + 1.5] });
-  brackets.push({ id: "deck", side: "out", min: [BURN_X0 - 2, DECK_Y - 1, DECK_Z - 1.5], max: [FLARE_X + 2, DECK_Y + 1, DECK_Z + 1.5] });
+  brackets.push({ id: "deck", side: "out", min: [BURN_X0 - 2, DECK_Y - 1, DECK_Z - 1.5], max: [FLARE_X + 2, DECK_Y + FEE_DY_MIN + FEE_DY * (feeNets.length + 2), DECK_Z + 1.5] });
   anchors.set("deck", [0, DECK_Y, DECK_Z]);
 
   // The deck: inflow.
@@ -285,28 +288,33 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   for (const c of MINT_CLASSES) anchors.set(`drop.${c}`, pipes.get(`drop.${c}`)!.at(-1)!);
 
   // The deck: outflow. Each fee line starts on its tank's anchor and ends on the burn header. Every
-  // line runs on its OWN lane, `dz` in front of the header: a short slanted lift off the tank top
-  // (one direction per lane, so no two lines share a segment where they leave the tank), a riser,
-  // a run beside the header, and a step back onto it. Collinear lines would draw as one, and the
-  // beads of two networks would ride the same track.
-  // The unlisted networks' line and the transfers' rise from Community: an unlisted network's
-  // wallets are not read into the Metagraphs tank, and a transfer fee is paid by its sender.
-  const nets = [...feeNets, UNLISTED_KEY, "transfers"];
+  // line runs on its OWN lane, stacked over the header in the header's plane: a short slanted lift
+  // off the tank top to its own riser, the riser, a run over the header and a drop onto it.
+  // THE LANES NEST, so no line crosses another: a higher lane's riser stands further LEFT and its
+  // drop lands further RIGHT than every lane under it. The two lines that rise from Community (the
+  // unlisted networks' — their wallets are not read into the Metagraphs tank — and the transfers',
+  // paid by the sender) take the two lowest lanes and the nearest drops past their own tank, so no
+  // network's run passes through their risers.
   const fromCommunity = new Set([UNLISTED_KEY, "transfers"]);
-  const span = FLARE_X - 2 - (BURN_X0 + 1);
-  nets.forEach((net, i) => {
-    const start = fromCommunity.has(net) ? anchors.get("liq.community")! : anchors.get("liq.metagraphs")!;
-    const ex = BURN_X0 + 1 + (nets.length > 1 ? (span * i) / (nets.length - 1) : 0);
-    const z = DECK_Z + FEE_DZ_MIN + (nets.length > 1 ? ((FEE_DZ_MAX - FEE_DZ_MIN) * i) / (nets.length - 1) : 0);
-    pipes.set(`fee.${net}`, [
-      [...start], [start[0], start[1] + FEE_LIFT, z], [start[0], DECK_Y, z], [ex, DECK_Y, z], [ex, DECK_Y, DECK_Z],
-    ]);
+  const low = [UNLISTED_KEY, "transfers"];
+  const nets = [...feeNets, ...low];
+  const met = anchors.get("liq.metagraphs")!, com = anchors.get("liq.community")!;
+  const comEnd = com[0] + FEE_RISE + 0.6; // the first drop, just past Community's own risers
+  const n = feeNets.length;
+  nets.forEach((net) => {
+    const lowAt = low.indexOf(net);
+    const rank = lowAt >= 0 ? lowAt : low.length + feeNets.indexOf(net);
+    const y = DECK_Y + FEE_DY_MIN + FEE_DY * rank;
+    const start = fromCommunity.has(net) ? com : met;
+    // Risers: left to right is top to bottom. Drops: left to right is bottom to top.
+    const k = lowAt >= 0 ? 1 - (lowAt + 0.5) / low.length : n > 1 ? 1 - (2 * feeNets.indexOf(net)) / (n - 1) : 0;
+    const dx = lowAt >= 0 ? FEE_RISE * (lowAt === 0 ? 0.8 : 0.3) : FEE_RISE * k;
+    const ex = lowAt >= 0 ? comEnd + lowAt : comEnd + low.length + (n > 1 ? ((FLARE_X - 2 - comEnd - low.length) * feeNets.indexOf(net)) / (n - 1) : 0);
+    const run = (from: Vec3): Vec3[] => [[...from], [from[0] + dx, from[1] + FEE_LIFT, DECK_Z], [from[0] + dx, y, DECK_Z], [ex, y, DECK_Z], [ex, DECK_Y, DECK_Z]];
+    pipes.set(`fee.${net}`, run(start));
     anchors.set(`fee.${net}`, start);
-    if (!fromCommunity.has(net)) {
-      // The same lane and end, rising from Community: the line a payer-less network's beads ride.
-      const c = anchors.get("liq.community")!;
-      pipes.set(communityLine(`fee.${net}`), [[...c], [c[0], c[1] + FEE_LIFT, z], [c[0], DECK_Y, z], [ex, DECK_Y, z], [ex, DECK_Y, DECK_Z]]);
-    }
+    // The same lane and end, rising from Community: the line a payer-less network's beads ride.
+    if (!fromCommunity.has(net)) pipes.set(communityLine(`fee.${net}`), run(com));
   });
   pipes.set("burn.header", [[BURN_X0, DECK_Y, DECK_Z], [FLARE_X, DECK_Y, DECK_Z]]);
 

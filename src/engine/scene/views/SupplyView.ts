@@ -119,7 +119,7 @@ export const PLANT_LOOK: Readonly<{
   fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
   cap: number; capLift: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
   edge: number; lid: number; shelf: number; shelfEdge: number; wall: number; wallEdge: number; scale: number; inset: number; plate: number;
-  pipe: number; tube: number; tubeR: number; machine: number; pick: number; idle: number;
+  pipe: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
 }> = {
   glassBody: 0.01, glassRim: 0.18, glassBodyPaper: 0.03, glassRimPaper: 0.5, glassPow: 3,
@@ -131,7 +131,7 @@ export const PLANT_LOOK: Readonly<{
   edge: 0.3, lid: 0.5, shelf: 0.16, shelfEdge: 0.4, wall: 0.09, wallEdge: 0.3, scale: 0.16, inset: 0.93, plate: 0.35,
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
-  pipe: 0.8, tube: 0.22, tubeR: 0.15, machine: 0.5, pick: 0.45,
+  pipe: 0.8, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.1, tubeRimPaper: 0.95, tubeR: 0.13, machine: 0.5, pick: 0.45,
   // `idle` the gain an idle valve pair's lines take (no beads on it, no release for `wakeS` seconds).
   idle: 0.35,
   // `unbonding` the unbonding compartment's opacity (over the frost tone), `wakeS` how long a valve
@@ -271,7 +271,7 @@ interface Pipe extends Unit {
   mat: THREE.LineBasicMaterial;
   /** The pipe's BODY: a glass tube along each segment with a ball at each bend; the line is its axis. */
   tubes: THREE.Mesh[];
-  tubeMat: THREE.MeshStandardMaterial;
+  tubeMat: GlassMaterial;
   proxies: THREE.Mesh[];
   /** Flat xyz of the polyline's points, and the cumulative length at each point. */
   pts: Float32Array;
@@ -626,9 +626,12 @@ export class SupplyView implements SceneView {
     if (payout) line.computeLineDistances();
     line.renderOrder = 3;
     this.group.add(line);
-    // THE PIPE IS A TUBE (user, 2026-12-03: the pipes were "tiny and simple lines"): a lit glass
-    // cylinder along each segment and a ball at each bend, wide enough that the beads run INSIDE it.
-    const tubeMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 0.25, metalness: 0 }); // event-time
+    // THE PIPE IS A GLASS TUBE (user, 2026-12-03: the pipes were "tiny and simple lines", then "make
+    // them look like glass also, now they are fuzzy"): the vessels' own glass along each segment — a
+    // clear body that firms to a crisp edge where the wall turns away — wide enough that the beads
+    // run INSIDE it. Segments overrun each bend by the radius, so a corner closes without a fitting.
+    // The axis line is drawn only on a payout run, where its dash is the NO SIGNAL state.
+    const tubeMat = vesselGlass(this._keyDir);
     const tubes: THREE.Mesh[] = [];
     const R = PLANT_LOOK.tubeR;
     const proxies: THREE.Mesh[] = [];
@@ -648,7 +651,7 @@ export class SupplyView implements SceneView {
       proxy.userData.pick = { kind: "plant", id } satisfies PickDescriptor;
       this.group.add(proxy);
       proxies.push(proxy);
-      const tg = new THREE.CylinderGeometry(R, R, seg, 12, 1, true); // event-time
+      const tg = new THREE.CylinderGeometry(R, R, seg + 2 * R, 16, 1, true); // event-time
       this._geo.push(tg);
       const tube = new THREE.Mesh(tg, tubeMat); // event-time
       tube.position.copy(proxy.position);
@@ -656,15 +659,6 @@ export class SupplyView implements SceneView {
       tube.renderOrder = 2;
       this.group.add(tube);
       tubes.push(tube);
-      if (i < path.length - 1) {
-        const jg = new THREE.SphereGeometry(R, 12, 8); // event-time
-        this._geo.push(jg);
-        const joint = new THREE.Mesh(jg, tubeMat); // event-time
-        joint.position.copy(b);
-        joint.renderOrder = 2;
-        this.group.add(joint);
-        tubes.push(joint);
-      }
     }
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: Pipe = {
@@ -673,7 +667,7 @@ export class SupplyView implements SceneView {
       valve: valveTankOf(id) != null, wake: 0, wakeT: 0, hold: 0, live: false,
       presence: 1, presenceT: 1, focus: 0, focusT: 0,
     };
-    line.visible = unit.on;
+    line.visible = unit.on && payout;
     for (const t of tubes) t.visible = unit.on;
     if (payout) this._payoutMats.push(mat as THREE.LineDashedMaterial);
     this._pipes.push(unit);
@@ -695,7 +689,7 @@ export class SupplyView implements SceneView {
       if (net == null || !this._feeNets.includes(net) || p.id === UNLISTED_FEE_LINE) continue;
       const community = isCommunityLine(p.pipe);
       const on = community === this._payerless.has(net);
-      if (on !== p.on) { p.on = on; p.line.visible = on; for (const t of p.tubes) t.visible = on; changed = true; }
+      if (on !== p.on) { p.on = on; p.line.visible = on && p.pipe.slice(0, 7) === "payout."; for (const t of p.tubes) t.visible = on; changed = true; }
     }
     if (!changed) return;
     this._syncPickables();
@@ -1002,7 +996,7 @@ export class SupplyView implements SceneView {
     const idle = PLANT_LOOK.idle;
     for (const p of this._pipes) {
       p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a * (p.valve ? idle + (1 - idle) * p.wake : 1);
-      p.tubeMat.opacity = p.mat.opacity * PLANT_LOOK.tube;
+      p.tubeMat.uniforms.uOp.value = p.mat.opacity;
     }
     for (const m of this._machines) m.mat.opacity = Math.min(1, PLANT_LOOK.machine * (m.presence + boost * m.focus)) * a;
   }
@@ -1139,9 +1133,9 @@ export class SupplyView implements SceneView {
       // The delegators' drop and the staking valves (their locks and payouts) wear the frost.
       p.hue = net != null ? (this._sceneMap[net] ?? ink) : p.pipe === "drop.delegators" || p.valve ? frost : ink;
       p.mat.color.setHex(p.hue);
-      p.tubeMat.color.setHex(p.hue);
-      p.tubeMat.emissive.setHex(p.hue);
-      p.tubeMat.emissiveIntensity = 0.35;
+      p.tubeMat.uniforms.uColor.value.setHex(p.hue);
+      p.tubeMat.uniforms.uBody.value = light ? PLANT_LOOK.tubeBodyPaper : PLANT_LOOK.tubeBody;
+      p.tubeMat.uniforms.uRim.value = light ? PLANT_LOOK.tubeRimPaper : PLANT_LOOK.tubeRim;
     }
     for (const m of this._machines) m.mat.color.setHex(ink);
     this._dirty = true;

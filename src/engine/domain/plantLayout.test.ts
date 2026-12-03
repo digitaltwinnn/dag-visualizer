@@ -166,8 +166,10 @@ describe("plantLayout", () => {
     const need: PipeId[] = ["mint.header", "burn.header", "bus", "drop.protocol", "drop.stardust", "drop.validators", "lock.team", "payout.community"];
     for (const id of need) expect(L.pipes.get(id)!.length).toBeGreaterThan(1);
     expect(L.pipes.get("drop.validators")!.at(-1)).toEqual(L.anchors.get("liq.community"));
+    // The fee lanes stack over the burn header, inside the deck's own frame.
+    const top = Math.max(...L.brackets.filter((b) => b.id === "deck").map((b) => b.max[1]));
     for (const p of L.pipes.values()) for (const [x, y, z] of p) {
-      expect(Math.abs(x)).toBeLessThanOrEqual(30); expect(y).toBeGreaterThanOrEqual(0); expect(y).toBeLessThanOrEqual(16); expect(Math.abs(z)).toBeLessThanOrEqual(8);
+      expect(Math.abs(x)).toBeLessThanOrEqual(30); expect(y).toBeGreaterThanOrEqual(0); expect(y).toBeLessThanOrEqual(top); expect(Math.abs(z)).toBeLessThanOrEqual(8);
     }
   });
   it("every fee line ends on the burn header, each on its own lane", () => {
@@ -177,13 +179,25 @@ describe("plantLayout", () => {
       y === b0[1] && z === b0[2] && x >= Math.min(b0[0], b1[0]) && x <= Math.max(b0[0], b1[0]);
     const fees = ["dor", "ded", "pacaswap", "unlisted", "transfers"].map((n) => L.pipes.get(`fee.${n}`)!);
     for (const f of fees) expect(onBurn(f.at(-1)!)).toBe(true);
-    // No two fee lines share a segment's direction where they leave, nor a lane along the run, and
-    // no run lies along the burn header itself.
+    // No two fee lines share a segment's direction where they leave, nor a lane over the header, and
+    // no run lies along the burn header itself. The lanes are STACKED: one height each, in the
+    // header's own plane, so none hides behind another.
     const leave = fees.map((f) => [f[1][0] - f[0][0], f[1][1] - f[0][1], f[1][2] - f[0][2]].join(","));
     expect(new Set(leave).size).toBe(fees.length);
-    const lanes = fees.map((f) => f.at(-2)![2]);
+    const lanes = fees.map((f) => f.at(-2)![1]);
     expect(new Set(lanes).size).toBe(fees.length);
-    for (const z of lanes) expect(z).not.toBe(b0[2]);
+    for (const y of lanes) expect(y).toBeGreaterThan(b0[1]);
+    for (const f of fees) for (const p of f.slice(1)) expect(p[2]).toBe(b0[2]);
+  });
+  it("the fee lanes nest: no riser or drop crosses another line's run", () => {
+    const L = layoutPlant(["dor", "ded", "pacaswap", "elpaca"]);
+    const fees = ["dor", "ded", "pacaswap", "elpaca", "unlisted", "transfers"].map((n) => L.pipes.get(`fee.${n}`)!);
+    for (const a of fees) for (const b of fees) {
+      if (a === b) continue;
+      const [x0, x1, y] = [Math.min(b[2][0], b[3][0]), Math.max(b[2][0], b[3][0]), b[2][1]];
+      // a's riser (x = a[2][0], up to its lane) and its drop (x = a[3][0], down from its lane).
+      for (const x of [a[2][0], a[3][0]]) if (a[2][1] > y) expect(x > x0 && x < x1, `${x} inside ${x0}..${x1}`).toBe(false);
+    }
   });
   it("a column's lock valve runs down and its payout is the same run reversed", () => {
     const L = layoutPlant([]);
