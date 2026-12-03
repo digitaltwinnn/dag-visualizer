@@ -127,7 +127,7 @@ export const PLANT_LOOK: Readonly<{
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
   cap: 0.55, capLift: 0.3, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
-  edge: 0.3, lid: 0.5, bracket: 0.5, scale: 0.3, inset: 0.93, plate: 0.35,
+  edge: 0.3, lid: 0.5, bracket: 0.5, scale: 0.16, inset: 0.93, plate: 0.35,
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
   pipe: 0.8, machine: 0.5, pick: 0.45,
@@ -300,7 +300,7 @@ interface Machine extends Unit {
 /** The most scale lines a plane can hold: one per 10% of the supply under a full tank. */
 const SCALE_LINES_MAX = 9;
 /** A measuring mark: the half-angle of its arc across the vessel's front (rad), and its segments. */
-const MARK_ARC = 0.55;
+const MARK_ARC = 0.275;
 const MARK_SEG = 12;
 
 export class SupplyView implements SceneView {
