@@ -97,16 +97,15 @@ export const SCENE_RIG: Readonly<Record<View3D, Readonly<RigRow>>> = {
     rimAz: 2.7, rimEl: 0.5, rimInt: 0.7, rimTemp: -0.9,
     ambInt: 0.42, ambTemp: -1,
   },
-  // supply — COLD LIGHT ON ICE (design round 1, user 2026-12-03: "a very cool icey effect"). The
-  // plant is glass, liquid and frozen blocks, so the row is the coolest in the app and its RIM is the
-  // strongest relative to its key: a backlight is what makes ice and glass glow at their edges. The
-  // key stands high and to the side so every vessel takes one glint down the same flank (the
-  // vessels' glass reads this row's key direction for it — `SupplyView`).
+  // supply — PLAIN LIGHT (user, 2026-12-03: "simple lights and it's the material … that should look
+  // frozen"). Neutral white on every channel: what is cold in the plant is the staked vessels' own
+  // material, never the lamp. The key stands high and to the side so every vessel takes one glint
+  // down the same flank (the vessels' glass reads this row's key direction for it — `SupplyView`).
   supply: {
-    keyAz: 0.7, keyEl: 0.7, keyInt: 1.7, keyTemp: -0.6,
-    fillAz: 0.3, fillEl: 0.1, fillInt: 0.45, fillTemp: -1,
-    rimAz: 2.9, rimEl: 0.35, rimInt: 1.5, rimTemp: -1,
-    ambInt: 0.3, ambTemp: -1,
+    keyAz: 0.7, keyEl: 0.7, keyInt: 1.5, keyTemp: 0,
+    fillAz: 0.3, fillEl: 0.1, fillInt: 0.45, fillTemp: 0,
+    rimAz: 2.9, rimEl: 0.35, rimInt: 0.8, rimTemp: 0,
+    ambInt: 0.36, ambTemp: 0,
   },
 };
 

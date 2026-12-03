@@ -899,16 +899,17 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   differ by substance. Its UNBONDING BAND at the top of the fill is the frozen tone halfway back to
   liquid (`thaw`; not drawn while that reading is absent or zero). Locked alone wears a closed lid.
   A bracket is its FOOTPRINT on the floor, not a cage around its tanks.
-- **Cold light on ice** (user, 2026-12-03: "a very cool icey effect as well on the fill and
-  container"). The plant has its own rig row (`SCENE_RIG.supply`: the coolest, rim-led) and the
-  Engine blends it by the plant's presence like the other three lit views. Four devices read it: the
-  glass takes a GLINT — a streak down the near wall from the rig's key direction, read across the
-  vessel's axis (the one `keyDir` vector, handed in by reference); the contents are glossy
-  `MeshPhysicalMaterial` mirroring the chips' studio env, the stake under a clear coat; each block of
-  contents wears a RIND (the glass's own Fresnel material) that whitens its edges on dark and deepens
-  them on paper; the base, band and lid are lit metal. The STAGE LIGHT is claimed for the subject
-  TANK only (hovered, else committed; `STAGE_LIGHTS.supply`), at the tank's eased focus — a bracket,
-  a pipe or the deck claims nothing.
+- **Plain light, frozen material** (user, 2026-12-03: "simple lights and it's the material (not all,
+  just the staked ones) that should look frozen"). The plant's rig row (`SCENE_RIG.supply`) is neutral
+  white, and the Engine blends it by the plant's presence like the other three lit views. Every
+  vessel's glass takes a GLINT — a streak down the near wall from the rig's key direction, read across
+  the vessel's axis (the one `keyDir` vector, by reference) — and the contents are glossy
+  `MeshPhysicalMaterial` mirroring the chips' studio env. Only a STAKED vessel is frozen: its wall
+  carries procedural FROST in the glass's own shader (`uFrost`: patches creeping from the base and
+  the rim, fine crystals; white on dark, a pale accent on paper), its block sits under a clear coat
+  and wears a RIND (the glass's Fresnel material). The base, band and lid are lit metal. The STAGE
+  LIGHT is claimed for the subject TANK only (hovered, else committed; `STAGE_LIGHTS.supply`), at the
+  tank's eased focus — a bracket, a pipe or the deck claims nothing.
 - **Fee lines have two paths.** A listed network's line runs from the deck to the burn header in its
   identity hue; while its owner wallet is unread, a second line (`communityLine`) rises from Community
   along the same lane for the beads of a payer-less network. The unlisted networks share one line
