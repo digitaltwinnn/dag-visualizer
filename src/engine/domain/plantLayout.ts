@@ -40,7 +40,9 @@ export type PlantLayout = {
   brackets: BracketFrame[];
   pipes: Map<PipeId, Vec3[]>;
   anchors: Map<PlantId, Vec3>;
-  scaleLines: { plane: "liquid" | "staked"; y25: number; y50: number }[];
+  /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
+   *  between is the readings' (`scaleMarks`). */
+  scaleLines: { plane: "liquid" | "staked"; y: number; h: number }[];
   /** Each liquid tank's short riser to the bus: from the tank's back face to the bus line. Static
    *  lines, no beads on them. */
   risers: Map<LiquidTank, Vec3[]>;
@@ -177,10 +179,34 @@ export function valveTankOf(id: PlantId): PlantId | null {
   return `stk.${id.slice(id.indexOf(".") + 1) as HolderGroup}`;
 }
 
-/** Share of the ledger supply as a fraction of tank height: 0 for a plate, else at least the film. */
-export function levelOf(share: number): number {
+/** How full the LARGEST tank stands (user, 2026-12-03: "makes sense to have the biggest tank be 90%
+ *  full, so that they don't all look almost empty"). */
+export const FULL_AT = 0.9;
+/** The step between two scale lines, as a share of the ledger supply. */
+export const SCALE_STEP = 0.1;
+
+/** The share of the ledger supply a FULL tank would hold: the largest reading stands at `FULL_AT`,
+ *  and every tank on both planes shares the one scale. 1 (a tank is the whole supply) while no
+ *  reading is above zero. */
+export function scaleTop(shares: Iterable<number | null | undefined>): number {
+  let max = 0;
+  for (const s of shares) if (s != null && s > max) max = s;
+  return max > 0 ? max / FULL_AT : 1;
+}
+
+/** Share of the ledger supply as a fraction of tank height on a scale whose full tank holds `top`:
+ *  0 for a plate, else at least the film. */
+export function levelOf(share: number, top: number = 1): number {
   if (!(share > 0)) return 0;
-  return Math.min(1, Math.max(FILM_MIN, share));
+  return Math.min(1, Math.max(FILM_MIN, share / top));
+}
+
+/** Where the scale lines stand, as fractions of tank height: one per `SCALE_STEP` of the ledger
+ *  supply (10%, 20%, …) that fits under the tank's top. */
+export function scaleMarks(top: number): number[] {
+  const out: number[] = [];
+  for (let k = 1; k * SCALE_STEP < top - 1e-9; k++) out.push((k * SCALE_STEP) / top);
+  return out;
 }
 
 export function pipeLength(path: readonly Vec3[]): number {
@@ -265,8 +291,9 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   });
   pipes.set("burn.header", [[BURN_X0, DECK_Y, DECK_Z], [FLARE_X, DECK_Y, DECK_Z]]);
 
-  // The bus runs along the liquid level, just behind the tanks.
-  const busY = LIQ_Y + h / 2;
+  // The bus runs along the liquid tanks' FLOOR, just behind them: a header at the base, off the
+  // scale lines (it stood at half height until 2026-12-03, exactly on a scale line).
+  const busY = LIQ_Y;
   pipes.set("bus", [[LIQ_X.treasury, busY, BUS_Z], [COL_X.community, busY, BUS_Z]]);
   anchors.set("bus", [(LIQ_X.treasury + COL_X.community) / 2, busY, BUS_Z]);
   const risers = new Map<LiquidTank, Vec3[]>();
@@ -292,8 +319,8 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   return {
     tanks, brackets, pipes, anchors, risers, busT,
     scaleLines: [
-      { plane: "liquid", y25: LIQ_Y + h * 0.25, y50: LIQ_Y + h * 0.5 },
-      { plane: "staked", y25: STK_Y + h * 0.25, y50: STK_Y + h * 0.5 },
+      { plane: "liquid", y: LIQ_Y, h },
+      { plane: "staked", y: STK_Y, h },
     ],
   };
 }

@@ -4,8 +4,9 @@
 // `domain/plantLayout.ts`'s, so this module draws a layout and decides none of it.
 //
 // EVERY TANK IS THE SAME SIZE AND THE LEVEL IS ITS SHARE of the ledger supply, one scale on both
-// planes (`levelOf`: a share under the film's minimum is drawn at the film, and the readout states
-// the real figure). Size carries the KIND instead: liquid tanks are one shell, staked tanks the
+// planes — the LARGEST tank standing 90% full (`scaleTop`, user 2026-12-03), every other in
+// proportion, and a scale line at each 10% of the supply (`scaleMarks`). `levelOf`: a share under
+// the film's minimum is drawn at the film, and the readout states the real figure. Size carries the KIND instead: liquid tanks are one shell, staked tanks the
 // same shell FROSTED (a fainter fill behind a denser skin — "frozen" liquidity), Locked the shell
 // with a CLOSED LID. Colour stays neutral: in a plant, colour is for what moves (the ISA-101
 // principle the spec maps onto the app's tokens), and nothing moves here yet.
@@ -63,7 +64,7 @@ import * as THREE from "three";
 import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { BeadFlow, BeadRemainders } from "../../domain/beads";
 import {
-  FILM_MIN, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, valveTankOf,
+  FILM_MIN, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, scaleMarks, scaleTop, valveTankOf,
   type BracketFrame, type BracketId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -77,7 +78,7 @@ import type { SceneView } from "./SceneView";
 /** THE PLANT'S LOOK — every level a material starts from, before the view alpha and the emphasis.
  *  Opacities unless named otherwise. `shell`/`frostShell` are a tank's skin (the frost is denser),
  *  `fill`/`frost` its contents (the frost is fainter), `edge` its outline, `lid` Locked's lid,
- *  `bracket` a bracket frame's lines, `scale` the 25%/50% lines, `emissive` the fills' own glow (the
+ *  `bracket` a bracket frame's lines, `scale` the scale lines (one per 10% of the supply), `emissive` the fills' own glow (the
  *  plant is lit by no view's rig, so its tone must not depend on the light), and `inset` how much
  *  of the shell's width and depth the contents fill. `plate` is the gain a MEASURED ZERO's film takes
  *  on its fill: a plate is drawn, at the film's thickness and muted, so it never reads as the empty
@@ -190,6 +191,9 @@ interface Machine extends Unit {
   mat: THREE.MeshBasicMaterial;
 }
 
+/** The most scale lines a plane can hold: one per 10% of the supply under a full tank. */
+const SCALE_LINES_MAX = 9;
+
 export class SupplyView implements SceneView {
   /** The view root. ⚠️ Its `visible` is the ENGINE's (rule 6) — never written here. */
   readonly group: THREE.Group;
@@ -201,6 +205,10 @@ export class SupplyView implements SceneView {
   private _frames: Frame[] = [];
   /** The scale lines: their materials ride the FadeSet, built once per layout. */
   private _scale: THREE.LineSegments[] = [];
+  /** Each plane's scale lines (a fixed pool, placed by `_placeScale`) with the plane's base and height. */
+  private _scaleRows: { y: number; h: number; lines: THREE.LineSegments[] }[] = [];
+  /** The share of the ledger supply a full tank holds (`scaleTop` of the last readings). */
+  private _top = 1;
   private readonly _scaleMat: THREE.LineBasicMaterial;
   /** Geometry every tank shares (one size, `TANK_SIZE`), built per layout. */
   private _geo: THREE.BufferGeometry[] = [];
@@ -341,19 +349,24 @@ export class SupplyView implements SceneView {
     this._buildRisers(L);
     this._buildMachines(L);
 
-    // The scale lines: 25% and 50% of a tank's height, across each plane behind its tanks, so a
-    // level compares to its neighbours on one scale.
+    // The scale lines: one per 10% of the ledger supply, across each plane behind its tanks, so a
+    // level compares to its neighbours on one scale. A fixed pool per plane (at most 9 fit), placed
+    // when a reading lands (`_placeScale`): the scale follows the largest tank.
+    this._scaleRows = [];
     for (const sl of L.scaleLines) {
       const row = L.tanks.filter((t) => t.plane === sl.plane);
       const x0 = Math.min(...row.map((t) => t.x - t.w / 2)), x1 = Math.max(...row.map((t) => t.x + t.w / 2));
       const z = Math.min(...row.map((t) => t.z - t.d / 2));
-      for (const y of [sl.y25, sl.y50]) {
-        const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([x0, y, z, x1, y, z], 3)); // event-time
-        this._geo.push(geo);
+      const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([x0, 0, z, x1, 0, z], 3)); // event-time
+      this._geo.push(geo);
+      const lines: THREE.LineSegments[] = [];
+      for (let i = 0; i < SCALE_LINES_MAX; i++) {
         const line = new THREE.LineSegments(geo, this._scaleMat); // event-time
+        lines.push(line);
         this._scale.push(line);
         this.group.add(line);
       }
+      this._scaleRows.push({ y: sl.y, h: sl.h, lines });
     }
 
     this._applyRouting();
@@ -549,6 +562,10 @@ export class SupplyView implements SceneView {
    *  shell stands empty. */
   setLevels(shares: ReadonlyMap<PlantId, number | null>): void {
     this._levels = shares;
+    // One scale for every tank: the largest reading stands 90% full. It moves only here, when a
+    // reading lands, and the scale lines and the unbonding bands move with it.
+    this._top = scaleTop(shares.values());
+    this._placeScale();
     let changed = false;
     for (const t of this._tanks) {
       const shown = shares.has(t.id);
@@ -590,7 +607,18 @@ export class SupplyView implements SceneView {
    *  a plate, else its share (`levelOf`). The one expression `setLevels` and `setUnbonding` read. */
   private _levelOf(t: Tank): number {
     const share = this._levels.get(t.id);
-    return share == null ? 0 : t.plate ? FILM_MIN : levelOf(share);
+    return share == null ? 0 : t.plate ? FILM_MIN : levelOf(share, this._top);
+  }
+
+  /** The scale lines at each 10% of the ledger supply on the current scale; the pool's rest hidden. */
+  private _placeScale(): void {
+    const marks = scaleMarks(this._top);
+    for (const row of this._scaleRows) {
+      row.lines.forEach((line, i) => {
+        line.visible = i < marks.length;
+        if (i < marks.length) line.position.y = row.y + marks[i]! * row.h;
+      });
+    }
   }
 
   /** WHETHER THE UNBONDING QUEUE IS READ (event-time: the queue landed, or the view entered without
@@ -842,6 +870,7 @@ export class SupplyView implements SceneView {
     this._tanks = [];
     this._frames = [];
     this._scale = [];
+    this._scaleRows = [];
     this._geo = [];
     this._pickables.length = 0;
     this._anchors = new Map();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength,
+  FILM_MIN, FULL_AT, SCALE_STEP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, scaleMarks, scaleTop,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -31,6 +31,31 @@ describe("plantLayout", () => {
     expect(levelOf(0.008)).toBe(FILM_MIN);
     expect(levelOf(0)).toBe(0);
     expect(levelOf(1.5)).toBe(1);
+  });
+  it("the largest tank stands 90% full, and every tank shares that one scale", () => {
+    const shares = [0.433, 0.17, 0.005, null, 0];
+    const top = scaleTop(shares);
+    expect(FULL_AT).toBe(0.9);
+    expect(levelOf(0.433, top)).toBeCloseTo(0.9);
+    expect(levelOf(0.17, top) / levelOf(0.433, top)).toBeCloseTo(0.17 / 0.433); // proportions hold
+    expect(levelOf(0.001, top)).toBe(FILM_MIN);
+    expect(levelOf(0, top)).toBe(0);
+    expect(scaleTop([null, 0])).toBe(1); // no reading above zero: a tank is the whole supply
+    expect(scaleTop([])).toBe(1);
+  });
+  it("the scale lines stand at each 10% of the ledger supply under the tank's top", () => {
+    const top = scaleTop([0.433]); // a full tank holds 48.1%
+    const marks = scaleMarks(top);
+    expect(SCALE_STEP).toBe(0.1);
+    expect(marks.length).toBe(4);
+    marks.forEach((m, i) => expect(m).toBeCloseTo(((i + 1) * 0.1) / top));
+    expect(scaleMarks(1).length).toBe(9);
+    expect(scaleMarks(0.3).length).toBe(2); // a line AT the top is not drawn
+  });
+  it("the bus runs along the liquid tanks' floor, off every scale line", () => {
+    const L = layoutPlant([]);
+    const liq = L.scaleLines.find((l) => l.plane === "liquid")!;
+    for (const p of L.pipes.get("bus")!) expect(p[1]).toBe(liq.y);
   });
   it("the levels stack straight up: deck above liquid above staked, one z", () => {
     const L = layoutPlant([]);

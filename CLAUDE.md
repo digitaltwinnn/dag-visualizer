@@ -62,8 +62,9 @@ Five views drive the 3D scene:
   LIQUID level under it, the STAKED level under that, each liquid tank directly above its staked tank, with
   a lock and a payout valve between each pair. Five holder BRACKETS stand across it — Team / Exchanges /
   Bridge / Metagraphs / Community — and Locked (the protocol's own locked set) outside them. **Every tank
-  is the same size; its LEVEL is its share of the ledger supply and its readout is the amount**, so a
-  small holder is a thin film that states its real figure. **Beads at true scale** compare mint and burn
+  is the same size; its LEVEL is its share of the ledger supply, on one scale that stands the largest
+  tank 90% full, and its readout is the amount**, so a small holder is a thin film that states its real
+  figure. **Beads at true scale** compare mint and burn
   directly: one bead per power-of-ten denomination of an amount, one speed and one pitch on every pipe.
   The **Inflow and outflow card** is the deck read whole — the window's mint, burn, split and net. Data:
   the stocks and holder groups from `/api/live/supply` (L0 stock reads, DAGScan's labels, the block

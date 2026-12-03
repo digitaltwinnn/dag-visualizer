@@ -884,6 +884,12 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **A level moves only when a reading lands** (rule 10): it is set, never eased toward a value nobody
   measured, and an event (a lock, a delegation) wakes a valve or pulses an outline but never moves a
   level. A share under the film's minimum is drawn at `FILM_MIN` and the readout states the real figure.
+- **One scale, the largest tank 90% full** (user, 2026-12-03: "makes sense to have the biggest tank be
+  90% full, so that they don't all look almost empty"): `plantLayout.scaleTop` takes the largest
+  reading to `FULL_AT`, every tank on both planes stands in proportion (`levelOf(share, top)`), and the
+  SCALE LINES behind each plane mark every 10% of the ledger supply on that scale (`scaleMarks`; a
+  fixed pool of 9 per plane, placed in `setLevels`). The scale moves only when a reading lands. The
+  transfer bus runs along the liquid tanks' FLOOR, behind them, so no pipe lies on a scale line.
 - **Every tank is the same shell.** Liquid tanks one shell, staked tanks the same shell FROSTED (a
   fainter fill behind a denser skin), Locked the shell with a closed lid; colour stays neutral, because
   in a plant colour is for what moves. A staked tank holds an UNBONDING BAND at the top of its fill
