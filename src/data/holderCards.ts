@@ -11,6 +11,7 @@ import { exchangeName, feeDiscount, groupOf, type HolderPartition, type Metagrap
 import { TEAM_WALLETS, type HolderGroup, type LiquidTank } from "./supplyFacts";
 import type { TankReading } from "./supplyStocks";
 import type { Placement } from "./teamSpending";
+import { unbondingTotals, type Unbonding } from "./unbonding";
 
 type Readings = ReadonlyMap<PlantId, TankReading | null>;
 
@@ -161,6 +162,37 @@ export function stakeFacts(h: HolderPartition, group: HolderGroup): StakeFacts {
     out.principal += w.staked;
     out.accruing += w.accrued;
     out.unbonding += w.unbonding;
+  }
+  return out;
+}
+
+const NAMED_GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs"];
+
+/** EACH STAKED TANK'S UNBONDING (Task 18), in $DAG: a named group's is its wallets' own `unbonding` as
+ *  the L0 states it (`stakeFacts`; null when none of its wallets' stake was read); Community's is the
+ *  unbonding QUEUE's whole principal less the named groups' (DAGScan's queue, `unbonding.ts`), null
+ *  when the queue is not read (NO SIGNAL — the compartment is not drawn) and never below zero. The
+ *  partition already carries every wallet's `unbonding`, so no second sum is kept on the server. */
+export function unbondingByGroup(h: HolderPartition, queue: readonly Unbonding[] | null): Record<HolderGroup, number | null> {
+  const out = { team: null, exchanges: null, bridge: null, metagraphs: null, community: null } as Record<HolderGroup, number | null>;
+  let named = 0;
+  for (const g of NAMED_GROUPS) {
+    const f = stakeFacts(h, g);
+    if (f.read > 0) { out[g] = f.unbonding; named += f.unbonding; }
+  }
+  if (queue) out.community = Math.max(0, unbondingTotals(queue).principal - named);
+  return out;
+}
+
+/** The unbonding compartment's height as a fraction of its staked tank's fill (0..1): a group's
+ *  unbonding over its staked tank's reading (`h.staked`, which sums principal, accrued and unbonding).
+ *  Null where the unbonding is not read or the tank holds nothing to draw it in. */
+export function unbondingFractions(h: HolderPartition, queue: readonly Unbonding[] | null): Record<HolderGroup, number | null> {
+  const u = unbondingByGroup(h, queue);
+  const out = { ...u };
+  for (const g of Object.keys(u) as HolderGroup[]) {
+    const v = u[g], tank = h.staked[g];
+    out[g] = v == null || !(tank > 0) ? null : Math.min(1, Math.max(0, v / tank));
   }
   return out;
 }

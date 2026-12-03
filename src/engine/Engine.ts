@@ -62,8 +62,9 @@ import { PlantLabelSync, type PlantLabelRect } from "./PlantLabelSync";
 import { feeLineOfNet, type PlantId } from "./domain/plantLayout";
 import { tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
-import { payerlessNets, supplyEvents } from "@/src/data/supplyEvents";
-import { sentPlacement, tankPlacement } from "@/src/data/holderCards";
+import { payerlessNets, payoutEvents, supplyEvents, type SupplyEvent } from "@/src/data/supplyEvents";
+import { sentPlacement, tankPlacement, unbondingFractions } from "@/src/data/holderCards";
+import type { Unbonding } from "@/src/data/unbonding";
 import type { PlaceOf } from "@/src/data/supplyTransfers";
 import type { HolderPartition, MetagraphWallet } from "@/src/data/holderGroups";
 import type { HolderGroup } from "@/src/data/supplyFacts";
@@ -245,6 +246,9 @@ export class Engine {
   private _placeOf: PlaceOf | undefined;
   private _supplyEntryOrd: number | null = null;
   private readonly _supplyReleased = new Set<number>();
+  /** The epoch the payouts were last detected up to: the entry global's, else the first arriving
+   *  read's (no payout is said for that first step — there is no "before" to compare with). */
+  private _supplyEpoch: number | null = null;
   // The focused metagraph's hub record, cached on filter/mode change — kills the per-frame
   // `metas.find` the DoF read used to do every frame (Task 15 allocation fix).
   private _dofMeta: MetaHubRec | null = null;
@@ -1340,9 +1344,14 @@ export class Engine {
     const onSupply = (supply: SupplyReading) => {
       this.plant.setLevels(Engine._plantShares(supply));
       this._feePayers(supply);
+      this.plant.setUnbonding(Engine._plantUnbonding(supply, net?.unstakes() ?? null));
     };
     net?.on("supply", onSupply);
     this.unsub.push(() => net?.off("supply", onSupply));
+    // THE UNBONDING QUEUE → each staked tank's unbonding compartment (event-time: the queue landed).
+    const onUnstakes = (queue: Unbonding[]) => this.plant.setUnbonding(Engine._plantUnbonding(net?.supply() ?? null, queue));
+    net?.on("unstakes", onUnstakes);
+    this.unsub.push(() => net?.off("unstakes", onUnstakes));
     const held = net?.supply() ?? null;
     if (held) onSupply(held);
     else this._feePayers(null);
@@ -2893,14 +2902,17 @@ export class Engine {
     if (on === this._supplyIn) return;
     this._supplyIn = on;
     this._supplyReleased.clear();
+    this._supplyEpoch = null;
     if (!on) {
       this._supplyEntryOrd = null;
       this.plant.clearBeads();
       return;
     }
+    const exact = useStore.getState().snapshotExact;
     let newest = getNetwork()?.latest?.ordinal ?? null;
-    if (newest != null) for (const k of Object.keys(useStore.getState().snapshotExact)) newest = Math.max(newest, Number(k));
+    if (newest != null) for (const k of Object.keys(exact)) newest = Math.max(newest, Number(k));
     this._supplyEntryOrd = newest;
+    this._supplyEpoch = newest != null ? exact[newest]?.epoch ?? null : null;
   }
 
   /** THE BEADS LEAVE WHEN THE REAL EVENT HAPPENS (event-time: an exact read landed): each read that
@@ -2909,13 +2921,32 @@ export class Engine {
   private _releaseSupply(now: Readonly<Record<number, SnapshotExact>>, before: Readonly<Record<number, SnapshotExact>>): void {
     const entry = this._supplyEntryOrd;
     if (entry == null) return;
+    // Integer keys enumerate ascending, so the epochs are walked in order.
     for (const k of Object.keys(now)) {
       const ord = Number(k);
       if (ord <= entry || before[ord] !== undefined || this._supplyReleased.has(ord)) continue;
       this._supplyReleased.add(ord);
+      const e = now[ord]!;
+      // The epoch advances under reduced motion too, so a payout is never said twice or late.
+      const payouts = this._payoutsTo(e.epoch);
       if (this._reduceMotion.matches) continue;
-      this.plant.release(supplyEvents(now[ord]!, { feeNets: PLANT_FEE_NETS, metaWallets: this._metaWallets, groupOf: this._groupOf, placeOf: this._placeOf }));
+      const events = supplyEvents(e, { feeNets: PLANT_FEE_NETS, metaWallets: this._metaWallets, groupOf: this._groupOf, placeOf: this._placeOf });
+      this.plant.release(payouts.length ? [...events, ...payouts] : events);
     }
+  }
+
+  /** THE PAYOUTS A NEW GLOBAL'S EPOCH RELEASES (event-time): the queue entries whose end epoch passed
+   *  since the last animated global's epoch (`payoutEvents`, so each is detected once — the epoch only
+   *  moves forward). No queue reading, no placement, or no epoch on either side: none (NO SIGNAL —
+   *  never a guess). A queue entry DAGScan drops on its own is not an event. */
+  private _payoutsTo(epoch: number | undefined): SupplyEvent[] {
+    if (epoch == null) return [];
+    const from = this._supplyEpoch;
+    if (from != null && epoch <= from) return [];
+    this._supplyEpoch = epoch;
+    const queue = getNetwork()?.unstakes() ?? null;
+    if (from == null || !queue || !this._placeOf) return [];
+    return payoutEvents(queue, from, epoch, this._placeOf);
   }
 
   /** WHO PAYS EACH FEE LINE (event-time: a supply reading landed, or none yet): the metagraph wallets
@@ -2951,6 +2982,15 @@ export class Engine {
     const out = new Map<PlantId, number | null>();
     // A remainder the readings drove below zero has no level to draw: its shell stands, as unread.
     for (const [id, r] of tankReadings(supply?.stocks ?? null, supply?.holders ?? null)) out.set(id, r && !r.disagree ? r.share : null);
+    return out;
+  }
+  /** Each staked tank's unbonding share of its fill, for `SupplyView.setUnbonding` (`unbondingFractions`:
+   *  a named group's from its wallets, Community's from the queue). Event-time. No holders reading: none. */
+  private static _plantUnbonding(supply: SupplyReading | null, queue: readonly Unbonding[] | null): Map<PlantId, number | null> {
+    const out = new Map<PlantId, number | null>();
+    const h = supply?.holders;
+    if (!h) return out;
+    for (const [g, f] of Object.entries(unbondingFractions(h, queue)) as [HolderGroup, number | null][]) out.set(`stk.${g}`, f);
     return out;
   }
   /** The `#plant-labels` root and its labels by id, cached the `[data-plane]` way: re-resolved

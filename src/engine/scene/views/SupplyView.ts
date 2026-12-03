@@ -17,10 +17,10 @@
 // leave the stage. `setLevels` is the one door: a tank absent from its map is hidden,
 // unpickable and unlabelled; a tank present with `null` stands EMPTY, its shell only, while its
 // reading is acquired (rule 10: never a number it does not have). A tank whose reading is a measured
-// ZERO is a PLATE: its film drawn muted, so it never looks like a tank not yet read — and a staked
-// plate's valve pair stands DIM (idle, `PLANT_LOOK.idle`), never removed, until its group stakes
-// something (`valveTankOf`). A level moves only when a reading lands — it is set, never eased toward a
-// value nobody measured.
+// ZERO is a PLATE: its film drawn muted, so it never looks like a tank not yet read — and its valve
+// pair stands DIM like every idle valve (below), never removed, so a lock there wakes it. A level
+// moves only when a reading lands — it is set, never eased toward a value nobody measured; a plate
+// becomes a tank when its next reading is above zero.
 //
 // The brackets and the scale lines are drawn for every column from the start: they are the plant's
 // frame, and they say where the groups will stand.
@@ -41,6 +41,19 @@
 // beads keep full strength and every other fee line steps back by the row's `dim`; the mint is
 // unaffected (its pipes are no network's).
 //
+// THE STAKING VALVES (Task 18). A lock runs FROST beads down its bracket's `lock.<group>` valve, a
+// payout runs them up `payout.<group>` (principal and rewards, when the queue's end epoch passes —
+// `supplyEvents.payoutEvents`). Every valve line stands DIM (`PLANT_LOOK.idle`) while idle and wakes to
+// full strength while beads ride it or within `PLANT_LOOK.wakeS` of a release, eased in `update`. A
+// DELEGATION moves no $DAG: its event pulses its bracket's staked tank OUTLINE for `pulseS`; a
+// WITHDRAWAL pulses the tank's UNBONDING COMPARTMENT — the thin band at the top of a staked tank's fill
+// whose height is the group's unbonding share of that tank (`setUnbonding`, from the holders reading
+// and DAGScan's queue; not drawn while that reading is absent or zero, so with the queue unread
+// Community's has none — NO SIGNAL), or the outline when no compartment stands. The pulses are one
+// bounded timer per group in typed arrays. A level never moves on an event: a lock wakes its valve,
+// and the tank's level moves when the next holders reading lands (rule 10). Reduced motion: the Engine
+// releases nothing, so nothing wakes or pulses.
+//
 // ⚠️ IT NEVER WRITES ITS ROOT'S `visible` (rule 6): the Engine owns it, from
 // `viewPolicy.show.supplyPlant`. A tank's own group, a fill or a pick slab is this module's to show
 // or hide.
@@ -54,6 +67,7 @@ import {
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
+import type { HolderGroup } from "@/src/data/supplyFacts";
 import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
@@ -73,15 +87,25 @@ export const PLANT_LOOK: Readonly<{
   shell: number; frostShell: number; frostBare: number; fill: number; frost: number; edge: number; lid: number;
   bracket: number; scale: number; emissive: number; inset: number; plate: number;
   pipe: number; machine: number; pick: number; idle: number;
+  unbonding: number; wakeS: number; pulseS: number; pulse: number;
 }> = {
   shell: 0.06, frostShell: 0.16, frostBare: 0.05, fill: 0.8, frost: 0.4, edge: 0.6, lid: 0.55,
   bracket: 0.35, scale: 0.2, emissive: 0.45, inset: 0.92, plate: 0.35,
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
   pipe: 0.5, machine: 0.5, pick: 0.45,
-  // `idle` the gain an idle valve pair's lines take (its group's staked tank is a plate).
+  // `idle` the gain an idle valve pair's lines take (no beads on it, no release for `wakeS` seconds).
   idle: 0.35,
+  // `unbonding` the unbonding compartment's opacity (over the frost tone), `wakeS` how long a valve
+  // stays awake after a release, `pulseS` how long a delegation's or a withdrawal's pulse lasts, and
+  // `pulse` how far it lifts the outline or the compartment at its start.
+  unbonding: 0.7, wakeS: 2, pulseS: 1.2, pulse: 1.4,
 };
+
+/** The holder brackets in the order the per-group timers index them. */
+const STAKE_GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
+/** A plant id's holder-group index (`stk.team`, `valve.team`, `lock.team` → 0), -1 for none. */
+const groupIndex = (id: string): number => STAKE_GROUPS.indexOf(id.slice(id.indexOf(".") + 1) as HolderGroup);
 
 /** Settled-enough for an eased emphasis value: below it the value snaps and `update` can skip. */
 const EASE_EPS = 0.002;
@@ -114,6 +138,12 @@ interface Tank extends Unit {
   plate: boolean;
   /** No level to show: unread (`null`) or zero. A frosted shell then stands at `PLANT_LOOK.frostBare`. */
   bare: boolean;
+  /** A staked tank's holder-group index (the pulse timers'), -1 for every other tank. */
+  gi: number;
+  /** A staked tank's unbonding compartment (null on every other tank), and its share of the fill. */
+  unb: THREE.Mesh | null;
+  unbMat: THREE.MeshStandardMaterial | null;
+  unbFrac: number;
 }
 
 interface Frame extends Unit {
@@ -137,8 +167,11 @@ interface Pipe extends Unit {
   fee: boolean;
   /** Off-filter multiplier (1, or the row's surviving `1 − dim`). */
   filterMul: number;
-  /** A valve pair's run whose staked tank is a plate: drawn at `PLANT_LOOK.idle`. */
-  idle: boolean;
+  /** A valve pair's run (`lock.<group>` / `payout.<group>`): dim while idle, awake on a release. */
+  valve: boolean;
+  /** A valve's eased wake (0 idle … 1 full), its target, the seconds left of its last release's
+   *  hold, and whether beads ride it this frame. */
+  wake: number; wakeT: number; hold: number; live: boolean;
   /** The bead and line colour (event-time: a theme flip, the identity map). */
   hue: number;
   /** Drawn and pickable: false for a fee line's Community variant while its network has a payer
@@ -194,6 +227,14 @@ export class SupplyView implements SceneView {
   /** The beads' two per-frame lookups, bound once (rule 5). */
   private readonly _beadPath: (pipe: PipeId, t: number, out: THREE.Vector3) => void;
   private readonly _beadTint: (pipe: PipeId, out: THREE.Color) => number;
+  /** Per holder group: seconds left of a delegation's pulse on the staked tank's outline, and of a
+   *  withdrawal's on its unbonding compartment. Bounded, allocated once (rule 5). */
+  private readonly _tankPulse = new Float32Array(STAKE_GROUPS.length);
+  private readonly _unbPulse = new Float32Array(STAKE_GROUPS.length);
+  /** The last unbonding shares handed in, re-applied after a re-layout. */
+  private _unbonding: ReadonlyMap<PlantId, number | null> = new Map();
+  /** The per-frame live-bead walk's callback, bound once (rule 5): marks the valves beads ride. */
+  private readonly _markLive: (slot: number, pipe: PipeId) => void;
   /** The emphasis or the alpha changed since the last material write. */
   private _dirty = true;
   private _alphaSeen = -1;
@@ -223,6 +264,10 @@ export class SupplyView implements SceneView {
       if (!p) { out.setHex(structureInk(this._colors)); return 1; }
       out.setHex(p.hue);
       return Math.min(1, p.presence * p.filterMul + FOCUS_ROWS.supply.boost * p.focus);
+    };
+    this._markLive = (_slot, pipe) => {
+      const p = this._pipeBy.get(pipe);
+      if (p && p.valve) p.live = true;
     };
     this.setLayout([]);
   }
@@ -259,6 +304,14 @@ export class SupplyView implements SceneView {
       fill.renderOrder = 1;
       fill.visible = false;
       g.add(fill, shell, edges);
+      let unb: THREE.Mesh | null = null, unbMat: THREE.MeshStandardMaterial | null = null;
+      if (frosted) {
+        unbMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 0.8, metalness: 0 }); // event-time
+        unb = new THREE.Mesh(fillGeo, unbMat); // event-time
+        unb.renderOrder = 1;
+        unb.visible = false;
+        g.add(unb);
+      }
       let lidMat: THREE.MeshStandardMaterial | null = null;
       if (slot.plane === "locked") {
         lidMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 0.6, metalness: 0 }); // event-time
@@ -270,6 +323,7 @@ export class SupplyView implements SceneView {
       const bracket = isBracketId(slot.id) ? slot.id : bracketOf(slot.id);
       this._tanks.push({
         id: slot.id, bracket, slot, group: g, shell, shellMat, edgeMat, fill, fillMat, lidMat, frosted, shown: false, plate: false, bare: true,
+        gi: frosted ? groupIndex(slot.id) : -1, unb, unbMat, unbFrac: 0,
         presence: 1, presenceT: 1, focus: 0, focusT: 0,
       });
     }
@@ -297,6 +351,7 @@ export class SupplyView implements SceneView {
     this._applyRouting();
     this._restyle();
     this.setLevels(this._levels);
+    this.setUnbonding(this._unbonding);
     this._applySubject();
   }
 
@@ -370,7 +425,8 @@ export class SupplyView implements SceneView {
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: Pipe = {
       id, bracket, pipe, line, mat, proxies, pts: new Float32Array(flat), cum, len: pipeLength(path), // event-time
-      fee: feeNetOf(id) != null, filterMul: 1, idle: false, hue: 0, on: !isCommunityLine(pipe),
+      fee: feeNetOf(id) != null, filterMul: 1, hue: 0, on: !isCommunityLine(pipe),
+      valve: valveTankOf(id) != null, wake: 0, wakeT: 0, hold: 0, live: false,
       presence: 1, presenceT: 1, focus: 0, focusT: 0,
     };
     line.visible = unit.on;
@@ -436,6 +492,17 @@ export class SupplyView implements SceneView {
     for (const e of events) {
       const p = this._pipeBy.get(e.pipe);
       if (!p) continue;
+      // A staking event: a delegation pulses its staked tank's outline and wakes its valve (no
+      // beads — nothing moves); a withdrawal pulses the tank's unbonding compartment (a move inside
+      // the tank, no pipe). Locks, collateral and payouts run beads below and wake their valve.
+      if (e.kind === "delegation" || e.kind === "withdrawal") {
+        const gi = groupIndex(e.pipe);
+        if (gi >= 0) (e.kind === "delegation" ? this._tankPulse : this._unbPulse)[gi] = PLANT_LOOK.pulseS;
+        if (e.kind === "delegation") p.hold = PLANT_LOOK.wakeS;
+        this._dirty = true;
+        continue;
+      }
+      if (p.valve) p.hold = PLANT_LOOK.wakeS;
       // A bus crossing runs on the segment between its two tanks' risers, with a remainder of its
       // own per ordered tank pair (a fraction is the pair's, never another crossing's).
       if (e.pipe === "bus") {
@@ -455,6 +522,10 @@ export class SupplyView implements SceneView {
   clearBeads(): void {
     this._flow.clear();
     this._remainders.clear();
+    this._tankPulse.fill(0);
+    this._unbPulse.fill(0);
+    for (const p of this._pipes) { p.hold = 0; p.live = false; p.wakeT = 0; }
+    this._dirty = true;
   }
 
   /** The tanks' readings as shares of the ledger supply (event-time: a reading landed). A tank
@@ -475,13 +546,7 @@ export class SupplyView implements SceneView {
       if (bare !== t.bare) { t.bare = bare; this._dirty = true; }
       const level = share == null ? 0 : plate ? FILM_MIN : levelOf(share);
       t.fill.visible = shown && level > 0;
-      t.fill.scale.y = Math.max(level, 1e-4) * t.slot.h;
-    }
-    // A valve pair idles while its group's staked tank is a plate (a measured zero).
-    for (const p of this._pipes) {
-      const tank = valveTankOf(p.id);
-      const idle = tank != null && shares.get(tank) === 0;
-      if (idle !== p.idle) { p.idle = idle; this._dirty = true; }
+      this._placeFill(t, level);
     }
     // A tank newly shown has never had its materials written: the next `update` writes them.
     if (changed) this._dirty = true;
@@ -489,6 +554,34 @@ export class SupplyView implements SceneView {
     // The shown set moved: the pick list and the label anchors follow it.
     this._syncPickables();
     this._anchors = this._labelAnchors();
+  }
+
+  /** EACH STAKED TANK'S UNBONDING, as its share of the tank's fill (event-time: a holders reading or
+   *  the unbonding queue landed). A tank absent, null or at 0 draws no compartment (NO SIGNAL while
+   *  the queue is unread — never a guessed band). */
+  setUnbonding(fracs: ReadonlyMap<PlantId, number | null>): void {
+    this._unbonding = fracs;
+    for (const t of this._tanks) {
+      if (!t.unb) continue;
+      const f = fracs.get(t.id);
+      const frac = f != null && f > 0 ? Math.min(1, f) : 0;
+      if (frac !== t.unbFrac) { t.unbFrac = frac; this._dirty = true; }
+      const share = this._levels.get(t.id);
+      const level = share == null ? 0 : t.plate ? FILM_MIN : levelOf(share);
+      this._placeFill(t, level);
+    }
+  }
+
+  /** A tank's fill at `level` (a fraction of its height): a staked tank's unbonding share stands as a
+   *  separate band at the fill's top, the rest of the fill below it, so the two sum to the level. */
+  private _placeFill(t: Tank, level: number): void {
+    const h = Math.max(level, 1e-4) * t.slot.h;
+    const band = t.unb && t.shown && level > 0 && !t.plate ? t.unbFrac * h : 0;
+    t.fill.scale.y = Math.max(h - band, 1e-4);
+    if (!t.unb) return;
+    t.unb.visible = band > 0;
+    t.unb.scale.y = Math.max(band, 1e-4);
+    t.unb.position.y = h - band;
   }
 
   /** Where each label stands: a shown tank's readout over its top, a bracket's name at its foot
@@ -578,17 +671,43 @@ export class SupplyView implements SceneView {
     for (const m of this._machines) moving = this._ease(m, k) || moving;
     // The beads move every frame they exist; an empty flow writes an empty pool once and rests.
     this._flow.step(dt);
+    // The valves: awake while beads ride them or within `wakeS` of a release, eased like emphasis.
+    for (const p of this._pipes) if (p.valve) p.live = false;
+    this._flow.forEachLive(this._markLive);
+    for (const p of this._pipes) {
+      if (!p.valve) continue;
+      if (p.hold > 0) p.hold = Math.max(0, p.hold - dt);
+      p.wakeT = p.live || p.hold > 0 ? 1 : 0;
+      if (p.wake !== p.wakeT) {
+        p.wake += (p.wakeT - p.wake) * k;
+        if (Math.abs(p.wakeT - p.wake) < EASE_EPS) p.wake = p.wakeT;
+        moving = true;
+      }
+    }
+    // The pulses: bounded timers, run down; a running one rewrites the materials.
+    for (let i = 0; i < STAKE_GROUPS.length; i++) {
+      if (this._tankPulse[i] > 0) { this._tankPulse[i] = Math.max(0, this._tankPulse[i] - dt); moving = true; }
+      if (this._unbPulse[i] > 0) { this._unbPulse[i] = Math.max(0, this._unbPulse[i] - dt); moving = true; }
+    }
     this._beads.write(this._flow, this._beadPath, this._beadTint, this._fades.alpha);
     if (!moving && !this._dirty) return;
     this._dirty = false;
     const a = this._fades.alpha;
     const boost = FOCUS_ROWS.supply.boost;
+    const pulseS = PLANT_LOOK.pulseS, pulseK = PLANT_LOOK.pulse;
     for (const t of this._tanks) {
       if (!t.shown) continue;
       const p = t.presence * a;
       const lift = t.presence + boost * t.focus;
       t.shellMat.opacity = (t.frosted ? (t.bare ? PLANT_LOOK.frostBare : PLANT_LOOK.frostShell) : PLANT_LOOK.shell) * p;
-      t.edgeMat.opacity = Math.min(1, PLANT_LOOK.edge * lift) * a;
+      // A delegation pulses the outline; a withdrawal with no compartment standing pulses it too.
+      const unbPulse = t.gi >= 0 ? this._unbPulse[t.gi] / pulseS : 0;
+      const edgePulse = t.gi >= 0 ? Math.max(this._tankPulse[t.gi] / pulseS, t.unb?.visible ? 0 : unbPulse) : 0;
+      t.edgeMat.opacity = Math.min(1, PLANT_LOOK.edge * lift * (1 + pulseK * edgePulse)) * a;
+      if (t.unbMat) {
+        t.unbMat.opacity = Math.min(1, PLANT_LOOK.unbonding * p * (1 + pulseK * unbPulse));
+        t.unbMat.emissiveIntensity = PLANT_LOOK.emissive * lift * (1 + pulseK * unbPulse);
+      }
       const plate = t.plate ? PLANT_LOOK.plate : 1;
       t.fillMat.opacity = (t.frosted ? PLANT_LOOK.frost : PLANT_LOOK.fill) * p * plate;
       t.fillMat.emissiveIntensity = PLANT_LOOK.emissive * lift * plate;
@@ -596,7 +715,7 @@ export class SupplyView implements SceneView {
     }
     for (const f of this._frames) f.mat.opacity = Math.min(1, PLANT_LOOK.bracket * (f.presence + boost * f.focus)) * a;
     const idle = PLANT_LOOK.idle;
-    for (const p of this._pipes) p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a * (p.idle ? idle : 1);
+    for (const p of this._pipes) p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a * (p.valve ? idle + (1 - idle) * p.wake : 1);
     for (const m of this._machines) m.mat.opacity = Math.min(1, PLANT_LOOK.machine * (m.presence + boost * m.focus)) * a;
   }
 
@@ -648,11 +767,14 @@ export class SupplyView implements SceneView {
     // The pipes: structural ink, a fee line in its network's hue, the delegators' drop FROST (the
     // ink lifted toward the paler end of the ground — white on dark, the page on paper).
     const frost = _frostCol.setHex(ink).lerp(_frostTo.setHex(isLightGround(this._colors) ? this._colors.bg : this._colors.fg), BEAD_LOOK.frost).getHex();
+    // The unbonding compartment wears the frost too: what leaves the stake is the valves' tone.
+    for (const t of this._tanks) if (t.unbMat) { t.unbMat.color.setHex(frost); t.unbMat.emissive.setHex(frost); }
     for (const p of this._pipes) {
       // The transfers' line is the DAG's, in the structural colour (the spec's: transfer fees join the
       // header in the structural colour).
       const net = p.pipe === "fee.transfers" ? null : feeNetOf(p.id);
-      p.hue = net != null ? (this._sceneMap[net] ?? ink) : p.pipe === "drop.delegators" ? frost : ink;
+      // The delegators' drop and the staking valves (their locks and payouts) wear the frost.
+      p.hue = net != null ? (this._sceneMap[net] ?? ink) : p.pipe === "drop.delegators" || p.valve ? frost : ink;
       p.mat.color.setHex(p.hue);
     }
     for (const m of this._machines) m.mat.color.setHex(ink);
@@ -662,7 +784,7 @@ export class SupplyView implements SceneView {
   /** Tear the plant down to an empty root (a re-layout, and dispose). */
   private _clear(): void {
     for (const t of this._tanks) {
-      t.shellMat.dispose(); t.edgeMat.dispose(); t.fillMat.dispose(); t.lidMat?.dispose();
+      t.shellMat.dispose(); t.edgeMat.dispose(); t.fillMat.dispose(); t.lidMat?.dispose(); t.unbMat?.dispose();
       t.group.removeFromParent();
     }
     for (const f of this._frames) {

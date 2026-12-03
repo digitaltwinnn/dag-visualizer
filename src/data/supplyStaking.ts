@@ -1,0 +1,166 @@
+import type { HolderGroup } from "@/src/data/supplyFacts";
+import type { PlaceOf } from "@/src/data/supplyTransfers";
+import type { SnapshotExact } from "@/src/data/types";
+import { payoutsBetween, withdrawalAmount, type Unbonding } from "@/src/data/unbonding";
+
+// THE STAKING VALVES' WINDOW (Supply view, Task 18, 2026-12-03): what the live window's exact reads
+// say about staking, per holder bracket — the staked tank's and the valve pair's cards read it. Pure;
+// amounts in $DAG. The same window as every other Supply card (`components/useSupplyWindow.ts` is the
+// one derivation): a tick is counted once, a tick whose read has not landed adds nothing, and a sum
+// over reads that did not all land is a floor (`complete`, `foldWindow`'s rule).
+//  - LOCKS and node COLLATERAL locks: count and amount, by the source wallet's bracket.
+//  - DELEGATIONS: count and amount (a delegation moves no $DAG — the amount is the lock it assigns),
+//    and the same by validator node.
+//  - WITHDRAWALS started: count; the amount is the unbonding queue's (`withdrawalAmount` — the snapshot
+//    carries none), summed over the ones the queue names, the rest counted as `unknown` (rule 10:
+//    "amount not known", never a guess). With no queue reading every one is unknown.
+//  - PAYOUTS: the queue entries whose end epoch passed inside the window's epochs (first landed read
+//    → newest), principal and rewards. Null when the queue is not read or no landed read states its
+//    epoch: a payout has no event of its own, so with either missing there is nothing to detect from.
+//    ⚠️ The queue lists PENDING withdrawals: an entry DAGScan already dropped once paid is not seen,
+//    so a payout figure is a floor by construction, and the cards say "at least".
+// Without a placement (no holders reading, or DAGScan's labels unavailable) nothing is classifiable
+// and the caller says so; this fold is not called.
+
+export type StakeLine = { count: number; amount: number };
+export type NodeStake = { node: string; count: number; amount: number };
+export type GroupStaking = {
+  locks: StakeLine;
+  collateral: StakeLine;
+  delegations: StakeLine & { byNode: NodeStake[] };
+  withdrawals: { count: number; amount: number; unknown: number };
+  payouts: StakeLine | null;
+};
+export type StakingWindow = {
+  byGroup: Record<HolderGroup, GroupStaking>;
+  /** The oldest landed read's time, null before any. */
+  since: number | null;
+  ticks: number;
+  read: number;
+  complete: boolean;
+  /** The newest landed read's epoch, null when no read states one. */
+  epochNow: number | null;
+  /** Seconds per epoch, measured from the window's own reads (time span ÷ epoch span); null with fewer
+   *  than two reads stating an epoch, or no epoch span between them. */
+  secondsPerEpoch: number | null;
+};
+
+const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
+
+const emptyGroup = (payouts: boolean): GroupStaking => ({
+  locks: { count: 0, amount: 0 },
+  collateral: { count: 0, amount: 0 },
+  delegations: { count: 0, amount: 0, byNode: [] },
+  withdrawals: { count: 0, amount: 0, unknown: 0 },
+  payouts: payouts ? { count: 0, amount: 0 } : null,
+});
+
+export function foldStaking(
+  ticks: readonly { ordinal: number; ts: number }[],
+  exact: Readonly<Record<number, SnapshotExact>>,
+  placeOf: PlaceOf,
+  queue: readonly Unbonding[] | null,
+): StakingWindow {
+  const seen = new Set<number>();
+  const groupOf = (a: string): HolderGroup => placeOf(a)?.group ?? "community";
+  let since: number | null = null;
+  let read = 0;
+  // The epochs the landed reads state, with their times: the payout span and the epoch's length.
+  let lo: { epoch: number; ts: number } | null = null, hi: { epoch: number; ts: number } | null = null;
+  let epochReads = 0;
+  const landed: { ordinal: number; e: SnapshotExact }[] = [];
+  for (const t of ticks) {
+    if (seen.has(t.ordinal)) continue;
+    seen.add(t.ordinal);
+    const e = exact[t.ordinal];
+    if (!e) continue;
+    read++;
+    if (since == null || t.ts < since) since = t.ts;
+    landed.push({ ordinal: t.ordinal, e });
+    if (e.epoch != null && Number.isFinite(e.epoch)) {
+      epochReads++;
+      if (!lo || e.epoch < lo.epoch || (e.epoch === lo.epoch && t.ts < lo.ts)) lo = { epoch: e.epoch, ts: t.ts };
+      if (!hi || e.epoch > hi.epoch || (e.epoch === hi.epoch && t.ts > hi.ts)) hi = { epoch: e.epoch, ts: t.ts };
+    }
+  }
+  const payoutsKnown = queue != null && lo != null && hi != null;
+  const byGroup = Object.fromEntries(GROUPS.map((g) => [g, emptyGroup(payoutsKnown)])) as Record<HolderGroup, GroupStaking>;
+  const nodes = new Map<HolderGroup, Map<string, NodeStake>>();
+  for (const { ordinal, e } of landed) {
+    const s = e.staking;
+    if (!s) continue;
+    for (const l of s.locks) {
+      const g = byGroup[groupOf(l.source)].locks;
+      g.count++; g.amount += l.amount;
+    }
+    for (const l of s.collateral.locks) {
+      const g = byGroup[groupOf(l.source)].collateral;
+      g.count++; g.amount += l.amount;
+    }
+    for (const d of s.delegations) {
+      const grp = groupOf(d.source);
+      const g = byGroup[grp].delegations;
+      g.count++; g.amount += d.amount;
+      let m = nodes.get(grp);
+      if (!m) nodes.set(grp, (m = new Map()));
+      const n = m.get(d.node);
+      if (n) { n.count++; n.amount += d.amount; } else m.set(d.node, { node: d.node, count: 1, amount: d.amount });
+    }
+    for (const w of s.withdrawals) {
+      const g = byGroup[groupOf(w.source)].withdrawals;
+      g.count++;
+      const hit = queue ? withdrawalAmount(w, queue, ordinal) : null;
+      if (hit) g.amount += hit.principal;
+      else g.unknown++;
+    }
+  }
+  for (const [grp, m] of nodes) byGroup[grp].delegations.byNode = [...m.values()].sort((a, b) => b.amount - a.amount);
+  if (payoutsKnown) {
+    for (const u of payoutsBetween(queue, lo!.epoch, hi!.epoch)) {
+      const p = byGroup[groupOf(u.source)].payouts!;
+      p.count++; p.amount += u.principal + u.rewards;
+    }
+  }
+  const epochSpan = lo && hi ? hi.epoch - lo.epoch : 0;
+  return {
+    byGroup,
+    since,
+    ticks: seen.size,
+    read,
+    complete: seen.size > 0 && read === seen.size,
+    epochNow: hi?.epoch ?? null,
+    secondsPerEpoch: epochReads >= 2 && epochSpan > 0 ? (hi!.ts - lo!.ts) / 1000 / epochSpan : null,
+  };
+}
+
+/** Nothing staked, delegated, withdrawn or paid out in the window (a payout not knowable counts as none). */
+export function stakingIdle(g: GroupStaking): boolean {
+  return g.locks.count === 0 && g.collateral.count === 0 && g.delegations.count === 0 && g.withdrawals.count === 0 && (g.payouts?.count ?? 0) === 0;
+}
+
+/** One coming payout: its end epoch, what it releases, and how long until then in ms (null when the
+ *  epoch's length is not measured — the card then states the end epoch). */
+export type ComingPayout = { endEpoch: number; amount: number; inMs: number | null };
+
+/** The queue's next `n` payouts after `epochNow`, soonest first. */
+export function nextPayouts(queue: readonly Unbonding[], epochNow: number | null, secondsPerEpoch: number | null, n = 3): ComingPayout[] {
+  const after = epochNow ?? -Infinity;
+  return queue
+    .filter((u) => u.endEpoch > after)
+    .sort((a, b) => a.endEpoch - b.endEpoch)
+    .slice(0, n)
+    .map((u) => ({
+      endEpoch: u.endEpoch,
+      amount: u.principal + u.rewards,
+      inMs: epochNow != null && secondsPerEpoch != null ? (u.endEpoch - epochNow) * secondsPerEpoch * 1000 : null,
+    }));
+}
+
+const HOUR = 3_600_000;
+/** How long until a payout, in the queue's own approximation: "≈ in 5 h" under two days, else
+ *  "≈ in 3 days"; under an hour "≈ in under 1 h". */
+export function etaWords(ms: number): string {
+  if (ms < HOUR) return "≈ in under 1 h";
+  if (ms < 48 * HOUR) return `≈ in ${Math.round(ms / HOUR)} h`;
+  return `≈ in ${Math.round(ms / (24 * HOUR))} days`;
+}

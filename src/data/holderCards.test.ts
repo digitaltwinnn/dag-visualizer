@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { partitionHolders, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankWallets, unreadOf, unreadWords } from "./holderCards";
+import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 
 const S: SupplyStocks = { ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, at: 0 };
@@ -163,5 +163,31 @@ describe("tankPlacement", () => {
   });
   it("is not classifiable without DAGScan's labels", () => {
     expect(tankPlacement({ ...H, labelsOk: false })).toBeNull();
+  });
+});
+
+describe("each staked tank's unbonding", () => {
+  const QUEUE = [
+    { source: "DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U", principal: 1e6, rewards: 0.1e6, endEpoch: 10 },
+    { source: "DAGsomeone", principal: 23.8e6, rewards: 2.7e6, endEpoch: 11 },
+  ];
+  it("a named group's is its wallets' own; Community's is the queue's principal less the named groups'", () => {
+    const u = unbondingByGroup(H, QUEUE);
+    expect(u.team).toBe(1e6);
+    expect(u.exchanges).toBe(0);
+    expect(u.community).toBeCloseTo(23.8e6, 0);
+  });
+  it("no queue reading: Community's is null (NO SIGNAL); a group whose stake was not read is null", () => {
+    expect(unbondingByGroup(H, null).community).toBeNull();
+    const cold = partitionHolders(S, WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null })), true, { metagraphs: METAS });
+    expect(unbondingByGroup(cold, QUEUE).team).toBeNull();
+    expect(unbondingByGroup(cold, QUEUE).community).toBeCloseTo(24.8e6, 0);
+  });
+  it("the compartment is the unbonding's share of its tank; nothing to draw in an empty tank", () => {
+    const f = unbondingFractions(H, QUEUE);
+    expect(f.team).toBeCloseTo(1e6 / 19e6, 12);
+    expect(f.exchanges).toBeNull(); // a plate: zero staked
+    expect(f.community).toBeCloseTo(23.8e6 / H.staked.community, 12);
+    expect(unbondingFractions(H, null).community).toBeNull();
   });
 });

@@ -15,7 +15,8 @@ import { readsBlockWindow, type ViewPolicy } from "./viewPolicy";
 //                       the core's flash on each global snapshot, the packets per anchored snapshot
 //   ledger            — the chamber: global snapshots, the metagraph snapshots in each, the exact reads
 //   ledger + blocks   — the Blocks register adds the block trail (the register is the chamber's, not a view)
-//   supplyPlant       — the plant: its tank levels are the live stocks
+//   supplyPlant       — the plant: its tank levels are the live stocks; its payout valves and unbonding
+//                       compartments read the unbonding queue
 //
 // ⚠️ NOT `show.hyperFurniture` / `show.globeSurface`: those are true in BOTH Hypergraph and
 // Geography, because the two morph into each other and both geometries stay built. Which one is on
@@ -27,6 +28,6 @@ export function sceneFeeds(p: Pick<ViewPolicy, "canvas" | "fleet" | "morph" | "s
   if (p.morph === "toGeo") out.add("api-geo");
   if (p.morph === "toHyper") { out.add("api-metagraphs"); out.add("api-geo"); out.add("global"); out.add("metasnaps"); }
   if (p.show.ledger) { out.add("global"); out.add("metasnaps"); out.add("exact"); if (readsBlockWindow(register)) out.add("api-blocks"); }
-  if (p.show.supplyPlant) out.add("api-supply");
+  if (p.show.supplyPlant) { out.add("api-supply"); out.add("api-unstakes"); }
   return [...out];
 }
