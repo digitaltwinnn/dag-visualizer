@@ -27,16 +27,16 @@ const rowsOf = (side: Partial<Record<HolderGroup, number>>) =>
 const UNAVAILABLE = <span className="text-muted-foreground">Labels unavailable</span>;
 
 export function TransferWindowSection({ w, tanks, within }: { w: TransferWindow | "labels" | null; tanks: readonly LiquidTank[]; within?: HolderGroup }) {
-  if (w === "labels") return <FactGroup className="mt-2.5"><Fact label="Over the live window">{UNAVAILABLE}</Fact></FactGroup>;
-  if (w == null) return <FactGroup className="mt-2.5"><Fact label="Over the live window"><Empty why="Wallets not read yet" /></Fact></FactGroup>;
-  if (w.read === 0 || w.since == null) return <FactGroup className="mt-2.5"><Fact label="Over the live window"><NodeStars count={3} /></Fact></FactGroup>;
+  if (w === "labels") return <FactGroup className="mt-2.5"><Fact label="Transfers over the live window">{UNAVAILABLE}</Fact></FactGroup>;
+  if (w == null) return <FactGroup className="mt-2.5"><Fact label="Transfers over the live window"><Empty why="Wallets not read yet" /></Fact></FactGroup>;
+  if (w.read === 0 || w.since == null) return <FactGroup className="mt-2.5"><Fact label="Transfers over the live window"><NodeStars count={3} /></Fact></FactGroup>;
   const f = bracketFlow(w, tanks);
   const inRows = rowsOf(f.in), outRows = rowsOf(f.out);
   const moved = within ? w.within[within] ?? 0 : 0;
   const note = windowNote(w);
   return (
     <>
-      <SectionLabel label="Over the live window" className="mt-3" />
+      <SectionLabel label="Transfers over the live window" className="mt-3" />
       {inRows.length === 0 && outRows.length === 0 && moved === 0 ? (
         <Note>No transfers in or out since <Stamp ms={w.since} /></Note>
       ) : (

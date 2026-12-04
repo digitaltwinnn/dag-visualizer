@@ -104,7 +104,7 @@ export function StakingWindowSection({
   w: StakingWindow | "labels" | null; group: HolderGroup; tank?: LiquidTank; queueRead: boolean; idle?: string; quiet?: boolean;
   after?: ReactNode; queueShown?: boolean; labels?: boolean;
 }) {
-  const label = "Over the live window";
+  const label = "Staking over the live window";
   let body: ReactNode = null;
   let fromQueue = queueShown;
   if (w === "labels") body = quiet ? null : <FactGroup className="mt-2.5"><Fact label={label}>{UNAVAILABLE}</Fact></FactGroup>;
