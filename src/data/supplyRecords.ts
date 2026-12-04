@@ -168,7 +168,7 @@ function stakingRows(
   for (const d of s.delegations) push({ kind: "delegation", from: d.source, to: d.node, fromGroup: groupOf(d.source), toGroup: null, amount: d.amount });
   for (const w of s.withdrawals) {
     const hit = queue ? withdrawalAmount(w, queue, ordinal) : null;
-    push({ kind: "withdrawal", from: w.source, to: null, fromGroup: groupOf(w.source), toGroup: null, amount: hit ? hit.principal : null, note: "unbonding" });
+    push({ kind: "withdrawal", from: w.source, to: null, fromGroup: groupOf(w.source), toGroup: null, amount: hit ? hit.principal : null, note: "unstaking" });
   }
   for (const w of s.collateral.withdrawals) push({ kind: "withdrawal", from: w.source, to: null, fromGroup: groupOf(w.source), toGroup: null, amount: w.amount, note: "node collateral" });
 }
@@ -190,7 +190,7 @@ function payoutRows(
     if (epoch == null || !Number.isFinite(epoch)) continue;
     if (prev != null && epoch > prev) {
       const rows = payoutsBetween(queue, prev, epoch)
-        .map((u) => ({ kind: "payout" as const, from: null, to: u.source, fromGroup: "unbonding" as const, toGroup: groupOf(u.source), amount: u.principal + u.rewards, note: "unbonding queue" }))
+        .map((u) => ({ kind: "payout" as const, from: null, to: u.source, fromGroup: "unbonding" as const, toGroup: groupOf(u.source), amount: u.principal + u.rewards, note: "unstake queue" }))
         .filter((r) => positive(r.amount));
       if (rows.length) out.set(ordinal, rows);
     }

@@ -270,7 +270,7 @@ describe("latestTickOf", () => {
 // transfers' line. Locked and the bus hold no parts.
 describe("the plant's levels", () => {
   it("lists the holders in plant order: no deck and no bus", () => {
-    expect(PLANT_BRACKETS).toEqual(["team", "exchanges", "bridge", "metagraphs", "community", "locked"]);
+    expect(PLANT_BRACKETS).toEqual(["team", "exchanges", "bridge", "community", "metagraphs", "locked"]);
   });
   it("lists a bracket's parts as the layout orders them", () => {
     // Only what has a card of its own: Team's three containers; a group that is one container lists none.

@@ -158,7 +158,7 @@ export function UnbondingQueue({ queue, epochNow, secondsPerEpoch, community }: 
   if (queue == null) {
     return (
       <>
-        <SectionLabel label="Unbonding queue" className="mt-3" />
+        <SectionLabel label="Unstake queue" className="mt-3" />
         <FactGroup className="mt-1.5"><Fact label="Withdrawals">{NO_QUEUE}</Fact></FactGroup>
       </>
     );
@@ -168,7 +168,7 @@ export function UnbondingQueue({ queue, epochNow, secondsPerEpoch, community }: 
   const mine = community ? communityUnbonding(community) : null;
   return (
     <>
-      <SectionLabel label="Unbonding queue" className="mt-3" />
+      <SectionLabel label="Unstake queue" className="mt-3" />
       <FactGroup className="mt-1.5">
         <Fact label="Withdrawals">{t.count.toLocaleString()}</Fact>
         <Fact label="Principal">{dag(t.principal, false)}</Fact>

@@ -889,7 +889,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   90% full, so that they don't all look almost empty"): `plantLayout.scaleTop` takes the largest
   reading to `FULL_AT`, every tank on both planes stands in proportion (`levelOf(share, top)`), and the
   MEASURING MARKS on each vessel's glass — a short arc across its front — mark every 10% of the
-  ledger supply on that scale (`scaleMarks`; a fixed pool of 9 per tank, placed in `setLevels`; lines
+  ledger supply on that scale (`scaleMarks`; a fixed pool of 9 per tank, placed in `setLevels`, each with its FIGURE on the glass right of the arc — "10%", "20%" … (`MARK_TEXT`, nine shared textures; user, 2026-12-04: "put percentage on the container itself for the scale items", in place of the groups' shares at the foot); lines
   behind the planes were removed, user 2026-12-03: "distracting"). The scale moves only when a reading lands. The
   transfer bus runs along the liquid tanks' FLOOR, behind them, so no pipe lies on a scale line.
 - **Every tank is the same round GLASS VESSEL** (design round 1, user 2026-12-03: "glass and liquid",

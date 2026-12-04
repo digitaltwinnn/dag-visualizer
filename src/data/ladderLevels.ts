@@ -298,7 +298,7 @@ export function registerNetworks(
  *  the holders only") — the deck has its own card above them and the transfers' bus is a flow, both
  *  reached from the scene. The explorer's first level lists these, the rail's ghost under the Input
  *  and output card opens the first, the holders card's pager steps them. */
-export const PLANT_BRACKETS: readonly BracketId[] = ["team", "exchanges", "bridge", "metagraphs", "community", "locked"];
+export const PLANT_BRACKETS: readonly BracketId[] = ["team", "exchanges", "bridge", "community", "metagraphs", "locked"];
 
 /** THE DECK'S FEE-LINE NETWORKS: the listed metagraphs, in catalog order — the one list the rail's
  *  levels and the scene's layout (the Engine's `setLayout`) both take, so a fee line is laid where

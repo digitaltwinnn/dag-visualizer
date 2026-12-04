@@ -256,7 +256,7 @@ function TankFacts({ id, readings, holders, absent }: { id: PlantId; readings: R
           <FactGroup className="mt-1.5">
             <Fact label="Principal">{`${at}${dag(s.principal)}`}</Fact>
             <Fact label="Accruing">{`${at}${dag(s.accruing)}`}</Fact>
-            <Fact label="Unbonding">{`${at}${dag(s.unbonding)}`}</Fact>
+            <Fact label="Unstaking">{`${at}${dag(s.unbonding)}`}</Fact>
           </FactGroup>
         </>
       )}
@@ -312,7 +312,7 @@ function StakeSection({ group, holders, plate }: { group: HolderGroup; holders: 
     <FactGroup className="mt-1.5">
       <Fact label="Principal">{`${at}${dag(s.principal)}`}</Fact>
       <Fact label="Accruing">{`${at}${dag(s.accruing)}`}</Fact>
-      <Fact label="Unbonding">{`${at}${dag(s.unbonding)}`}</Fact>
+      <Fact label="Unstaking">{`${at}${dag(s.unbonding)}`}</Fact>
       {readAt}
     </FactGroup>
   );

@@ -85,7 +85,7 @@ import {
   FILM_MIN, IO_PORT, SHELF, UNLISTED_FEE_LINE, bracketOf, containerStakeOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type LabelId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
-import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
+import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
 import type { LiquidTank } from "@/src/data/supplyFacts";
 import type { SupplyEvent } from "@/src/data/supplyEvents";
@@ -321,6 +321,10 @@ const SCALE_LINES_MAX = 9;
 /** A measuring mark: the half-angle of its arc across the vessel's front (rad), and its segments. */
 const MARK_ARC = 0.275;
 const MARK_SEG = 12;
+/** A MARK'S FIGURE (user, 2026-12-04: "put percentage on the container itself for the scale items"):
+ *  the share of the ledger supply the mark stands for, written on the glass just right of its arc.
+ *  `h` its plane's height (world; twice as wide), `gap` its distance from the arc's end, `op` its opacity. */
+const MARK_TEXT: Readonly<{ h: number; gap: number; op: number }> = { h: 0.62, gap: 0.06, op: 0.85 };
 
 export class SupplyView implements SceneView {
   /** The view root. ⚠️ Its `visible` is the ENGINE's (rule 6) — never written here. */
@@ -341,6 +345,7 @@ export class SupplyView implements SceneView {
   /** The share of the ledger supply a full tank holds (`scaleTop` of the last readings). */
   private _top = 1;
   private readonly _scaleMat: THREE.LineBasicMaterial;
+  private readonly _scaleTextMats: THREE.MeshBasicMaterial[] = [];
   /** Geometry every tank shares (one size, `TANK_SIZE`), built per layout. */
   private _geo: THREE.BufferGeometry[] = [];
   /** The invisible material the pick slabs carry (a raycast ignores `visible`, the slab is never drawn). */
@@ -419,6 +424,20 @@ export class SupplyView implements SceneView {
     scene.add(this.group);
     this._scaleMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
     this._fades.register(this._scaleMat, PLANT_LOOK.scale);
+    // The marks' figures: mark i is always (i + 1) × 10% of the supply, so nine textures serve every tank.
+    for (let i = 0; i < SCALE_LINES_MAX; i++) {
+      const c = document.createElement("canvas"); // event-time
+      c.width = 128; c.height = 64;
+      const g = c.getContext("2d")!;
+      g.font = "500 40px system-ui, -apple-system, sans-serif";
+      g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "#fff";
+      g.fillText(`${(i + 1) * 10}%`, 0, 34);
+      const map = new THREE.CanvasTexture(c); // event-time
+      map.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }); // event-time
+      this._fades.register(m, MARK_TEXT.op);
+      this._scaleTextMats.push(m);
+    }
     this._shelfMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, envMap: env, metalness: PLANT_LOOK.metal, roughness: PLANT_LOOK.trimRough });
     this._shelfEdgeMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
     this._fades.register(this._shelfMat, PLANT_LOOK.shelf);
@@ -591,12 +610,18 @@ export class SupplyView implements SceneView {
       arc.push(r * 1.003 * Math.sin(a), 0, r * 1.003 * Math.cos(a));
     }
     const markGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(arc, 3)); // event-time
-    this._geo.push(markGeo);
+    const textGeo = new THREE.PlaneGeometry(MARK_TEXT.h * 2, MARK_TEXT.h); // event-time
+    this._geo.push(markGeo, textGeo);
+    const tx = r * Math.sin(MARK_ARC) + MARK_TEXT.gap + MARK_TEXT.h, tz = r * Math.cos(MARK_ARC) + 0.02;
     for (const t of this._tanks) {
       const lines: THREE.Line[] = [];
       for (let i = 0; i < SCALE_LINES_MAX; i++) {
         const line = new THREE.Line(markGeo, this._scaleMat); // event-time
         line.renderOrder = 3;
+        const text = new THREE.Mesh(textGeo, this._scaleTextMats[i]); // event-time
+        text.position.set(tx, 0, tz);
+        text.renderOrder = 3;
+        line.add(text);
         lines.push(line);
         this._scale.push(line);
         t.group.add(line);
@@ -1224,6 +1249,7 @@ export class SupplyView implements SceneView {
     // white); on paper they are ink and keep it all.
     const lit = light ? 1 : PLANT_LOOK.diffuse;
     this._scaleMat.color.setHex(ink);
+    for (const m of this._scaleTextMats) m.color.setHex(labelInk(this._colors, "name"));
     this._shelfMat.color.setHex(ink).lerp(pale, 0.45);
     this._shelfMat.envMapIntensity = light ? PLANT_LOOK.envPaper : PLANT_LOOK.env;
     this._shelfEdgeMat.color.setHex(ink);
@@ -1327,6 +1353,7 @@ export class SupplyView implements SceneView {
     this._clear();
     this._beads.dispose();
     this._scaleMat.dispose();
+    for (const m of this._scaleTextMats) { m.map?.dispose(); m.dispose(); }
     this._shelfMat.dispose();
     this._shelfEdgeMat.dispose();
     this._wallMat.dispose();
