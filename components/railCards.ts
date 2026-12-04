@@ -37,7 +37,7 @@ import { is3D } from "@/src/engine/domain/viewTransition";
 // Hue + active-flag stay with the tray builders (per-rail presentation), not here.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
-export type RailCardKind = "tool" | "context" | "range" | "submitters" | "instant" | "metaSnap" | "block" | "dataBlock" | "country" | "cohort" | "composition" | "node" | "snap" | "notes" | "supply" | "bracket" | "part";
+export type RailCardKind = "tool" | "context" | "range" | "submitters" | "instant" | "metaSnap" | "block" | "dataBlock" | "country" | "cohort" | "composition" | "node" | "snap" | "notes" | "supply" | "deck" | "bracket" | "part";
 
 // ── The rail LADDER lane (Inspector's descent spine, variant-A redesign 2026-07-19) ──────────
 // Which facts-rail slot stands for each FOCUS-LADDER rung. The lane's ORDER lives in
@@ -145,11 +145,14 @@ const DISPLAY_LANE: Partial<Record<Mode, readonly string[]>> = {
   // Range's own (the span's first moment, `CHILD_OF.trend.submitters`).
   trend: ["notes", "context", "range", "submitters", "instant"],
   // THE SUPPLY VIEW (2026-12-02): the view's own card on top — the plant read whole, a slot with no
-  // rung that always stands — then the plant's two rungs coarse→fine: Input and output or a group of
-  // holders, then a container or a line inside it. NO METAGRAPH AND NO NODE CARD (user, 2026-12-04:
+  // rung that always stands — then INPUT AND OUTPUT, which always stands too (user, 2026-12-04: "group
+  // of holders should be a rung below input and output" — what comes in and goes out is read first,
+  // who holds it under that), then the plant's two rungs coarse→fine: a group of holders (or Locked,
+  // or the transfers), then a container or a line. A mint or fee line's card is the deck's own part:
+  // it stands in the last slot with the holders' ghost under it. NO METAGRAPH AND NO NODE CARD (user, 2026-12-04:
   // "not relevant in this view"): a fee line names its network on its own card, the Validators card
   // names its recipients, and a carried node or filter keeps its selection for the views that show it.
-  supply: ["supply", "bracket", "part"],
+  supply: ["supply", "deck", "bracket", "part"],
 };
 
 export function ladderSlotIds(mode: Mode): string[] {
@@ -217,7 +220,8 @@ export function focusSlotId(s: LadderState): string | null {
     // The stack speaks selection slots; the lane speaks card slots — two renames:
     // the network selection's card is the CONTEXT dossier (user, 2026-08-14: a filter
     // commit focuses the metagraph card, not whatever snapshot the follow pinned).
-    const id = slot === "network" ? "context" : slot;
+    // …and the plant's deck is committed on the bracket channel but stands in its own slot.
+    const id = slot === "network" ? "context" : slot === "bracket" && s.plantBracket === "deck" ? "deck" : slot;
     // WHERE A REGISTER SEATS ITS OWN SUBJECT THE FILTER IS A LENS, NOT THE BOX (user, 2026-11-08:
     // "filter on DOR, transaction blocks, live → the right card rung layout breaks" — the Metagraph
     // dossier opened as the box, 550px tall, and pushed the register's own subject, the live block,
@@ -508,7 +512,8 @@ function bracketHint(s: RailManifestState): string | null {
 }
 function partHint(s: RailManifestState): string | null {
   // A committed group that is one container (or Locked, the transfers) holds nothing finer: no ghost.
-  if (s.plantBracket != null && cardPartsOf(s.plantBracket, []).length === 0) return null;
+  // (The deck's own lines are named by the ghost as pipes, so it keeps its invitation.)
+  if (s.plantBracket != null && s.plantBracket !== "deck" && cardPartsOf(s.plantBracket, []).length === 0) return null;
   return laneHolds(s, "part") ? `${CLICK(s)} a Team tank, or a pipe.` : null;
 }
 
@@ -747,12 +752,23 @@ export function detailsCards(s: RailManifestState): RailCard[] {
     present: laneHolds(s, "supply"),
     hint: null,
   };
+  // Input and output: always standing where the lane holds it, like the Supply card above it. The
+  // deck is still committed on the bracket channel (the scene lights it), but its card is this slot.
+  const deck: RailCard = {
+    id: "deck",
+    kind: "deck",
+    icon: BRACKET_ICON,
+    subjectKey: "deck",
+    present: laneHolds(s, "deck"),
+    hint: null,
+  };
+  const held = s.plantBracket != null && s.plantBracket !== "deck" ? s.plantBracket : null;
   const bracket: RailCard = {
     id: "bracket",
     kind: "bracket",
     icon: BRACKET_ICON,
-    subjectKey: s.plantBracket ?? null,
-    present: s.plantBracket != null,
+    subjectKey: held,
+    present: held != null,
     hint: bracketHint(s),
   };
   const part: RailCard = {
@@ -787,7 +803,7 @@ export function detailsCards(s: RailManifestState): RailCard[] {
   // running off the rail). The SELECTION IS UNTOUCHED, the placeholder views' own rule above: this
   // only stops the view speaking for it, so going back restores the card in place.
   const lane = ladderSlotIds(s.mode);
-  const cards = [notes, snap, context, range, submitters, instant, country, cohort, composition, metaSnap, block, dataBlock, supply, bracket, part, node].map((c) =>
+  const cards = [notes, snap, context, range, submitters, instant, country, cohort, composition, metaSnap, block, dataBlock, supply, deck, bracket, part, node].map((c) =>
     // …and it does not invite there either: a slot outside the lane has no ghost.
     !lane.includes(c.id) && (c.present || c.hint != null) ? { ...c, present: false, hint: null } : c,
   );

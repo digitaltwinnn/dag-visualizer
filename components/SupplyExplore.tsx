@@ -4,38 +4,31 @@ import { useMemo } from "react";
 
 import Explorer, { type ExplorerLevelSpec, type ExplorerRowSpec } from "@/components/explorer/Explorer";
 import LiveFoot from "@/components/explorer/LiveFoot";
-import { networkMark } from "@/components/explorer/nodeRow";
-import { bothPairings, subjectPairing } from "@/components/useSubjectPairing";
+import { subjectPairing } from "@/components/useSubjectPairing";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { UNOWNED_HUE } from "@/src/data/hoverSubject";
-import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
+import { PLANT_BRACKETS, PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantName } from "@/src/data/plantNames";
-import { feesByLine } from "@/src/data/supplyEvents";
-import { supplyBracketRows, supplyFlowRows, supplyPartRows, type PlantRow } from "@/src/data/supplyRows";
+import { supplyBracketRows, supplyPartRows, type PlantRow } from "@/src/data/supplyRows";
 import { sharePercent, tankReadings } from "@/src/data/supplyStocks";
 import { plantClearActions, plantSelectActions } from "@/src/engine/domain/pickActions";
-import { feeNetOf, type PlantId } from "@/src/engine/domain/plantLayout";
+import type { PlantId } from "@/src/engine/domain/plantLayout";
 import { applyClickActions } from "@/src/store/applyClickActions";
 import { useStore } from "@/src/store/store";
-import { compactDag } from "@/src/util/format";
 
 // THE SUPPLY VIEW'S EXPLORER — a DESCRIPTION for the one `Explorer` component (read
-// `components/explorer/Explorer.tsx`). Two levels, the cards' own (user, 2026-12-04): Input and output,
-// each group of holders, Locked and the transfers; and under an opened one the subjects that have a
-// card inside it — Team's three containers, the deck's mint and fee lines. A group that is one
-// container opens no second level. On screen a bracket is never called one: the card is "Breakdown".
+// `components/explorer/Explorer.tsx`). HOLDERS ONLY (user, 2026-12-04: "Input and output should not be
+// in the subject of the explorer, focus on the holders only"): the first level lists each group of
+// holders and Locked; under Team, its three containers. A group that is one container opens no second
+// level. Input and output, its lines and the transfers are the scene's and the rail's, never a row.
 // Membership and order are `ladderLevels`' (the same lists the rail's ghost and pager step, via
 // `src/data/supplyRows.ts`); this file only dresses a row. The open level is READ FROM THE STORE
 // (`plantBracket` / `plantPart`), so a click on a tank, a row here and a card all land the same level,
 // and every commit goes through the table and the one executor (rule 2).
 //
 // A row states a share of the LEDGER supply only where a tank is read for it (rule 10): a subject with
-// no reading shows no figure and no bar, never 0. THE DECK'S ROWS state an AMOUNT instead: what each
-// mint line and each fee line carried over the live window, the bar its share of its side's total
-// (`supplyFlowRows`), under a "$DAG" heading; nothing until the window's reads have settled. Hover is
-// rule 9: a row previews on `hoverPlant` for its own id, and a fee line — which IS a network — also on
-// `hoverFilter`; none of it commits.
+// no reading shows no figure and no bar, never 0. Hover is rule 9: a row previews on `hoverPlant` for
+// its own id; none of it commits.
 
 /** The figure column: a bare share ("43.3%") — a bound's word rides the row's tag. */
 const FIGURE_W = 48;
@@ -49,22 +42,11 @@ export default function SupplyExplore() {
   const plantPart = useStore((s) => s.plantPart);
   const hoverPlant = useStore((s) => s.hoverPlant);
   const setHoverPlant = useStore((s) => s.setHoverPlant);
-  const hoverFilter = useStore((s) => s.hoverFilter);
-  const setHoverFilter = useStore((s) => s.setHoverFilter);
 
   const readings = useMemo(() => tankReadings(supply?.stocks ?? null, supply?.holders ?? null), [supply]);
   const current = { bracket: plantBracket, part: plantPart };
-  const { ticks, exact, w } = useSupplyWindow("Supply explorer");
-  const flowWindow = useMemo(
-    () => (w.read === 0 || w.since == null ? null : { mintedByClass: w.mintedByClass, feesByLine: feesByLine(ticks, exact, { feeNets: PLANT_FEE_NETS }) }),
-    [ticks, exact, w],
-  );
-
   const dress = (r: PlantRow, rung: "bracket" | "part", on: boolean): ExplorerRowSpec => {
-    const net = feeNetOf(r.id);
-    // The transfers' line is the DAG's but drawn structural, so it pairs in the structural accent
-    // (the part card's own rule, `PlantPartPane`).
-    const hue = net && net !== "dag" ? networkMark(net).hue : UNOWNED_HUE;
+    const hue = UNOWNED_HUE;
     const plantPair = subjectPairing<PlantId>(hoverPlant, r.id, setHoverPlant, hue);
     return {
       key: r.id,
@@ -73,11 +55,11 @@ export default function SupplyExplore() {
       // No share, no figure and no bar: an absent reading is not a 0.
       // A floor or a ceiling says so in the row's TAG ("at least", "at most"), as the plant does in
       // words: the figure stays bare and short ("17.0%"), so it never truncates at the rail's width.
-      ...(r.share != null ? { share: r.share, figure: r.amount != null ? compactDag(r.amount) : sharePercent(r.share), tag: r.floor ? "at least" : r.ceiling ? "at most" : undefined } : {}),
+      ...(r.share != null ? { share: r.share, figure: sharePercent(r.share), tag: r.floor ? "at least" : r.ceiling ? "at most" : undefined } : {}),
       on,
       rung,
       onClick: () => applyClickActions(plantSelectActions(r.id, current)),
-      pair: net ? bothPairings(plantPair, subjectPairing<string>(hoverFilter, net, setHoverFilter, hue)) : plantPair,
+      pair: plantPair,
     };
   };
 
@@ -98,15 +80,15 @@ export default function SupplyExplore() {
     },
   ];
 
-  if (plantBracket) {
-    const flow = plantBracket === "deck";
-    const parts = flow ? supplyFlowRows(PLANT_FEE_NETS, flowWindow) : supplyPartRows(plantBracket, PLANT_FEE_NETS, readings);
+  // Only a holder opens a level: the deck's and the bus's subjects are not the explorer's.
+  if (plantBracket && PLANT_BRACKETS.includes(plantBracket)) {
+    const parts = supplyPartRows(plantBracket, PLANT_FEE_NETS, readings);
     if (parts.length > 0) {
       levels.push({
         key: "parts",
         parent: "bracket",
         crumb: { label: plantName(plantBracket), onRelease: () => applyClickActions(plantClearActions("part", current)) },
-        measure: { label: flow ? "$DAG" : "Share" },
+        measure: { label: "Share" },
         hasFigure: true,
         figureW: FIGURE_W,
         nameW: NAME_W,
@@ -123,10 +105,7 @@ export default function SupplyExplore() {
       hint={null}
       placeholder="Select a row to view what is inside."
       levels={levels}
-      onLeave={() => {
-        setHoverPlant(null);
-        setHoverFilter(null);
-      }}
+      onLeave={() => setHoverPlant(null)}
     />
   );
 }

@@ -67,7 +67,7 @@ describe("detailsCards — RIGHT rail (Details): fixed slots + ghost hints", () 
     // and the tray icons, so the two can never disagree.
     const ids = detailsCards(details({ filter: "dor", inspect: nodePick, snap: snapPick })).map((c) => c.id);
     // …with Snapshots' Metagraph card at the FOOT, as its lane draws it (2026-11-20).
-    expect(ids).toEqual(["notes", "snap", "range", "submitters", "instant", "country", "cohort", "composition", "metaSnap", "block", "dataBlock", "supply", "bracket", "part", "node", "context"]);
+    expect(ids).toEqual(["notes", "snap", "range", "submitters", "instant", "country", "cohort", "composition", "metaSnap", "block", "dataBlock", "supply", "deck", "bracket", "part", "node", "context"]);
     expect(detailsCards(details({ mode: "geo", filter: "dor" })).map((c) => c.id)[1]).toBe("snap"); // no foot elsewhere: the fixed order
   });
   // THE AI NOTES CARD (2026-10-27): its own card, first, in every view whose policy opts in
@@ -467,7 +467,7 @@ describe("ladderLevelOfSlot — the inverse read (which RUNG does a slot stand f
     for (const view of ["geo", "hyper", "ledger", "trend", "supply"] as const)
       for (const slot of ladderSlotIds(view)) {
         const level = ladderLevelOfSlot(slot);
-        if (!level) expect(["notes", "snap", "metaSnap", "block", "dataBlock", "range", "submitters", "instant", "supply"]).toContain(slot);
+        if (!level) expect(["notes", "snap", "metaSnap", "block", "dataBlock", "range", "submitters", "instant", "supply", "deck"]).toContain(slot);
         // Supply's Metagraph card stands on a fee line's network and is no rung: the plant has one pose.
         else if (!(view === "supply" && slot === "context")) expect(LADDERS[view].some((r) => r.level === level)).toBe(true);
       }
@@ -823,8 +823,8 @@ describe("metagraphCardNetwork — a DAG block names the DAG", () => {
 describe("the Supply view's lane", () => {
   const plant = (over: Partial<RailManifestState> = {}) => detailsCards(details({ mode: "supply", ...over }));
   const card = (id: string, over: Partial<RailManifestState> = {}) => plant(over).find((c) => c.id === id)!;
-  it("runs supply → bracket → part, and rests on the Supply card", () => {
-    expect(ladderSlotIds("supply")).toEqual(["supply", "bracket", "part"]);
+  it("runs supply → Input and output → holders → part, and rests on the Supply card", () => {
+    expect(ladderSlotIds("supply")).toEqual(["supply", "deck", "bracket", "part"]);
     expect(LANE_REST.supply).toBe("supply");
   });
   it("the Supply card always stands, never a ghost, keyed on the view", () => {
@@ -834,6 +834,15 @@ describe("the Supply view's lane", () => {
     expect(c.subjectKey).toBe("supply");
     // …and no other view's lane holds it.
     for (const mode of ["hyper", "geo", "ledger", "trend"] as const) expect(detailsCards(details({ mode })).find((x) => x.id === "supply")!.present).toBe(false);
+  });
+  it("Input and output always stands in its own slot above the holders; a committed deck never fills the holders slot", () => {
+    expect(card("deck")).toMatchObject({ present: true, hint: null, subjectKey: "deck" });
+    expect(card("deck", { plantBracket: "team" } as Partial<RailManifestState>).present).toBe(true);
+    const onDeck = { plantBracket: "deck" } as Partial<RailManifestState>;
+    expect(card("bracket", onDeck)).toMatchObject({ present: false, subjectKey: null });
+    expect(card("bracket", onDeck).hint).not.toBeNull();
+    expect(focusSlotId({ ...details({ mode: "supply", plantBracket: "deck" }), selStack: ["bracket"] })).toBe("deck");
+    for (const mode of ["hyper", "geo", "ledger", "trend"] as const) expect(detailsCards(details({ mode })).find((x) => x.id === "deck")!.present).toBe(false);
   });
   it("a bracket and a part stand when committed, keyed on their ids, else ghost with their gesture", () => {
     expect(card("bracket").present).toBe(false);
@@ -881,6 +890,6 @@ describe("the Supply lane holds no Metagraph and no Node card", () => {
       const c = cards.find((x) => x.id === id)!;
       expect(c.present, id).toBe(false);
     }
-    expect(ladderSlotIds("supply")).toEqual(["supply", "bracket", "part"]);
+    expect(ladderSlotIds("supply")).toEqual(["supply", "deck", "bracket", "part"]);
   });
 });

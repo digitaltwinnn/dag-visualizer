@@ -11,12 +11,10 @@
 import type { BracketId, PartId, PlantId } from "@/src/engine/domain/plantLayout";
 import { bracketHoldings } from "./holderCards";
 import { PLANT_BRACKETS, plantPartsLevel } from "./ladderLevels";
-import type { MintClass } from "./supplyFacts";
 import type { TankReading } from "./supplyStocks";
 
-/** A row's share (0..1, null: none) and whether it is a floor or a ceiling: of the ledger supply for a
- *  holder's row, of its side's window total for a flow's row, which also states its `amount` ($DAG). */
-export type PlantRow = { id: PlantId; share: number | null; floor?: true; ceiling?: true; amount?: number };
+/** A row's share of the ledger supply (0..1, null: none) and whether it is a floor or a ceiling. */
+export type PlantRow = { id: PlantId; share: number | null; floor?: true; ceiling?: true };
 
 type Readings = ReadonlyMap<PlantId, TankReading | null>;
 
@@ -34,7 +32,7 @@ export function bracketShare(bracket: BracketId, readings: Readings): BoundShare
 const row = (id: PlantId, r: BoundShare | TankReading | null | undefined): PlantRow =>
   r ? { id, share: r.share, ...(r.floor ? { floor: true as const } : {}), ...(r.ceiling ? { ceiling: true as const } : {}) } : { id, share: null };
 
-/** THE BRACKET LEVEL: every bracket in plant order, with the share it can state. */
+/** THE FIRST LEVEL: the holders in plant order (`PLANT_BRACKETS`), each with the share it can state. */
 export function supplyBracketRows(readings: Readings): PlantRow[] {
   return PLANT_BRACKETS.map((id) => row(id, bracketShare(id, readings)));
 }
@@ -43,32 +41,4 @@ export function supplyBracketRows(readings: Readings): PlantRow[] {
  *  a reading and none otherwise. Empty for a bracket that holds no parts (Locked, the bus). */
 export function supplyPartRows(bracket: BracketId, feeNets: readonly string[], readings: Readings): PlantRow[] {
   return plantPartsLevel(bracket, feeNets).map((id: PartId) => row(id, readings.get(id)));
-}
-
-/** The window's two sides as the flow rows read them: what was minted to each class and what each
- *  fee line took, in $DAG; null while the window's reads have not settled. */
-export type FlowWindow = { mintedByClass: Readonly<Record<MintClass, number>>; feesByLine: ReadonlyMap<string, number> } | null;
-
-/** THE DECK'S ROWS (user, 2026-12-04: "show amount", the bar "how much of the total"): a mint line
- *  states what its class was minted over the window and a fee line what it took, each with its share
- *  of ITS side's total (the mint's, the fees'), so the mint lines' bars sum to one and the fee lines'
- *  do. A line that took nothing is a measured 0. The validators' stop is a stop on the validators'
- *  line, never a fifth destination: it carries no figure. Before the window settles no row carries
- *  one (rule 10). */
-export function supplyFlowRows(feeNets: readonly string[], win: FlowWindow): PlantRow[] {
-  const parts = plantPartsLevel("deck", feeNets);
-  if (!win) return parts.map((id) => ({ id, share: null }));
-  const fee = (id: PartId) => id.slice(0, 4) === "fee.";
-  const amountOf = (id: PartId): number | null => {
-    if (fee(id)) return win.feesByLine.get(id) ?? 0;
-    return id.slice(0, 5) === "drop." ? win.mintedByClass[id.slice(5) as MintClass] ?? 0 : null;
-  };
-  const amounts = parts.map(amountOf);
-  const total = (side: boolean) => parts.reduce<number>((sum, id, i) => sum + (fee(id) === side ? amounts[i] ?? 0 : 0), 0);
-  const totals = { mint: total(false), fees: total(true) };
-  return parts.map((id, i) => {
-    const amount = amounts[i];
-    const of = fee(id) ? totals.fees : totals.mint;
-    return amount == null ? { id, share: null } : { id, amount, share: of > 0 ? amount / of : 0 };
-  });
 }

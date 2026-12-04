@@ -15,7 +15,7 @@ import { useStore } from "@/src/store/store";
 import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 
 // THE SUPPLY VIEW'S BRACKET AND PART CARDS (2026-12-02): the plant's two rungs, one pane keyed by its
-// slot. The head is the subject's mark (a bracket's frame, a part's tank — the hover card wears the
+// slot — and the Input and output card above them (slot "deck": always standing, its id fixed, no ×). The head is the subject's mark (a bracket's frame, a part's tank — the hover card wears the
 // same, `iconForPlant`) and its name (`plantName`, the plant's one home for its words); the body is
 // the card's kind, read off the layout (`cardKindOf`): Input and output, a flow, or a vessel (a group
 // of holders, or a container: its liquid tank and its stake together).
@@ -26,8 +26,9 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 // except a FEE LINE, which IS its network: it also pairs on `hoverFilter` for that network (the
 // scene's fee line writes both channels through Picking), in the network's own hue.
 
-export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { slot: "bracket" | "part"; onClose: () => void; collapsed?: boolean; onToggle?: () => void }) {
-  const id = useStore((s) => (slot === "bracket" ? s.plantBracket : s.plantPart));
+export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { slot: "deck" | "bracket" | "part"; onClose?: () => void; collapsed?: boolean; onToggle?: () => void }) {
+  const held = useStore((s) => (slot === "bracket" ? s.plantBracket : s.plantPart));
+  const id: PlantId | null = slot === "deck" ? "deck" : held;
   const hoverPlant = useStore((s) => s.hoverPlant);
   const setHoverPlant = useStore((s) => s.setHoverPlant);
   const hoverFilter = useStore((s) => s.hoverFilter);

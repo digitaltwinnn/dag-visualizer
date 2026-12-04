@@ -410,7 +410,7 @@ describe("the Supply view: the rest card yields the box to a committed rung", ()
   it("entered with the Supply card pinned open, a part commit drops the pin and lands on one box (the live check)", () => {
     // The view entry (no note in this lane) pins the present subject: the Supply card open.
     const entered = apply({}, overridesOnViewEntry(rail(supply())));
-    expect(entered).toEqual({ supply: false });
+    expect(entered).toEqual({ supply: false, deck: true });
     const held = supply({ plantBracket: "community", plantPart: "liq.community" });
     // The failure: the pin kept, two boxes.
     expect(openBoxes(rail(held, entered, ["part", "bracket"]))).toEqual(["supply", "part"]);

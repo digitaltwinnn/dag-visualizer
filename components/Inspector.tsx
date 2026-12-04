@@ -355,7 +355,7 @@ function useStableHandlers() {
 const GHOST_EYEBROW: Record<string, string> = {
   context: "Metagraph", country: "Country", cohort: "Provider", composition: "Composition", node: "Node", snap: "Global snapshot",
   metaSnap: "Metagraph snapshot", block: "Transaction block", dataBlock: "Data block", range: "Range", submitters: "Data submitters", instant: "Moment",
-  bracket: "Holders or flow", part: "Tank or pipe",
+  bracket: "Holders", part: "Tank or pipe",
 };
 /** An EMPTY RUNG, drawn as a card like every other (user, 2026-10-04 — option A of
  *  `docs/superpowers/design/2026-10-04-ghost-cards`, with "like any other card it can be expanded
@@ -786,7 +786,9 @@ export default function Inspector() {
     // standing in its lane, no ×), then a committed bracket and part. Their × goes through the table
     // (`plantClearActions`): a part's steps back to its bracket, a bracket's releases the plant.
     supply: <SupplyPane key="supply" {...cx("supply")} />,
-    bracket: plantBracket ? (
+    // Input and output: its own slot above the holders, always standing, no ×.
+    deck: <PlantPartPane key="deck" slot="deck" {...cx("deck")} />,
+    bracket: plantBracket && plantBracket !== "deck" ? (
       <PlantPartPane key="bracket" slot="bracket" onClose={stable("close:bracket", () => applyClickActions(plantClearActions("bracket", { bracket: plantBracket, part: plantPart })))} {...cx("bracket")} />
     ) : null,
     part: plantPart ? (

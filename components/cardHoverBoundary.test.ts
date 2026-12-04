@@ -62,7 +62,9 @@ describe("a subject card hovers its own subject", () => {
     expect(src).toMatch(/const net = feeNetOf\(id\)/);
     expect(src).toMatch(/subjectPairing<string>\(hoverFilter, net,/);
     // The one pairing keys on the slot's own subject: the bracket card on the bracket, the part card on the part.
-    expect(src).toMatch(/const id = useStore\(\(s\) => \(slot === "bracket" \? s\.plantBracket : s\.plantPart\)\)/);
+    expect(src).toMatch(/const held = useStore\(\(s\) => \(slot === "bracket" \? s\.plantBracket : s\.plantPart\)\)/);
+    // …and the Input and output card, in its own slot, on the deck.
+    expect(src).toMatch(/const id: PlantId \| null = slot === "deck" \? "deck" : held/);
     expect(src).toMatch(/subjectPairing<PlantId>\(hoverPlant, id,/);
     expect(pairedChannels(readFileSync("components/inspector/SupplyPane.tsx", "utf8"))).toEqual([]);
   });

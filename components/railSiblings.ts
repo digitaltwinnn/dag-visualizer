@@ -593,9 +593,10 @@ export function siblingSet(slot: RailCardKind, s: SiblingState): SiblingSet | nu
     // card the parts of its own bracket — a step to another bracket drops the part, the table's rule.
     case "bracket": {
       const cur = s.plantBracket;
-      if (!cur) return null;
-      const items = PLANT_BRACKETS.map((b) => plantItem(b, s));
-      return finish(slot, items, PLANT_BRACKETS.indexOf(cur), "Supply");
+      // The holders, the explorer's own list: the deck stands in its own slot above and the
+      // transfers' bus is no holder, so neither is stepped (and the bus's card carries no pager).
+      if (!cur || !PLANT_BRACKETS.includes(cur)) return null;
+      return finish(slot, PLANT_BRACKETS.map((b) => plantItem(b, s)), PLANT_BRACKETS.indexOf(cur), plantName("deck"));
     }
     case "part": {
       const cur = s.plantPart;
@@ -762,10 +763,11 @@ export const CHILD_OF: Partial<Record<Mode, Partial<Record<RailCardKind, ChildEn
     // card's fact, no card of their own (2026-11-08); the block and the data block have steps of their
     // own, and so does the Metagraph card at the lane's foot (`contextStep`, 2026-11-20).
   },
-  // THE SUPPLY VIEW (2026-12-02): the Supply card's ghost opens the first bracket in plant order, a
-  // bracket's its first part (Locked and the bus hold none, so no step).
+  // THE SUPPLY VIEW (2026-12-02): the Input and output card always stands, so the ghost under it
+  // opens the first group of holders in plant order; a group's opens its first part (a group that is
+  // one container, Locked and the bus hold none, so no step).
   supply: {
-    supply: { to: "bracket", steps: (s, n) => PLANT_BRACKETS.slice(0, n).map((b) => plantItem(b, s)) },
+    deck: { to: "bracket", steps: (s, n) => PLANT_BRACKETS.slice(0, n).map((b) => plantItem(b, s)) },
     bracket: { to: "part", steps: (s, n) => plantPartsOf(s).slice(0, n).map((p) => plantItem(p, s)) },
   },
   trend: {

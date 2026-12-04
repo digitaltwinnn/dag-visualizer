@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlantId } from "@/src/engine/domain/plantLayout";
 import { PLANT_BRACKETS, plantPartsLevel } from "./ladderLevels";
-import { bracketShare, supplyBracketRows, supplyFlowRows, supplyPartRows } from "./supplyRows";
+import { bracketShare, supplyBracketRows, supplyPartRows } from "./supplyRows";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 import { partitionHolders } from "./holderGroups";
 
@@ -10,7 +10,9 @@ const read = tankReadings(stocks);
 const none = tankReadings(null);
 
 describe("the supply explorer's rows", () => {
-  it("the bracket rows are the one list, in plant order", () => {
+  it("the first level is the one list, in plant order: holders only, no Input and output and no transfers", () => {
+    expect(supplyBracketRows(read).map((r) => r.id)).not.toContain("deck");
+    expect(supplyBracketRows(read).map((r) => r.id)).not.toContain("bus");
     expect(supplyBracketRows(read).map((r) => r.id)).toEqual([...PLANT_BRACKETS]);
     expect(supplyBracketRows(none).map((r) => r.id)).toEqual([...PLANT_BRACKETS]);
   });
@@ -30,26 +32,6 @@ describe("the supply explorer's rows", () => {
   it("the deck and the bus are flows and never carry a share", () => {
     expect(bracketShare("deck", read)).toBeNull();
     expect(bracketShare("bus", read)).toBeNull();
-  });
-  it("a flow row states its amount over the window and its share of its own side's total", () => {
-    const win = { mintedByClass: { protocol: 10, stardust: 10, validators: 60, delegators: 20 }, feesByLine: new Map([["fee.n1", 3], ["fee.transfers", 1]]) };
-    const rows = supplyFlowRows(["n1", "n2"], win);
-    expect(rows.map((r) => r.id)).toEqual([...plantPartsLevel("deck", ["n1", "n2"])]);
-    expect(rows.find((r) => r.id === "drop.validators")).toEqual({ id: "drop.validators", amount: 60, share: 0.6 });
-    // The manifold is a stop on the validators' drop, never a fifth destination.
-    expect(rows.find((r) => r.id === "manifold")).toEqual({ id: "manifold", share: null });
-    expect(rows.find((r) => r.id === "fee.n1")).toEqual({ id: "fee.n1", amount: 3, share: 0.75 });
-    // A line that took nothing is a measured 0.
-    expect(rows.find((r) => r.id === "fee.n2")).toEqual({ id: "fee.n2", amount: 0, share: 0 });
-    // Each side's bars sum to one.
-    const sum = (fee: boolean) => rows.filter((r) => (r.id.slice(0, 4) === "fee.") === fee).reduce((a, r) => a + (r.share ?? 0), 0);
-    expect(sum(true)).toBeCloseTo(1, 9);
-    expect(sum(false)).toBeCloseTo(1, 9);
-  });
-  it("a flow row states nothing before the window settles, and 0 shares over an empty side", () => {
-    for (const r of supplyFlowRows(["n1"], null)) expect(r).toEqual({ id: r.id, share: null });
-    const empty = { mintedByClass: { protocol: 0, stardust: 0, validators: 0, delegators: 0 }, feesByLine: new Map<string, number>() };
-    for (const r of supplyFlowRows(["n1"], empty)) expect(r).toEqual(r.id === "manifold" ? { id: r.id, share: null } : { id: r.id, amount: 0, share: 0 });
   });
   it("a Community whose liquid tank is not read states no share; a staked tank not read makes it a floor; a measured zero is a reading", () => {
     expect(bracketShare("community", new Map([["liq.community", null], ["stk.community", { amount: 1, share: 0.1 }]]))).toBeNull();

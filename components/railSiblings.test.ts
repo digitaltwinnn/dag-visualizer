@@ -707,9 +707,14 @@ describe("one list per level — the rail steps the explorer's own lists", () =>
   // THE SUPPLY VIEW (2026-12-02): the Supply card's ghost opens the first bracket in plant order, the
   // bracket card's ghost its first part, and the two pagers step those same lists.
   const plant = (over: Partial<SiblingState>) => base({ mode: "supply", feeNets: ["n1", "n2"], ...over });
-  it("supply: the Supply card's ghost opens the first bracket, the bracket pager steps the brackets in plant order", () => {
+  it("supply: the ghost under Input and output opens the first group of holders, the holders pager steps them in plant order", () => {
     const s = plant({});
-    expect(childStep("supply", s)).toEqual({ key: PLANT_BRACKETS[0], label: plantName(PLANT_BRACKETS[0]!), actions: plantSelectActions(PLANT_BRACKETS[0]!, { bracket: null, part: null }) });
+    expect(childStep("supply", s)).toBeNull();
+    // The deck and the transfers are no holders: never stepped, and their cards carry no pager.
+    expect(PLANT_BRACKETS).not.toContain("deck");
+    expect(siblingSet("bracket", plant({ plantBracket: "deck" }))).toBeNull();
+    expect(siblingSet("bracket", plant({ plantBracket: "bus" }))).toBeNull();
+    expect(childStep("deck", s)).toEqual({ key: PLANT_BRACKETS[0], label: plantName(PLANT_BRACKETS[0]!), actions: plantSelectActions(PLANT_BRACKETS[0]!, { bracket: null, part: null }) });
     const set = siblingSet("bracket", plant({ plantBracket: "exchanges" }))!;
     expect(set.items.map((i) => i.key)).toEqual([...PLANT_BRACKETS]);
     expect(set.index).toBe(PLANT_BRACKETS.indexOf("exchanges"));
@@ -734,7 +739,7 @@ describe("one list per level — the rail steps the explorer's own lists", () =>
     // A tripwire: a new CHILD_OF entry must earn a one-list assertion here.
     const pairs = Object.entries(CHILD_OF).flatMap(([mode, m]) => Object.keys(m ?? {}).map((k) => `${mode}:${k}`));
     expect(pairs.sort()).toEqual(
-      ["geo:context", "geo:country", "geo:cohort", "hyper:context", "hyper:composition", "ledger:snap", "trend:range", "trend:submitters", "supply:supply", "supply:bracket"].sort(),
+      ["geo:context", "geo:country", "geo:cohort", "hyper:context", "hyper:composition", "ledger:snap", "trend:range", "trend:submitters", "supply:deck", "supply:bracket"].sort(),
     );
   });
 });
