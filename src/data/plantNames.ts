@@ -92,9 +92,10 @@ const DROP_TO: Readonly<Record<string, string>> = {
 export function flowEnds(id: PlantId, opts: { community?: boolean } = {}): FlowEnd[] {
   const drop = DROP_TO[id];
   if (drop) return [{ label: "Flow", from: "Mint", to: drop }];
-  // The transfers' and the unlisted networks' lines rise from Community (their payers are not read
-  // into the Metagraphs tank).
-  if (id === "fee.transfers" || id === UNLISTED_FEE_LINE) return [{ label: "Flow", from: NAMES["liq.community"]!, to: "Output" }];
+  // The transfers' line rises from Community (paid by the sender); the unlisted networks' from
+  // Metagraphs, with the listed ones.
+  if (id === UNLISTED_FEE_LINE) return [{ label: "Flow", from: NAMES["liq.metagraphs"]!, to: "Output" }];
+  if (id === "fee.transfers") return [{ label: "Flow", from: NAMES["liq.community"]!, to: "Output" }];
   const family = familyOf(id);
   // A listed network's line rises from Metagraphs, or from Community while its owner wallet is unread.
   if (family === "fee") return [{ label: "Flow", from: NAMES[opts.community ? "liq.community" : "liq.metagraphs"]!, to: "Output" }];

@@ -90,10 +90,16 @@ describe("plantLayout", () => {
   it("every metagraph's fee line rises from the Metagraphs tank", () => {
     const L = layoutPlant(["dor", "ded"]);
     for (const net of ["dor", "ded"]) expect(L.pipes.get(`fee.${net}`)![0]).toEqual(L.anchors.get("liq.metagraphs"));
-    expect(L.pipes.get("fee.transfers")![0]).toEqual(L.anchors.get("liq.community"));
-    // The unlisted networks' line is always laid, and rises from Community like the transfers'.
+    // Community's in and out stand apart: the mint lands left of its top's centre, the transfers' fee
+    // leaves from the right, at the same height.
+    const com = L.anchors.get("liq.community")!, out = L.pipes.get("fee.transfers")![0], inn = L.pipes.get("drop.validators")!.at(-1)!;
+    expect(out[0]).toBeGreaterThan(com[0]); expect(inn[0]).toBeLessThan(com[0]);
+    expect(out[0] - com[0]).toBeCloseTo(com[0] - inn[0]); expect(out[0] - com[0]).toBeLessThan(TANK_SIZE.w / 2);
+    expect([out[1], out[2], inn[1], inn[2]]).toEqual([com[1], com[2], com[1], com[2]]);
+    // The unlisted networks' line is always laid, and rises from Metagraphs with the listed ones.
     expect(UNLISTED_FEE_LINE).toBe("fee.unlisted");
-    expect(L.pipes.get(UNLISTED_FEE_LINE)![0]).toEqual(L.anchors.get("liq.community"));
+    expect(L.pipes.get(UNLISTED_FEE_LINE)![0]).toEqual(L.anchors.get("liq.metagraphs"));
+    expect(L.pipes.has(communityLine(UNLISTED_FEE_LINE))).toBe(false);
     expect(layoutPlant([]).pipes.has(UNLISTED_FEE_LINE)).toBe(true);
   });
   it("the deck is one subject: the mint's drops, the manifold and the fee lines are its parts", () => {
@@ -247,7 +253,6 @@ describe("plantLayout", () => {
     const L = layoutPlant(["dor", "ded"]);
     const need: PipeId[] = ["mint.header", "burn.header", "bus", "drop.protocol", "drop.stardust", "drop.validators", "lock.treasury", "payout.community"];
     for (const id of need) expect(L.pipes.get(id)!.length).toBeGreaterThan(1);
-    expect(L.pipes.get("drop.validators")!.at(-1)).toEqual(L.anchors.get("liq.community"));
     // The fee lanes stack over the burn header, inside the deck's own frame.
     const top = Math.max(...L.brackets.filter((b) => b.id === "deck").map((b) => b.max[1]));
     for (const p of L.pipes.values()) for (const [x, y, z] of p) {
@@ -378,7 +383,7 @@ describe("a fee line's Community variant", () => {
     const L = layoutPlant(["dor", "ded"]);
     for (const n of ["dor", "ded"]) {
       const base = L.pipes.get(`fee.${n}`)!, alt = L.pipes.get(communityLine(`fee.${n}`))!;
-      expect(alt[0]).toEqual(L.anchors.get("liq.community"));
+      expect(alt[0]).toEqual(L.pipes.get("fee.transfers")![0]);
       expect(base[0]).toEqual(L.anchors.get("liq.metagraphs"));
       expect(alt.at(-1)).toEqual(base.at(-1));
       expect(alt.at(-2)).toEqual(base.at(-2));

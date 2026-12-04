@@ -115,7 +115,7 @@ describe("who pays a fee line", () => {
     expect(own.payer).toBeUndefined();
     expect(ev.some((e) => e.pipe === "fee.pacaswap")).toBe(false);
     const unlisted = ev.find((e) => e.pipe === "fee.unlisted")!;
-    expect(unlisted.fromGroup).toBe("community");
+    expect(unlisted.fromGroup).toBe("metagraphs");
     expect(unlisted.payer).toBeUndefined();
   });
   it("without a holders reading every listed line is the Community variant", () => {

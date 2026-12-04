@@ -130,7 +130,7 @@ function feeRows(
       const src = ctx.placeOf ? transferSource(e, { feeNets: ctx.feeNets, groupOf: (a) => groupOf(a) ?? "community" }) : {};
       push({ kind: "fee", from: null, to: null, fromGroup: src.fromGroup ?? null, toGroup: "burn", amount, note: "Transfer fees" });
     } else if (pipe === UNLISTED_FEE_LINE) {
-      push({ kind: "fee", from: null, to: null, fromGroup: ctx.metaWallets ? "community" : null, toGroup: "burn", amount, note: plantRowName(pipe, ctx.netName) });
+      push({ kind: "fee", from: null, to: null, fromGroup: ctx.metaWallets ? "metagraphs" : null, toGroup: "burn", amount, note: plantRowName(pipe, ctx.netName) });
     } else {
       const net = pipe.slice(4);
       const payer = payerOf(net, ctx.metaWallets) ?? null;

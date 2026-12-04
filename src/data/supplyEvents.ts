@@ -107,7 +107,7 @@ export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyE
     const line: PipeId = `fee.${net}`;
     push(payer ? line : communityLine(line), fees.listed.get(net) ?? 0, line, payer ? { fromGroup: "metagraphs", payer } : { fromGroup: "community" });
   }
-  push(UNLISTED_FEE_LINE, fees.unlisted, UNLISTED_FEE_LINE, { fromGroup: "community" });
+  push(UNLISTED_FEE_LINE, fees.unlisted, UNLISTED_FEE_LINE, { fromGroup: "metagraphs" });
   const transfers = transferFees(exact);
   push("fee.transfers", transfers, "fee.transfers", transferSource(exact, ctx));
   if (ctx.placeOf) {

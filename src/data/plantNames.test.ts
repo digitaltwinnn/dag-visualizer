@@ -66,7 +66,7 @@ describe("flowEnds — a flow's from → to, read off the layout", () => {
   it("a fee line rises from its tank to the burn: a network's from Metagraphs, the transfers' from Community", () => {
     expect(flowEnds(`fee.${METAGRAPHS[0]!.id}`)).toEqual([{ label: "Flow", from: "Metagraphs", to: "Output" }]);
     expect(flowEnds("fee.transfers")).toEqual([{ label: "Flow", from: "Community", to: "Output" }]);
-    expect(flowEnds("fee.unlisted")).toEqual([{ label: "Flow", from: "Community", to: "Output" }]);
+    expect(flowEnds("fee.unlisted")).toEqual([{ label: "Flow", from: "Metagraphs", to: "Output" }]);
   });
   it("a valve pair locks down into the staked tank and pays out back up", () => {
     expect(flowEnds("valve.foundation")).toEqual([

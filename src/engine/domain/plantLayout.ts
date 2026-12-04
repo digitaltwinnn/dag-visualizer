@@ -111,6 +111,8 @@ const BURN_X0 = 9, FLARE_X = 21.5;
  *  first runs `FEE_DY_MIN` above the header and each next one `FEE_DY` higher, all in the header's own
  *  plane, after a lift of `FEE_LIFT` off its tank's top. `FEE_RISE` is how far either side of its
  *  tank's centre a line's riser may stand. */
+/** How far off its centre a tank's top takes an inflow (left) or gives an outflow (right), × its width. */
+const PORT_SIDE = 0.25;
 const FEE_DY_MIN = 0.45, FEE_DY = 0.32, FEE_LIFT = 0.5, FEE_RISE = 1.2;
 /** The output's collector: the fee lanes fan IN to one point this far before the Output terminal (as they fan
  *  OUT of their tank), starting `FEE_FAN` before it, and one short header carries the fees on. */
@@ -356,9 +358,14 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   const liqTop = (t: LiquidTank) => anchors.get(`liq.${t}`)!;
   pipes.set("drop.protocol", [[DROP_X.protocol, ioY, DECK_Z], [...liqTop("treasury")]]);
   pipes.set("drop.stardust", [[DROP_X.stardust, ioY, DECK_Z], [...liqTop("stardust")]]);
+  // COMMUNITY'S IN AND OUT STAND APART (user, 2026-12-04: its output "should not start from same
+  // place as input"): the validators' drop lands on the LEFT of the tank's top, its fee lines leave
+  // from the RIGHT.
+  const comTop = liqTop("community");
+  const comIn: Vec3 = [comTop[0] - w * PORT_SIDE, comTop[1], comTop[2]], comOut: Vec3 = [comTop[0] + w * PORT_SIDE, comTop[1], comTop[2]];
   pipes.set("drop.validators", [
     [DROP_X.validators, ioY, DECK_Z], [MANIFOLD_X, LANE_Y, DECK_Z],
-    [LIQ_X.community, LANE_Y, DECK_Z], [...liqTop("community")],
+    [comIn[0], LANE_Y, DECK_Z], comIn,
   ]);
   // The delegators' drop runs down to the STAKED ROW'S HEADER: a pipe over the staked tanks with a
   // stub into each (user, 2026-12-03: the drop "goes down through the top layer into nowhere"). The
@@ -388,30 +395,31 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   // off the tank top to its own riser, the riser, a run to the right, and a slant IN to the burn's
   // collector — the lanes converge on the Output terminal the way they fan out of their tank (user,
   // 2026-12-03). THE LANES NEST, so no line crosses another: a higher lane's riser stands further
-  // LEFT than every lane under it, and every lane turns in at the same x. The two lines that rise from Community (the
-  // unlisted networks' — their wallets are not read into the Metagraphs tank — and the transfers',
-  // paid by the sender) take the two lowest lanes and the nearest drops past their own tank, so no
-  // network's run passes through their risers.
-  const fromCommunity = new Set([UNLISTED_KEY, "transfers"]);
-  const low = [UNLISTED_KEY, "transfers"];
-  const nets = [...feeNets, ...low];
-  const met = anchors.get("liq.metagraphs")!, com = anchors.get("liq.community")!;
+  // LEFT than every lane under it, and every lane turns in at the same x. The transfers' line (paid by
+  // the sender) rises from Community's right side on the lowest lane; the UNLISTED networks' line
+  // rises from the Metagraphs tank with the listed ones (user, 2026-12-04: "place unlisted network
+  // fees onto the metagraphs container" — they are metagraphs, whichever wallets are read), on the
+  // lowest of that tank's lanes.
+  const low = ["transfers"];
+  const fromMet = [UNLISTED_KEY, ...feeNets];
+  const nets = [...fromMet, ...low];
+  const met = anchors.get("liq.metagraphs")!, com = comOut;
   const neck: Vec3 = [FLARE_X - BURN_NECK, ioY, DECK_Z];
   const turnX = neck[0] - FEE_FAN;
-  const n = feeNets.length;
+  const n = fromMet.length;
   nets.forEach((net) => {
     const lowAt = low.indexOf(net);
-    const rank = lowAt >= 0 ? lowAt : low.length + feeNets.indexOf(net);
+    const rank = lowAt >= 0 ? lowAt : low.length + fromMet.indexOf(net);
     const y = DECK_Y + FEE_DY_MIN + FEE_DY * rank;
-    const start = fromCommunity.has(net) ? com : met;
+    const start = lowAt >= 0 ? com : met;
     // Risers: left to right is top to bottom.
-    const k = lowAt >= 0 ? 1 - (lowAt + 0.5) / low.length : n > 1 ? 1 - (2 * feeNets.indexOf(net)) / (n - 1) : 0;
-    const dx = lowAt >= 0 ? FEE_RISE * (lowAt === 0 ? 0.8 : 0.3) : FEE_RISE * k;
+    const k = n > 1 ? 1 - (2 * fromMet.indexOf(net)) / (n - 1) : 0;
+    const dx = lowAt >= 0 ? FEE_RISE * 0.3 : FEE_RISE * k;
     const run = (from: Vec3): Vec3[] => [[...from], [from[0] + dx, from[1] + FEE_LIFT, DECK_Z], [from[0] + dx, y, DECK_Z], [turnX, y, DECK_Z], [...neck]];
     pipes.set(`fee.${net}`, run(start));
     anchors.set(`fee.${net}`, start);
     // The same lane and end, rising from Community: the line a payer-less network's beads ride.
-    if (!fromCommunity.has(net)) pipes.set(communityLine(`fee.${net}`), run(com));
+    if (feeNets.includes(net)) pipes.set(communityLine(`fee.${net}`), run(com));
   });
   // The `burn.header` pipe is the collector's short neck into the Output terminal.
   pipes.set("burn.header", [[...neck], [FLARE_X, ioY, DECK_Z]]);
