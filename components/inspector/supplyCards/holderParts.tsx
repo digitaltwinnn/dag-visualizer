@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { CARD_TABLE, CUT_ROW, Empty, Foot, FootRow, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, figWidth, shareWords } from "@/components/inspector/parts";
+import { CARD_TABLE, CUT_ROW, Empty, Foot, FootRow, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth, shareWords } from "@/components/inspector/parts";
 import { networkMark } from "@/components/explorer/nodeRow";
 import { cn } from "@/lib/utils";
 import type { Figure, LabelRow, MetagraphRow, WalletRow } from "@/src/data/holderCards";
@@ -83,12 +83,13 @@ export function MetagraphTable({ rows }: { rows: readonly MetagraphRow[] }) {
   return (
     <>
       <SectionLabel label="By network" unit={floor ? "at least" : undefined} className="mt-3" />
-      <div className={cn(CARD_TABLE, "mt-1.5")} style={{ ...figWidth(rows.map((r) => fig(r.balance)), "$DAG"), ["--cut-name" as string]: "9em" }}>
+      <div className={cn(CARD_TABLE, "mt-1.5")} style={{ ...figWidth(rows.map((r) => fig(r.balance)), "$DAG"), ...nameWidth([...rows.map((r) => networkMark(r.netId).label), "Network__"]) }}>
         <TableHead name="Network" mark="Wallet" figure="$DAG" />
         {rows.map((r) => (
           <div key={r.address} className={cn(CUT_ROW, TABLE_ROW)}>
             <span className="min-w-0 truncate text-foreground">{networkMark(r.netId).label}</span>
-            <span className="min-w-0 truncate text-foreground-dim">{role(r)}</span>
+            {/* The role wraps, never truncates: "staking, under 1% off" is the fact the row is for. */}
+            <span className="min-w-0 text-foreground-dim">{role(r)}</span>
             <span className={cn(TABLE_FIG, "whitespace-nowrap text-foreground")}>{r.balance == null ? <Empty why="Not read" /> : compactDag(r.balance)}</span>
           </div>
         ))}

@@ -278,11 +278,11 @@ function LockedSection({ holders }: { holders: HolderPartition | null }) {
         signature can ever come from it. Its value was minted again to the new Stardust wallet.
       </Note>
       <FactGroup className="mt-2.5">
-        <Fact label="Frozen by the protocol">
+        <Fact label="Frozen">
           <span className="whitespace-nowrap">{walletsWord(FROZEN)}, {holders ? amount(holders.locked.frozen) : stars}</span>
         </Fact>
       </FactGroup>
-      <Note>The protocol states no reason.</Note>
+      <Note>Frozen by the protocol, which states no reason.</Note>
       <Note>Only a protocol release could change either.</Note>
     </>
   );

@@ -57,7 +57,7 @@ export default function SupplyPane({ collapsed, onToggle }: { collapsed?: boolea
       {!collapsed && (
         <div>
           <SectionLabel label="Ledger supply" total={read ? compactDag(read.ledger) : stars} unit={read ? "$DAG" : undefined} className="mb-0.5" />
-          <div className={CARD_TABLE} style={figWidth(rows.map((r) => (r.amount != null ? compactDag(r.amount) : "···")))}>
+          <div className={CARD_TABLE} style={figWidth(rows.map((r) => (r.amount != null ? compactDag(r.amount) : "···")), "$DAG")}>
             <TableHead name="Stock" mark="Share" figure="$DAG" />
             {rows.map((r) => (
               <div key={r.name} className={cn(CUT_ROW, TABLE_ROW)}>
@@ -70,7 +70,7 @@ export default function SupplyPane({ collapsed, onToggle }: { collapsed?: boolea
           <FactGroup className="mt-2.5">
             <Fact label="Read">{read ? <Stamp ms={read.at} seconds /> : stars}</Fact>
             {read && Math.abs(read.at - read.ledgerAt) > APART_MS && (
-              <Fact label="Ledger supply read"><Stamp ms={read.ledgerAt} seconds /></Fact>
+              <Fact label="Ledger read"><Stamp ms={read.ledgerAt} seconds /></Fact>
             )}
             <Fact label="Mint rule">{MINT_RULE}</Fact>
           </FactGroup>

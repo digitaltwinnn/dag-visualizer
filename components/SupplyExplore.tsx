@@ -30,6 +30,9 @@ import { useStore } from "@/src/store/store";
 
 /** The figure column: a bare share ("43.3%") — a bound's word rides the row's tag. */
 const FIGURE_W = 48;
+/** The name column: the plant's names run long ("Transfers between brackets", "Metagraphs staking"
+ *  beside "Metagraphs staked"), and two rows that truncate to the same letters read as one. */
+const NAME_W = 156;
 
 export default function SupplyExplore() {
   const supply = useSupplyStocks("SupplyExplore");
@@ -75,6 +78,7 @@ export default function SupplyExplore() {
       measure: { label: "Share" },
       hasFigure: true,
       figureW: FIGURE_W,
+      nameW: NAME_W,
       pager: <LiveFoot />,
       rows: bracketRows.map((r) => dress(r, "bracket", plantBracket === r.id)),
     },
@@ -90,6 +94,7 @@ export default function SupplyExplore() {
         measure: { label: "Share" },
         hasFigure: true,
         figureW: FIGURE_W,
+        nameW: NAME_W,
         pager: <LiveFoot />,
         rows: parts.map((r) => dress(r, "part", plantPart === r.id)),
       });
