@@ -47,7 +47,7 @@ import { ageWords } from "@/src/util/relativeAge";
 //    or the epoch's start is not measured the number stands with an empty ring;
 //  - OUTPUT: how long ago the last fee was paid, counting up, with a dot that lights when one lands.
 //    Fees have no schedule, so Output never counts down; no fee read yet is no line;
-//  - A PAYOUT VALVE: "Next payout in about 5 hours", at the valve of the tank the queue's next
+//  - A PAYOUT VALVE: "Next unstake in about 5 hours" (the withdrawal's wait ends and the stake is liquid again; nobody is paid — user, 2026-12-04: "they already own it"; `payout` survives in identifiers only), at the valve of the tank the queue's next
 //    withdrawal pays into, on the same epoch clock ("at epoch N" while its length is not measured).
 //
 // Every tank `tankReadings` names is labelled: the whole plant once the holder groups are read,
@@ -207,7 +207,7 @@ function PlantLabelLayer() {
           {/* Right of the staked tank's top, where the payout run leaves it: the queue's next payout. */}
           {payout?.tank === t && (
             <div className="pl-7 pt-1 whitespace-nowrap leading-tight text-label">
-              <div className="text-muted-foreground">Next payout</div>
+              <div className="text-muted-foreground">Next unstake</div>
               <div className="tabular-nums text-foreground">
                 {payout.inMs != null ? `in about ${ageWords(payout.inMs)}` : `at epoch ${payout.endEpoch.toLocaleString()}`}
               </div>

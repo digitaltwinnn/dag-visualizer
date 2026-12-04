@@ -102,7 +102,7 @@ export function flowEnds(id: PlantId, opts: { community?: boolean } = {}): FlowE
     const g = groupOf(id);
     return [
       { label: "Lock", from: g, to: `${g} staked` },
-      { label: "Payout", from: `${g} staked`, to: g },
+      { label: "Unstake", from: `${g} staked`, to: g },
     ];
   }
   if (id === "bus") return [{ label: "Flow", from: "A holder group", to: "Another holder group" }];

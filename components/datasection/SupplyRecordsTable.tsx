@@ -61,7 +61,7 @@ const KIND_WORDS: Record<RecordKind, string> = {
   collateral: "Collateral",
   delegation: "Delegation",
   withdrawal: "Withdrawal",
-  payout: "Payout",
+  payout: "Unstake",
 };
 
 /** A group's words as a tag: a holder bracket by the plant's own name, plus the two staking ends. */

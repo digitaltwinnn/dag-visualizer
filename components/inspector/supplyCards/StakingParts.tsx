@@ -76,8 +76,8 @@ function StakingLines({ g, queueRead }: { g: GroupStaking; queueRead: boolean })
       {more > 0 && <Fact label={<span className="pl-3">{`and ${more.toLocaleString()} more`}</span>}>{" "}</Fact>}
       {g.withdrawals.count > 0 && <Fact label="Withdrawals">{withdrawalWords(g.withdrawals)}</Fact>}
       {/* A payout is a floor whatever the window: a paid entry may have left the queue. */}
-      {g.payouts && g.payouts.count > 0 && <Fact label="Paid out">{line(g.payouts.count, "payout", "payouts", g.payouts.amount, true)}</Fact>}
-      {!queueRead && <Fact label="Paid out">{NO_QUEUE}</Fact>}
+      {g.payouts && g.payouts.count > 0 && <Fact label="Unstaked">{line(g.payouts.count, "withdrawal", "withdrawals", g.payouts.amount, true)}</Fact>}
+      {!queueRead && <Fact label="Unstaked">{NO_QUEUE}</Fact>}
     </FactGroup>
   );
 }
@@ -122,7 +122,7 @@ export function StakingWindowSection({
           {still ? (
             <>
               <Note>{idle} <Stamp ms={w.since} /></Note>
-              {!queueRead && <FactGroup className="mt-1.5"><Fact label="Paid out">{NO_QUEUE}</Fact></FactGroup>}
+              {!queueRead && <FactGroup className="mt-1.5"><Fact label="Unstaked">{NO_QUEUE}</Fact></FactGroup>}
             </>
           ) : (
             <StakingLines g={g} queueRead={queueRead} />
@@ -177,7 +177,7 @@ export function UnbondingQueue({ queue, epochNow, secondsPerEpoch, community }: 
       </FactGroup>
       {next.length > 0 && (
         <>
-          <SectionLabel label="Next payouts" className="mt-3" />
+          <SectionLabel label="Next to unstake" className="mt-3" />
           <FactGroup className="mt-1.5">
             {next.map((p, i) => (
               <Fact key={`${p.endEpoch}-${i}`} label={p.inMs != null ? etaWords(p.inMs) : `at epoch ${p.endEpoch.toLocaleString()}`}>{dag(p.amount, false)}</Fact>

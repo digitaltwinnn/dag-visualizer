@@ -71,7 +71,7 @@ describe("flowEnds — a flow's from → to, read off the layout", () => {
   it("a valve pair locks down into the staked tank and pays out back up", () => {
     expect(flowEnds("valve.foundation")).toEqual([
       { label: "Lock", from: "Team Foundation", to: "Team Foundation staked" },
-      { label: "Payout", from: "Team Foundation staked", to: "Team Foundation" },
+      { label: "Unstake", from: "Team Foundation staked", to: "Team Foundation" },
     ]);
   });
   it("the bus runs between holder brackets", () => {

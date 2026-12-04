@@ -990,7 +990,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   start over the window's own reads, `supplyStaking.epochClock`, and stands empty unmeasured). Under
   OUTPUT "last N seconds ago" counting up from the last fee read, with a dot that lights when one
   lands — fees have no schedule, so Output never counts down (`supplyWindow.lastFeeAt`). At the
-  payout run of the tank the queue's next withdrawal pays into, "Next payout in about 9 hours"
+  payout run of the tank the queue's next withdrawal returns to, "Next unstake in about 9 hours" (never "payout" on screen: the owner already owns it; the word survives in identifiers)
   (`valve.<tank>` in `labelAnchors`, where the run leaves the staked tank). No snapshot tick: a
   snapshot is the whole network's event, not the plant's.
 - **Each fact once, in a fixed place, the rest on hover** (user, 2026-12-03: the labels "make it very
