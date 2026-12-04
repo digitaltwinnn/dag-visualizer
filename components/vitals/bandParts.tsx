@@ -206,7 +206,7 @@ export function foldOther<R extends { key: string; count: number }>(rows: readon
   return [...rows.slice(0, max - 1), ...(rest > 0 ? [{ key: "other" as const, label: "other" as const, count: rest, hue: "var(--muted-foreground)" }] : [])];
 }
 
-export function MicroBars({ rows, accent, labelW = 26, dashZero }: { rows: { key: string; label: React.ReactNode; count: number; hue?: string; /** A second reading after the count, in a muted column of its own — the Data blocks band's last-block age (2026-11-20). */ trail?: React.ReactNode }[]; accent: string; labelW?: number; dashZero?: boolean }) {
+export function MicroBars({ rows, accent, labelW = 26, dashZero, fmt }: { rows: { key: string; label: React.ReactNode; count: number; hue?: string; /** A second reading after the count, in a muted column of its own — the Data blocks band's last-block age (2026-11-20). */ trail?: React.ReactNode }[]; accent: string; labelW?: number; dashZero?: boolean; /** How a row's figure is written when it is an AMOUNT, not a count (the Supply band's $DAG). */ fmt?: (n: number) => string }) {
   // ⚠️ THE CALLER'S ORDER STANDS — see `Donut` for the full reasoning. In short: a magnitude sort
   // here would re-shuffle the structural cards (type, composition, layers) every time the subject
   // changes, and a row that moves cannot be followed; the ranked cards already arrive sorted from
@@ -294,7 +294,7 @@ export function MicroBars({ rows, accent, labelW = 26, dashZero }: { rows: { key
               column rather than breaking it. */}
           <span className="font-mono text-label leading-none tabular-nums text-foreground flex-none text-right min-w-[26px]">
             {/* Grouped (2026-11-09): the Snapshots band's per-network counts run to tens of thousands. */}
-            {dashZero && r.count === 0 ? <span className="text-muted-foreground italic opacity-60">—</span> : r.count.toLocaleString()}
+            {dashZero && r.count === 0 ? <span className="text-muted-foreground italic opacity-60">—</span> : fmt ? fmt(r.count) : r.count.toLocaleString()}
           </span>
           {trails && <span className="text-label leading-none tabular-nums text-muted-foreground flex-none text-right min-w-[56px] whitespace-nowrap">{r.trail}</span>}
         </span>
