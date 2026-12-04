@@ -878,7 +878,8 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   for the listed networks' fee lines (re-called when the catalog's fee set changes); `setLevels(shares)`
   is the ONE door a tank's level goes through — a tank absent from the map is hidden, unpickable and
   unlabelled, `null` stands EMPTY (its shell only, acquiring), a measured zero is a PLATE (the film drawn
-  muted); `setEmphasis(sel, hover, filterNet)` resolves the subject and the filter's line;
+  muted) — except a STAKED tank, which at a measured zero leaves the stage with its valve pair
+  (`plantLayout.tankOnStage`, user 2026-12-04; its slot on the shelf stays); `setEmphasis(sel, hover, filterNet)` resolves the subject and the filter's line;
   `release(events)` hands a global's events to the beads; `setUnbonding` / `setQueueRead` feed the staked
   tanks' unbonding band and the payout valves' no-signal look.
 - **A level moves only when a reading lands** (rule 10): it is set, never eased toward a value nobody

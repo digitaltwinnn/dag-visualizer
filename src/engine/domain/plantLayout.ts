@@ -241,9 +241,20 @@ export function containerStakeOf(id: PlantId): PlantId | null {
   return `stk.${bracketOf(id) as HolderGroup}`;
 }
 
+/** WHETHER A TANK STANDS ON THE STAGE, from its reading's share (`undefined`: it has no reading
+ *  source; `null`: its reading has not landed). A tank with no source is off the stage; one still
+ *  being read stands as its empty shell. A STAKED tank whose stake is a MEASURED ZERO is off the stage
+ *  too (user, 2026-12-04: "if absolutely nothing is staked, should we show the container at the staked
+ *  row?" — an empty glass under a lock and a payout valve says staking happens there). Its slot on the
+ *  shelf stays, and it returns when a reading above zero lands. A liquid tank at zero keeps its plate. */
+export function tankOnStage(id: PlantId, share: number | null | undefined): boolean {
+  if (share === undefined) return false;
+  return !(share === 0 && !isBracketId(id) && familyOf(id) === "stk");
+}
+
 /** THE STAKED TANK A VALVE SERVES: a valve pair's `stk.<group>`, null for every other id. A valve
- *  whose staked tank is a PLATE (a measured zero — nothing of that group is staked) stands DIM, idle,
- *  never removed, so every column has the same parts; a lock there wakes it. */
+ *  pair is drawn only while its staked tank is on the stage (`tankOnStage`): with nothing staked
+ *  there is no tank for it to lock into or pay out of. */
 export function valveTankOf(id: PlantId): PlantId | null {
   if (familyOf(id) !== "valve") return null;
   return `stk.${id.slice(id.indexOf(".") + 1) as HolderGroup}`;

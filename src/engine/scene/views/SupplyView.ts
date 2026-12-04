@@ -34,8 +34,9 @@
 // leave the stage. `setLevels` is the one door: a tank absent from its map is hidden,
 // unpickable and unlabelled; a tank present with `null` stands EMPTY, its shell only, while its
 // reading is acquired (rule 10: never a number it does not have). A tank whose reading is a measured
-// ZERO is a PLATE: its film drawn muted, so it never looks like a tank not yet read — and its valve
-// pair stands DIM like every idle valve (below), never removed, so a lock there wakes it. A level
+// ZERO is a PLATE: its film drawn muted, so it never looks like a tank not yet read — except a STAKED
+// tank, which at a measured zero LEAVES THE STAGE with its valve pair (`plantLayout.tankOnStage`, user
+// 2026-12-04): nothing is staked there, so there is no tank to lock into. Its slot stays. A level
 // moves only when a reading lands — it is set, never eased toward a value nobody measured; a plate
 // becomes a tank when its next reading is above zero.
 //
@@ -81,7 +82,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, IO_PLATE, SHELF, UNLISTED_FEE_LINE, bracketOf, containerStakeOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, scaleMarks, scaleTop, valveTankOf,
+  FILM_MIN, IO_PLATE, SHELF, UNLISTED_FEE_LINE, bracketOf, containerStakeOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type LabelId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -751,7 +752,8 @@ export class SupplyView implements SceneView {
   release(events: readonly SupplyEvent[]): void {
     for (const e of events) {
       const p = this._pipeBy.get(e.pipe);
-      if (!p) continue;
+      // A pipe that is not drawn (a valve whose staked tank is off the stage) carries nothing.
+      if (!p || !p.on) continue;
       // A staking event: a delegation pulses its staked tank's outline (nothing moves, so no beads
       // and no valve wakes — the pulse is its acknowledgement); a withdrawal pulses the tank's
       // unbonding compartment (a move inside the tank, no pipe). Locks, collateral and payouts run
@@ -795,9 +797,9 @@ export class SupplyView implements SceneView {
     this._placeScale();
     let changed = false;
     for (const t of this._tanks) {
-      const shown = shares.has(t.id);
-      if (shown !== t.shown) { t.shown = shown; t.group.visible = shown; changed = true; }
       const share = shares.get(t.id);
+      const shown = tankOnStage(t.id, share);
+      if (shown !== t.shown) { t.shown = shown; t.group.visible = shown; changed = true; }
       // Three states: no reading (null) is the empty shell; a measured zero is a PLATE, the film
       // drawn muted; anything else is its level.
       const plate = shown && share === 0;
@@ -805,6 +807,13 @@ export class SupplyView implements SceneView {
       const level = this._levelOf(t);
       t.fill.visible = shown && level > 0;
       this._placeFill(t, level);
+    }
+    // A valve pair is drawn only while its staked tank stands.
+    for (const p of this._pipes) {
+      const tank = p.valve ? valveTankOf(p.id) : null;
+      if (tank == null) continue;
+      const on = tankOnStage(tank, shares.get(tank));
+      if (on !== p.on) { p.on = on; p.line.visible = on && p.pipe.slice(0, 7) === "payout."; for (const t of p.tubes) t.visible = on; changed = true; }
     }
     // A tank newly shown has never had its materials written: the next `update` writes them.
     if (changed) this._dirty = true;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, IO_PLATE, SCALE_STEP, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, scaleMarks, scaleTop,
+  FILM_MIN, FULL_AT, IO_PLATE, SCALE_STEP, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, scaleMarks, scaleTop,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -305,6 +305,20 @@ describe("plantLayout", () => {
     for (const b of Object.keys(PARTS_OF) as BracketId[]) expect(isBracketId(b)).toBe(true);
     for (const id of ["deck", "team", "exchanges", "bridge", "metagraphs", "community", "locked", "bus"] as const) expect(isBracketId(id)).toBe(true);
     for (const id of ["liq.treasury", "stk.team", "manifold", "drop.protocol", "fee.dor", "fee.transfers", "valve.bridge"] as const) expect(isBracketId(id)).toBe(false);
+  });
+});
+
+describe("tankOnStage", () => {
+  it("a tank with no reading source is off the stage; one being read stands", () => {
+    expect(tankOnStage("liq.exchanges", undefined)).toBe(false);
+    expect(tankOnStage("stk.exchanges", null)).toBe(true);
+    expect(tankOnStage("liq.exchanges", null)).toBe(true);
+  });
+  it("a staked tank at a measured zero leaves the stage; a liquid tank or Locked at zero keeps its plate", () => {
+    expect(tankOnStage("stk.exchanges", 0)).toBe(false);
+    expect(tankOnStage("stk.exchanges", 0.001)).toBe(true);
+    expect(tankOnStage("liq.exchanges", 0)).toBe(true);
+    expect(tankOnStage("locked", 0)).toBe(true);
   });
 });
 
