@@ -20,7 +20,7 @@ describe("plantLayout", () => {
       expect(r.at(-1)![2]).toBe(bus[0][2]);
     }
     expect(L.busT.get("treasury")).toBe(0);
-    expect(L.busT.get("community")).toBe(1);
+    expect(L.busT.get("metagraphs")).toBe(1);
   });
   it("every tank is the one size", () => {
     const L = layoutPlant(["dor", "ded"]);
@@ -96,6 +96,12 @@ describe("plantLayout", () => {
     expect(out[0]).toBeGreaterThan(com[0]); expect(inn[0]).toBeLessThan(com[0]);
     expect(out[0] - com[0]).toBeCloseTo(com[0] - inn[0]); expect(out[0] - com[0]).toBeLessThan(TANK_SIZE.w / 2);
     expect([out[1], out[2], inn[1], inn[2]]).toEqual([com[1], com[2], com[1], com[2]]);
+    // Community stands LEFT of Metagraphs, so the transfers' line takes the highest lane and passes
+    // over every network's riser.
+    const met = L.anchors.get("liq.metagraphs")!;
+    expect(com[0]).toBeLessThan(met[0]);
+    const laneY = (id: string) => L.pipes.get(`fee.${id}`)![2][1];
+    for (const net of ["dor", "ded", "unlisted"]) expect(laneY("transfers")).toBeGreaterThan(laneY(net));
     // The unlisted networks' line is always laid, and rises from Metagraphs with the listed ones.
     expect(UNLISTED_FEE_LINE).toBe("fee.unlisted");
     expect(L.pipes.get(UNLISTED_FEE_LINE)![0]).toEqual(L.anchors.get("liq.metagraphs"));
@@ -231,7 +237,7 @@ describe("plantLayout", () => {
   });
   it("a back wall stands behind each holder bracket: both of its rows, behind every tank, apart from its neighbours", () => {
     const L = layoutPlant([]);
-    expect(L.walls.map((w) => w.id)).toEqual(["team", "exchanges", "bridge", "metagraphs", "community"]);
+    expect(L.walls.map((w) => w.id)).toEqual(["team", "exchanges", "bridge", "community", "metagraphs"]);
     L.walls.forEach((w, i) => {
       const mine = L.tanks.filter((t: TankSlot) => t.plane !== "locked" && bracketOf(t.id as PartId) === w.id);
       expect(mine.length).toBeGreaterThan(1);

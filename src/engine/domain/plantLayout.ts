@@ -88,7 +88,7 @@ export const FILM_MIN = 0.01;
 /** Height of the header just above the staked tanks, where the delegators' drop ends. */
 export const STAKED_HEADER_Y = 5.45;
 
-const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
+const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "community", "metagraphs"];
 const TEAM_TANKS = ["treasury", "stardust", "foundation"] as const;
 const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
@@ -96,10 +96,16 @@ const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators"
 // tank's top (5) and the liquid base (8) holds the valve and its readout.
 const LIQ_Y = 8, STK_Y = 0, PLANT_Z = 0, DECK_Y = 16, LANE_Y = 14.8, BUS_Z = -2.2;
 const DECK_Z = PLANT_Z;
-const COL_X: Record<HolderGroup, number> = { team: -19, exchanges: -7, bridge: 0, metagraphs: 7, community: 14 };
+/** COMMUNITY STANDS LEFT OF METAGRAPHS (user, 2026-12-04: "switch the containers of community and
+ *  metagraph … and their pipes"): the Metagraphs tank, where every network's fee line starts, is the
+ *  one next to Output, so the fee stack rises beside its terminal and only the transfers' line and
+ *  the validators' drop reach Community. */
+const COL_X: Record<HolderGroup, number> = { team: -19, exchanges: -7, bridge: 0, community: 7, metagraphs: 14 };
+/** The rightmost holder column: where the shelves and the bus end. */
+const RIGHT_X = COL_X.metagraphs;
 const LIQ_X: Record<LiquidTank, number> = {
   treasury: -24, stardust: -19, foundation: -14,
-  exchanges: -7, bridge: 0, metagraphs: 7, community: 14,
+  exchanges: -7, bridge: 0, community: 7, metagraphs: 14,
 };
 const LOCKED_X = 24;
 const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, validators: -10, delegators: -3 };
@@ -396,10 +402,10 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   // collector — the lanes converge on the Output terminal the way they fan out of their tank (user,
   // 2026-12-03). THE LANES NEST, so no line crosses another: a higher lane's riser stands further
   // LEFT than every lane under it, and every lane turns in at the same x. The transfers' line (paid by
-  // the sender) rises from Community's right side on the lowest lane; the UNLISTED networks' line
-  // rises from the Metagraphs tank with the listed ones (user, 2026-12-04: "place unlisted network
-  // fees onto the metagraphs container" — they are metagraphs, whichever wallets are read), on the
-  // lowest of that tank's lanes.
+  // the sender) rises from Community's right side — the tank LEFT of Metagraphs — so it takes the
+  // HIGHEST lane and passes over every network's riser; the UNLISTED networks' line rises from the
+  // Metagraphs tank with the listed ones (user, 2026-12-04: "place unlisted network fees onto the
+  // metagraphs container" — they are metagraphs, whichever wallets are read), on the lowest lane.
   const low = ["transfers"];
   const fromMet = [UNLISTED_KEY, ...feeNets];
   const nets = [...fromMet, ...low];
@@ -409,7 +415,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   const n = fromMet.length;
   nets.forEach((net) => {
     const lowAt = low.indexOf(net);
-    const rank = lowAt >= 0 ? lowAt : low.length + fromMet.indexOf(net);
+    const rank = lowAt >= 0 ? n + lowAt : fromMet.indexOf(net);
     const y = DECK_Y + FEE_DY_MIN + FEE_DY * rank;
     const start = lowAt >= 0 ? com : met;
     // Risers: left to right is top to bottom.
@@ -427,11 +433,11 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   // The bus runs along the liquid tanks' FLOOR, just behind them: a header at the base, off the
   // scale lines (it stood at half height until 2026-12-03, exactly on a scale line).
   const busY = LIQ_Y;
-  pipes.set("bus", [[LIQ_X.treasury, busY, BUS_Z], [COL_X.community, busY, BUS_Z]]);
-  anchors.set("bus", [(LIQ_X.treasury + COL_X.community) / 2, busY, BUS_Z]);
+  pipes.set("bus", [[LIQ_X.treasury, busY, BUS_Z], [RIGHT_X, busY, BUS_Z]]);
+  anchors.set("bus", [(LIQ_X.treasury + RIGHT_X) / 2, busY, BUS_Z]);
   const risers = new Map<LiquidTank, Vec3[]>();
   const busT = new Map<LiquidTank, number>();
-  const busX0 = LIQ_X.treasury, busSpan = COL_X.community - LIQ_X.treasury;
+  const busX0 = LIQ_X.treasury, busSpan = RIGHT_X - LIQ_X.treasury;
   for (const t of Object.keys(LIQ_X) as LiquidTank[]) {
     risers.set(t, [[LIQ_X[t], busY, PLANT_Z - d / 2], [LIQ_X[t], busY, BUS_Z]]);
     busT.set(t, (LIQ_X[t] - busX0) / busSpan);
@@ -452,7 +458,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   const shelf = (id: ShelfId, y: number): Shelf => ({
     id,
     min: [LIQ_X.treasury - w / 2 - SHELF.padX, y - SHELF.drop - SHELF.thick, PLANT_Z - d / 2 - SHELF.padZ],
-    max: [COL_X.community + w / 2 + SHELF.padX, y - SHELF.drop, PLANT_Z + d / 2 + SHELF.padZ],
+    max: [RIGHT_X + w / 2 + SHELF.padX, y - SHELF.drop, PLANT_Z + d / 2 + SHELF.padZ],
   });
   const shelves = [shelf("shelf.liquid", LIQ_Y), shelf("shelf.staked", STK_Y)];
   const wallZ = shelves[1].min[2];

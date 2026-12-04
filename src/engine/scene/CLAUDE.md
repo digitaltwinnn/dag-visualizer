@@ -935,7 +935,14 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **Fee lines have two paths.** A listed network's line runs from the deck to the burn header in its
   identity hue; while its owner wallet is unread, a second line (`communityLine`) rises from Community
   along the same lane for the beads of a payer-less network. The unlisted networks share one line
-  (`UNLISTED_FEE_LINE`), the transfers' line is `fee.transfers`. A hairline is a poor ray target, so each
+  (`UNLISTED_FEE_LINE`), which rises from the METAGRAPHS tank with the listed ones (user, 2026-12-04:
+  "place unlisted network fees onto the metagraphs container"; it has no Community variant); the
+  transfers' line is `fee.transfers`, from Community. **Community's in and out stand apart** (same
+  round: its output "should not start from same place as input"): the validators' drop lands left
+  of the tank top's centre, the lines leaving Community start right of it (`plantLayout`'s
+  `PORT_SIDE`). **Community stands LEFT of Metagraphs** (same day: "switch the containers of
+  community and metagraph … and their pipes"), so the fee stack rises beside Output; the explorer
+  keeps its own order. A hairline is a poor ray target, so each
   pipe carries an invisible thicker PICK PROXY per segment.
 - **The filter lights its line.** `feeLineOfNet` maps the committed network to its line and
   `feeLineDimmed` (both `plantLayout`, tested) says which pipes step back by the row's `dim`: only the
@@ -954,7 +961,8 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   other but on top so that they can all be seen from our camera angle"). One height per line in the
   header's own plane (`plantLayout`'s `FEE_DY_MIN` / `FEE_DY`); a higher lane's riser stands further
   left and its drop lands further right than every lane under it, so no line crosses another, and
-  the two lines rising from Community take the lowest lanes. The deck's out frame reaches over the
+  the transfers' line, rising from Community left of the stack, takes the HIGHEST lane and passes
+  over every network's riser; the unlisted networks' takes the lowest. The deck's out frame reaches over the
   stack. A payer-less network's Community variant keeps its lane and so can cross lower runs.
   **The lanes FAN IN to the flare as they fan out of their tank** (user, same day): every lane turns
   in at one x and slants to the burn's collector, and `burn.header` is the collector's short neck
