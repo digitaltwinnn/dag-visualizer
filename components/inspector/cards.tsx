@@ -1087,14 +1087,14 @@ function GeoLiveNode({ p }: { p: PickOf<"l0" | "l1" | "metanode"> }) {
 }
 
 /** "Earned in the live window": what the node's derived wallet was paid as a validator over the Supply
- *  view's window — the manifold card's own reading, a floor while reads are missing; nothing for a
+ *  view's window — the manifold card's own reading, a floor where a mint read listed no recipients; nothing for a
  *  node no read paid (a missing fact, never a 0). */
 function EarnedInWindow({ address }: { address: string }) {
-  const { ticks, exact, w } = useSupplyWindow("Node card");
+  const { ticks, exact } = useSupplyWindow("Node card");
   const m = useMemo(() => manifoldReading(ticks, exact), [ticks, exact]);
   const earned = earnedBy(m, address);
   if (earned == null) return null;
-  return <Fact label="Earned in the live window">{!w.complete || !m.complete ? "at least " : ""}{compactDag(earned)} $DAG</Fact>;
+  return <Fact label="Earned in the live window">{!m.complete ? "at least " : ""}{compactDag(earned)} $DAG</Fact>;
 }
 
 // ── The COUNTRY card (Geography · country drill) ────────────────────────────────────────────

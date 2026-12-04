@@ -95,7 +95,7 @@ const groupsLine = (r: SupplyRecord): string => {
 
 export default function SupplyRecordsTable() {
   useFeedRead(["global", "exact"], "SupplyRecordsTable");
-  const { ticks, exact } = useSupplyWindow("SupplyRecordsTable");
+  const { arriving: ticks, exact } = useSupplyWindow("SupplyRecordsTable");
   const { snaps } = useSnapshotFeed(POLL.maxSnapshots);
   const supply = useSupplyStocks("SupplyRecordsTable");
   const queue = useUnstakes("SupplyRecordsTable");

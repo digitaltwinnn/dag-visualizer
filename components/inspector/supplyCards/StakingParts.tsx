@@ -36,11 +36,11 @@ const TOP_VALIDATORS = 5;
 /** The next payouts the queue section lists. */
 const NEXT_PAYOUTS = 3;
 
-const dag = (v: number, floor: boolean) => `${floor ? "at least " : ""}${compactDag(v)} $DAG`;
-/** A count as a staking line states it — "at least 3 locks" while the window is a floor. */
-const count = (n: number, one: string, many: string, floor: boolean) => `${floor ? "at least " : ""}${n.toLocaleString()} ${n === 1 ? one : many}`;
-/** One staking line: its count and its amount, each a floor while the window is. */
-const line = (n: number, one: string, many: string, amount: number, floor: boolean) => `${count(n, one, many, floor)}, ${dag(amount, floor)}`;
+const dag = (v: number, floor = false) => `${floor ? "at least " : ""}${compactDag(v)} $DAG`;
+/** A count as a staking line states it ("3 locks"); a payout's is a floor (below). */
+const count = (n: number, one: string, many: string, floor = false) => `${floor ? "at least " : ""}${n.toLocaleString()} ${n === 1 ? one : many}`;
+/** One staking line: its count and its amount. */
+const line = (n: number, one: string, many: string, amount: number, floor = false) => `${count(n, one, many, floor)}, ${dag(amount, floor)}`;
 const UNAVAILABLE = <span className="text-muted-foreground">Labels unavailable</span>;
 const NO_QUEUE = (
   <span className="inline-flex items-center gap-1.5 text-muted-foreground">
@@ -50,31 +50,31 @@ const NO_QUEUE = (
 );
 
 /** "3 started: 12.4K $DAG, 1 amount not known" — the queue's amounts where it names the withdrawal. */
-function withdrawalWords(g: GroupStaking["withdrawals"], floor: boolean): string {
-  const head = count(g.count, "started", "started", floor);
+function withdrawalWords(g: GroupStaking["withdrawals"]): string {
+  const head = count(g.count, "started", "started");
   if (g.unknown === g.count) return `${head}, amount not known`;
   const unknown = g.unknown > 0 ? `, ${g.unknown.toLocaleString()} amount not known` : "";
-  return `${head}: ${dag(g.amount, floor)}${unknown}`;
+  return `${head}: ${dag(g.amount)}${unknown}`;
 }
 
 /** One group's window lines, each omitted at zero. */
-function StakingLines({ g, floor, queueRead }: { g: GroupStaking; floor: boolean; queueRead: boolean }) {
+function StakingLines({ g, queueRead }: { g: GroupStaking; queueRead: boolean }) {
   const names = useNodeNames().names;
   const nodes = g.delegations.byNode;
   const more = nodes.length - TOP_VALIDATORS;
   return (
     <FactGroup className="mt-1.5">
-      {g.locks.count > 0 && <Fact label="Locked">{line(g.locks.count, "lock", "locks", g.locks.amount, floor)}</Fact>}
-      {g.collateral.count > 0 && <Fact label="Collateral locked">{line(g.collateral.count, "lock", "locks", g.collateral.amount, floor)}</Fact>}
+      {g.locks.count > 0 && <Fact label="Locked">{line(g.locks.count, "lock", "locks", g.locks.amount)}</Fact>}
+      {g.collateral.count > 0 && <Fact label="Collateral locked">{line(g.collateral.count, "lock", "locks", g.collateral.amount)}</Fact>}
       {g.collateralWithdrawals > 0 && <Fact label="Collateral withdrawn">{`${g.collateralWithdrawals.toLocaleString()} ${g.collateralWithdrawals === 1 ? "withdrawal" : "withdrawals"}`}</Fact>}
-      {g.delegations.count > 0 && <Fact label="Delegated">{line(g.delegations.count, "delegation", "delegations", g.delegations.amount, floor)}</Fact>}
+      {g.delegations.count > 0 && <Fact label="Delegated">{line(g.delegations.count, "delegation", "delegations", g.delegations.amount)}</Fact>}
       {nodes.slice(0, TOP_VALIDATORS).map((n) => (
         <Fact key={n.node} label={<span className="pl-3">{nodeName(names, { id: n.node }) ?? <span className="font-mono">{midHash(n.node, 14)}</span>}</span>}>
-          {dag(n.amount, floor)}
+          {dag(n.amount)}
         </Fact>
       ))}
       {more > 0 && <Fact label={<span className="pl-3">{`and ${more.toLocaleString()} more`}</span>}>{" "}</Fact>}
-      {g.withdrawals.count > 0 && <Fact label="Withdrawals">{withdrawalWords(g.withdrawals, floor)}</Fact>}
+      {g.withdrawals.count > 0 && <Fact label="Withdrawals">{withdrawalWords(g.withdrawals)}</Fact>}
       {/* A payout is a floor whatever the window: a paid entry may have left the queue. */}
       {g.payouts && g.payouts.count > 0 && <Fact label="Paid out">{line(g.payouts.count, "payout", "payouts", g.payouts.amount, true)}</Fact>}
       {!queueRead && <Fact label="Paid out">{NO_QUEUE}</Fact>}
@@ -124,7 +124,7 @@ export function StakingWindowSection({
               {!queueRead && <FactGroup className="mt-1.5"><Fact label="Paid out">{NO_QUEUE}</Fact></FactGroup>}
             </>
           ) : (
-            <StakingLines g={g} floor={!w.complete} queueRead={queueRead} />
+            <StakingLines g={g} queueRead={queueRead} />
           )}
           {note && <Note>{note}</Note>}
         </>

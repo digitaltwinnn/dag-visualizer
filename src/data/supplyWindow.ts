@@ -3,9 +3,30 @@ import type { SnapshotExact } from "@/src/data/types";
 
 // THE SUPPLY VIEW'S WINDOW TOTALS: minted, burned and net over the live window's exact reads. Pure.
 // All amounts are $DAG. A snapshot's own fee (`totalFee`) is datum on the wire; a block's `fee` is
-// already $DAG. A total over reads that did not all land is a floor (`complete` says which).
+// already $DAG. The surfaces fold the SETTLED window (`settledWindow`), so a total is whole unless a
+// read FAILED (`complete` says which, and `windowNote` states it).
 
 const DATUM = 1e8;
+
+/** THE WINDOW ONCE ITS READS HAVE SETTLED (user, 2026-12-04: say "reading" while the reads come in,
+ *  "and then at once show final result without 'at least'"). The ticks from the OLDEST upward while
+ *  each one's read has landed or missed. The reads are asked newest first, so while the window fills
+ *  this is empty (the surfaces say "reading…") and it is the whole window on the read that settles
+ *  the oldest tick. After that a new global snapshot joins when its own read settles, in order: a
+ *  read in flight is arriving, never a floor. A MISSED read is settled: the window goes on without
+ *  it, and `windowNote` says how many were read. */
+export function settledWindow<T extends { ordinal: number }>(
+  ticks: readonly T[],
+  reads: Readonly<Record<number, unknown>>,
+  missed: Readonly<Record<number, unknown>> = {},
+): T[] {
+  const out: T[] = [];
+  for (const t of [...ticks].sort((a, b) => a.ordinal - b.ordinal)) {
+    if (reads[t.ordinal] == null && missed[t.ordinal] == null) break;
+    out.push(t);
+  }
+  return out;
+}
 
 export type SupplyWindowTotals = {
   since: number | null;
@@ -54,10 +75,9 @@ export function foldWindow(
   };
 }
 
-/** THE NOTE A DERIVED FIGURE CARRIES while the window is incomplete. A SUM over missing reads is a
- *  floor ("at least"); a figure derived from two sums (minted − burned, burned ÷ minted) is not one,
- *  because a missing read can move it either way, so it is shown bare with this note beside it.
- *  Null when every read landed, and before any has (nothing to qualify). */
+/** THE NOTE THE WINDOW CARRIES WHEN A READ FAILED: how many of its snapshots were read. Every figure
+ *  is shown bare and this says, once, what it is over (rule 10: the gap is stated in the read's own
+ *  terms). Null when every read landed, and before any has (nothing to qualify). */
 export function windowNote(t: Pick<SupplyWindowTotals, "read" | "ticks" | "complete">): string | null {
   return t.read > 0 && !t.complete ? `${t.read} of ${t.ticks} snapshots read` : null;
 }
@@ -84,8 +104,7 @@ export function burnSharePercent(t: Pick<SupplyWindowTotals, "minted" | "burned"
  *  arrived since the global before it, so the span from the oldest landed read to the newest holds
  *  every read but the oldest: the oldest read's amounts are left out of the numerator (counting them
  *  over that span overstated the rate — doubled it at two reads). Null with fewer than two landed
- *  reads or a zero span: no span, no rate (rule 10). A window with reads missing between is a floor,
- *  like its totals. */
+ *  reads or a zero span: no span, no rate (rule 10). */
 export function ratePerHour(
   ticks: readonly { ordinal: number; ts: number }[],
   exact: Readonly<Record<number, SnapshotExact>>,
@@ -107,14 +126,14 @@ export function ratePerHour(
 
 /** ONE LINE'S OR ONE CLASS'S AMOUNT OVER THE WINDOW, as a card states it: no read landed yet is
  *  absent (never a 0); a measured 0 is a statement ("Nothing … since <time>"); anything else is the
- *  amount, a floor ("at least") while some of the window's reads have not landed. */
+ *  amount. */
 export type WindowAmount =
   | { state: "absent" }
   | { state: "zero"; since: number }
-  | { state: "amount"; amount: number; floor: boolean };
+  | { state: "amount"; amount: number };
 
-export function windowAmount(amount: number | null | undefined, t: Pick<SupplyWindowTotals, "since" | "read" | "complete">): WindowAmount {
+export function windowAmount(amount: number | null | undefined, t: Pick<SupplyWindowTotals, "since" | "read">): WindowAmount {
   if (t.read === 0 || t.since == null || amount == null) return { state: "absent" };
   if (amount === 0) return { state: "zero", since: t.since };
-  return { state: "amount", amount, floor: !t.complete };
+  return { state: "amount", amount };
 }

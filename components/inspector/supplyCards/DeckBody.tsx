@@ -24,9 +24,9 @@ import { stampParts } from "@/src/util/localTime";
 // beads from the same reads), and the burn's by-network split is `supplyEvents.feesByLine`, the same
 // listed / unlisted split the fee lines carry.
 //
-// Rule 10, in three states: before any read has landed the card is acquiring (the stars), never a 0;
-// while some of the window's reads have not landed every total is a FLOOR and says "at least" — a
-// fact in its own figure, a table once on its section label — and the card states how many it read; a measured zero is stated. The comparison (net, and the burn as a
+// Rule 10: until the window's reads have settled the card is acquiring (the stars), never a 0 and
+// never a floor, then it states the window whole (`settledWindow`; user, 2026-12-04); where a read
+// failed the card says how many it read; a measured zero is stated. The comparison (net, and the burn as a
 // share of the mint) is over the reads that landed; a share over no mint is no reading. The window's
 // start is named once, at the top, in the reader's clock with its zone (the date rule).
 
@@ -52,19 +52,16 @@ export default function DeckBody({ id: _id }: { id: PlantId }) {
     );
   }
 
-  const floor = !w.complete;
-  const total = (v: number) => `${floor ? "at least " : ""}${dag(v)}`;
+  const total = dag;
   const rates = ratePerHour(ticks, exact);
-  const rate = (v: number | undefined) => (v != null ? `${floor ? "at least " : ""}${compactDag(v)} $DAG per hour` : <Empty why="One read, no span yet" />);
+  const rate = (v: number | undefined) => (v != null ? `${compactDag(v)} $DAG per hour` : <Empty why="One read, no span yet" />);
   const burned = burnedOf(w);
   const share = burnSharePercent(w);
   const { time, zone } = stampParts(w.since);
   // The door hands the log the span the card names: from the oldest LANDED read to the newest tick.
   const spanTo = Math.max(...ticks.map((t) => t.ts));
 
-  // THE TABLES' FIGURES ARE BARE AMOUNTS, the unit in the column head. While reads are missing every
-  // one is a floor, said ONCE per table on its section label ("at least"), the same device on both:
-  // "at least 399" in every row does not fit a rail-width card beside the share column.
+  // THE TABLES' FIGURES ARE BARE AMOUNTS, the unit in the column head.
   const splitFigs = CLASSES.map((c) => compactDag(w.mintedByClass[c.cls]));
   const lineRow = (line: PipeId, hue: string | null) => ({ id: line, label: plantRowName(line as PlantId), hue, n: lines.get(line) ?? 0 });
   const burnRows = [
@@ -73,7 +70,6 @@ export default function DeckBody({ id: _id }: { id: PlantId }) {
     lineRow("fee.transfers", "var(--primary)"),
   ].filter((r) => r.n > 0);
   const note = windowNote(w);
-  const floorUnit = floor ? "at least" : undefined;
 
   return (
     <>
@@ -90,7 +86,7 @@ export default function DeckBody({ id: _id }: { id: PlantId }) {
       {/* The destinations' names are whole ("Stardust Collective"): the name column is set past the
           breakdown's default; the rule's share sits in the mark column, and the figure column fits its
           head as well as its figures (`figWidth`'s head). */}
-      <SectionLabel label="Split" unit={floorUnit} className="mt-3" />
+      <SectionLabel label="Split" className="mt-3" />
       <div className={cn(CARD_TABLE, "mt-1.5")} style={{ ...figWidth(splitFigs, "$DAG"), ["--cut-name" as string]: "11em" }}>
         <TableHead name="Destination" mark="Share" figure="$DAG" />
         {CLASSES.map((c, i) => (
@@ -112,7 +108,7 @@ export default function DeckBody({ id: _id }: { id: PlantId }) {
       <p className="mt-1.5 text-label text-muted-foreground">A fee is deducted from the payer and credited to no one, so it leaves the supply.</p>
       {burnRows.length > 0 && (
         <>
-          <SectionLabel label="By network" unit={floorUnit} className="mt-3" />
+          <SectionLabel label="By network" className="mt-3" />
           <div className="mt-1.5">
             <BreakdownRows rows={burnRows} denom={burned} focusId={null} head={{ name: "Network", figure: "$DAG" }} format={compactDag} />
           </div>

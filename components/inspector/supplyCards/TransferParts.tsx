@@ -16,7 +16,7 @@ import { compactDag } from "@/src/util/format";
 // did not all land is a floor ("at least") with "N of M snapshots read"; a window with no transfers
 // says so, with its start.
 
-const dag = (v: number, floor: boolean) => `${floor ? "at least " : ""}${compactDag(v)} $DAG`;
+const dag = (v: number) => `${compactDag(v)} $DAG`;
 const groupWord = (g: HolderGroup) => plantName(g);
 /** Counterpart rows, largest first. */
 const rowsOf = (side: Partial<Record<HolderGroup, number>>) =>
@@ -30,7 +30,6 @@ export function TransferWindowSection({ w, tanks, within }: { w: TransferWindow 
   if (w === "labels") return <FactGroup className="mt-2.5"><Fact label="Over the live window">{UNAVAILABLE}</Fact></FactGroup>;
   if (w == null) return <FactGroup className="mt-2.5"><Fact label="Over the live window"><Empty why="Wallets not read yet" /></Fact></FactGroup>;
   if (w.read === 0 || w.since == null) return <FactGroup className="mt-2.5"><Fact label="Over the live window"><NodeStars count={3} /></Fact></FactGroup>;
-  const floor = !w.complete;
   const f = bracketFlow(w, tanks);
   const inRows = rowsOf(f.in), outRows = rowsOf(f.out);
   const moved = within ? w.within[within] ?? 0 : 0;
@@ -43,11 +42,11 @@ export function TransferWindowSection({ w, tanks, within }: { w: TransferWindow 
       ) : (
         <FactGroup className="mt-1.5">
           <Fact label="Since"><Stamp ms={w.since} /></Fact>
-          {inRows.length > 0 && <Fact label="In">{dag(flowTotal(f.in), floor)}</Fact>}
-          {inRows.map(([g, v]) => <Fact key={`in-${g}`} label={`from ${groupWord(g)}`}>{dag(v, floor)}</Fact>)}
-          {outRows.length > 0 && <Fact label="Out">{dag(flowTotal(f.out), floor)}</Fact>}
-          {outRows.map(([g, v]) => <Fact key={`out-${g}`} label={`to ${groupWord(g)}`}>{dag(v, floor)}</Fact>)}
-          {moved > 0 && within && <Fact label={`Moved within ${groupWord(within)}`}>{dag(moved, floor)}</Fact>}
+          {inRows.length > 0 && <Fact label="In">{dag(flowTotal(f.in))}</Fact>}
+          {inRows.map(([g, v]) => <Fact key={`in-${g}`} label={`from ${groupWord(g)}`}>{dag(v)}</Fact>)}
+          {outRows.length > 0 && <Fact label="Out">{dag(flowTotal(f.out))}</Fact>}
+          {outRows.map(([g, v]) => <Fact key={`out-${g}`} label={`to ${groupWord(g)}`}>{dag(v)}</Fact>)}
+          {moved > 0 && within && <Fact label={`Moved within ${groupWord(within)}`}>{dag(moved)}</Fact>}
         </FactGroup>
       )}
       {note && <Note>{note}</Note>}
@@ -60,7 +59,6 @@ export function BusCrossings({ w }: { w: TransferWindow | "labels" | null }) {
   if (w === "labels") return <FactGroup><Fact label="Crossings">{UNAVAILABLE}</Fact></FactGroup>;
   if (w == null) return <FactGroup><Fact label="Crossings"><Empty why="Wallets not read yet" /></Fact></FactGroup>;
   if (w.read === 0 || w.since == null) return <FactGroup><Fact label="Crossings"><NodeStars count={3} /></Fact></FactGroup>;
-  const floor = !w.complete;
   const note = windowNote(w);
   return (
     <>
@@ -72,7 +70,7 @@ export function BusCrossings({ w }: { w: TransferWindow | "labels" | null }) {
           <FactGroup className="mt-1.5">
             {w.crossings.map((c) => (
               <Fact key={`${c.from}>${c.to}`} label={`${plantName(`liq.${c.from}`)} → ${plantName(`liq.${c.to}`)}`}>
-                {dag(c.amount, floor)}
+                {dag(c.amount)}
                 {c.count > 1 && <span className="text-muted-foreground">{`, ${c.count.toLocaleString()} transfers`}</span>}
               </Fact>
             ))}
@@ -81,7 +79,7 @@ export function BusCrossings({ w }: { w: TransferWindow | "labels" | null }) {
       )}
       {w.toLocked > 0 && (
         <FactGroup className="mt-2.5">
-          <Fact label="Into Locked">{dag(w.toLocked, floor)}</Fact>
+          <Fact label="Into Locked">{dag(w.toLocked)}</Fact>
         </FactGroup>
       )}
       {note && <Note>{note}</Note>}
@@ -96,7 +94,7 @@ export function LockedReceived({ w }: { w: TransferWindow | "labels" | null }) {
   if (w == null || w.read === 0 || w.toLocked <= 0) return null;
   return (
     <FactGroup className="mt-2.5">
-      <Fact label="Received over the live window">{dag(w.toLocked, !w.complete)}</Fact>
+      <Fact label="Received over the live window">{dag(w.toLocked)}</Fact>
     </FactGroup>
   );
 }

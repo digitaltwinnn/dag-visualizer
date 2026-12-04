@@ -4,8 +4,8 @@
 // same live window the Inflow and outflow card reads (`useSupplyWindow`) and in the same words
 // (`burnSharePercent`, `compactDag`). Every window cell's aside names the window's start once, in the
 // reader's clock with its zone, so the band states one window. Rule 10: before the first exact read
-// the window cells say "reading…" (never a 0); while some reads have not landed a total is a floor
-// and says "at least"; a share over no mint is no reading. The Supply cell is the stocks' own
+// the window cells say "reading…" (never a 0) until the window's reads have settled, then state it
+// whole (`settledWindow`); a read that failed is the note's to say; a share over no mint is no reading. The Supply cell is the stocks' own
 // reading and is the one stock among the flows, dated by the ledger's own read (`ledgerAt`): the
 // window's net beside it is COUNTED (minted − burned), never a difference of two stock readings.
 
@@ -25,15 +25,14 @@ export default function SupplyCells({ accent }: { accent: string }) {
   const stocks = useSupplyStocks("SupplyCells")?.stocks ?? null;
 
   const landed = w.read > 0 && w.since != null;
-  const floor = landed && !w.complete ? "at least" : undefined;
   const since = landed ? (() => { const { time, zone } = stampParts(w.since!); return `since ${time} ${zone}`; })() : undefined;
   const rates = landed ? ratePerHour(ticks, exact) : null;
-  const rate = (v: number | undefined) => (v != null ? `${floor ? "at least " : ""}${compactDag(v)} $DAG per hour` : state("One read, no span yet"));
+  const rate = (v: number | undefined) => (v != null ? `${compactDag(v)} $DAG per hour` : state("One read, no span yet"));
 
   const share = landed ? burnShare(w) : null;
   const sharePct = landed ? burnSharePercent(w) : null;
 
-  // A figure derived from two sums is never a floor: bare, with the reads that landed beside it.
+  // A read that failed: how many snapshots the figures are over, said beside the derived ones.
   const note = windowNote(w);
   // The Supply cell's figure is the LEDGER supply, read at most every 10 minutes (and held for longer
   // while L0's path is shut): its time is the ledger's own read, never the fresher flow pass's.
@@ -44,14 +43,14 @@ export default function SupplyCells({ accent }: { accent: string }) {
       <BandCard
         label="Minted"
         aside={since}
-        lead={<StackedLead figure={compactDag(w.minted)} prefix={floor} unit="$DAG" empty={!landed} />}
+        lead={<StackedLead figure={compactDag(w.minted)} unit="$DAG" empty={!landed} />}
       >
         {landed ? <span className="text-label text-muted-foreground whitespace-nowrap">{rate(rates?.minted)}</span> : state(READING)}
       </BandCard>
       <BandCard
         label="Fees"
         aside={since}
-        lead={<StackedLead figure={compactDag(burnedOf(w))} prefix={floor} unit="$DAG" empty={!landed} />}
+        lead={<StackedLead figure={compactDag(burnedOf(w))} unit="$DAG" empty={!landed} />}
       >
         {landed ? <span className="text-label text-muted-foreground whitespace-nowrap">{rate(rates?.burned)}</span> : state(READING)}
       </BandCard>

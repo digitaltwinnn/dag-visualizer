@@ -47,14 +47,13 @@ export default function ManifoldBody() {
   const hoverNodeId = useStore((s) => s.hoverNodeId);
   const setHoverNodeId = useStore((s) => s.setHoverNodeId);
   const landed = w.read > 0 && w.since != null;
-  const floor = !w.complete || !m.complete;
   const note = windowNote(w);
   const rows = m.rows.slice(0, shown);
   return (
     <>
       <FactGroup>
         {landed && <Fact label="Since"><Stamp ms={w.since!} /></Fact>}
-        <Fact label="Passed through">{landed ? `${floor ? "at least " : ""}${dag(w.mintedByClass.validators)}` : stars}</Fact>
+        <Fact label="Passed through">{landed ? dag(w.mintedByClass.validators) : stars}</Fact>
         <Fact label="Active validators">
           {m.active != null ? `${m.active.toLocaleString()} in the last epoch` : landed ? <Empty why="No epoch's mint is in the window yet" /> : stars}
         </Fact>

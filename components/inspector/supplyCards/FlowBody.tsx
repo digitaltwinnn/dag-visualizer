@@ -11,7 +11,7 @@ import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import type { HolderPartition } from "@/src/data/holderGroups";
 import { feesByLine } from "@/src/data/supplyEvents";
-import { windowAmount } from "@/src/data/supplyWindow";
+import { windowAmount, windowNote } from "@/src/data/supplyWindow";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import Stamp from "@/components/Stamp";
 import { NodeStars } from "@/components/state/StateAtoms";
@@ -67,7 +67,13 @@ function WindowAmountFact({ id }: { id: PlantId }) {
   const a = windowAmount(amount, w);
   if (a.state === "absent") return <Fact label={label}><NodeStars count={3} /></Fact>;
   if (a.state === "zero") return <Fact label={label}>{drop ? "Nothing minted" : "No fees"} since <Stamp ms={a.since} /></Fact>;
-  return <Fact label={label}>{`${a.floor ? "at least " : ""}${compactDag(a.amount)} $DAG`}</Fact>;
+  const note = windowNote(w);
+  return (
+    <>
+      <Fact label={label}>{`${compactDag(a.amount)} $DAG`}</Fact>
+      {note && <Fact label="Read">{note}</Fact>}
+    </>
+  );
 }
 
 export default function FlowBody({ id }: { id: PlantId }) {

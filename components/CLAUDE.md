@@ -2526,10 +2526,11 @@ the scene cannot disagree. A fee-line card states what it burned and a drop card
 window (`windowAmount`).
 
 **Honesty, in the words (rule 10).** Before a reading lands the figure is the stars or "reading…", never
-a number. A SUM over reads or wallets that did not all land is a floor — "at least" — and a remainder
-that still holds unread named wallets a ceiling — "at most". A figure DERIVED from two sums (net, burned
-÷ minted) is shown bare with "N of M snapshots read" beside it (`windowNote`), because a missing read
-moves it either way. A tank the readings do not name is "not read yet", and with DAGScan's labels down
+a number. **The live window is "reading…" until its reads have settled, then stated whole** (user,
+2026-12-04; `supplyWindow.settledWindow`): no window figure is a floor, and where a read FAILED the
+figures stand bare with "N of M snapshots read" beside them (`windowNote`). A SUM over WALLETS that did
+not all land is a floor — "at least" — and a remainder that still holds unread named wallets a ceiling —
+"at most". A tank the readings do not name is "not read yet", and with DAGScan's labels down
 it says "Labels unavailable". A remainder driven below zero says "readings disagree". A measured zero is
 a statement ("None staked", "Nothing burned since <time>"), never an omission.
 

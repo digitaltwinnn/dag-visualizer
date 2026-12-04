@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, foldWindow, ratePerHour } from "./supplyWindow";
+import { windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, foldWindow, ratePerHour, settledWindow } from "./supplyWindow";
 import type { SnapshotExact } from "./types";
 
 const ex = (ordinal: number, totalFee: number, blockFee: number[], mint?: number): SnapshotExact =>
@@ -112,17 +112,36 @@ describe("windowNote", () => {
 });
 
 describe("windowAmount", () => {
-  const t = { since: 100, read: 2, complete: true };
+  const t = { since: 100, read: 2 };
   it("is absent before any read, or without an amount", () => {
-    expect(windowAmount(5, { since: null, read: 0, complete: false })).toEqual({ state: "absent" });
+    expect(windowAmount(5, { since: null, read: 0 })).toEqual({ state: "absent" });
     expect(windowAmount(null, t)).toEqual({ state: "absent" });
     expect(windowAmount(undefined, t)).toEqual({ state: "absent" });
   });
   it("states a measured zero with the window's start", () => {
     expect(windowAmount(0, t)).toEqual({ state: "zero", since: 100 });
   });
-  it("is a floor while the window is incomplete", () => {
-    expect(windowAmount(3, t)).toEqual({ state: "amount", amount: 3, floor: false });
-    expect(windowAmount(3, { ...t, complete: false })).toEqual({ state: "amount", amount: 3, floor: true });
+  it("is the amount otherwise", () => {
+    expect(windowAmount(3, t)).toEqual({ state: "amount", amount: 3 });
+  });
+});
+
+describe("settledWindow — reading until the window's reads have settled, then whole (2026-12-04)", () => {
+  const ticks = [5, 4, 3, 2, 1].map((ordinal) => ({ ordinal }));
+  const ords = (r: Record<number, unknown>, m: Record<number, unknown> = {}) => settledWindow(ticks, r, m).map((t) => t.ordinal);
+  it("is empty while the fill (newest first) has not reached the oldest tick", () => {
+    expect(ords({})).toEqual([]);
+    expect(ords({ 5: 1, 4: 1, 3: 1, 2: 1 })).toEqual([]);
+  });
+  it("is the whole window on the read that settles the oldest", () => {
+    expect(ords({ 5: 1, 4: 1, 3: 1, 2: 1, 1: 1 })).toEqual([1, 2, 3, 4, 5]);
+  });
+  it("leaves out a newer tick whose read is in flight, and one behind it that landed out of order", () => {
+    expect(ords({ 3: 1, 2: 1, 1: 1 })).toEqual([1, 2, 3]);
+    expect(ords({ 5: 1, 3: 1, 2: 1, 1: 1 })).toEqual([1, 2, 3]);
+  });
+  it("counts a missed read as settled", () => {
+    expect(ords({ 5: 1, 4: 1, 2: 1, 1: 1 }, { 3: 1 })).toEqual([1, 2, 3, 4, 5]);
+    expect(foldWindow(settledWindow([{ ordinal: 1, ts: 0 }, { ordinal: 2, ts: 1 }], { 2: ex(2, 0, [], 1) }, { 1: 1 }), { 2: ex(2, 0, [], 1) }).complete).toBe(false);
   });
 });
