@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, foldWindow, ratePerHour, settledWindow } from "./supplyWindow";
+import { windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, foldWindow, lastFeeAt, ratePerHour, settledWindow } from "./supplyWindow";
 import type { SnapshotExact } from "./types";
 
 const ex = (ordinal: number, totalFee: number, blockFee: number[], mint?: number): SnapshotExact =>
@@ -143,5 +143,17 @@ describe("settledWindow — reading until the window's reads have settled, then 
   it("counts a missed read as settled", () => {
     expect(ords({ 5: 1, 4: 1, 2: 1, 1: 1 }, { 3: 1 })).toEqual([1, 2, 3, 4, 5]);
     expect(foldWindow(settledWindow([{ ordinal: 1, ts: 0 }, { ordinal: 2, ts: 1 }], { 2: ex(2, 0, [], 1) }, { 1: 1 }), { 2: ex(2, 0, [], 1) }).complete).toBe(false);
+  });
+});
+
+describe("lastFeeAt", () => {
+  it("is the newest read snapshot that carried a snapshot fee or a transfer fee", () => {
+    expect(lastFeeAt(TICKS, EXACT)).toBe(300);
+    expect(lastFeeAt(TICKS, { ...EXACT, 3: ex(3, 0, [0]) })).toBe(200);
+    expect(lastFeeAt(TICKS, { 1: ex(1, 0, [1]) })).toBe(100);
+  });
+  it("is null while no read snapshot carried a fee", () => {
+    expect(lastFeeAt(TICKS, {})).toBeNull();
+    expect(lastFeeAt(TICKS, { 2: ex(2, 0, []) })).toBeNull();
   });
 });

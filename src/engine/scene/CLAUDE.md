@@ -983,6 +983,16 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   places them): the History planes' split again — the view derives world anchors
   (`SupplyView.labelAnchors`), the sync projects them per frame with an idle skip and no store import,
   React never re-renders for a camera move.
+- **The plant's three clocks are DOM too** (user, 2026-12-04: the flows are not continuous, so "show
+  some sort of timer, countdown or similar"; then "count/show the epoch + a bar filling" and
+  "snapshots don't come from input"). Beside INPUT the epoch's number and a ring that closes as the
+  epoch runs out (the mint is paid once per epoch; the fill uses the epoch's length timed start to
+  start over the window's own reads, `supplyStaking.epochClock`, and stands empty unmeasured). Under
+  OUTPUT "last N seconds ago" counting up from the last fee read, with a dot that lights when one
+  lands — fees have no schedule, so Output never counts down (`supplyWindow.lastFeeAt`). At the
+  payout run of the tank the queue's next withdrawal pays into, "Next payout in about 9 hours"
+  (`valve.<tank>` in `labelAnchors`, where the run leaves the staked tank). No snapshot tick: a
+  snapshot is the whole network's event, not the plant's.
 - **Each fact once, in a fixed place, the rest on hover** (user, 2026-12-03: the labels "make it very
   busy and they often overlap"). A tank's label hangs under the FRONT EDGE of its shelf (below the
   tank, clear of the pipes and the deck's title) and states its AMOUNT alone — its level already draws

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MIN_EPOCH_SPAN, etaWords, foldStaking, nextPayouts, stakingIdle, usesQueue, windowEpochs } from "./supplyStaking";
+import { MIN_EPOCH_SPAN, epochClock, epochProgress, etaWords, foldStaking, nextPayouts, stakingIdle, usesQueue, windowEpochs } from "./supplyStaking";
 import type { PlaceOf } from "./supplyTransfers";
 import type { SnapshotExact, StakingRead } from "./types";
 import type { Unbonding } from "./unbonding";
@@ -65,23 +65,34 @@ describe("foldStaking", () => {
     const noEpochs = { 1: read(1, undefined, { locks: [{ source: STAKER, amount: 5000 }] }) };
     expect(foldStaking([{ ordinal: 1, ts: T0 }], noEpochs, placeOf, QUEUE).byGroup.team.payouts).toBeNull();
   });
-  it("measures the epoch's length from its own reads, and needs two reads stating an epoch", () => {
+  it("reads the window's epochs, and states no length across too few epoch starts", () => {
     const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);
     expect(w.epochNow).toBe(2981107);
-    expect(w.secondsPerEpoch).toBeCloseTo((3 * 3600) / (2981107 - 2979633), 6);
+    // Two epochs lie between the two starts the window saw: under MIN_EPOCH_SPAN.
+    expect(w.secondsPerEpoch).toBeNull();
     expect(foldStaking([TICKS[1]!], EXACT, placeOf, QUEUE).secondsPerEpoch).toBeNull();
     // The same reading needs no placement: the queue's card reads it with the labels unavailable.
-    expect(windowEpochs(TICKS, EXACT)).toEqual({ first: 2979633, now: 2981107, secondsPerEpoch: w.secondsPerEpoch });
+    expect(windowEpochs(TICKS, EXACT)).toEqual({ first: 2979633, now: 2981107, secondsPerEpoch: null });
     expect(windowEpochs([], EXACT)).toEqual({ first: null, now: null, secondsPerEpoch: null });
   });
-  it("states an epoch's length only across a span of at least MIN_EPOCH_SPAN epochs", () => {
-    const at = (span: number) => windowEpochs(
-      [{ ordinal: 1, ts: T0 }, { ordinal: 2, ts: T0 + span * 60_000 }],
-      { 1: read(1, 100), 2: read(2, 100 + span) },
-    );
-    expect(MIN_EPOCH_SPAN).toBe(10);
-    expect(at(MIN_EPOCH_SPAN).secondsPerEpoch).toBeCloseTo(60, 9);
-    expect(at(MIN_EPOCH_SPAN - 1).secondsPerEpoch).toBeNull();
+  it("times an epoch start to start, never from the window's first epoch, across MIN_EPOCH_SPAN epochs", () => {
+    // Epoch 100 was already running when the window opened; 101 starts 20 s in, then one every 180 s,
+    // each stated by three reads 60 s apart.
+    const at = (epochs: number) => {
+      const ticks = [{ ordinal: 1, ts: T0 }];
+      const exact: Record<number, SnapshotExact> = { 1: read(1, 100) };
+      let ordinal = 2;
+      for (let k = 0; k < epochs; k++) for (let j = 0; j < 3; j++) {
+        ticks.push({ ordinal, ts: T0 + 20_000 + k * 180_000 + j * 60_000 });
+        exact[ordinal] = read(ordinal, 101 + k);
+        ordinal++;
+      }
+      return windowEpochs(ticks, exact);
+    };
+    expect(MIN_EPOCH_SPAN).toBe(3);
+    expect(at(MIN_EPOCH_SPAN + 1).secondsPerEpoch).toBeCloseTo(180, 9);
+    expect(at(8).secondsPerEpoch).toBeCloseTo(180, 9);
+    expect(at(MIN_EPOCH_SPAN).secondsPerEpoch).toBeNull();
     expect(at(1).secondsPerEpoch).toBeNull();
   });
   it("an unread tick is a floor: incomplete, and adds nothing", () => {
@@ -115,8 +126,8 @@ describe("the coming payouts", () => {
   it("lists the next ones after the current epoch, soonest first, timed by the measured epoch", () => {
     const next = nextPayouts(QUEUE, 2_981_107, 60, 2);
     expect(next).toEqual([
-      { endEpoch: 2_981_110, amount: 6, inMs: 3 * 60_000 },
-      { endEpoch: 2_979_633 + 27_914, amount: 12_700, inMs: (2_979_633 + 27_914 - 2_981_107) * 60_000 },
+      { source: "DAGsoon", endEpoch: 2_981_110, amount: 6, inMs: 3 * 60_000 },
+      { source: WITHDRAWER, endEpoch: 2_979_633 + 27_914, amount: 12_700, inMs: (2_979_633 + 27_914 - 2_981_107) * 60_000 },
     ]);
     expect(nextPayouts(QUEUE, 2_981_107, null)[0]!.inMs).toBeNull();
   });
@@ -133,5 +144,26 @@ describe("foldStaking: collateral withdrawals", () => {
     const w = foldStaking([{ ordinal: 1, ts: T0 }], { 1: e }, placeOf, null);
     expect(w.byGroup.team.collateralWithdrawals).toBe(1);
     expect(stakingIdle(w.byGroup.team)).toBe(false);
+  });
+});
+
+describe("the epoch clock", () => {
+  it("names the newest epoch and when its first read came", () => {
+    const c = epochClock(TICKS, EXACT)!;
+    expect(c.epoch).toBe(2981107);
+    expect(c.since).toBe(T0 + 3 * 3_600_000);
+    expect(c.secondsPerEpoch).toBeNull();
+  });
+  it("states no start for an epoch the window may have opened inside, and nothing with no epoch read", () => {
+    expect(epochClock([TICKS[2]!], EXACT)).toEqual({ epoch: 2981107, since: null, secondsPerEpoch: null });
+    expect(epochClock([{ ordinal: 1, ts: T0 }], { 1: read(1, undefined) })).toBeNull();
+  });
+  it("fills over the measured length, holds at full, and stays empty unmeasured", () => {
+    const c = { epoch: 5, since: T0, secondsPerEpoch: 60 };
+    expect(epochProgress(c, T0 + 15_000)).toBe(0.25);
+    expect(epochProgress(c, T0 + 90_000)).toBe(1);
+    expect(epochProgress(c, T0 - 5_000)).toBe(0);
+    expect(epochProgress({ ...c, since: null }, T0)).toBeNull();
+    expect(epochProgress({ ...c, secondsPerEpoch: null }, T0)).toBeNull();
   });
 });

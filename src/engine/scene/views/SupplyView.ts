@@ -903,6 +903,15 @@ export class SupplyView implements SceneView {
       const sl = t.slot;
       out.set(t.id, [sl.x, sl.y - SHELF.drop - SHELF.thick, sl.z + sl.d / 2 + SHELF.padZ]);
     }
+    // A payout valve's words (the next payout) stand just right of its payout run, where the run
+    // leaves the staked tank — under the liquid row's amounts, which the valve's own height runs
+    // through — and only where the staked tank, and so the valve pair, stands.
+    for (const t of this._tanks) {
+      if (!t.shown || t.id.slice(0, 4) !== "stk.") continue;
+      const name = t.id.slice(4);
+      const run = L.pipes.get(`payout.${name}` as PipeId);
+      if (run?.[0]) out.set(`valve.${name}` as PlantId, run[0]);
+    }
     // A bracket's name stands at its foot; the deck's stands OVER it, at its top back edge.
     const feet = new Map<BracketId, { x0: number; x1: number; y: number; y1: number; z: number }>();
     for (const f of L.brackets) {

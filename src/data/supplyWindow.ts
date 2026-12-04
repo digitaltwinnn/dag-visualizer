@@ -75,6 +75,22 @@ export function foldWindow(
   };
 }
 
+/** WHEN THE WINDOW'S LAST FEE WAS PAID: the time of the newest read snapshot that carried one — a
+ *  network's snapshot fee or a transfer's. Null while no read snapshot carried a fee: the plant's
+ *  Output then states no age (rule 10). Fees have no schedule, so this looks back, never forward. */
+export function lastFeeAt(
+  ticks: readonly { ordinal: number; ts: number }[],
+  exact: Readonly<Record<number, SnapshotExact>>,
+): number | null {
+  let at: number | null = null;
+  for (const t of ticks) {
+    const e = exact[t.ordinal];
+    if (!e || (at != null && t.ts <= at)) continue;
+    if (e.totalFee > 0 || (e.blocks ?? []).some((b) => b.fee > 0)) at = t.ts;
+  }
+  return at;
+}
+
 /** THE NOTE THE WINDOW CARRIES WHEN A READ FAILED: how many of its snapshots were read. Every figure
  *  is shown bare and this says, once, what it is over (rule 10: the gap is stated in the read's own
  *  terms). Null when every read landed, and before any has (nothing to qualify). */

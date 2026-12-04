@@ -62,38 +62,74 @@ const emptyGroup = (payouts: boolean): GroupStaking => ({
   payouts: payouts ? { count: 0, amount: 0 } : null,
 });
 
-/** The fewest epochs the window's reads must span before an epoch's length is stated: across a span of
- *  one or two the boundaries alone can put the measure out by half or double, and a payout's "≈ in 5 h"
- *  would be that far off; below it the card states the end epoch instead. */
-export const MIN_EPOCH_SPAN = 10;
+/** The fewest epochs between two SEEN epoch starts before an epoch's length is stated. The live window
+ *  holds about eight epochs (measured 2026-12-04: 53 snapshots, epochs 2,984,292 → 2,984,300), so the
+ *  length is timed start to start — each end is out by one snapshot gap at most, where timing the
+ *  window's first read to its last was out by up to an epoch at each end. Below it the surfaces state
+ *  the end epoch instead. */
+export const MIN_EPOCH_SPAN = 3;
 
 /** THE WINDOW'S EPOCHS: the first and newest epoch the landed reads state (each tick once), and the
- *  epoch's length measured from them (time span ÷ epoch span) — null with fewer than two reads stating
- *  an epoch, or an epoch span under `MIN_EPOCH_SPAN`. */
+ *  epoch's length measured from them — the time from the START of the earliest epoch whose start was
+ *  seen (the first read stating it; never the window's first epoch, which may have begun before the
+ *  window) to the start of the newest, over the epochs between. Null under `MIN_EPOCH_SPAN`. */
 export type WindowEpochs = { first: number | null; now: number | null; secondsPerEpoch: number | null };
+
+/** Each epoch the landed reads state, with the time of the earliest read stating it. */
+function epochStarts(
+  ticks: readonly { ordinal: number; ts: number }[],
+  exact: Readonly<Record<number, SnapshotExact>>,
+): Map<number, number> {
+  const starts = new Map<number, number>();
+  for (const t of ticks) {
+    const epoch = exact[t.ordinal]?.epoch;
+    if (epoch == null || !Number.isFinite(epoch)) continue;
+    const at = starts.get(epoch);
+    if (at == null || t.ts < at) starts.set(epoch, t.ts);
+  }
+  return starts;
+}
 
 export function windowEpochs(
   ticks: readonly { ordinal: number; ts: number }[],
   exact: Readonly<Record<number, SnapshotExact>>,
 ): WindowEpochs {
-  const seen = new Set<number>();
-  let lo: { epoch: number; ts: number } | null = null, hi: { epoch: number; ts: number } | null = null;
-  let reads = 0;
-  for (const t of ticks) {
-    if (seen.has(t.ordinal)) continue;
-    seen.add(t.ordinal);
-    const epoch = exact[t.ordinal]?.epoch;
-    if (epoch == null || !Number.isFinite(epoch)) continue;
-    reads++;
-    if (!lo || epoch < lo.epoch || (epoch === lo.epoch && t.ts < lo.ts)) lo = { epoch, ts: t.ts };
-    if (!hi || epoch > hi.epoch || (epoch === hi.epoch && t.ts > hi.ts)) hi = { epoch, ts: t.ts };
-  }
-  const span = lo && hi ? hi.epoch - lo.epoch : 0;
+  const starts = epochStarts(ticks, exact);
+  if (!starts.size) return { first: null, now: null, secondsPerEpoch: null };
+  const epochs = [...starts.keys()].sort((x, y) => x - y);
+  const first = epochs[0]!, now = epochs.at(-1)!;
+  // The earliest epoch whose start was seen is the second the window states.
+  const from = epochs[1];
+  const span = from != null ? now - from : 0;
   return {
-    first: lo?.epoch ?? null,
-    now: hi?.epoch ?? null,
-    secondsPerEpoch: reads >= 2 && span >= MIN_EPOCH_SPAN ? (hi!.ts - lo!.ts) / 1000 / span : null,
+    first,
+    now,
+    secondsPerEpoch: span >= MIN_EPOCH_SPAN ? (starts.get(now)! - starts.get(from!)!) / 1000 / span : null,
   };
+}
+
+/** THE EPOCH CLOCK the plant's Input terminal shows (user, 2026-12-04: "count/show the epoch + a bar
+ *  filling"): the newest epoch the landed reads state, WHEN IT BEGAN — the earliest read stating it,
+ *  null when the window holds no read of an earlier epoch (the window may have opened mid-epoch, so
+ *  its start was not seen) — and the epoch's measured length (`windowEpochs`). Null before any read
+ *  states an epoch. */
+export type EpochClock = { epoch: number; since: number | null; secondsPerEpoch: number | null };
+
+export function epochClock(
+  ticks: readonly { ordinal: number; ts: number }[],
+  exact: Readonly<Record<number, SnapshotExact>>,
+): EpochClock | null {
+  const e = windowEpochs(ticks, exact);
+  if (e.now == null) return null;
+  const since = e.first != null && e.first < e.now ? epochStarts(ticks, exact).get(e.now) ?? null : null;
+  return { epoch: e.now, since, secondsPerEpoch: e.secondsPerEpoch };
+}
+
+/** How far the clock's epoch has run at `now`, 0 to 1 (held at 1 until the next epoch's read lands);
+ *  null while its start or its length is not measured — the ring then stands empty (rule 10). */
+export function epochProgress(c: EpochClock, now: number): number | null {
+  if (c.since == null || c.secondsPerEpoch == null || !(c.secondsPerEpoch > 0)) return null;
+  return Math.min(1, Math.max(0, (now - c.since) / (c.secondsPerEpoch * 1000)));
 }
 
 export function foldStaking(
@@ -180,7 +216,7 @@ export function usesQueue(g: GroupStaking): boolean {
 
 /** One coming payout: its end epoch, what it releases, and how long until then in ms (null when the
  *  epoch's length is not measured — the card then states the end epoch). */
-export type ComingPayout = { endEpoch: number; amount: number; inMs: number | null };
+export type ComingPayout = { source: string; endEpoch: number; amount: number; inMs: number | null };
 
 /** The queue's next `n` payouts after `epochNow`, soonest first. */
 export function nextPayouts(queue: readonly Unbonding[], epochNow: number | null, secondsPerEpoch: number | null, n = 3): ComingPayout[] {
@@ -190,6 +226,7 @@ export function nextPayouts(queue: readonly Unbonding[], epochNow: number | null
     .sort((a, b) => a.endEpoch - b.endEpoch)
     .slice(0, n)
     .map((u) => ({
+      source: u.source,
       endEpoch: u.endEpoch,
       amount: u.principal + u.rewards,
       inMs: epochNow != null && secondsPerEpoch != null ? (u.endEpoch - epochNow) * secondsPerEpoch * 1000 : null,
