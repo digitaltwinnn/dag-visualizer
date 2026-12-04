@@ -107,6 +107,9 @@ export default function DeckBody({ id: _id }: { id: PlantId }) {
         <Fact label="Fees">{total(burned)}</Fact>
         <Fact label="Rate">{rate(rates?.burned)}</Fact>
       </FactGroup>
+      {/* Why there is an Output at all, once: the protocol has no burn operation and no burn wallet
+          (Tessellation's source, `src/data/CLAUDE.md`). */}
+      <p className="mt-1.5 text-label text-muted-foreground">A fee is deducted from the payer and credited to no one, so it leaves the supply.</p>
       {burnRows.length > 0 && (
         <>
           <SectionLabel label="By network" unit={floorUnit} className="mt-3" />

@@ -24,7 +24,8 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 //  - its COLUMN is named once, at the bracket's foot, with the bracket's share muted under the name;
 //  - a name on a tank only where the foot does not say it: Team's three liquid tanks (said short,
 //    `plantSceneName`) and Locked, which stands in no bracket;
-//  - the deck's name stands over the deck, and its two terminals say Input (Mint) and Output (Fees);
+//  - the deck carries NO name in the scene (user, 2026-12-04): its two terminals say Input (Mint) and
+//    Output (Fees), and "Inflow and outflow" is its card's and its explorer row's name;
 //  - the HOVERED or COMMITTED tank (or every tank of a hovered or committed bracket) states the whole
 //    line: name, amount and share ("Exchanges 690M · 17.1%").
 // Amounts and shares are `tankReadings`', the reading the scene's levels are drawn from.
@@ -33,8 +34,8 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 // the three stock tanks while they are not; a tank it does not name is off the stage.
 
 /** The brackets that carry a foot name, in plant order (their words are `plantName`'s, the one home
- *  the cards read too). The deck's two frames are one subject, one name. */
-const NAMED_BRACKETS: readonly BracketId[] = ["deck", "team", "exchanges", "bridge", "metagraphs", "community"];
+ *  the cards read too). The deck is not among them: its terminals name it. */
+const NAMED_BRACKETS: readonly BracketId[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
 
 /** A tank's line at rest: its amount; nothing for a measured zero; the instrument states always. */
 function amountOf(r: TankReading | null | undefined): string | null {
@@ -119,12 +120,11 @@ export default function PlantLabels() {
         </div>
       ))}
       {NAMED_BRACKETS.map((id) => {
-        const share = id === "deck" ? null : bracketShare(id, readings);
+        const share = bracketShare(id, readings);
         return (
           <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
-            {/* The deck's name stands OVER it; a holder bracket's under its staked row's amounts, the
-                share muted under the name. */}
-            <div className={cn("-translate-x-1/2 text-center whitespace-nowrap leading-tight", id === "deck" ? "-translate-y-full pb-1.5" : "pt-7")}>
+            {/* Under its staked row's amounts, the share muted under the name. */}
+            <div className="-translate-x-1/2 pt-7 text-center whitespace-nowrap leading-tight">
               <div className="text-label tracking-caps uppercase text-muted-foreground">{plantName(id)}</div>
               {share != null && <div className="text-label tabular-nums text-muted-foreground">{boundWords(share, sharePercent(share.share))}</div>}
             </div>

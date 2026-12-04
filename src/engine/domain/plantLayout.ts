@@ -102,8 +102,8 @@ const LIQ_X: Record<LiquidTank, number> = {
 const LOCKED_X = 24;
 const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, validators: -10, delegators: -3 };
 const MANIFOLD_X = DROP_X.validators;
-const MINT_X0 = -26.5;
-const BURN_X0 = 9, FLARE_X = 25;
+const MINT_X0 = -24.5;
+const BURN_X0 = 9, FLARE_X = 21.5;
 /** The fee lines' lanes are STACKED OVER the burn header, one above the next (user, 2026-12-03: "don't
  *  put pipes behind each other but on top so that they can all be seen from our camera angle"): the
  *  first runs `FEE_DY_MIN` above the header and each next one `FEE_DY` higher, all in the header's own

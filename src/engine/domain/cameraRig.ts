@@ -90,8 +90,10 @@ export const FOCI = {
   // view altogether (`viewPolicy.rotate`, same day), so what the pivot serves now is the ZOOM: a
   // wheel or a pinch dollies toward the target, and the target is the card being read.
   trend: { pos: new THREE.Vector3(0, 2.5, 54), target: new THREE.Vector3(0, -0.5, 0) },
-  // The supply plant's resting pose (Task 1 placeholder; Phase 2 tunes it).
-  supply: { pos: new THREE.Vector3(0, 16, 48), target: new THREE.Vector3(0, 3, 0) },
+  // The supply plant's resting pose, tuned with both rails shown (2026-12-04): the whole plant, its
+  // Input and Output terminals and Locked included, stands between the rails at 1700px wide, and the
+  // target sits at the plant's middle height so it is centred over the vitals band.
+  supply: { pos: new THREE.Vector3(0, 20.7, 51), target: new THREE.Vector3(0, 7, 0) },
 } satisfies Record<string, CameraFraming>;
 /** A pose that exists. Every caller of `focus()` names one of these, checked. */
 export type FocusName = keyof typeof FOCI;

@@ -983,7 +983,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   busy and they often overlap"). A tank's label hangs under the FRONT EDGE of its shelf (below the
   tank, clear of the pipes and the deck's title) and states its AMOUNT alone — its level already draws
   the share, and a measured zero says nothing at rest. The column's name and its share (muted) stand
-  at the bracket's foot, under the staked row's amounts; the deck's name stands OVER the deck. Team's
+  at the bracket's foot, under the staked row's amounts; the deck carries no name in the scene (user, 2026-12-04) — its Input and Output terminals name it, and "Inflow and outflow" is its card's name. Team's
   liquid tanks are said short on the scene (`plantNames.plantSceneName`: "Stardust", "Foundation"; the
   cards keep the full names). The hovered or committed tank — or every tank of a hovered or committed
   bracket — states the whole line, name, amount and share.

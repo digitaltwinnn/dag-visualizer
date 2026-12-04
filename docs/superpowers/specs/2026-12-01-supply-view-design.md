@@ -6,7 +6,7 @@ Date: 2026-12-01. Status: design agreed in brainstorming, awaiting approval.
 
 Constellation moved to a dynamic supply ("Metanomics v2", mainnet since about 2026-10-16, Tessellation
 v3.6.0+). The question the user wants answered on sight: **is usage eating into inflation?** How much
-DAG there is, what flows in (the mint), what flows out (fees, burned), and what is held out of
+DAG there is, what flows in (the mint), what flows out (fees), and what is held out of
 circulation (staked, locked). Secondary: where the new DAG goes.
 
 The four 3D views are projections of one network — who/what, where, when, how it changed. This is
@@ -30,7 +30,10 @@ The docs site is out of date on most of this; the code wins.
   RewardTransactions (into liquid balances). The delegators' share does **not** become liquid: it
   accrues inside their stake (`delegateRewards` in the incremental snapshot) and is only paid out
   when a withdrawal settles.
-- **Burn.** Metagraph snapshot fees and DAG transfer fees are debited from the payer and credited to
+- **Fees (the output; "burn" in identifiers only).** The protocol has no burn operation and no burn
+  wallet (read from Tessellation v3.6.2, 2026-12-03): a fee is debited and credited to no address, and
+  total supply is a sum over balances, so a fee lowers it. User-facing copy says "Fees" and "Output",
+  never "burn" (user, 2026-12-03). Metagraph snapshot fees and DAG transfer fees are debited from the payer and credited to
   no one. Snapshot fee = 0.001 DAG/KB ÷ (1 + staking-address balance × 2e-7 per DAG), so staking
   discounts fees and they never reach zero. Measured from our own store: ≈ 300–480 DAG a day of
   snapshot fees in Oct–Nov 2026 (one spike of 1,191), transfer fees ≈ 0.1–10 a day. **Fees cancel
@@ -149,8 +152,8 @@ drawn side by side; log scale and a magnified inset were rejected in words.
 ```
  LEVEL 3 · FLOW DECK (top) — flows only, no stock
  ┌ INFLOW ──────────────────────────────────────────────────────┐ ┌ OUTFLOW ──────────────────────┐
- │ MINT ═══════●●══ mint header ══╦ 30% ╦ 25% ╦ 13.5% ╦ 31.5%  │ │ fee lines ──●──► burn header  │
- │                                 ║     ║     ║ manifold  ║     │ │ (one per metagraph) ──► FLARE │
+ │ INPUT ══════●●══ mint header ══╦ 30% ╦ 25% ╦ 13.5% ╦ 31.5%  │ │ fee lines ──●──► collector    │
+ │                                 ║     ║     ║ manifold  ║     │ │ (one per metagraph) ─► OUTPUT │
  └─────────────────────────────────╫─────╫─────╫───────╫───────┘ └───────────────▲───────────────┘
  LEVEL 2 · LIQUID PLANE (middle)             ▼                     fee lines rise from the Metagraphs tank
  ┌ TEAM ──────────────────┐ ┌ EXCHANGES ┐ ┌ BRIDGE ┐ ┌ METAGRAPHS ┐ ┌ COMMUNITY ┐
@@ -169,7 +172,8 @@ drawn side by side; log scale and a magnified inset were rejected in words.
   layer so that it's clear to see what goes in/out and all the tanks sit on lower levels"):
   - **Level 3, the flow deck**, on top: flows only. Its left part is the **INFLOW bracket** (the
     mint pump, its header and its drops), its right part the **OUTFLOW bracket** (the fee lines, the
-    burn header and the flare). Nothing on the deck holds a level.
+    collector and the Output terminal — a flare until 2026-12-03, see **Output terminal** below).
+    Nothing on the deck holds a level.
   - **Level 2, the liquid plane**, in the middle: what can be spent.
   - **Level 1, the staked plane**, at floor level: what is locked into staking.
 
@@ -290,7 +294,10 @@ drawn side by side; log scale and a magnified inset were rejected in words.
   records publish no owner, and every unlisted network (its wallets are not read into the tank),
   rises from Community, and its card says so. DAG transfer fees join the same header in the
   structural colour, rising from the sender's group.
-- **Flare stack**, at the deck's right end: the burn. What arrives there leaves the supply.
+- **Output terminal**, at the deck's right end (it replaced the flare stack on 2026-12-03 — user:
+  "drop the word and the flame"): a plate that says Output / Fees, on one line with the **Input**
+  terminal (Input / Mint) at the left end. The fee lines stack in lanes over the header, fan in to one
+  collector and enter the Output pointing right. What arrives there leaves the supply.
 - **No instrument codes** (user, 2026-12-02: "remove the 'T-xxx' codes for the objects/subjects;
   perhaps in PLC is relevant but in our case we just care about the visualization it represents"):
   every part is named by what it is (Treasury, Team staked, Mint pump). Colour only where something
@@ -394,14 +401,15 @@ New, three kinds:
 | **Vessel** | the five holder brackets (Team, Exchanges, Bridge, Metagraphs, Community), every liquid tank (Treasury, Stardust, Team Foundation, Exchanges, Bridge, Metagraphs, Community), every staked tank or plate, Locked, the validators manifold | balance and share of supply (the manifold: none), in and out over the live window by counterpart bracket, then the part's own facts (below) |
 | **Flow** | the flow deck (**Inflow and outflow**, one card for both frames), each mint drop, each fee line, the transfer bus, the lock and payout valves | amount over the live window and rate, from → to, then the flow's own facts (below) |
 
-**The Inflow and outflow card is the mint's and the burn's card in one** (it replaces the Mint and
-Flare cards of earlier drafts; the pump, the flare and either frame on the deck open it). Its body
+**The Inflow and outflow card is the mint's and the fees' card in one** (it replaces the Mint and
+Flare cards of earlier drafts; either terminal and either frame on the deck open it). Its body
 reads the two side by side, over the same live window and in the same unit:
 
 - **In**: the mint and its rate, the 2%/yr rule, the split table (30 / 25 / 13.5 / 31.5), each drop
   a row.
-- **Out**: the burn and its rate, the by-network breakdown (reusing the breakdown rows).
-- **The comparison** that answers the view's question: net (minted − burned) and the burn as a
+- **Out**: the fees and their rate, one sentence that a fee is deducted from the payer and credited
+  to no one, and the by-network breakdown (reusing the breakdown rows).
+- **The comparison** that answers the view's question: net (minted − fees) and the fees as a
   share of the mint (the "fees ÷ mint" reading).
 - The parts under them keep their own Flow facts: a fee line its fee per KB and staking discount; a
   mint drop its destination; the transfer bus its transfers; a valve pair its locks, delegations by
@@ -441,7 +449,7 @@ Snapshots view.
 
 ### Vitals band
 
-Four cells: **Minted today** and **Burned today** as running totalizers since 00:00 UTC, **Fees ÷
+Four cells: **Minted** and **Fees** as running totalizers since 00:00 UTC, **Fees ÷
 mint** as a ratio bar with break-even at 100%, **Supply** with its net change.
 
 ⚠️ "Today" needs a start: the live window alone does not hold a day. For the basics the totalizers
@@ -453,7 +461,7 @@ back reads the window again. Since-midnight totals come with History's data. Rul
 guessed backfill. The card facts written "since 00:00 UTC" above read the same window and say its
 start.
 
-**Net change is minted − burned, counted** (builder check, my call), labelled "minted − burned since
+**Net change is minted − fees, counted** (builder check, my call), labelled "minted − fees since
 14:02" — never a difference of two stock readings, which over minutes is cache noise. The Supply
 card's total is the latest stock reading, stated as a reading with its age.
 
