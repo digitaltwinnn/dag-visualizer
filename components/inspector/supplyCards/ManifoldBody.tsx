@@ -7,16 +7,9 @@ import { CARD_TABLE, CUT_ROW, Empty, Fact, FactGroup, SectionLabel, TABLE_FIG, T
 import { Note } from "@/components/inspector/supplyCards/holderParts";
 import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
-import { useFeedRead } from "@/components/useFeedRead";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
-import { manifoldReading, nodeRowOfPeer, peerByAddress } from "@/src/data/manifoldRows";
+import { manifoldReading, peerByAddress } from "@/src/data/manifoldRows";
 import { nodeName, useNodeNames } from "@/components/useNodeNames";
-import { subjectPairing } from "@/components/useSubjectPairing";
-import { hoverKeyOf } from "@/src/data/hoverSubject";
-import { UNOWNED_HUE } from "@/src/data/hoverSubject";
-import { nodeSelectActions } from "@/src/engine/domain/pickActions";
-import { applyClickActions } from "@/src/store/applyClickActions";
-import { useStore } from "@/src/store/store";
 import { windowNote } from "@/src/data/supplyWindow";
 import { compactDag, midHash } from "@/src/util/format";
 
@@ -25,27 +18,20 @@ import { compactDag, midHash } from "@/src/util/format";
 // newest epoch paid, the protocol's commission rule, and the window's recipients largest first.
 // Rule 10: nothing read is the stars; a total over reads that did not all land is a floor ("at least").
 // A recipient is matched to its node by the wallet address derived from the node's peer id
-// (`src/data/nodeAddress.ts`, carried by `/api/node-names`): its row wears the node's alias, and it
-// commits the node (rule 2, `nodeSelectActions`) only when the app's node list holds it. Any other
-// recipient is a plain address row — never a guessed node.
+// (`src/data/nodeAddress.ts`, carried by `/api/node-names`): its row wears the node's alias. Any other
+// recipient is a plain address row — never a guessed node. A ROW COMMITS NOTHING (user, 2026-12-04:
+// a node is "not relevant in this view", which holds no node card).
 
 const PAGE = 10;
 const dag = (v: number) => `${compactDag(v)} $DAG`;
 const stars = <NodeStars count={3} />;
 
 export default function ManifoldBody() {
-  // The node list the rows commit from (`allNodes`) is the clusters and geo reads' product.
-  useFeedRead(["clusters", "api-geo"], "Vessel card");
   const { ticks, exact, w } = useSupplyWindow("Vessel card");
   const m = useMemo(() => manifoldReading(ticks, exact), [ticks, exact]);
   const [shown, setShown] = useState(PAGE);
   const { names, wallets } = useNodeNames();
   const peers = useMemo(() => peerByAddress(wallets), [wallets]);
-  const allNodes = useStore((s) => s.allNodes);
-  const inspect = useStore((s) => s.inspect);
-  const filter = useStore((s) => s.filter);
-  const hoverNodeId = useStore((s) => s.hoverNodeId);
-  const setHoverNodeId = useStore((s) => s.setHoverNodeId);
   const landed = w.read > 0 && w.since != null;
   const note = windowNote(w);
   const rows = m.rows.slice(0, shown);
@@ -67,11 +53,7 @@ export default function ManifoldBody() {
             <TableHead name="Validator" mark="" figure="$DAG" />
             {rows.map((r) => {
               const peer = peers.get(r.address) ?? null;
-              const node = peer ? nodeRowOfPeer(allNodes, peer) : null;
               const alias = peer ? nodeName(names, { id: peer }) : null;
-              const selected = node != null && inspect != null && "node" in inspect && hoverKeyOf(inspect) === hoverKeyOf(node.pick);
-              // Hover pairs with the node only for a row that can commit one (convention 9).
-              const pair = node ? subjectPairing(hoverNodeId, hoverKeyOf(node.pick), setHoverNodeId, UNOWNED_HUE) : null;
               const cells = (
                 <>
                   <span className={cn("min-w-0 truncate", alias ? "text-foreground" : "font-mono text-foreground-dim")}>{alias ?? midHash(r.address, 14)}</span>
@@ -79,23 +61,7 @@ export default function ManifoldBody() {
                   <span className={cn(TABLE_FIG, "whitespace-nowrap text-foreground")}>{compactDag(r.amount)}</span>
                 </>
               );
-              return node && pair ? (
-                <button
-                  key={r.address}
-                  type="button"
-                  aria-pressed={selected}
-                  className={cn(CUT_ROW, TABLE_ROW, "cursor-pointer text-left", selected && "bg-[var(--sel-bg)]", pair.className)}
-                  style={pair.style}
-                  onClick={() => applyClickActions(nodeSelectActions(node.pick, { mode: "supply", currentFilter: filter, deselect: selected }))}
-                  onMouseEnter={pair.onMouseEnter}
-                  onMouseMove={pair.onMouseMove}
-                  onMouseLeave={pair.onMouseLeave}
-                  onFocus={pair.onFocus}
-                  onBlur={pair.onBlur}
-                >
-                  {cells}
-                </button>
-              ) : (
+              return (
                 <div key={r.address} className={cn(CUT_ROW, TABLE_ROW)}>{cells}</div>
               );
             })}

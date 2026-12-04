@@ -21,7 +21,7 @@ import { identityHudCss } from "@/src/palette/identity";
 import { METAGRAPHS } from "@/src/engine/config";
 import { carriesData } from "@/src/engine/domain/dataMark";
 import type { RegisterSubjects } from "./ledgerMeasure";
-import { partsOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
+import { cardPartsOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
 
 // ── Geography ───────────────────────────────────────────────────────────────────────────────
 
@@ -296,15 +296,16 @@ export function registerNetworks(
 /** THE PLANT'S BRACKETS in plant order (2026-12-02): the deck on top, the five holder brackets left
  *  to right, then Locked and the bus. The rail's next ghost under the Supply card opens the first, the
  *  bracket card's pager steps them. */
-export const PLANT_BRACKETS: readonly BracketId[] = ["input", "output", "team", "exchanges", "bridge", "metagraphs", "community", "locked", "bus"];
+export const PLANT_BRACKETS: readonly BracketId[] = ["deck", "team", "exchanges", "bridge", "metagraphs", "community", "locked", "bus"];
 
 /** THE DECK'S FEE-LINE NETWORKS: the listed metagraphs, in catalog order — the one list the rail's
  *  levels and the scene's layout (the Engine's `setLayout`) both take, so a fee line is laid where
  *  it is listed. */
 export const PLANT_FEE_NETS: readonly string[] = METAGRAPHS.map((m) => m.id);
 
-/** A BRACKET'S PARTS, in the layout's own order (`partsOf`): the deck's fee lines one per network in
- *  `feeNets`' order, then the unlisted networks' and the transfers' lines. Locked and the bus hold none. */
+/** A BRACKET'S PARTS THAT HAVE A CARD, in the layout's own order (`cardPartsOf`): Team's three
+ *  containers; the deck's mint lines, then its fee lines one per network in `feeNets`' order, then the
+ *  unlisted networks' and the transfers' lines. A group that is one container, Locked and the bus hold none. */
 export function plantPartsLevel(bracket: BracketId, feeNets: readonly string[]): readonly PartId[] {
-  return partsOf(bracket, feeNets);
+  return cardPartsOf(bracket, feeNets);
 }

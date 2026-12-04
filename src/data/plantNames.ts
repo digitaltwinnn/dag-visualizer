@@ -4,7 +4,7 @@
 // never an id or an instrument code. Pure: the catalog is static data.
 import { METAGRAPHS } from "@/src/engine/config";
 import type { HolderGroup } from "@/src/data/supplyFacts";
-import { UNLISTED_FEE_LINE, type PlantId } from "@/src/engine/domain/plantLayout";
+import { UNLISTED_FEE_LINE, bracketOf, isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 
 const GROUP_NAMES: Readonly<Record<HolderGroup, string>> = {
   team: "Team",
@@ -17,8 +17,7 @@ const GROUP_NAMES: Readonly<Record<HolderGroup, string>> = {
 /** Every id whose name is fixed — the brackets and the static parts. The families (`stk.`, `valve.`,
  *  `fee.`) are worded below from their group or network. */
 const NAMES: Readonly<Record<string, string>> = {
-  input: "Input",
-  output: "Output",
+  deck: "Input and output",
   ...GROUP_NAMES,
   locked: "Locked",
   bus: "Transfers between groups",
@@ -59,15 +58,15 @@ export function plantName(id: PlantId, netName: (netId: string) => string = cata
 }
 
 /** WHAT KIND OF THING A SUBJECT IS, in a reader's words — its card's eyebrow (user, 2026-12-04: "use
- *  external words", for the plant's own "Bracket" and "Part"). A holder group is "Holders"; a tank is
- *  named by its row, as the shelf names it ("Liquid", "Staked"); a mint drop and the validators belong
- *  to the Input, a fee line to the Output; the terminals, the valves and the transfers are flows. */
+ *  external words", for the plant's own "Bracket" and "Part"). A holder group is "Holders"; a
+ *  container is named by the group it belongs to ("Team" over Treasury); a mint line and the
+ *  validators belong to the Input, a fee line to the Output; the deck and the transfers are flows. */
 export function plantKind(id: PlantId): string {
-  if (id === "input" || id === "output" || id === "bus") return "Flow";
+  if (id === "deck" || id === "bus") return "Flow";
   if (id === "locked") return "Protocol";
-  if (id in GROUP_NAMES) return "Holders";
+  if (isBracketId(id)) return "Holders";
   const family = familyOf(id);
-  if (family === "liq") return "Liquid";
+  if (family === "liq") return GROUP_NAMES[bracketOf(id) as HolderGroup];
   if (family === "stk") return "Staked";
   if (family === "valve") return "Staking";
   if (family === "fee") return "Output";

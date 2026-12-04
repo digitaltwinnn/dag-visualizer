@@ -3,7 +3,7 @@
 import { useStore } from "@/src/store/store";
 import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
 import { bracketShare } from "@/src/data/supplyRows";
-import { bracketOf, isBracketId, type BracketId, type IoId, type PlantId, type ShelfId } from "@/src/engine/domain/plantLayout";
+import { bracketOf, containerStakeOf, isBracketId, type BracketId, type IoId, type PlantId, type ShelfId } from "@/src/engine/domain/plantLayout";
 import { plantName, plantSceneName } from "@/src/data/plantNames";
 import { cn } from "@/lib/utils";
 import { VIEW_POLICIES } from "@/src/engine/domain/viewPolicy";
@@ -25,7 +25,7 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 //  - a name on a tank only where the foot does not say it: Team's three liquid tanks (said short,
 //    `plantSceneName`) and Locked, which stands in no bracket;
 //  - the deck carries NO name in the scene (user, 2026-12-04): its two terminals say Input (Mint) and
-//    Output (Fees), and each is its own subject, with its own card and explorer row of the same name;
+//    Output (Fees), and one card and one explorer row, "Input and output", cover both;
 //  - the HOVERED or COMMITTED tank (or every tank of a hovered or committed bracket) states the whole
 //    line: name, amount and share ("Exchanges 690M · 17.1%").
 // Amounts and shares are `tankReadings`', the reading the scene's levels are drawn from.
@@ -91,7 +91,8 @@ export default function PlantLabels() {
       className="absolute inset-0 z-[4] pointer-events-none select-none opacity-0 data-[on=1]:opacity-100 transition-opacity duration-200 motion-reduce:transition-none"
     >
       {[...readings].map(([id, r]) => {
-        const detail = subject != null && (subject === id || (!isBracketId(id) && bracketOf(id) === subject));
+        // A container is its liquid tank and its stake: its group's staked tank states its line with it.
+        const detail = subject != null && (subject === id || (!isBracketId(id) && bracketOf(id) === subject) || containerStakeOf(subject) === id);
         const line = detail ? readout(r) : amountOf(r);
         const name = detail ? plantName(id) : isNamed(id) ? plantSceneName(id) : null;
         return (

@@ -153,10 +153,21 @@ export function metagraphRows(h: HolderPartition): MetagraphRow[] {
 export type StakeFacts = { principal: number; accruing: number; unbonding: number; read: number; unread: number };
 
 export function stakeFacts(h: HolderPartition, group: HolderGroup): StakeFacts {
+  if (group === "community") return { principal: 0, accruing: 0, unbonding: 0, read: 0, unread: 0 };
+  return stakeOver(h, (at) => at?.group === group);
+}
+
+/** A CONTAINER'S STAKE (user, 2026-12-04: a container's card states "both liquid + staked"): the same
+ *  facts over the wallets one liquid tank sums — Treasury's, Stardust Collective's, Team Foundation's. */
+export function tankStakeFacts(h: HolderPartition, tank: LiquidTank): StakeFacts {
+  return stakeOver(h, (at) => at?.tank === tank);
+}
+
+function stakeOver(h: HolderPartition, mine: (at: ReturnType<ReturnType<typeof placeOf>>) => boolean): StakeFacts {
   const place = placeOf(h);
   const out: StakeFacts = { principal: 0, accruing: 0, unbonding: 0, read: 0, unread: 0 };
   for (const w of h.wallets) {
-    if (place(w)?.group !== group || group === "community") continue;
+    if (!mine(place(w))) continue;
     if (w.staked == null || w.accrued == null || w.unbonding == null) { out.unread++; continue; }
     out.read++;
     out.principal += w.staked;

@@ -1170,8 +1170,19 @@ describe("plantSelectActions (a bracket or a part of the Supply view's plant)", 
       .toEqual([{ kind: "plant", bracket: "team", part: null }]);
   });
   it("another part replaces the committed one, its own bracket with it", () => {
-    expect(plantSelectActions("stk.exchanges", { bracket: "team", part: "liq.treasury" }))
-      .toEqual([{ kind: "plant", bracket: "exchanges", part: "stk.exchanges" }]);
+    expect(plantSelectActions("liq.stardust", { bracket: "team", part: "liq.treasury" }))
+      .toEqual([{ kind: "plant", bracket: "team", part: "liq.stardust" }]);
+    expect(plantSelectActions("fee.dor", { bracket: "team", part: "liq.treasury" }))
+      .toEqual([{ kind: "plant", bracket: "deck", part: "fee.dor" }]);
+  });
+  it("a tank or a valve with no card of its own is its group: it commits, steps up and releases as the bracket does", () => {
+    for (const id of ["liq.exchanges", "stk.exchanges", "valve.exchanges"] as const) {
+      expect(plantSelectActions(id, none)).toEqual([{ kind: "plant", bracket: "exchanges", part: null }]);
+      expect(plantSelectActions(id, { bracket: "exchanges", part: null })).toEqual([{ kind: "plant", bracket: null, part: null }]);
+    }
+    // Team's staked tank and valve are Team's: from a held container they step up to the group.
+    expect(plantSelectActions("stk.team", { bracket: "team", part: "liq.treasury" })).toEqual([{ kind: "plant", bracket: "team", part: null }]);
+    expect(plantSelectActions("valve.team", none)).toEqual([{ kind: "plant", bracket: "team", part: null }]);
   });
   it("a bracket commits alone; re-clicking it releases", () => {
     expect(plantSelectActions("exchanges", none)).toEqual([{ kind: "plant", bracket: "exchanges", part: null }]);
@@ -1185,12 +1196,12 @@ describe("plantSelectActions (a bracket or a part of the Supply view's plant)", 
     expect(plantSelectActions("bus", none)).toEqual([{ kind: "plant", bracket: "bus", part: null }]);
   });
   it("a fee line and a drop are the deck's parts", () => {
-    expect(plantSelectActions("fee.dor", none)).toEqual([{ kind: "plant", bracket: "output", part: "fee.dor" }]);
-    expect(plantSelectActions("drop.validators", none)).toEqual([{ kind: "plant", bracket: "input", part: "drop.validators" }]);
+    expect(plantSelectActions("fee.dor", none)).toEqual([{ kind: "plant", bracket: "deck", part: "fee.dor" }]);
+    expect(plantSelectActions("drop.validators", none)).toEqual([{ kind: "plant", bracket: "deck", part: "drop.validators" }]);
   });
   it("a fee line never writes the filter", () => {
     const a = clickActions({ mode: "supply", pick: { kind: "plant", id: "fee.dor" }, countryCc: null, compositionSel: null, current: state() });
-    expect(a).toEqual([{ kind: "plant", bracket: "output", part: "fee.dor" }]);
+    expect(a).toEqual([{ kind: "plant", bracket: "deck", part: "fee.dor" }]);
     expect(a.some((x) => x.kind === "filter")).toBe(false);
   });
   it("the scene click reads the committed plant from `current`, so a re-click steps back like the builder", () => {
@@ -1201,8 +1212,8 @@ describe("plantSelectActions (a bracket or a part of the Supply view's plant)", 
     for (const mode of ["hyper", "geo", "ledger", "trend", "soon"] as const)
       expect(clickActions({ mode, pick: { kind: "plant", id: "team" }, countryCc: null, current: state() })).toEqual([]);
   });
-  it("the plant's deselect stepping is the ladder's: a bracket's finer level is the part (and the node)", () => {
-    expect(finerLevels("supply", "bracket")).toEqual(["node", "part"]);
+  it("the plant's deselect stepping is the ladder's: a bracket's finer level is the part", () => {
+    expect(finerLevels("supply", "bracket")).toEqual(["part"]);
   });
 });
 

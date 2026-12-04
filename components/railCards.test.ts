@@ -823,8 +823,8 @@ describe("metagraphCardNetwork — a DAG block names the DAG", () => {
 describe("the Supply view's lane", () => {
   const plant = (over: Partial<RailManifestState> = {}) => detailsCards(details({ mode: "supply", ...over }));
   const card = (id: string, over: Partial<RailManifestState> = {}) => plant(over).find((c) => c.id === id)!;
-  it("runs supply → bracket → part → node, and rests on the Supply card", () => {
-    expect(ladderSlotIds("supply")).toEqual(["supply", "bracket", "part", "context", "node"]);
+  it("runs supply → bracket → part, and rests on the Supply card", () => {
+    expect(ladderSlotIds("supply")).toEqual(["supply", "bracket", "part"]);
     expect(LANE_REST.supply).toBe("supply");
   });
   it("the Supply card always stands, never a ghost, keyed on the view", () => {
@@ -838,14 +838,19 @@ describe("the Supply view's lane", () => {
   it("a bracket and a part stand when committed, keyed on their ids, else ghost with their gesture", () => {
     expect(card("bracket").present).toBe(false);
     expect(card("part").present).toBe(false);
-    expect(ghostIds(plant())).toEqual(expect.arrayContaining(["bracket", "part", "node"]));
+    expect(ghostIds(plant())).toEqual(["bracket", "part"]);
     const held = { plantBracket: "team", plantPart: "liq.treasury" } as Partial<RailManifestState>;
     expect(card("bracket", held)).toMatchObject({ present: true, subjectKey: "team" });
     expect(card("part", held)).toMatchObject({ present: true, subjectKey: "liq.treasury" });
     // The bracket's gesture names no bracket: its eyebrow already says it (the copy rule below).
     expect(card("bracket").hint).toBe("Click one in the plant.");
-    expect(card("part").hint).toBe("Click a tank or a pipe inside one.");
-    expect(card("node").hint).toBe("Click a validator on the Validators card.");
+    expect(card("part").hint).toBe("Click a Team tank, or a pipe.");
+    expect(card("node").hint).toBeNull();
+    // A group that is one container holds nothing finer: no ghost under it. Team and the deck do.
+    expect(card("part", { plantBracket: "exchanges" } as Partial<RailManifestState>).hint).toBeNull();
+    expect(card("part", { plantBracket: "locked" } as Partial<RailManifestState>).hint).toBeNull();
+    expect(card("part", { plantBracket: "team" } as Partial<RailManifestState>).hint).not.toBeNull();
+    expect(card("part", { plantBracket: "deck" } as Partial<RailManifestState>).hint).not.toBeNull();
   });
   it("the Supply card's head has no eyebrow, so folded it reads as one row naming \"Supply\" once", () => {
     // The folded-entry grammar is slot + name on one row; a head with no eyebrow (the AI card's) is its
@@ -869,22 +874,13 @@ describe("the Supply view's lane", () => {
   });
 });
 
-describe("the Metagraph card in Supply (a committed fee line)", () => {
-  it("stands on the fee line's listed network, and the filter stays All", () => {
-    const s = { mode: "supply" as Mode, filter: "all", plantPart: "fee.dor" as const };
-    expect(metagraphCardNetwork(s)).toBe("dor");
-    expect(s.filter).toBe("all");
-    const card = detailsCards(details({ mode: "supply", filter: "all", plantPart: "fee.dor" })).find((c) => c.id === "context")!;
-    expect(card.present).toBe(true);
-    expect(card.subjectKey).toBe("dor");
-  });
-  it("stands on the filter for the DAG's own line, any other part and no commit", () => {
-    expect(metagraphCardNetwork({ mode: "supply", filter: "all", plantPart: "fee.transfers" })).toBe("all");
-    expect(metagraphCardNetwork({ mode: "supply", filter: "dag", plantPart: "liq.treasury" })).toBe("dag");
-    expect(metagraphCardNetwork({ mode: "supply", filter: "dag" })).toBe("dag");
-  });
-  it("its ghost names the fee line", () => {
-    const g = detailsCards(details({ mode: "supply", filter: "all" })).find((c) => c.id === "context")!;
-    expect(g.hint).toBe("Click a fee line.");
+describe("the Supply lane holds no Metagraph and no Node card", () => {
+  it("neither card stands nor invites, whatever is carried in", () => {
+    const cards = detailsCards(details({ mode: "supply", filter: "dor", plantBracket: "deck", plantPart: "fee.dor" }));
+    for (const id of ["context", "node"]) {
+      const c = cards.find((x) => x.id === id)!;
+      expect(c.present, id).toBe(false);
+    }
+    expect(ladderSlotIds("supply")).toEqual(["supply", "bracket", "part"]);
   });
 });

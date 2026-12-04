@@ -1,7 +1,7 @@
 /**
  * The Supply view's plant, as pure layout: the tanks, the brackets that frame them, the pipes that
  * join them and the anchors a card or a bead reads. Three levels stacked straight up on one z: the
- * flow deck on top (Input left, Output right — two brackets, one each), the liquid tanks above, the staked tanks on the
+ * flow deck on top (Inflow left, Outflow right), the liquid tanks above, the staked tanks on the
  * floor directly beneath their bracket's liquid tank(s). Locked stands to the right of every bracket. Coordinates are plain tuples; the distances are tuned live.
  * Consumed by the scene adapter, the selection table, the bead system and the holder groups.
  */
@@ -10,7 +10,7 @@ import { UNLISTED_KEY } from "./ledgerBands";
 
 export type Vec3 = readonly [number, number, number];
 
-export type BracketId = "input" | "output" | HolderGroup | "locked" | "bus";
+export type BracketId = "deck" | HolderGroup | "locked" | "bus";
 export type PartId =
   | `liq.${LiquidTank}`
   | `stk.${HolderGroup}`
@@ -26,7 +26,7 @@ export type ShelfId = "shelf.liquid" | "shelf.staked";
 export type IoId = "io.in" | "io.out";
 /** A terminal's plate: `w` wide, `h` high, its right end a point `tip` long (it points along the flow). */
 export const IO_PLATE = { w: 3.4, h: 1.5, tip: 0.75 } as const;
-export type Terminal = { id: IoId; at: Vec3; bracket: "input" | "output" };
+export type Terminal = { id: IoId; at: Vec3 };
 export type LabelId = PlantId | ShelfId | IoId;
 export interface Shelf { id: ShelfId; min: Vec3; max: Vec3 }
 /** How far a shelf runs past its outer tanks (x) and their depth (z), how far under a tank's base
@@ -49,7 +49,7 @@ export type TankSlot = {
   w: number; h: number; d: number;
   plane: "liquid" | "staked" | "locked";
 };
-export type BracketFrame = { id: BracketId; min: Vec3; max: Vec3 };
+export type BracketFrame = { id: BracketId; min: Vec3; max: Vec3; side?: "in" | "out" };
 export type PlantLayout = {
   tanks: TankSlot[];
   brackets: BracketFrame[];
@@ -117,8 +117,7 @@ const BURN_NECK = 1.2, FEE_FAN = 2.6;
 const STAKED_HEADER_DZ = -0.9;
 
 export const PARTS_OF: Record<BracketId, readonly PartId[]> = {
-  input: [...MINT_CLASSES.map((c): PartId => `drop.${c}`), "manifold"],
-  output: [],
+  deck: [...MINT_CLASSES.map((c): PartId => `drop.${c}`), "manifold"],
   team: ["liq.treasury", "liq.stardust", "liq.foundation", "stk.team", "valve.team"],
   exchanges: ["liq.exchanges", "stk.exchanges", "valve.exchanges"],
   bridge: ["liq.bridge", "stk.bridge", "valve.bridge"],
@@ -146,11 +145,11 @@ export const isCommunityLine = (pipe: PipeId): boolean => /^fee\..+\.community$/
 /** The unlisted networks' one fee line: every network outside the catalog burns on it, summed. */
 export const UNLISTED_FEE_LINE = `fee.${UNLISTED_KEY}` as const;
 
-/** A bracket's parts; the Output's are one fee line per listed network, then the unlisted networks'
+/** A bracket's parts; the deck gains one fee line per listed network, then the unlisted networks'
  *  line, then the transfers' line. */
 export function partsOf(bracket: BracketId, feeNets: readonly string[]): readonly PartId[] {
-  if (bracket !== "output") return PARTS_OF[bracket];
-  return [...feeNets.map((n): PartId => `fee.${n}`), UNLISTED_FEE_LINE, "fee.transfers"];
+  if (bracket !== "deck") return PARTS_OF[bracket];
+  return [...PARTS_OF.deck, ...feeNets.map((n): PartId => `fee.${n}`), UNLISTED_FEE_LINE, "fee.transfers"];
 }
 
 /** THE NETWORK A FEE LINE IS (convention 9: a fee line is a network, so it also pairs on the network
@@ -164,10 +163,9 @@ export function feeNetOf(id: PlantId): string | null {
 }
 
 /** THE SUBJECT A PIPE PICKS AND EMPHASISES AS: a drop or a fee line is its own part, a valve's two
- *  runs are its valve, the mint header is the Input and the burn header the Output, the bus is itself. */
+ *  runs are its valve, the mint and burn headers are the deck, the bus is itself. */
 export function pipeSubject(pipe: PipeId): PlantId {
-  if (pipe === "mint.header") return "input";
-  if (pipe === "burn.header") return "output";
+  if (pipe === "mint.header" || pipe === "burn.header") return "deck";
   if (isCommunityLine(pipe)) return pipe.slice(0, -COMMUNITY_SUFFIX.length) as PlantId;
   const family = familyOf(pipe);
   if (family === "lock" || family === "payout") return `valve.${pipe.slice(pipe.indexOf(".") + 1) as HolderGroup}`;
@@ -197,18 +195,50 @@ const familyOf = (id: string): string => id.split(".")[0];
 
 export function bracketOf(id: PartId): BracketId {
   const family = familyOf(id);
-  if (id === "manifold" || family === "drop") return "input";
-  if (family === "fee") return "output";
+  if (id === "manifold" || family === "drop" || family === "fee") return "deck";
   const name = id.slice(id.indexOf(".") + 1);
   if (family === "liq" && TEAM_LIQ.has(name)) return "team";
   return name as HolderGroup;
 }
 
-export function cardKindOf(id: PlantId): "vessel" | "flow" | "input" | "output" {
-  if (id === "input" || id === "output") return id;
+export function cardKindOf(id: PlantId): "vessel" | "flow" | "deck" {
+  if (id === "deck") return "deck";
   const family = familyOf(id);
   if (id === "bus" || family === "drop" || family === "fee" || family === "valve") return "flow";
   return "vessel";
+}
+
+/** THE PART WHOSE CARD AN ID OPENS (user, 2026-12-04: a card for Input and output, a card for each
+ *  group of holders, a card for each container, "combine/highlight both liquid + staked"). A CONTAINER
+ *  is one of Team's three wallets' tanks (Treasury, Stardust Collective, Team Foundation): its card
+ *  states its liquid balance and its stake together. Every other group is ONE container, so its tanks
+ *  and its valve open the group's own card, as Team's staked tank and valve open Team's. A mint drop,
+ *  the validators' stop and a fee line stay parts of the deck. Null: the id's bracket is its card. */
+export function cardPartOf(id: PlantId): PartId | null {
+  if (isBracketId(id)) return null;
+  const family = familyOf(id);
+  if (family === "stk" || family === "valve") return null;
+  if (family === "liq") return bracketOf(id) === "team" ? id : null;
+  return id;
+}
+
+/** THE SUBJECT AN ID COMMITS AND HOVERS AS (convention 9: a surface hovers what it would commit):
+ *  its card's part, else its bracket. */
+export function cardSubjectOf(id: PlantId): PlantId {
+  return isBracketId(id) ? id : cardPartOf(id) ?? bracketOf(id);
+}
+
+/** A bracket's parts that have a card of their own, in the layout's order: Team's three containers,
+ *  the deck's lines; none for a group that is one container, Locked or the bus. */
+export function cardPartsOf(bracket: BracketId, feeNets: readonly string[]): readonly PartId[] {
+  return partsOf(bracket, feeNets).filter((p) => cardPartOf(p) != null);
+}
+
+/** THE STAKED TANK A CONTAINER'S STAKE STANDS IN: its group's, lit with the container. Null for
+ *  every id that is not a container. */
+export function containerStakeOf(id: PlantId): PlantId | null {
+  if (isBracketId(id) || familyOf(id) !== "liq" || cardPartOf(id) == null) return null;
+  return `stk.${bracketOf(id) as HolderGroup}`;
 }
 
 /** THE STAKED TANK A VALVE SERVES: a valve pair's `stk.<group>`, null for every other id. A valve
@@ -292,13 +322,12 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   const lanes = feeNets.length + 2;
   const ioY = DECK_Y + FEE_DY_MIN + (FEE_DY * (lanes - 1)) / 2;
   const terminals: Terminal[] = [
-    { id: "io.in", bracket: "input", at: [MINT_X0 - IO_PLATE.w / 2, ioY, DECK_Z] },
-    { id: "io.out", bracket: "output", at: [FLARE_X + IO_PLATE.w / 2, ioY, DECK_Z] },
+    { id: "io.in", at: [MINT_X0 - IO_PLATE.w / 2, ioY, DECK_Z] },
+    { id: "io.out", at: [FLARE_X + IO_PLATE.w / 2, ioY, DECK_Z] },
   ];
-  brackets.push({ id: "input", min: [MINT_X0 - IO_PLATE.w, ioY - 1, DECK_Z - 1.5], max: [DROP_X.delegators + 2, ioY + 1, DECK_Z + 1.5] });
-  brackets.push({ id: "output", min: [BURN_X0 - 2, DECK_Y - 1, DECK_Z - 1.5], max: [FLARE_X + IO_PLATE.w, DECK_Y + FEE_DY_MIN + FEE_DY * lanes, DECK_Z + 1.5] });
-  anchors.set("input", terminals[0].at);
-  anchors.set("output", terminals[1].at);
+  brackets.push({ id: "deck", side: "in", min: [MINT_X0 - IO_PLATE.w, ioY - 1, DECK_Z - 1.5], max: [DROP_X.delegators + 2, ioY + 1, DECK_Z + 1.5] });
+  brackets.push({ id: "deck", side: "out", min: [BURN_X0 - 2, DECK_Y - 1, DECK_Z - 1.5], max: [FLARE_X + IO_PLATE.w, DECK_Y + FEE_DY_MIN + FEE_DY * lanes, DECK_Z + 1.5] });
+  anchors.set("deck", [0, ioY, DECK_Z]);
 
   // The deck: inflow.
   pipes.set("mint.header", [[MINT_X0, ioY, DECK_Z], [DROP_X.delegators, ioY, DECK_Z]]);

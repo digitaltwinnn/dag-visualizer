@@ -15,8 +15,7 @@ describe("plantName — the plant's one home for its words", () => {
     }
   });
   it("uses the spec's words", () => {
-    expect(plantName("input")).toBe("Input");
-    expect(plantName("output")).toBe("Output");
+    expect(plantName("deck")).toBe("Input and output");
     expect(plantName("bus")).toBe("Transfers between groups");
     expect(plantName("locked")).toBe("Locked");
     expect(plantName("liq.treasury")).toBe("Treasury");
@@ -86,13 +85,14 @@ describe("plantSceneName — a part's short name on the scene", () => {
     expect(plantSceneName("liq.stardust")).toBe("Stardust");
     expect(plantSceneName("liq.foundation")).toBe("Foundation");
     expect(plantSceneName("locked")).toBe(plantName("locked"));
-    expect(plantSceneName("input")).toBe(plantName("input"));
+    expect(plantSceneName("deck")).toBe(plantName("deck"));
   });
   it("says what kind of thing a subject is in a reader's words, never Bracket or Part", () => {
     expect(plantKind("team")).toBe("Holders");
     expect(plantKind("locked")).toBe("Protocol");
-    for (const id of ["input", "output", "bus"] as const) expect(plantKind(id)).toBe("Flow");
-    expect(plantKind("liq.treasury")).toBe("Liquid");
+    for (const id of ["deck", "bus"] as const) expect(plantKind(id)).toBe("Flow");
+    // A container wears its group's name.
+    expect(plantKind("liq.treasury")).toBe("Team");
     expect(plantKind("stk.community")).toBe("Staked");
     expect(plantKind("valve.team")).toBe("Staking");
     expect(plantKind("drop.protocol")).toBe("Input");

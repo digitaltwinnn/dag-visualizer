@@ -14,8 +14,7 @@ import { REGISTER_REST, REGISTER_SEAT } from "@/src/store/mode";
 // LADDERS is plain DATA (the domain focus-ladder rung tables) — importing it keeps this module
 // data-only; CohortSel rides along type-only (the store mirrors the same import).
 import { type FocusLevel, type CohortSel, type CompositionSel } from "@/src/engine/domain/focusLadder";
-import { feeNetOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
-import { UNLISTED_ID } from "@/src/data/unlistedId";
+import { cardPartsOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
 // The ONE "is this Mode one of the 3D views" predicate, from the module that owns the type it
 // narrows to (convention 8). It is pure arithmetic over a string, so it keeps this module
 // data-only exactly as LADDERS does — and hand-rolling it here is the deny-list growth convention
@@ -146,9 +145,11 @@ const DISPLAY_LANE: Partial<Record<Mode, readonly string[]>> = {
   // Range's own (the span's first moment, `CHILD_OF.trend.submitters`).
   trend: ["notes", "context", "range", "submitters", "instant"],
   // THE SUPPLY VIEW (2026-12-02): the view's own card on top — the plant read whole, a slot with no
-  // rung that always stands — then the plant's two rungs coarse→fine (a bracket, a part inside it),
-  // then the Metagraph card (a fee line's network, `metagraphCardNetwork`), then a node carried in (the manifold's card names validators).
-  supply: ["supply", "bracket", "part", "context", "node"],
+  // rung that always stands — then the plant's two rungs coarse→fine: Input and output or a group of
+  // holders, then a container or a line inside it. NO METAGRAPH AND NO NODE CARD (user, 2026-12-04:
+  // "not relevant in this view"): a fee line names its network on its own card, the Validators card
+  // names its recipients, and a carried node or filter keeps its selection for the views that show it.
+  supply: ["supply", "bracket", "part"],
 };
 
 export function ladderSlotIds(mode: Mode): string[] {
@@ -410,7 +411,6 @@ function contextHint(s: RailManifestState): string | null {
   if (s.mode === "ledger" && s.filter !== "all" && s.snap && s.tickHasFilter === false && s.filterLabel)
     return `${s.filterLabel} did not anchor into this snapshot.`;
   if (VIEW_POLICIES[s.mode].metagraphCard === "node") return "Pick one in the top-bar filter, or select a node.";
-  if (VIEW_POLICIES[s.mode].metagraphCard === "feeLine") return `${CLICK(s)} a fee line.`;
   return "Pick one in the top-bar filter.";
 }
 function nodeHint(s: RailManifestState): string | null {
@@ -431,10 +431,7 @@ function nodeHint(s: RailManifestState): string | null {
     // gesture with no visible affordance: nothing in the scene says a still press previews.
     return s.coarse ? "Tap one in a stack — or press and hold to preview it." : "Click one in a stack.";
   }
-  // The Supply view reaches a node through the manifold's card, which names the validators the
-  // mint pays — the plant draws no node of its own.
-  if (VIEW_POLICIES[s.mode].show.supplyPlant) return `${CLICK(s)} a validator on the Validators card.`;
-  return null; // Snapshots holds no node slot (its lane); History none either
+  return null; // Snapshots holds no node slot (its lane); History and Supply none either
 }
 function snapHint(s: RailManifestState): string | null {
   // LEDGER-SCOPED (spec 2026-08-01, a deliberate reversal of the old carry-across-views rule):
@@ -510,7 +507,9 @@ function bracketHint(s: RailManifestState): string | null {
   return laneHolds(s, "bracket") ? `${CLICK(s)} one in the plant.` : null;
 }
 function partHint(s: RailManifestState): string | null {
-  return laneHolds(s, "part") ? `${CLICK(s)} a tank or a pipe inside one.` : null;
+  // A committed group that is one container (or Locked, the transfers) holds nothing finer: no ghost.
+  if (s.plantBracket != null && cardPartsOf(s.plantBracket, []).length === 0) return null;
+  return laneHolds(s, "part") ? `${CLICK(s)} a Team tank, or a pipe.` : null;
 }
 
 // RIGHT rail (Details): FIXED slots in a stable order — the Context dossier, then country,
@@ -534,7 +533,6 @@ export function metagraphCardNetwork(s: {
   trendFront?: string | null;
   inspect?: PickDescriptor | null;
   block?: BlockSel | null;
-  plantPart?: PartId | null;
 }): string {
   // A network the rail is browsing is the card's in the views that browse (`viewNetwork.ts`).
   if (s.railNet) return s.railNet;
@@ -551,13 +549,6 @@ export function metagraphCardNetwork(s: {
   // Metagraph card is the committed subject's network. A machine on two networks pages between
   // them (`siblingSet("context")`).
   if (from === "node" && s.filter === "all" && s.inspect) return pickNetId(s.inspect) ?? s.filter;
-  // IN SUPPLY it is the committed FEE LINE's network (2026-12-03): `fee.<net>` names a listed network,
-  // the filter is never written, and the DAG's own line (`fee.transfers`) and the unlisted set stand
-  // down to the filter, as does every part that is not a fee line.
-  if (from === "feeLine" && s.plantPart) {
-    const net = feeNetOf(s.plantPart);
-    if (net != null && net !== "dag" && net !== UNLISTED_ID) return net;
-  }
   return s.filter;
 }
 
@@ -797,7 +788,8 @@ export function detailsCards(s: RailManifestState): RailCard[] {
   // only stops the view speaking for it, so going back restores the card in place.
   const lane = ladderSlotIds(s.mode);
   const cards = [notes, snap, context, range, submitters, instant, country, cohort, composition, metaSnap, block, dataBlock, supply, bracket, part, node].map((c) =>
-    c.present && !lane.includes(c.id) ? { ...c, present: false } : c,
+    // …and it does not invite there either: a slot outside the lane has no ghost.
+    !lane.includes(c.id) && (c.present || c.hint != null) ? { ...c, present: false, hint: null } : c,
   );
   // …and a lane's FOOT is the manifest's last card too (review, 2026-11-20: the tray and the flat
   // stack listed Snapshots' Metagraph card second while the lane drew it last).

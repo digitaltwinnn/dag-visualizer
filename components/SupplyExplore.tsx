@@ -10,7 +10,7 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
-import { plantName, plantRowName } from "@/src/data/plantNames";
+import { plantName } from "@/src/data/plantNames";
 import { feesByLine } from "@/src/data/supplyEvents";
 import { supplyBracketRows, supplyFlowRows, supplyPartRows, type PlantRow } from "@/src/data/supplyRows";
 import { sharePercent, tankReadings } from "@/src/data/supplyStocks";
@@ -21,19 +21,21 @@ import { useStore } from "@/src/store/store";
 import { compactDag } from "@/src/util/format";
 
 // THE SUPPLY VIEW'S EXPLORER — a DESCRIPTION for the one `Explorer` component (read
-// `components/explorer/Explorer.tsx`). Two levels, the plant's own ladder: the BRACKETS, and under an
-// opened bracket its PARTS. On screen a bracket is never called one (user, 2026-12-04: "use external
-// words"): the card is "Breakdown". Membership and order are `ladderLevels`' (the same lists the rail's ghost
-// and pager step, via `src/data/supplyRows.ts`); this file only dresses a row. The open level is READ
-// FROM THE STORE (`plantBracket` / `plantPart`), so a click on a tank, a row here and a card all land
-// the same level, and every commit goes through the table and the one executor (rule 2).
+// `components/explorer/Explorer.tsx`). Two levels, the cards' own (user, 2026-12-04): Input and output,
+// each group of holders, Locked and the transfers; and under an opened one the subjects that have a
+// card inside it — Team's three containers, the deck's mint and fee lines. A group that is one
+// container opens no second level. On screen a bracket is never called one: the card is "Breakdown".
+// Membership and order are `ladderLevels`' (the same lists the rail's ghost and pager step, via
+// `src/data/supplyRows.ts`); this file only dresses a row. The open level is READ FROM THE STORE
+// (`plantBracket` / `plantPart`), so a click on a tank, a row here and a card all land the same level,
+// and every commit goes through the table and the one executor (rule 2).
 //
 // A row states a share of the LEDGER supply only where a tank is read for it (rule 10): a subject with
-// no reading shows no figure and no bar, never 0. THE INPUT'S AND THE OUTPUT'S ROWS state an AMOUNT
-// instead (user, 2026-12-04): what each mint drop and each fee line carried over the live window, the
-// bar its share of that side's total (`supplyFlowRows`), under a "$DAG" heading; nothing until the
-// window's reads have settled. Hover is rule 9: a row previews on `hoverPlant` for
-// its own id, and a fee line — which IS a network — also on `hoverFilter`; none of it commits.
+// no reading shows no figure and no bar, never 0. THE DECK'S ROWS state an AMOUNT instead: what each
+// mint line and each fee line carried over the live window, the bar its share of its side's total
+// (`supplyFlowRows`), under a "$DAG" heading; nothing until the window's reads have settled. Hover is
+// rule 9: a row previews on `hoverPlant` for its own id, and a fee line — which IS a network — also on
+// `hoverFilter`; none of it commits.
 
 /** The figure column: a bare share ("43.3%") — a bound's word rides the row's tag. */
 const FIGURE_W = 48;
@@ -66,8 +68,7 @@ export default function SupplyExplore() {
     const plantPair = subjectPairing<PlantId>(hoverPlant, r.id, setHoverPlant, hue);
     return {
       key: r.id,
-      // Under the Output a fee line is its network alone ("Dor Technologies"): the level says fees.
-      name: rung === "part" && net ? plantRowName(r.id) : plantName(r.id),
+      name: plantName(r.id),
       hue,
       // No share, no figure and no bar: an absent reading is not a 0.
       // A floor or a ceiling says so in the row's TAG ("at least", "at most"), as the plant does in
@@ -98,8 +99,8 @@ export default function SupplyExplore() {
   ];
 
   if (plantBracket) {
-    const flow = plantBracket === "input" || plantBracket === "output";
-    const parts = flow ? supplyFlowRows(plantBracket, PLANT_FEE_NETS, flowWindow) : supplyPartRows(plantBracket, PLANT_FEE_NETS, readings);
+    const flow = plantBracket === "deck";
+    const parts = flow ? supplyFlowRows(PLANT_FEE_NETS, flowWindow) : supplyPartRows(plantBracket, PLANT_FEE_NETS, readings);
     if (parts.length > 0) {
       levels.push({
         key: "parts",

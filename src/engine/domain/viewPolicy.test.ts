@@ -18,7 +18,7 @@ describe("VIEW_POLICIES", () => {
     expect(p.rawSurface).toBe("records");
     expect(p.bandContent).toBe("vitals");
     expect(p.aiNotes).toBe(false);
-    expect(p.metagraphCard).toBe("feeLine");
+    expect(p.metagraphCard).toBe("filter");
     expect(p.exactWindow).toBe(true);
   });
   it("no other view draws the plant or reads the exact window", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { partitionHolders, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
+import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 
 const S: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, locked: 0.084e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
@@ -39,7 +39,7 @@ describe("the holder cards' facts", () => {
     expect(bracketHoldings("team", tankReadings(null, H))).toBeNull();
     expect(bracketHoldings("exchanges", tankReadings(S, partitionHolders(S, WALLETS, false)))).toBeNull(); // folded: off the stage
     expect(bracketHoldings("locked", R)!.owns.amount).toBeCloseTo(84e6, 0);
-    expect(bracketHoldings("output", R)).toBeNull();
+    expect(bracketHoldings("deck", R)).toBeNull();
   });
   it("a staked tank not read leaves Can spend whole and Owns and the share a floor of what was read", () => {
     const cold = WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null }));
@@ -58,7 +58,7 @@ describe("the holder cards' facts", () => {
   });
   it("a bracket's tanks are its vessel parts on both planes", () => {
     expect(bracketTanks("team")).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "stk.team"]);
-    expect(bracketTanks("input")).toEqual([]);
+    expect(bracketTanks("deck")).toEqual([]);
   });
   it("a tank lists its wallets, a team wallet by the protocol's name", () => {
     expect(tankWallets(H, "treasury")).toEqual([
@@ -104,6 +104,12 @@ describe("the holder cards' facts", () => {
     expect(stakeFacts(H, "team")).toEqual({ principal: 16e6, accruing: 2e6, unbonding: 1e6, read: 3, unread: 0 });
     expect(stakeFacts(H, "exchanges")).toEqual({ principal: 0, accruing: 0, unbonding: 0, read: 3, unread: 0 });
     expect(stakeFacts(H, "community").read).toBe(0);
+  });
+  it("a container's stake is its own wallets', and the containers of a group sum to the group's", () => {
+    const tanks = (["treasury", "stardust", "foundation"] as const).map((t) => tankStakeFacts(H, t));
+    const team = stakeFacts(H, "team");
+    for (const k of ["principal", "accruing", "unbonding", "read", "unread"] as const) expect(tanks.reduce((a, t) => a + t[k], 0)).toBeCloseTo(team[k], 6);
+    expect(tankStakeFacts(H, "treasury").read).toBeGreaterThan(0);
   });
   it("counts what a tank or a bracket could not read, each in its own noun", () => {
     expect(unreadOf(H, "liq.bridge")).toEqual({ wallets: 1, networks: 0 });

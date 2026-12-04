@@ -25,7 +25,7 @@ export type BoundShare = { share: number; floor?: true; ceiling?: true };
 
 /** A bracket's share of the ledger supply, with its bound, or null where it has no reading (yet). */
 export function bracketShare(bracket: BracketId, readings: Readings): BoundShare | null {
-  if (bracket === "input" || bracket === "output" || bracket === "bus") return null;
+  if (bracket === "deck" || bracket === "bus") return null;
   const h = bracketHoldings(bracket, readings);
   if (!h) return null;
   return { share: h.share, ...(h.owns.floor ? { floor: true as const } : {}), ...(h.owns.ceiling ? { ceiling: true as const } : {}) };
@@ -49,23 +49,26 @@ export function supplyPartRows(bracket: BracketId, feeNets: readonly string[], r
  *  fee line took, in $DAG; null while the window's reads have not settled. */
 export type FlowWindow = { mintedByClass: Readonly<Record<MintClass, number>>; feesByLine: ReadonlyMap<string, number> } | null;
 
-/** THE INPUT'S AND THE OUTPUT'S ROWS (user, 2026-12-04: "show amount", the bar "how much of the
- *  total"): a mint drop states what its class was minted over the window and a fee line what it took,
- *  each with its share of ITS side's total (the mint's, the fees'), so the bars of one list sum to
- *  one. A line that took nothing is a measured 0. The validators' manifold is a stop on the
- *  validators' drop, never a fifth destination: it carries no figure. Before the window settles no row
- *  carries one (rule 10). */
-export function supplyFlowRows(bracket: "input" | "output", feeNets: readonly string[], win: FlowWindow): PlantRow[] {
-  const parts = plantPartsLevel(bracket, feeNets);
+/** THE DECK'S ROWS (user, 2026-12-04: "show amount", the bar "how much of the total"): a mint line
+ *  states what its class was minted over the window and a fee line what it took, each with its share
+ *  of ITS side's total (the mint's, the fees'), so the mint lines' bars sum to one and the fee lines'
+ *  do. A line that took nothing is a measured 0. The validators' stop is a stop on the validators'
+ *  line, never a fifth destination: it carries no figure. Before the window settles no row carries
+ *  one (rule 10). */
+export function supplyFlowRows(feeNets: readonly string[], win: FlowWindow): PlantRow[] {
+  const parts = plantPartsLevel("deck", feeNets);
   if (!win) return parts.map((id) => ({ id, share: null }));
+  const fee = (id: PartId) => id.slice(0, 4) === "fee.";
   const amountOf = (id: PartId): number | null => {
-    if (bracket === "output") return win.feesByLine.get(id) ?? 0;
+    if (fee(id)) return win.feesByLine.get(id) ?? 0;
     return id.slice(0, 5) === "drop." ? win.mintedByClass[id.slice(5) as MintClass] ?? 0 : null;
   };
   const amounts = parts.map(amountOf);
-  const total = amounts.reduce<number>((sum, a) => sum + (a ?? 0), 0);
+  const total = (side: boolean) => parts.reduce<number>((sum, id, i) => sum + (fee(id) === side ? amounts[i] ?? 0 : 0), 0);
+  const totals = { mint: total(false), fees: total(true) };
   return parts.map((id, i) => {
     const amount = amounts[i];
-    return amount == null ? { id, share: null } : { id, amount, share: total > 0 ? amount / total : 0 };
+    const of = fee(id) ? totals.fees : totals.mint;
+    return amount == null ? { id, share: null } : { id, amount, share: of > 0 ? amount / of : 0 };
   });
 }

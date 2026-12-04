@@ -5,7 +5,7 @@ import CardHead, { RailPane } from "@/components/CardHead";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import { KIND_MARK_CLASS, iconForPlant } from "@/components/icons";
 import { bothPairings, subjectPairing } from "@/components/useSubjectPairing";
-import { InputBody, OutputBody } from "@/components/inspector/supplyCards/DeckBody";
+import DeckBody from "@/components/inspector/supplyCards/DeckBody";
 import FlowBody from "@/components/inspector/supplyCards/FlowBody";
 import VesselBody from "@/components/inspector/supplyCards/VesselBody";
 import { plantKind, plantName } from "@/src/data/plantNames";
@@ -17,7 +17,8 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 // THE SUPPLY VIEW'S BRACKET AND PART CARDS (2026-12-02): the plant's two rungs, one pane keyed by its
 // slot. The head is the subject's mark (a bracket's frame, a part's tank — the hover card wears the
 // same, `iconForPlant`) and its name (`plantName`, the plant's one home for its words); the body is
-// the card's kind, read off the layout (`cardKindOf`): the Input, the Output, a flow, or a vessel.
+// the card's kind, read off the layout (`cardKindOf`): Input and output, a flow, or a vessel (a group
+// of holders, or a container: its liquid tank and its stake together).
 // The eyebrow says what kind of thing it is in a reader's words (`plantKind`), never "Bracket"/"Part". The × comes from the lane (`plantClearActions` through the executor — rule 2).
 // HOVER PAIRS ON THE SUBJECT IT WOULD COMMIT (convention 9): `hoverPlant`, for this slot's own id, the
 // channel the scene's tanks, frames and pipes ride (`components/cardHoverBoundary.test.ts`). A plant
@@ -64,7 +65,7 @@ export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { 
         collapsed={collapsed}
         onToggle={onToggle}
       />
-      {!collapsed && <div>{kind === "input" ? <InputBody /> : kind === "output" ? <OutputBody /> : kind === "flow" ? <FlowBody id={id} /> : <VesselBody id={id} />}</div>}
+      {!collapsed && <div>{kind === "deck" ? <DeckBody /> : kind === "flow" ? <FlowBody id={id} /> : <VesselBody id={id} />}</div>}
       <PulseEdge pulseKey={pulseKey} rail="right" off={collapsed} />
     </RailPane>
   );

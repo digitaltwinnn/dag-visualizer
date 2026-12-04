@@ -418,15 +418,16 @@ describe("the Supply view: the rest card yields the box to a committed rung", ()
     const dropped = apply(entered, overridesOnSelection({ overrides: entered }));
     expect(openBoxes(rail(held, dropped, ["part", "bracket"]))).toEqual(["part"]);
   });
-  it("a node carried in from another view enters on the Supply card, the carried cards folded", () => {
+  it("a node carried in from another view enters on the Supply card, and its cards do not stand", () => {
     const m = supply({ inspect: nodePick, filter: "dor" });
     const geo = rail(manifest({ mode: "geo", inspect: nodePick, filter: "dor", noteAbsent: true }), {}, ["node", "network"]);
     const arriving = (o: Overrides) => rail(m, o, ["node", "network"]);
     // Without the rest rule the node card, the finest present, would be the box.
     const after = apply(geo.overrides, overridesOnViewEntry(arriving(geo.overrides)));
     expect(openBoxes(arriving(after))).toEqual(["supply"]);
-    expect(isCollapsed(arriving(after), "node")).toBe(true);
-    expect(isCollapsed(arriving(after), "context")).toBe(true);
+    // The Supply lane holds no Node and no Metagraph card (user, 2026-12-04).
+    const cards = detailsCards({ ...m, selNodesCount: 0, filterLabel: null });
+    for (const id of ["node", "context"]) expect(cards.find((c) => c.id === id)!.present).toBe(false);
   });
   it("only a view with no note rests on its top card: History (note, rest range) and the others are unchanged", () => {
     expect(entryRestOf("supply")).toBe("supply");

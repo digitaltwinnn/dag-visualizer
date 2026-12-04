@@ -719,10 +719,10 @@ describe("one list per level — the rail steps the explorer's own lists", () =>
   });
   it("supply: a bracket's ghost opens its first part, the part pager steps the bracket's parts", () => {
     expect(childStep("bracket", plant({ plantBracket: "team" }))!.actions).toEqual([{ kind: "plant", bracket: "team", part: "liq.treasury" }]);
-    const deck = siblingSet("part", plant({ plantBracket: "output", plantPart: "fee.n2" }))!;
-    expect(deck.items.map((i) => i.key)).toEqual([...plantPartsLevel("output", ["n1", "n2"])]);
+    const deck = siblingSet("part", plant({ plantBracket: "deck", plantPart: "fee.n2" }))!;
+    expect(deck.items.map((i) => i.key)).toEqual([...plantPartsLevel("deck", ["n1", "n2"])]);
     expect(deck.items[deck.index]!.key).toBe("fee.n2");
-    expect(deck.parentLabel).toBe(plantName("output"));
+    expect(deck.parentLabel).toBe(plantName("deck"));
   });
   it("supply: Locked and the bus hold no parts — no ghost step, and no pager on a lone subject", () => {
     expect(childStep("bracket", plant({ plantBracket: "locked" }))).toBeNull();

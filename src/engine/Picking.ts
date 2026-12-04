@@ -16,7 +16,7 @@ import type { Globe } from "./scene/Globe";
 import type { HyperView } from "./scene/views/HyperView";
 import type { LedgerView } from "./scene/views/LedgerView";
 import type { SupplyView } from "./scene/views/SupplyView";
-import { feeNetOf } from "./domain/plantLayout";
+import { cardSubjectOf, feeNetOf } from "./domain/plantLayout";
 
 // PICKING — the raycast, the hover channels and the click's decision table (split out of Engine.ts
 // on 2026-10-24, the way CalloutSync and TrendStackSync were: ~250 lines that shared no state with
@@ -179,7 +179,7 @@ export class Picking {
     const metaId = p?.kind === "meta" ? p.cfg?.id ?? null : p?.kind === "plant" ? feeNetOf(p.id) : null;
     // A part or bracket of the Supply view's plant hovers on its own channel (convention 9: a
     // preview, never a commit — the click's table commits it).
-    const plantId = p?.kind === "plant" ? p.id : null;
+    const plantId = p?.kind === "plant" ? cardSubjectOf(p.id) : null;
     // Country under the cursor (policy-gated): the SCENE side of the bidirectional country
     // pairing — writes the same hoverCountry channel the explorer rows use, so the border
     // preview + the row wash light from either end. Hovering a NODE hovers its country too

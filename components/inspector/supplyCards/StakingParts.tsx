@@ -199,9 +199,3 @@ export function StakedTankStaking({ group, holders, plate, labels }: { group: Ho
   ) : undefined;
   return <StakingWindowSection w={w} group={group} queueRead={queue != null} quiet={plate} after={queueSection} queueShown={community && queue != null} labels={labels} />;
 }
-
-/** A valve pair's staking: the same window lines for its group, "Idle since" when all zero, then the credits. */
-export function ValveStaking({ group, holders, labels }: { group: HolderGroup; holders: HolderPartition | null; labels: boolean }) {
-  const { w, queue } = useSupplyStaking("Flow card", holders);
-  return <StakingWindowSection w={w} group={group} queueRead={queue != null} idle="Idle since" labels={labels} />;
-}

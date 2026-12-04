@@ -18,17 +18,17 @@ import { identityHudCss } from "@/src/palette/identity";
 import { compactDag } from "@/src/util/format";
 import { stampParts } from "@/src/util/localTime";
 
-// THE INPUT AND OUTPUT CARDS (2026-12-02; two cards since 2026-12-04, user: "separate rows for inflow
-// and outflow", named as the scene's terminals name them): the mint on the Input card, the fees on the
-// Output card, over the same live window and in the same unit, $DAG. Every figure is
+// THE INPUT AND OUTPUT CARD (2026-12-02; ONE card, user 2026-12-04: "One card for input + output"),
+// in two sections named as the scene's terminals name them: the mint under Input, the fees under
+// Output, over the same live window and in the same unit, $DAG. Every figure is
 // `supplyWindow.foldWindow` over the buffered globals and their exact reads (the plant releases its
-// beads from the same reads), and the burn's by-network split is `supplyEvents.feesByLine`, the same
+// beads from the same reads), and the fees' by-network split is `supplyEvents.feesByLine`, the same
 // listed / unlisted split the fee lines carry.
 //
 // Rule 10: until the window's reads have settled the card is acquiring (the stars), never a 0 and
 // never a floor, then it states the window whole (`settledWindow`; user, 2026-12-04); where a read
 // failed the card says how many it read; a measured zero is stated. The comparison (net, and the fees as a
-// share of the mint) stands on the Output card, over the reads that landed; a share over no mint is no reading. The window's
+// share of the mint) closes the card, over the reads that landed; a share over no mint is no reading. The window's
 // start is named once, at the top, in the reader's clock with its zone (the date rule).
 
 const CLASSES: readonly { cls: MintClass; to: string }[] = [
@@ -56,62 +56,21 @@ function Door({ win, since }: { win: Win; since: number }) {
   return <RecordsDoor subject={null} span={{ fromMs: since, toMs: spanTo, label: `since ${time} ${zone}` }} />;
 }
 
-/** THE INPUT: what the mint created over the window, its rate, the rule, and where it went. */
-export function InputBody() {
-  const win = useSupplyWindow("Input card");
+export default function DeckBody() {
+  const win = useSupplyWindow("Input and output card");
   const { ticks, exact, w } = win;
+  const lines = useMemo(() => feesByLine(ticks, exact, { feeNets: PLANT_FEE_NETS }), [ticks, exact]);
   if (w.read === 0 || w.since == null) {
     return (
       <FactGroup>
         <Fact label="Minted">{stars}</Fact>
+        <Fact label="Fees">{stars}</Fact>
       </FactGroup>
     );
   }
   const rates = ratePerHour(ticks, exact);
   // THE TABLE'S FIGURES ARE BARE AMOUNTS, the unit in the column head.
   const splitFigs = CLASSES.map((c) => compactDag(w.mintedByClass[c.cls]));
-  const note = windowNote(w);
-  return (
-    <>
-      <Since ms={w.since} />
-      <FactGroup className="mt-1.5">
-        <Fact label="Minted">{dag(w.minted)}</Fact>
-        <Fact label="Rate">{rate(rates?.minted)}</Fact>
-        <Fact label="Rule">{`${MINT_RATE * 100}% a year of supply`}</Fact>
-        {note && <Fact label="Read">{note}</Fact>}
-      </FactGroup>
-      {/* The destinations' names are whole ("Stardust Collective"): the name column is set past the
-          breakdown's default; the rule's share sits in the mark column, and the figure column fits its
-          head as well as its figures (`figWidth`'s head). */}
-      <SectionLabel label="Split" className="mt-3" />
-      <div className={cn(CARD_TABLE, "mt-1.5")} style={{ ...figWidth(splitFigs, "$DAG"), ["--cut-name" as string]: "11em" }}>
-        <TableHead name="Destination" mark="Share" figure="$DAG" />
-        {CLASSES.map((c, i) => (
-          <div key={c.cls} className={cn(CUT_ROW, TABLE_ROW)}>
-            <span className="min-w-0 truncate text-foreground">{c.to}</span>
-            <span className="text-right tabular-nums text-muted-foreground">{sharePct(MINT_SPLIT[c.cls])}</span>
-            <span className={cn(TABLE_FIG, "text-foreground whitespace-nowrap")}>{splitFigs[i]}</span>
-          </div>
-        ))}
-      </div>
-      <Door win={win} since={w.since} />
-    </>
-  );
-}
-
-/** THE OUTPUT: the fees that left the supply over the window, by network, and against the mint. */
-export function OutputBody() {
-  const win = useSupplyWindow("Output card");
-  const { ticks, exact, w } = win;
-  const lines = useMemo(() => feesByLine(ticks, exact, { feeNets: PLANT_FEE_NETS }), [ticks, exact]);
-  if (w.read === 0 || w.since == null) {
-    return (
-      <FactGroup>
-        <Fact label="Fees">{stars}</Fact>
-      </FactGroup>
-    );
-  }
-  const rates = ratePerHour(ticks, exact);
   const burned = burnedOf(w);
   const share = burnSharePercent(w);
   const lineRow = (line: PipeId, hue: string | null) => ({ id: line, label: plantRowName(line as PlantId), hue, n: lines.get(line) ?? 0 });
@@ -124,23 +83,44 @@ export function OutputBody() {
   return (
     <>
       <Since ms={w.since} />
+      {note && (
+        <FactGroup className="mt-1.5">
+          <Fact label="Read">{note}</Fact>
+        </FactGroup>
+      )}
+      <SectionLabel label="Input" className="mt-3" />
+      <FactGroup className="mt-1.5">
+        <Fact label="Minted">{dag(w.minted)}</Fact>
+        <Fact label="Rate">{rate(rates?.minted)}</Fact>
+        <Fact label="Rule">{`${MINT_RATE * 100}% a year of supply`}</Fact>
+      </FactGroup>
+      {/* The destinations' names are whole ("Stardust Collective"): the name column is set past the
+          breakdown's default; the rule's share sits in the mark column, and the figure column fits its
+          head as well as its figures (`figWidth`'s head). */}
+      <div className={cn(CARD_TABLE, "mt-1.5")} style={{ ...figWidth(splitFigs, "$DAG"), ["--cut-name" as string]: "11em" }}>
+        <TableHead name="Destination" mark="Share" figure="$DAG" />
+        {CLASSES.map((c, i) => (
+          <div key={c.cls} className={cn(CUT_ROW, TABLE_ROW)}>
+            <span className="min-w-0 truncate text-foreground">{c.to}</span>
+            <span className="text-right tabular-nums text-muted-foreground">{sharePct(MINT_SPLIT[c.cls])}</span>
+            <span className={cn(TABLE_FIG, "text-foreground whitespace-nowrap")}>{splitFigs[i]}</span>
+          </div>
+        ))}
+      </div>
+      <SectionLabel label="Output" className="mt-3" />
       <FactGroup className="mt-1.5">
         <Fact label="Fees">{dag(burned)}</Fact>
         <Fact label="Rate">{rate(rates?.burned)}</Fact>
-        {note && <Fact label="Read">{note}</Fact>}
       </FactGroup>
       {/* Why there is an Output at all, once: the protocol has no burn operation and no burn wallet
           (Tessellation's source, `src/data/CLAUDE.md`). */}
       <p className="mt-1.5 text-label text-muted-foreground">A fee is deducted from the payer and credited to no one, so it leaves the supply.</p>
       {burnRows.length > 0 && (
-        <>
-          <SectionLabel label="By network" className="mt-3" />
-          <div className="mt-1.5">
-            <BreakdownRows rows={burnRows} denom={burned} focusId={null} head={{ name: "Network", figure: "$DAG" }} format={compactDag} />
-          </div>
-        </>
+        <div className="mt-1.5">
+          <BreakdownRows rows={burnRows} denom={burned} focusId={null} head={{ name: "Network", figure: "$DAG" }} format={compactDag} />
+        </div>
       )}
-      <SectionLabel label="Against the input" className="mt-3" />
+      <SectionLabel label="Input against output" className="mt-3" />
       <FactGroup className="mt-1.5">
         <Fact label="Minted − fees">{dag(w.net)}</Fact>
         <Fact label="Fees ÷ minted">{share ?? <Empty why="Nothing minted in the window yet" />}</Fact>

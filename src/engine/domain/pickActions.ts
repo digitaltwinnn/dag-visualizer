@@ -22,7 +22,7 @@ import { hasLevel, type CohortSel, type CompositionSel } from "./focusLadder";
 import { is3D } from "./viewTransition";
 import { UNLISTED_KEY } from "./ledgerBands";
 import { VIEW_POLICIES, drawsDataBlocks, readsBlockWindow } from "./viewPolicy";
-import { bracketOf, isBracketId, type BracketId, type PartId, type PlantId } from "./plantLayout";
+import { bracketOf, cardPartOf, isBracketId, type BracketId, type PartId, type PlantId } from "./plantLayout";
 
 export type ClickAction =
   | { kind: "filter"; id: string }                                             // commit the network filter
@@ -853,16 +853,20 @@ export function followToggleActions(
  *  full-ancestry rule: a part commits its bracket with it, so a deselect steps back predictably. A
  *  re-click steps back ONE rung (the committed part → its bracket, the bracket alone → released);
  *  a click on the bracket of a held part steps UP to the bracket, never past it (the country's rule,
- *  2026-11-03). Locked and the bus are bracket-rung subjects with no parts. Nothing in the plant
+ *  2026-11-03). ONLY A PART WITH A CARD IS COMMITTED (`cardPartOf`, user 2026-12-04): a Team
+ *  container, a mint line, the validators' stop, a fee line. Any other tank or a valve is its group —
+ *  the group is one container, liquid and staked together — and commits as the bracket does. Locked
+ *  and the bus are bracket-rung subjects with no parts. Nothing in the plant
  *  writes the filter: a fee line is its network's pipe, read, never a lens. One builder for the
  *  scene and the explorer's rows alike. */
 export function plantSelectActions(id: PlantId, current: { bracket: BracketId | null; part: PartId | null }): ClickAction[] {
-  if (isBracketId(id)) {
-    const release = current.bracket === id && current.part == null;
-    return [{ kind: "plant", bracket: release ? null : id, part: null }];
+  const part = cardPartOf(id);
+  if (part == null) {
+    const bracket = isBracketId(id) ? id : bracketOf(id);
+    const release = current.bracket === bracket && current.part == null;
+    return [{ kind: "plant", bracket: release ? null : bracket, part: null }];
   }
-  const bracket = bracketOf(id);
-  return [{ kind: "plant", bracket, part: current.part === id ? null : id }];
+  return [{ kind: "plant", bracket: bracketOf(part), part: current.part === part ? null : part }];
 }
 
 /** THE PLANT CARDS' × (2026-12-02): the part card's steps back to its bracket, the bracket card's

@@ -87,12 +87,12 @@ export const LADDERS: Record<View3D, Rung[]> = {
     { level: "network", active: (s) => s.filter !== "all", resolver: "trendNetwork" },
     { level: "all",     active: () => true,                resolver: "trendOverview" },
   ],
-  // The supply ladder: the plant's PART inside its BRACKET, and a node carried in (the manifold's
-  // card names validators) — over the resting plant. The plant has ONE pose (camera principle 2), so
-  // every rung resolves to it and a commit is answered by the same-pose nudge; the rungs still drive
-  // the deselect stepping, the carry policy and the rail's lane.
+  // The supply ladder: the plant's PART inside its BRACKET, over the resting plant. The plant has ONE
+  // pose (camera principle 2), so every rung resolves to it and a commit is answered by the same-pose
+  // nudge; the rungs still drive the deselect stepping, the carry policy and the rail's lane. NO NODE
+  // RUNG (user, 2026-12-04: "Metagraph and node are not relevant in this view"): a carried node holds
+  // its selection and is shown nowhere here, the Snapshots view's rule.
   supply: [
-    { level: "node",    active: (s) => s.inspectIsNode,         resolver: "supplyOverview" },
     { level: "part",    active: (s) => s.plantPart != null,     resolver: "supplyOverview" },
     { level: "bracket", active: (s) => s.plantBracket != null,  resolver: "supplyOverview" },
     { level: "all",     active: () => true,                     resolver: "supplyOverview" },

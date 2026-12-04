@@ -28,27 +28,28 @@ describe("the supply explorer's rows", () => {
     for (const r of supplyBracketRows(none)) expect(r.share).toBeNull();
   });
   it("the deck and the bus are flows and never carry a share", () => {
-    expect(bracketShare("input", read)).toBeNull();
-    expect(bracketShare("output", read)).toBeNull();
+    expect(bracketShare("deck", read)).toBeNull();
     expect(bracketShare("bus", read)).toBeNull();
   });
   it("a flow row states its amount over the window and its share of its own side's total", () => {
     const win = { mintedByClass: { protocol: 10, stardust: 10, validators: 60, delegators: 20 }, feesByLine: new Map([["fee.n1", 3], ["fee.transfers", 1]]) };
-    const input = supplyFlowRows("input", ["n1", "n2"], win);
-    expect(input.map((r) => r.id)).toEqual([...plantPartsLevel("input", ["n1", "n2"])]);
-    expect(input.find((r) => r.id === "drop.validators")).toEqual({ id: "drop.validators", amount: 60, share: 0.6 });
+    const rows = supplyFlowRows(["n1", "n2"], win);
+    expect(rows.map((r) => r.id)).toEqual([...plantPartsLevel("deck", ["n1", "n2"])]);
+    expect(rows.find((r) => r.id === "drop.validators")).toEqual({ id: "drop.validators", amount: 60, share: 0.6 });
     // The manifold is a stop on the validators' drop, never a fifth destination.
-    expect(input.find((r) => r.id === "manifold")).toEqual({ id: "manifold", share: null });
-    const output = supplyFlowRows("output", ["n1", "n2"], win);
-    expect(output.find((r) => r.id === "fee.n1")).toEqual({ id: "fee.n1", amount: 3, share: 0.75 });
+    expect(rows.find((r) => r.id === "manifold")).toEqual({ id: "manifold", share: null });
+    expect(rows.find((r) => r.id === "fee.n1")).toEqual({ id: "fee.n1", amount: 3, share: 0.75 });
     // A line that took nothing is a measured 0.
-    expect(output.find((r) => r.id === "fee.n2")).toEqual({ id: "fee.n2", amount: 0, share: 0 });
-    expect(output.reduce((s, r) => s + (r.share ?? 0), 0)).toBeCloseTo(1, 9);
+    expect(rows.find((r) => r.id === "fee.n2")).toEqual({ id: "fee.n2", amount: 0, share: 0 });
+    // Each side's bars sum to one.
+    const sum = (fee: boolean) => rows.filter((r) => (r.id.slice(0, 4) === "fee.") === fee).reduce((a, r) => a + (r.share ?? 0), 0);
+    expect(sum(true)).toBeCloseTo(1, 9);
+    expect(sum(false)).toBeCloseTo(1, 9);
   });
   it("a flow row states nothing before the window settles, and 0 shares over an empty side", () => {
-    for (const r of supplyFlowRows("output", ["n1"], null)) expect(r).toEqual({ id: r.id, share: null });
+    for (const r of supplyFlowRows(["n1"], null)) expect(r).toEqual({ id: r.id, share: null });
     const empty = { mintedByClass: { protocol: 0, stardust: 0, validators: 0, delegators: 0 }, feesByLine: new Map<string, number>() };
-    for (const r of supplyFlowRows("output", ["n1"], empty)) expect(r).toEqual({ id: r.id, amount: 0, share: 0 });
+    for (const r of supplyFlowRows(["n1"], empty)) expect(r).toEqual(r.id === "manifold" ? { id: r.id, share: null } : { id: r.id, amount: 0, share: 0 });
   });
   it("a Community whose liquid tank is not read states no share; a staked tank not read makes it a floor; a measured zero is a reading", () => {
     expect(bracketShare("community", new Map([["liq.community", null], ["stk.community", { amount: 1, share: 0.1 }]]))).toBeNull();
@@ -56,11 +57,9 @@ describe("the supply explorer's rows", () => {
     const zero = tankReadings({ ...stocks, locked: 0 });
     expect(bracketShare("locked", zero)).toEqual({ share: 0 });
   });
-  it("a part's share is its tank's reading, else none", () => {
-    const rows = new Map(supplyPartRows("community", [], read).map((r) => [r.id, r.share]));
-    expect(rows.get("liq.community")).toBeCloseTo(0.6, 9);
-    expect(rows.get("stk.community")).toBeCloseTo(0.3, 9);
-    expect(rows.get("valve.community")).toBeNull();
+  it("a group that is one container lists no parts; Team lists its three containers", () => {
+    expect(supplyPartRows("community", [], read)).toEqual([]);
+    expect(supplyPartRows("team", [], read).map((r) => r.id)).toEqual(["liq.treasury", "liq.stardust", "liq.foundation"]);
   });
   it("with the holder groups, each bracket's share is the sum of its tanks on both planes", () => {
     const big: SupplyStocks = { ledger: 1000, delegated: 200, locked: 100, ledgerAt: 1, total: 900, circulated: 600, at: 1 };
@@ -93,6 +92,5 @@ describe("the supply explorer's rows", () => {
     expect(rows.get("community")!.ceiling).toBe(true); // the unread wallets are still in the remainder
     const parts = new Map(supplyPartRows("team", [], r).map((x) => [x.id, x]));
     expect(parts.get("liq.treasury")).toEqual({ id: "liq.treasury", share: 0.01, floor: true });
-    expect(new Map(supplyPartRows("community", [], r).map((x) => [x.id, x])).get("liq.community")!.ceiling).toBe(true);
   });
 });

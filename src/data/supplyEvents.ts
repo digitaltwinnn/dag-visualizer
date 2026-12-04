@@ -58,7 +58,7 @@ export type StakingKind = "lock" | "delegation" | "withdrawal" | "payout" | "col
 export type SupplyEvent = {
   pipe: PipeId;
   amount: number;
-  part: PartId | "input" | "output" | "bus";
+  part: PartId | "deck" | "bus";
   fromGroup?: HolderGroup;
   payer?: string;
   /** A bus event's two tanks: the beads run from one to the other. */
@@ -92,12 +92,12 @@ export function payerlessNets(feeNets: readonly string[], wallets: readonly Meta
 
 export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyEvent[] {
   const out: SupplyEvent[] = [];
-  const push = (pipe: PipeId, amount: number, part: PartId | "input" | "output" | "bus", who?: Pick<SupplyEvent, "fromGroup" | "payer">) => {
+  const push = (pipe: PipeId, amount: number, part: PartId | "deck" | "bus", who?: Pick<SupplyEvent, "fromGroup" | "payer">) => {
     if (Number.isFinite(amount) && amount > 0) out.push({ pipe, amount, part, ...who });
   };
   if (exact.mint) {
     const by = exact.mint.byClass;
-    push("mint.header", MINT_CLASSES.reduce((sum, c) => sum + (by[c] ?? 0), 0), "input");
+    push("mint.header", MINT_CLASSES.reduce((sum, c) => sum + (by[c] ?? 0), 0), "deck");
     for (const c of MINT_CLASSES) push(`drop.${c}`, by[c] ?? 0, `drop.${c}`);
   }
   const fees = snapshotFees(exact, ctx.feeNets);
@@ -116,7 +116,7 @@ export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyE
     }
     if (exact.staking) out.push(...stakingEvents(exact.staking, ctx.placeOf));
   }
-  push("burn.header", exact.totalFee / DATUM + transfers, "output");
+  push("burn.header", exact.totalFee / DATUM + transfers, "deck");
   return out;
 }
 
@@ -183,7 +183,7 @@ export function payoutStep(
   return { cursor: epoch, events: payoutEvents(queue, cursor, epoch, placeOf) };
 }
 
-/** THE WINDOW'S BURN BY FEE LINE, for the Output card and the explorer's Output rows: each line's $DAG over the window's
+/** THE WINDOW'S BURN BY FEE LINE, for the Inflow and outflow card: each line's $DAG over the window's
  *  landed reads, the same split `supplyEvents` releases (one home for listed vs unlisted). A tick is
  *  counted once. Lines that burned nothing are absent. */
 export function feesByLine(

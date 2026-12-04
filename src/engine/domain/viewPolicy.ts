@@ -95,7 +95,7 @@ export interface ViewPolicy {
   // network — and each view names its subject here. `railCards.metagraphCardNetwork` resolves
   // it; the card's × and the slot's hint read the same row.
   // A network the rail is browsing outranks it (`viewNetwork.ts`).
-  metagraphCard: "filter" | "node" | "tickNet" | "plane" | "feeLine";
+  metagraphCard: "filter" | "node" | "tickNet" | "plane";
   // Does this view publish the selection's flat node list (`store.selNodes`) for its explorer
   // card? geo (Country breakdown) + hyper (Network breakdown); elsewhere the list empties so the
   // browsers stay quiet.
@@ -512,8 +512,8 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     azimuthSpan: 1.1,
     rotate: true,
     dragOrbitsSubject: false,
-    metagraphCard: "feeLine",
-    nodeList: true, // the manifold's validators commit a node, so the node list is published.
+    metagraphCard: "filter", // the Supply lane holds no Metagraph card (user, 2026-12-04)
+    nodeList: true, // the Validators card names its recipients from the node list.
     vitalsLane: true,
     bandContent: "vitals",
     bandWindow: null,

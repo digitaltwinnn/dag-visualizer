@@ -17,15 +17,15 @@ describe("focusLadder — the per-view rung tables (spec 2026-07-18)", () => {
     expect(LADDERS.ledger.map((r) => r.level)).toEqual(["network", "all"]);
   });
 
-  it("supply's ladder runs node → part → bracket → all, one pose", () => {
-    expect(LADDERS.supply.map((r) => r.level)).toEqual(["node", "part", "bracket", "all"]);
+  it("supply's ladder runs part → bracket → all, one pose, with no node rung", () => {
+    expect(LADDERS.supply.map((r) => r.level)).toEqual(["part", "bracket", "all"]);
     expect(new Set(LADDERS.supply.map((r) => r.resolver))).toEqual(new Set(["supplyOverview"]));
   });
 
   it("active() truth table — supply", () => {
-    const [node, part, bracket] = LADDERS.supply;
-    expect(node.active(sel({ inspectIsNode: true }))).toBe(true);
-    expect(node.active(sel())).toBe(false);
+    const [part, bracket] = LADDERS.supply;
+    // A carried node is no rung here.
+    expect(finestRung("supply", sel({ inspectIsNode: true }))).toBe("all");
     expect(part.active(sel({ plantBracket: "team", plantPart: "liq.treasury" }))).toBe(true);
     expect(part.active(sel({ plantBracket: "team" }))).toBe(false);
     expect(bracket.active(sel({ plantBracket: "team" }))).toBe(true);

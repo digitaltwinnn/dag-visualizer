@@ -255,7 +255,7 @@ The design rules behind the table, which the tests pin but don't explain:
   on a part commits its bracket and the part, the same part again steps back to the bracket; Locked and
   the bus are bracket-rung subjects with no parts. `plantLayout.ts` is the ONE home of the plant's ids,
   paths and pure rules (`bracketOf`, `partsOf`, `cardKindOf`, `levelOf`, `pipeSubject`, `feeLineOfNet`,
-  `feeLineDimmed`), and the ladder is node → part → bracket → all with ONE pose (`FOCI.supply`, camera
+  `feeLineDimmed`), and the ladder is part → bracket → all (no node rung, user 2026-12-04; only a part with a card commits — `cardPartOf`: a Team container or a deck line, any other tank or valve is its group) with ONE pose (`FOCI.supply`, camera
   principle 2); a carried node holds as in the other views. `beads.ts` is the bead simulation, pure
   (`BeadFlow`: one uniform bead per event). `selectionBoundary.test.ts` holds every writer to the table.
 - **New click/select semantics go in the table with a test**, their effects in the executor, never
