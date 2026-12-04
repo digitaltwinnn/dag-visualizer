@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flowEnds, plantName, plantRowName, plantSceneName } from "./plantNames";
+import { flowEnds, plantKind, plantName, plantRowName, plantSceneName } from "./plantNames";
 import { PARTS_OF, cardKindOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
 import { METAGRAPHS } from "@/src/engine/config";
 
@@ -15,8 +15,9 @@ describe("plantName — the plant's one home for its words", () => {
     }
   });
   it("uses the spec's words", () => {
-    expect(plantName("deck")).toBe("Inflow and outflow");
-    expect(plantName("bus")).toBe("Transfers between brackets");
+    expect(plantName("input")).toBe("Input");
+    expect(plantName("output")).toBe("Output");
+    expect(plantName("bus")).toBe("Transfers between groups");
     expect(plantName("locked")).toBe("Locked");
     expect(plantName("liq.treasury")).toBe("Treasury");
     expect(plantName("liq.stardust")).toBe("Stardust Collective");
@@ -75,7 +76,7 @@ describe("flowEnds — a flow's from → to, read off the layout", () => {
     ]);
   });
   it("the bus runs between holder brackets", () => {
-    expect(flowEnds("bus")).toEqual([{ label: "Flow", from: "A holder bracket", to: "Another holder bracket" }]);
+    expect(flowEnds("bus")).toEqual([{ label: "Flow", from: "A holder group", to: "Another holder group" }]);
   });
 });
 
@@ -85,7 +86,18 @@ describe("plantSceneName — a part's short name on the scene", () => {
     expect(plantSceneName("liq.stardust")).toBe("Stardust");
     expect(plantSceneName("liq.foundation")).toBe("Foundation");
     expect(plantSceneName("locked")).toBe(plantName("locked"));
-    expect(plantSceneName("deck")).toBe(plantName("deck"));
+    expect(plantSceneName("input")).toBe(plantName("input"));
+  });
+  it("says what kind of thing a subject is in a reader's words, never Bracket or Part", () => {
+    expect(plantKind("team")).toBe("Holders");
+    expect(plantKind("locked")).toBe("Protocol");
+    for (const id of ["input", "output", "bus"] as const) expect(plantKind(id)).toBe("Flow");
+    expect(plantKind("liq.treasury")).toBe("Liquid");
+    expect(plantKind("stk.community")).toBe("Staked");
+    expect(plantKind("valve.team")).toBe("Staking");
+    expect(plantKind("drop.protocol")).toBe("Input");
+    expect(plantKind("manifold")).toBe("Input");
+    expect(plantKind("fee.dor")).toBe("Output");
   });
 });
 

@@ -401,7 +401,7 @@ New, three kinds:
 | **Vessel** | the five holder brackets (Team, Exchanges, Bridge, Metagraphs, Community), every liquid tank (Treasury, Stardust, Team Foundation, Exchanges, Bridge, Metagraphs, Community), every staked tank or plate, Locked, the validators manifold | balance and share of supply (the manifold: none), in and out over the live window by counterpart bracket, then the part's own facts (below) |
 | **Flow** | the flow deck (**Inflow and outflow**, one card for both frames), each mint drop, each fee line, the transfer bus, the lock and payout valves | amount over the live window and rate, from → to, then the flow's own facts (below) |
 
-**The Inflow and outflow card is the mint's and the fees' card in one** (it replaces the Mint and
+**Superseded 2026-12-04 (user): the deck is two subjects, Input and Output, one card each, named as the scene's terminals; the explorer lists a row for each, and under them each mint drop and fee line with its $DAG over the window.** Originally: **The Inflow and outflow card is the mint's and the fees' card in one** (it replaces the Mint and
 Flare cards of earlier drafts; either terminal and either frame on the deck open it). Its body
 reads the two side by side, over the same live window and in the same unit:
 

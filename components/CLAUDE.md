@@ -2519,7 +2519,7 @@ note card yet (`aiNotes: false`).
 
 **Three bodies, one reading.** `PlantPartPane` keys the bracket and part cards by `cardKindOf`:
 `supplyCards/VesselBody` (a bracket, tank or Locked), `FlowBody` (a drop, a fee line, a valve pair, the
-bus) and `DeckBody` (the Inflow and outflow card). Every tank amount and share comes from
+bus) and `DeckBody` (the Input and the Output card, `InputBody` / `OutputBody`). Every tank amount and share comes from
 `tankReadings` (`src/data/CLAUDE.md`), the one reading the scene's levels, the labels and the explorer
 rows are drawn from, and every window figure from `useSupplyWindow`, the one derivation, so a card and
 the scene cannot disagree. A fee-line card states what it burned and a drop card what it minted over the
@@ -2545,7 +2545,7 @@ on `hoverPlant` and `hoverFilter` (it is a network); the rest on `hoverPlant` on
 
 **The band** (`vitals/SupplyCells.tsx`) holds four cells — MINTED, BURNED, FEES ÷ MINT (with
 `RatioBar`, the break-even bar with a one-pixel minimum fill) and SUPPLY — over the same window as the
-Inflow and outflow card, each aside naming the window's start once in the reader's clock.
+Input and Output cards, each aside naming the window's start once in the reader's clock.
 
 **RAW** (`datasection/SupplyRecordsTable.tsx`, `src/data/supplyRecords.ts`) lists the window's records —
 rewards, fee payments, cross-bracket transfers, staking events — GROUPED BY GLOBAL. The lane has no

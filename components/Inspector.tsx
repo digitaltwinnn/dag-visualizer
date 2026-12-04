@@ -355,7 +355,7 @@ function useStableHandlers() {
 const GHOST_EYEBROW: Record<string, string> = {
   context: "Metagraph", country: "Country", cohort: "Provider", composition: "Composition", node: "Node", snap: "Global snapshot",
   metaSnap: "Metagraph snapshot", block: "Transaction block", dataBlock: "Data block", range: "Range", submitters: "Data submitters", instant: "Moment",
-  bracket: "Bracket", part: "Part",
+  bracket: "Holders or flow", part: "Tank or pipe",
 };
 /** An EMPTY RUNG, drawn as a card like every other (user, 2026-10-04 — option A of
  *  `docs/superpowers/design/2026-10-04-ghost-cards`, with "like any other card it can be expanded

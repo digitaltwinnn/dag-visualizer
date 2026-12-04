@@ -67,7 +67,7 @@ Five views drive the 3D scene:
   sized by power of ten "people will not realise it is a logarithmic type of scale and expect honest
   information"): every bead the same, one speed and one pitch on every pipe, so the scene shows the
   FLOW — which lines are busy, how often — and the amounts are the cards' and the readouts'. The pipes are glass TUBES the beads run inside.
-  The **Inflow and outflow card** is the deck read whole — the window's mint, burn, split and net. Data:
+  The deck is TWO subjects, named as its terminals name them (user, 2026-12-04): the **Input card** is the window's mint and its split, the **Output card** its fees by network and the net against the mint. On screen a bracket is never called one: a card's eyebrow says what kind of thing it is (`plantNames.plantKind`). Data:
   the stocks and holder groups from `/api/live/supply` (L0 stock reads, DAGScan's labels, the block
   explorer's balances), the window's mint, fees, transfers and staking events from the global snapshots'
   exact reads (`/api/snapshot`), the unbonding queue from `/api/supply/unstakes`, a team wallet's sent

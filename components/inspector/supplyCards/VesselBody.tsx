@@ -14,7 +14,6 @@ import { LABEL_CREDITED, LabelTable, LabelsCredit, MetagraphTable, Note, WalletT
 import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, metagraphRows, stakeFacts, tankWallets, unreadOf, unreadWords, type Holdings, type Unread } from "@/src/data/holderCards";
 import type { HolderPartition } from "@/src/data/holderGroups";
 import { LOCKED_ADDRESSES, STRANDED_STARDUST, type HolderGroup, type LiquidTank } from "@/src/data/supplyFacts";
-import { bracketShare } from "@/src/data/supplyRows";
 import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
 import type { PlantId } from "@/src/engine/domain/plantLayout";
 import { compactDag, midHash } from "@/src/util/format";
@@ -131,15 +130,12 @@ function BracketFacts({ group, readings, holders, absent }: { group: HolderGroup
   const held = bracketHoldings(group, readings);
   const listed = bracketTanks(group).some((t) => readings.has(t));
   const value = (say: (h: Holdings) => ReactNode) => (!listed ? absent : held ? say(held) : stars);
-  const community = group === "community" ? null : bracketShare("community", readings);
   return (
     <>
       <FactGroup>
         <Fact label="Owns">{value((h) => figureWords(h.owns))}</Fact>
         <Fact label="Can spend">{value((h) => figureWords(h.canSpend))}</Fact>
         <Fact label="Share of supply">{value((h) => boundWords(h.owns, sharePercent(h.share)))}</Fact>
-        {/* Against Community's (the spec's "its share of supply, against Community's"). */}
-        {group !== "community" && <Fact label="Community">{community ? boundWords(community, sharePercent(community.share)) : listed ? stars : absent}</Fact>}
         {holders && group !== "community" && <NotRead u={unreadOf(holders, group)} />}
       </FactGroup>
       {holders && <GroupSection group={group} holders={holders} />}

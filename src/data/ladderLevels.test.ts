@@ -270,11 +270,12 @@ describe("latestTickOf", () => {
 // transfers' line. Locked and the bus hold no parts.
 describe("the plant's levels", () => {
   it("lists the brackets in plant order", () => {
-    expect(PLANT_BRACKETS).toEqual(["deck", "team", "exchanges", "bridge", "metagraphs", "community", "locked", "bus"]);
+    expect(PLANT_BRACKETS).toEqual(["input", "output", "team", "exchanges", "bridge", "metagraphs", "community", "locked", "bus"]);
   });
   it("lists a bracket's parts as the layout orders them", () => {
     expect(plantPartsLevel("team", ["a"])).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "stk.team", "valve.team"]);
-    expect(plantPartsLevel("deck", ["a", "b"])).toEqual(["drop.protocol", "drop.stardust", "drop.validators", "drop.delegators", "manifold", "fee.a", "fee.b", "fee.unlisted", "fee.transfers"]);
+    expect(plantPartsLevel("input", ["a", "b"])).toEqual(["drop.protocol", "drop.stardust", "drop.validators", "drop.delegators", "manifold"]);
+    expect(plantPartsLevel("output", ["a", "b"])).toEqual(["fee.a", "fee.b", "fee.unlisted", "fee.transfers"]);
     expect(plantPartsLevel("locked", ["a"])).toEqual([]);
     // The fee lines' networks are the catalog's, in its order.
     expect(PLANT_FEE_NETS).toEqual(METAGRAPHS.map((m) => m.id));

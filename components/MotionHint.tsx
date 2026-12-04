@@ -99,8 +99,8 @@ export default function MotionHint() {
         case "country": return country ? countryName(country) : "the country";
         case "cohort": return "the selected nodes";
         case "composition": return "the selection";
-        case "bracket": return "the bracket";
-        case "part": return "the part";
+        case "bracket": return "the selection";
+        case "part": return "the selection";
         case "all": return "the whole network";
       }
     },

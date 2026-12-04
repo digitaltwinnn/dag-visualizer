@@ -844,7 +844,7 @@ describe("the Supply view's lane", () => {
     expect(card("part", held)).toMatchObject({ present: true, subjectKey: "liq.treasury" });
     // The bracket's gesture names no bracket: its eyebrow already says it (the copy rule below).
     expect(card("bracket").hint).toBe("Click one in the plant.");
-    expect(card("part").hint).toBe("Click a tank or a pipe inside a bracket.");
+    expect(card("part").hint).toBe("Click a tank or a pipe inside one.");
     expect(card("node").hint).toBe("Click a validator on the Validators card.");
   });
   it("the Supply card's head has no eyebrow, so folded it reads as one row naming \"Supply\" once", () => {

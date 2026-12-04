@@ -39,7 +39,7 @@ describe("the holder cards' facts", () => {
     expect(bracketHoldings("team", tankReadings(null, H))).toBeNull();
     expect(bracketHoldings("exchanges", tankReadings(S, partitionHolders(S, WALLETS, false)))).toBeNull(); // folded: off the stage
     expect(bracketHoldings("locked", R)!.owns.amount).toBeCloseTo(84e6, 0);
-    expect(bracketHoldings("deck", R)).toBeNull();
+    expect(bracketHoldings("output", R)).toBeNull();
   });
   it("a staked tank not read leaves Can spend whole and Owns and the share a floor of what was read", () => {
     const cold = WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null }));
@@ -58,7 +58,7 @@ describe("the holder cards' facts", () => {
   });
   it("a bracket's tanks are its vessel parts on both planes", () => {
     expect(bracketTanks("team")).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "stk.team"]);
-    expect(bracketTanks("deck")).toEqual([]);
+    expect(bracketTanks("input")).toEqual([]);
   });
   it("a tank lists its wallets, a team wallet by the protocol's name", () => {
     expect(tankWallets(H, "treasury")).toEqual([

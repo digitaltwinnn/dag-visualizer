@@ -1,7 +1,7 @@
 "use client";
 
 // THE SUPPLY VIEW'S BAND (2026-12-02): MINTED, BURNED, FEES ÷ MINT and SUPPLY, the totalizer over the
-// same live window the Inflow and outflow card reads (`useSupplyWindow`) and in the same words
+// same live window the Input and Output cards read (`useSupplyWindow`) and in the same words
 // (`burnSharePercent`, `compactDag`). Every window cell's aside names the window's start once, in the
 // reader's clock with its zone, so the band states one window. Rule 10: before the first exact read
 // the window cells say "reading…" (never a 0) until the window's reads have settled, then state it

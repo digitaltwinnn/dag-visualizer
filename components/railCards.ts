@@ -510,7 +510,7 @@ function bracketHint(s: RailManifestState): string | null {
   return laneHolds(s, "bracket") ? `${CLICK(s)} one in the plant.` : null;
 }
 function partHint(s: RailManifestState): string | null {
-  return laneHolds(s, "part") ? `${CLICK(s)} a tank or a pipe inside a bracket.` : null;
+  return laneHolds(s, "part") ? `${CLICK(s)} a tank or a pipe inside one.` : null;
 }
 
 // RIGHT rail (Details): FIXED slots in a stable order — the Context dossier, then country,

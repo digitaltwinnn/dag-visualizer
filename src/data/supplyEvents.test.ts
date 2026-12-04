@@ -45,7 +45,7 @@ describe("supplyEvents", () => {
   it("the mint header carries the epoch's whole train", () => {
     const ev = supplyEvents(EXACT_WITH_MINT, { feeNets: ["dor"], metaWallets: WALLETS });
     expect(amountOn(ev, "mint.header")).toBeCloseTo(100, 10);
-    expect(ev.find((e) => e.pipe === "mint.header")!.part).toBe("deck");
+    expect(ev.find((e) => e.pipe === "mint.header")!.part).toBe("input");
   });
   it("a global without a mint releases nothing on the mint's pipes", () => {
     const ev = supplyEvents(ex({ perMeta: { dor: 1e8 } }), { feeNets: ["dor"], metaWallets: WALLETS });

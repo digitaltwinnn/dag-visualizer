@@ -293,7 +293,7 @@ interface Pipe extends Unit {
   on: boolean;
 }
 
-/** An Input or Output terminal's plate, picking the deck. */
+/** An Input or Output terminal's plate, picking its own bracket. */
 interface Machine extends Unit {
   mesh: THREE.Mesh;
   mat: THREE.MeshBasicMaterial;
@@ -720,8 +720,8 @@ export class SupplyView implements SceneView {
   /** THE INPUT AND OUTPUT TERMINALS (user, 2026-12-03: "show as Input and Output … PLC type of
    *  representation … no flame"): a flat plate with a pointed right end at each end of the deck — the
    *  flow-diagram terminal — one where the mint enters, one where the fees leave, both pointing along
-   *  the flow. The words on them are DOM (`PlantLabels`). Both are the deck's: a click opens the Inflow
-   *  and outflow card. The protocol has no burn operation (a fee is debited and credited to no one),
+   *  the flow. The words on them are DOM (`PlantLabels`). Each is its own bracket (Input, Output): a click
+   *  opens its card. The protocol has no burn operation (a fee is debited and credited to no one),
    *  so nothing here is a flame. */
   private _buildMachines(L: PlantLayout): void {
     const { w, h, tip } = IO_PLATE;
@@ -735,12 +735,12 @@ export class SupplyView implements SceneView {
       const mesh = new THREE.Mesh(geo, mat); // event-time
       mesh.position.set(t.at[0], t.at[1], t.at[2]);
       mesh.renderOrder = 3;
-      mesh.userData.pick = { kind: "plant", id: "deck" } satisfies PickDescriptor;
+      mesh.userData.pick = { kind: "plant", id: t.bracket } satisfies PickDescriptor;
       const outline = new THREE.LineLoop(edge, this._shelfEdgeMat); // event-time
       outline.renderOrder = 4;
       mesh.add(outline);
       this.group.add(mesh);
-      this._machines.push({ id: "deck", bracket: "deck", mesh, mat, presence: 1, presenceT: 1, focus: 0, focusT: 0 });
+      this._machines.push({ id: t.bracket, bracket: t.bracket, mesh, mat, presence: 1, presenceT: 1, focus: 0, focusT: 0 });
     }
   }
 
@@ -868,8 +868,7 @@ export class SupplyView implements SceneView {
   }
 
   /** Where each label stands: a shown tank's readout over its top, a bracket's name at its foot
-   *  (front edge, floor). The deck's two frames are one subject with one name, centred between
-   *  them. A fresh map only when the shown set changes — the projector compares by reference. */
+   *  (front edge, floor). A fresh map only when the shown set changes — the projector compares by reference. */
   labelAnchors(): ReadonlyMap<LabelId, Vec3> {
     return this._anchors;
   }
@@ -885,14 +884,14 @@ export class SupplyView implements SceneView {
       const sl = t.slot;
       out.set(t.id, [sl.x, sl.y - SHELF.drop - SHELF.thick, sl.z + sl.d / 2 + SHELF.padZ]);
     }
-    // A bracket's name stands at its foot; the deck's stands OVER it, at its top back edge.
+    // A bracket's name stands at its foot (Input and Output carry theirs on their terminals).
     const feet = new Map<BracketId, { x0: number; x1: number; y: number; y1: number; z: number }>();
     for (const f of L.brackets) {
       const cur = feet.get(f.id);
       if (!cur) feet.set(f.id, { x0: f.min[0], x1: f.max[0], y: f.min[1], y1: f.max[1], z: f.max[2] });
       else { cur.x0 = Math.min(cur.x0, f.min[0]); cur.x1 = Math.max(cur.x1, f.max[0]); cur.y = Math.min(cur.y, f.min[1]); cur.y1 = Math.max(cur.y1, f.max[1]); cur.z = Math.max(cur.z, f.max[2]); }
     }
-    for (const [id, f] of feet) out.set(id, [(f.x0 + f.x1) / 2, id === "deck" ? f.y1 : f.y, f.z]);
+    for (const [id, f] of feet) out.set(id, [(f.x0 + f.x1) / 2, f.y, f.z]);
     // The terminals' words stand on their plates.
     for (const t of L.terminals) out.set(t.id, t.at);
     // A shelf's name stands at the right end of its front edge (the left end lies under the rail).

@@ -23,7 +23,7 @@ import { compactDag } from "@/src/util/format";
 //     that was too, so a held figure never reads as this minute's;
 //   · the mint rule.
 // Before the first reading lands every figure is the stars (rule 10, never a number). The net over
-// the live window is the Inflow and outflow card's, reached by the rail's step, not named here.
+// the live window is the Input and Output cards', reached by the rail's step, not named here.
 
 const MINT_RULE = `${MINT_RATE * 100}% a year of supply, since ${MINT_SINCE}`;
 /** Past this apart, the ledger figure's own read time is stated beside the stocks'. */

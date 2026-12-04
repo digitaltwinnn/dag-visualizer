@@ -25,7 +25,7 @@ import { compactDag, midHash } from "@/src/util/format";
 // is its group's staking over the live window, `StakingParts`) or the transfer bus (whose body is the
 // window's crossings, `TransferParts`) — where it runs, from → to, read off the layout (`flowEnds`, the plant's one home for
 // its words; a valve pair states both directions). A fee line states what it burned and a drop what
-// it minted over the live window, from the same reads the Inflow and outflow card folds (the one
+// it minted over the live window, from the same reads the Input and Output cards fold (the one
 // window hook): "at least" while the window is incomplete, the stars before any read, a measured
 // zero as "Nothing … since <time>" (rule 10).
 //

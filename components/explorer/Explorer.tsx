@@ -215,6 +215,9 @@ export default function Explorer({ id, title, hint, placeholder, levels: selecte
   // the band — every tile inactive — and names its figure in the head's aside, where a one-measure
   // explorer names its own (review, 2026-10-24: the label was otherwise never shown).
   const levelLabel = current?.measure && !("options" in current.measure) && rootOptions && rootOptions.length > 1 ? current.measure.label : null;
+  // A one-measure explorer names the figure of the level ON SCREEN (the Supply flows' "$DAG" under a
+  // root of shares, 2026-12-04), which is the root's own wherever a level does not say otherwise.
+  const ownLabel = current?.measure && !("options" in current.measure) ? current.measure.label : null;
   const measure: MeasureControl | null =
     current && rootOptions
       ? {
@@ -243,7 +246,7 @@ export default function Explorer({ id, title, hint, placeholder, levels: selecte
         aside != null || levelLabel || (measure && measure.options.length <= 1) ? (
           <span className="inline-flex items-center gap-1.5">
             {aside}
-            {levelLabel ? <MeasureLabel label={levelLabel} /> : measure && measure.options.length <= 1 && measure.options[0] && <MeasureLabel label={measure.options[0].label} />}
+            {levelLabel ? <MeasureLabel label={levelLabel} /> : measure && measure.options.length <= 1 && measure.options[0] && <MeasureLabel label={ownLabel ?? measure.options[0].label} />}
           </span>
         ) : undefined
       }

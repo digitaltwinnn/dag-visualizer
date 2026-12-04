@@ -25,7 +25,7 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 //  - a name on a tank only where the foot does not say it: Team's three liquid tanks (said short,
 //    `plantSceneName`) and Locked, which stands in no bracket;
 //  - the deck carries NO name in the scene (user, 2026-12-04): its two terminals say Input (Mint) and
-//    Output (Fees), and "Inflow and outflow" is its card's and its explorer row's name;
+//    Output (Fees), and each is its own subject, with its own card and explorer row of the same name;
 //  - the HOVERED or COMMITTED tank (or every tank of a hovered or committed bracket) states the whole
 //    line: name, amount and share ("Exchanges 690M · 17.1%").
 // Amounts and shares are `tankReadings`', the reading the scene's levels are drawn from.

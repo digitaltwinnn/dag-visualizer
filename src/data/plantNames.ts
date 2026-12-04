@@ -17,10 +17,11 @@ const GROUP_NAMES: Readonly<Record<HolderGroup, string>> = {
 /** Every id whose name is fixed — the brackets and the static parts. The families (`stk.`, `valve.`,
  *  `fee.`) are worded below from their group or network. */
 const NAMES: Readonly<Record<string, string>> = {
-  deck: "Inflow and outflow",
+  input: "Input",
+  output: "Output",
   ...GROUP_NAMES,
   locked: "Locked",
-  bus: "Transfers between brackets",
+  bus: "Transfers between groups",
   "liq.treasury": "Treasury",
   "liq.stardust": "Stardust Collective",
   "liq.foundation": "Team Foundation",
@@ -57,6 +58,22 @@ export function plantName(id: PlantId, netName: (netId: string) => string = cata
   return id;
 }
 
+/** WHAT KIND OF THING A SUBJECT IS, in a reader's words — its card's eyebrow (user, 2026-12-04: "use
+ *  external words", for the plant's own "Bracket" and "Part"). A holder group is "Holders"; a tank is
+ *  named by its row, as the shelf names it ("Liquid", "Staked"); a mint drop and the validators belong
+ *  to the Input, a fee line to the Output; the terminals, the valves and the transfers are flows. */
+export function plantKind(id: PlantId): string {
+  if (id === "input" || id === "output" || id === "bus") return "Flow";
+  if (id === "locked") return "Protocol";
+  if (id in GROUP_NAMES) return "Holders";
+  const family = familyOf(id);
+  if (family === "liq") return "Liquid";
+  if (family === "stk") return "Staked";
+  if (family === "valve") return "Staking";
+  if (family === "fee") return "Output";
+  return "Input";
+}
+
 /** One run of a flow: its label on the card and its two ends. */
 export type FlowEnd = { label: string; from: string; to: string };
 
@@ -88,7 +105,7 @@ export function flowEnds(id: PlantId, opts: { community?: boolean } = {}): FlowE
       { label: "Payout", from: `${g} staked`, to: g },
     ];
   }
-  if (id === "bus") return [{ label: "Flow", from: "A holder bracket", to: "Another holder bracket" }];
+  if (id === "bus") return [{ label: "Flow", from: "A holder group", to: "Another holder group" }];
   return [];
 }
 

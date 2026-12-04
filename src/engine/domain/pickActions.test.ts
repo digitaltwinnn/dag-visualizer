@@ -1185,12 +1185,12 @@ describe("plantSelectActions (a bracket or a part of the Supply view's plant)", 
     expect(plantSelectActions("bus", none)).toEqual([{ kind: "plant", bracket: "bus", part: null }]);
   });
   it("a fee line and a drop are the deck's parts", () => {
-    expect(plantSelectActions("fee.dor", none)).toEqual([{ kind: "plant", bracket: "deck", part: "fee.dor" }]);
-    expect(plantSelectActions("drop.validators", none)).toEqual([{ kind: "plant", bracket: "deck", part: "drop.validators" }]);
+    expect(plantSelectActions("fee.dor", none)).toEqual([{ kind: "plant", bracket: "output", part: "fee.dor" }]);
+    expect(plantSelectActions("drop.validators", none)).toEqual([{ kind: "plant", bracket: "input", part: "drop.validators" }]);
   });
   it("a fee line never writes the filter", () => {
     const a = clickActions({ mode: "supply", pick: { kind: "plant", id: "fee.dor" }, countryCc: null, compositionSel: null, current: state() });
-    expect(a).toEqual([{ kind: "plant", bracket: "deck", part: "fee.dor" }]);
+    expect(a).toEqual([{ kind: "plant", bracket: "output", part: "fee.dor" }]);
     expect(a.some((x) => x.kind === "filter")).toBe(false);
   });
   it("the scene click reads the committed plant from `current`, so a re-click steps back like the builder", () => {

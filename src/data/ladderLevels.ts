@@ -296,7 +296,7 @@ export function registerNetworks(
 /** THE PLANT'S BRACKETS in plant order (2026-12-02): the deck on top, the five holder brackets left
  *  to right, then Locked and the bus. The rail's next ghost under the Supply card opens the first, the
  *  bracket card's pager steps them. */
-export const PLANT_BRACKETS: readonly BracketId[] = ["deck", "team", "exchanges", "bridge", "metagraphs", "community", "locked", "bus"];
+export const PLANT_BRACKETS: readonly BracketId[] = ["input", "output", "team", "exchanges", "bridge", "metagraphs", "community", "locked", "bus"];
 
 /** THE DECK'S FEE-LINE NETWORKS: the listed metagraphs, in catalog order — the one list the rail's
  *  levels and the scene's layout (the Engine's `setLayout`) both take, so a fee line is laid where

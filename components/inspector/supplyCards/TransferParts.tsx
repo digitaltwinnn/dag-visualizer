@@ -63,7 +63,7 @@ export function BusCrossings({ w }: { w: TransferWindow | "labels" | null }) {
   return (
     <>
       {w.crossings.length === 0 ? (
-        <Note>No transfers between brackets since <Stamp ms={w.since} /></Note>
+        <Note>No transfers between groups since <Stamp ms={w.since} /></Note>
       ) : (
         <>
           <SectionLabel label="Since" total={<Stamp ms={w.since} />} className="mt-3" />
