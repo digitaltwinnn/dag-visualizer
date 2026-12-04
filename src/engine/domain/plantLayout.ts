@@ -109,7 +109,6 @@ const LIQ_X: Record<LiquidTank, number> = {
 };
 const LOCKED_X = 24;
 const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, validators: -10, delegators: -3 };
-const MANIFOLD_X = DROP_X.validators;
 const MINT_X0 = -24.5;
 const BURN_X0 = 9, FLARE_X = 21.5;
 /** The fee lines' lanes are STACKED OVER the burn header, one above the next (user, 2026-12-03: "don't
@@ -355,24 +354,24 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     { id: "io.in", at: [MINT_X0 - IO_PORT.r, ioY, DECK_Z] },
     { id: "io.out", at: [FLARE_X + IO_PORT.r, ioY, DECK_Z] },
   ];
-  brackets.push({ id: "deck", side: "in", min: [MINT_X0 - IO_PORT.r * 2, ioY - 1, DECK_Z - 1.5], max: [DROP_X.delegators + 2, ioY + 1, DECK_Z + 1.5] });
+  brackets.push({ id: "deck", side: "in", min: [MINT_X0 - IO_PORT.r * 2, ioY - 1, DECK_Z - 1.5], max: [LIQ_X.community - w * PORT_SIDE + 0.5, ioY + 1, DECK_Z + 1.5] });
   brackets.push({ id: "deck", side: "out", min: [BURN_X0 - 2, DECK_Y - 1, DECK_Z - 1.5], max: [FLARE_X + IO_PORT.r * 2, DECK_Y + FEE_DY_MIN + FEE_DY * lanes, DECK_Z + 1.5] });
   anchors.set("deck", [0, ioY, DECK_Z]);
 
   // The deck: inflow.
-  pipes.set("mint.header", [[MINT_X0, ioY, DECK_Z], [DROP_X.delegators, ioY, DECK_Z]]);
   const liqTop = (t: LiquidTank) => anchors.get(`liq.${t}`)!;
-  pipes.set("drop.protocol", [[DROP_X.protocol, ioY, DECK_Z], [...liqTop("treasury")]]);
-  pipes.set("drop.stardust", [[DROP_X.stardust, ioY, DECK_Z], [...liqTop("stardust")]]);
   // COMMUNITY'S IN AND OUT STAND APART (user, 2026-12-04: its output "should not start from same
   // place as input"): the validators' drop lands on the LEFT of the tank's top, its fee lines leave
   // from the RIGHT.
   const comTop = liqTop("community");
   const comIn: Vec3 = [comTop[0] - w * PORT_SIDE, comTop[1], comTop[2]], comOut: Vec3 = [comTop[0] + w * PORT_SIDE, comTop[1], comTop[2]];
-  pipes.set("drop.validators", [
-    [DROP_X.validators, ioY, DECK_Z], [MANIFOLD_X, LANE_Y, DECK_Z],
-    [comIn[0], LANE_Y, DECK_Z], comIn,
-  ]);
+  // THE HEADER RUNS RIGHT TO ITS LAST DROP, AND EVERY DROP GOES STRAIGHT DOWN (user, 2026-12-04: "why
+  // does mint to validators not just go right and then down"): the validators' drop is the header's
+  // end over Community (it branched off early and ran its own lane under the header until then).
+  pipes.set("mint.header", [[MINT_X0, ioY, DECK_Z], [comIn[0], ioY, DECK_Z]]);
+  pipes.set("drop.protocol", [[DROP_X.protocol, ioY, DECK_Z], [...liqTop("treasury")]]);
+  pipes.set("drop.stardust", [[DROP_X.stardust, ioY, DECK_Z], [...liqTop("stardust")]]);
+  pipes.set("drop.validators", [[comIn[0], ioY, DECK_Z], comIn]);
   // The delegators' drop runs down to the STAKED ROW'S HEADER: a pipe over the staked tanks with a
   // stub into each (user, 2026-12-03: the drop "goes down through the top layer into nowhere"). The
   // beads end where the drop meets the header — the reward is the staked tanks', and how it splits
@@ -393,7 +392,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     const serves = staked.filter((t) => (left ? LIQ_X[t] <= x0 : LIQ_X[t] >= x1)).map((t): PlantId => `stk.${t}`);
     stubs.push({ pipe: "drop.delegators", serves, run: [[x0, STAKED_HEADER_Y, hz], [x1, STAKED_HEADER_Y, hz]] });
   }
-  anchors.set("manifold", [MANIFOLD_X, LANE_Y, DECK_Z]);
+  anchors.set("manifold", [comIn[0], LANE_Y, DECK_Z]);
   for (const c of MINT_CLASSES) anchors.set(`drop.${c}`, pipes.get(`drop.${c}`)!.at(-1)!);
 
   // The deck: outflow. Each fee line starts on its tank's anchor and ends on the burn header. Every
