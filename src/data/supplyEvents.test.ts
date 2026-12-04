@@ -177,13 +177,13 @@ describe("supplyEvents: the staking valves", () => {
   const CTX = { feeNets: [], placeOf };
 
   it("a team wallet's lock runs down the team's lock valve", () => {
-    expect(supplyEvents(EXACT_LOCK_FOUNDATION, CTX)).toContainEqual(expect.objectContaining({ pipe: "lock.team", kind: "lock", amount: 17805, part: "valve.team" }));
+    expect(supplyEvents(EXACT_LOCK_FOUNDATION, CTX)).toContainEqual(expect.objectContaining({ pipe: "lock.foundation", kind: "lock", amount: 17805, part: "valve.foundation" }));
   });
   it("a delegation moves no $DAG: amount 0 on its group's lock valve, naming the node", () => {
     const d = supplyEvents(EXACT_DELEGATION, CTX).filter((e) => e.kind === "delegation");
     expect(d).toHaveLength(1);
     expect(d.every((e) => e.amount === 0)).toBe(true);
-    expect(d[0]).toMatchObject({ pipe: "lock.team", part: "valve.team", node: expect.stringMatching(/^c9c4e6d1/) });
+    expect(d[0]).toMatchObject({ pipe: "lock.foundation", part: "valve.foundation", node: expect.stringMatching(/^c9c4e6d1/) });
   });
   it("a withdrawal is a move inside the staked tank: no beads, the tank its part; an unknown wallet is Community's", () => {
     const w = supplyEvents(EXACT_WITHDRAWAL, CTX).filter((e) => e.kind === "withdrawal");
@@ -194,7 +194,7 @@ describe("supplyEvents: the staking valves", () => {
   });
   it("a node collateral lock rides the same valve, labelled collateral", () => {
     const e = { ...ex({}), staking: { locks: [], delegations: [], withdrawals: [], collateral: { locks: [{ source: STAKER, amount: 250000 }], withdrawals: [] } } } as SnapshotExact;
-    expect(supplyEvents(e, CTX)).toContainEqual(expect.objectContaining({ pipe: "lock.team", kind: "collateral", amount: 250000 }));
+    expect(supplyEvents(e, CTX)).toContainEqual(expect.objectContaining({ pipe: "lock.foundation", kind: "collateral", amount: 250000 }));
   });
   it("the burn header stays the last event", () => {
     const e = { ...EXACT_LOCK_FOUNDATION, perMeta: { dor: { count: 1, fee: 1e8, bytes: 0 } }, totalFee: 1e8 } as SnapshotExact;
@@ -211,7 +211,7 @@ describe("payoutEvents", () => {
   const placeOf = (a: string) => (a === "DAGteam" ? { group: "team" as const, tank: "treasury" as const } : null);
   it("an entry whose end epoch passes runs principal + rewards up its bracket's payout valve", () => {
     expect(payoutEvents(Q, 2981105, 2981107, placeOf)).toEqual([
-      { pipe: "payout.team", amount: 105, part: "valve.team", kind: "payout", source: "DAGteam" },
+      { pipe: "payout.treasury", amount: 105, part: "valve.treasury", kind: "payout", source: "DAGteam" },
       { pipe: "payout.community", amount: 42, part: "valve.community", kind: "payout", source: "DAGnobody" },
     ]);
   });
@@ -232,7 +232,7 @@ describe("payoutStep (the Engine's epoch cursor)", () => {
   it("releases the entries the epoch passed since the cursor, and advances it", () => {
     const r = payoutStep(10, 12, Q, placeOf, true);
     expect(r.cursor).toBe(12);
-    expect(r.events.map((e) => e.pipe)).toEqual(["payout.team"]);
+    expect(r.events.map((e) => e.pipe)).toEqual(["payout.treasury"]);
   });
   it("a read with no epoch does not advance the cursor", () => {
     expect(payoutStep(10, undefined, Q, placeOf, true)).toEqual({ cursor: 10, events: [] });

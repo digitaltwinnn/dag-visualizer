@@ -103,8 +103,8 @@ export function MetagraphTable({ rows }: { rows: readonly MetagraphRow[] }) {
 export const LABEL_CREDITED: ReadonlySet<string> = new Set([
   "team", "exchanges", "bridge", "community",
   "liq.foundation", "liq.exchanges", "liq.bridge", "liq.community",
-  "stk.team", "stk.exchanges", "stk.bridge", "stk.community",
-  "valve.team", "valve.exchanges", "valve.bridge", "valve.community",
+  "stk.foundation", "stk.exchanges", "stk.bridge", "stk.community",
+  "valve.foundation", "valve.exchanges", "valve.bridge", "valve.community",
 ]);
 
 /** The credit every DAGScan-derived group card carries (the spec's "Labels: DAGScan"). */

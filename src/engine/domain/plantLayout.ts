@@ -13,11 +13,11 @@ export type Vec3 = readonly [number, number, number];
 export type BracketId = "deck" | HolderGroup | "locked" | "bus";
 export type PartId =
   | `liq.${LiquidTank}`
-  | `stk.${HolderGroup}`
+  | `stk.${LiquidTank}`
   | "manifold"
   | `drop.${MintClass}`
   | `fee.${string}`
-  | `valve.${HolderGroup}`;
+  | `valve.${LiquidTank}`;
 export type PlantId = BracketId | PartId;
 /** The two shelves the tank rows stand on: named once each, so a tank's label need not say its row. */
 export type ShelfId = "shelf.liquid" | "shelf.staked";
@@ -40,8 +40,8 @@ export type PipeId =
   | `fee.${string}`
   | "burn.header"
   | "bus"
-  | `lock.${HolderGroup}`
-  | `payout.${HolderGroup}`;
+  | `lock.${LiquidTank}`
+  | `payout.${LiquidTank}`;
 
 export type TankSlot = {
   id: PlantId;
@@ -118,7 +118,13 @@ const STAKED_HEADER_DZ = -0.9;
 
 export const PARTS_OF: Record<BracketId, readonly PartId[]> = {
   deck: [...MINT_CLASSES.map((c): PartId => `drop.${c}`), "manifold"],
-  team: ["liq.treasury", "liq.stardust", "liq.foundation", "stk.team", "valve.team"],
+  // EACH CONTAINER HAS ITS OWN STAKED TANK AND VALVE PAIR (user, 2026-12-04: "split it into three
+  // staked tanks" — one shared Team tank lit Treasury with a stake that is Team Foundation's).
+  team: [
+    "liq.treasury", "liq.stardust", "liq.foundation",
+    "stk.treasury", "stk.stardust", "stk.foundation",
+    "valve.treasury", "valve.stardust", "valve.foundation",
+  ],
   exchanges: ["liq.exchanges", "stk.exchanges", "valve.exchanges"],
   bridge: ["liq.bridge", "stk.bridge", "valve.bridge"],
   metagraphs: ["liq.metagraphs", "stk.metagraphs", "valve.metagraphs"],
@@ -168,7 +174,7 @@ export function pipeSubject(pipe: PipeId): PlantId {
   if (pipe === "mint.header" || pipe === "burn.header") return "deck";
   if (isCommunityLine(pipe)) return pipe.slice(0, -COMMUNITY_SUFFIX.length) as PlantId;
   const family = familyOf(pipe);
-  if (family === "lock" || family === "payout") return `valve.${pipe.slice(pipe.indexOf(".") + 1) as HolderGroup}`;
+  if (family === "lock" || family === "payout") return `valve.${pipe.slice(pipe.indexOf(".") + 1) as LiquidTank}`;
   return pipe as PlantId;
 }
 
@@ -197,7 +203,8 @@ export function bracketOf(id: PartId): BracketId {
   const family = familyOf(id);
   if (id === "manifold" || family === "drop" || family === "fee") return "deck";
   const name = id.slice(id.indexOf(".") + 1);
-  if (family === "liq" && TEAM_LIQ.has(name)) return "team";
+  // A container's liquid tank, its staked tank and its valve pair are all Team's.
+  if (TEAM_LIQ.has(name)) return "team";
   return name as HolderGroup;
 }
 
@@ -211,14 +218,15 @@ export function cardKindOf(id: PlantId): "vessel" | "flow" | "deck" {
 /** THE PART WHOSE CARD AN ID OPENS (user, 2026-12-04: a card for Input and output, a card for each
  *  group of holders, a card for each container, "combine/highlight both liquid + staked"). A CONTAINER
  *  is one of Team's three wallets' tanks (Treasury, Stardust Collective, Team Foundation): its card
- *  states its liquid balance and its stake together. Every other group is ONE container, so its tanks
- *  and its valve open the group's own card, as Team's staked tank and valve open Team's. A mint drop,
+ *  states its liquid balance and its stake together, and its own staked tank and valve pair open that
+ *  same card. Every other group is ONE container, so its tanks and its valve open the group's own card. A mint drop,
  *  the validators' stop and a fee line stay parts of the deck. Null: the id's bracket is its card. */
 export function cardPartOf(id: PlantId): PartId | null {
   if (isBracketId(id)) return null;
   const family = familyOf(id);
-  if (family === "stk" || family === "valve") return null;
-  if (family === "liq") return bracketOf(id) === "team" ? id : null;
+  if (family === "liq" || family === "stk" || family === "valve") {
+    return bracketOf(id) === "team" ? `liq.${id.slice(id.indexOf(".") + 1) as LiquidTank}` : null;
+  }
   return id;
 }
 
@@ -231,14 +239,14 @@ export function cardSubjectOf(id: PlantId): PlantId {
 /** A bracket's parts that have a card of their own, in the layout's order: Team's three containers,
  *  the deck's lines; none for a group that is one container, Locked or the bus. */
 export function cardPartsOf(bracket: BracketId, feeNets: readonly string[]): readonly PartId[] {
-  return partsOf(bracket, feeNets).filter((p) => cardPartOf(p) != null);
+  return partsOf(bracket, feeNets).filter((p) => cardPartOf(p) === p);
 }
 
-/** THE STAKED TANK A CONTAINER'S STAKE STANDS IN: its group's, lit with the container. Null for
- *  every id that is not a container. */
+/** THE STAKED TANK A CONTAINER'S STAKE STANDS IN: its own, directly under its liquid tank, lit with
+ *  the container. Null for every id that is not a container. */
 export function containerStakeOf(id: PlantId): PlantId | null {
   if (isBracketId(id) || familyOf(id) !== "liq" || cardPartOf(id) == null) return null;
-  return `stk.${bracketOf(id) as HolderGroup}`;
+  return `stk.${id.slice(id.indexOf(".") + 1) as LiquidTank}`;
 }
 
 /** WHETHER A TANK STANDS ON THE STAGE, from its reading's share (`undefined`: it has no reading
@@ -252,12 +260,12 @@ export function tankOnStage(id: PlantId, share: number | null | undefined): bool
   return !(share === 0 && !isBracketId(id) && familyOf(id) === "stk");
 }
 
-/** THE STAKED TANK A VALVE SERVES: a valve pair's `stk.<group>`, null for every other id. A valve
+/** THE STAKED TANK A VALVE SERVES: a valve pair's `stk.<tank>`, null for every other id. A valve
  *  pair is drawn only while its staked tank is on the stage (`tankOnStage`): with nothing staked
  *  there is no tank for it to lock into or pay out of. */
 export function valveTankOf(id: PlantId): PlantId | null {
   if (familyOf(id) !== "valve") return null;
-  return `stk.${id.slice(id.indexOf(".") + 1) as HolderGroup}`;
+  return `stk.${id.slice(id.indexOf(".") + 1) as LiquidTank}`;
 }
 
 /** How full the LARGEST tank stands (user, 2026-12-03: "makes sense to have the biggest tank be 90%
@@ -309,9 +317,10 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     tanks.push({ id: `liq.${t}`, x: LIQ_X[t], y: LIQ_Y, z: PLANT_Z, w, h, d, plane: "liquid" });
     anchors.set(`liq.${t}`, top(LIQ_X[t], LIQ_Y, PLANT_Z));
   }
-  for (const g of GROUPS) {
-    tanks.push({ id: `stk.${g}`, x: COL_X[g], y: STK_Y, z: PLANT_Z, w, h, d, plane: "staked" });
-    anchors.set(`stk.${g}`, top(COL_X[g], STK_Y, PLANT_Z));
+  // One staked tank directly under every liquid tank: Team's three containers each have their own.
+  for (const t of Object.keys(LIQ_X) as LiquidTank[]) {
+    tanks.push({ id: `stk.${t}`, x: LIQ_X[t], y: STK_Y, z: PLANT_Z, w, h, d, plane: "staked" });
+    anchors.set(`stk.${t}`, top(LIQ_X[t], STK_Y, PLANT_Z));
   }
   tanks.push({ id: "locked", x: LOCKED_X, y: STK_Y, z: PLANT_Z, w, h, d, plane: "locked" });
   anchors.set("locked", top(LOCKED_X, STK_Y, PLANT_Z));
@@ -360,8 +369,8 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   ]);
   const branches = new Map<PipeId, Vec3[][]>();
   branches.set("drop.delegators", [
-    [[COL_X.team, STAKED_HEADER_Y, hz], [COL_X.community, STAKED_HEADER_Y, hz]],
-    ...GROUPS.map((g): Vec3[] => [[COL_X[g], STAKED_HEADER_Y, hz], [COL_X[g], STK_Y + h, hz]]),
+    [[LIQ_X.treasury, STAKED_HEADER_Y, hz], [COL_X.community, STAKED_HEADER_Y, hz]],
+    ...(Object.keys(LIQ_X) as LiquidTank[]).map((t): Vec3[] => [[LIQ_X[t], STAKED_HEADER_Y, hz], [LIQ_X[t], STK_Y + h, hz]]),
   ]);
   anchors.set("manifold", [MANIFOLD_X, LANE_Y, DECK_Z]);
   for (const c of MINT_CLASSES) anchors.set(`drop.${c}`, pipes.get(`drop.${c}`)!.at(-1)!);
@@ -412,11 +421,11 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     busT.set(t, (LIQ_X[t] - busX0) / busSpan);
   }
 
-  // Valves: lock down, payout up, one pair per column, straight vertical runs between its two tanks
-  // (the team's staked tank stands under the middle liquid tank).
+  // Valves: lock down, payout up, one pair per liquid tank, straight vertical runs down to the
+  // staked tank under it.
   const valveY = (STK_Y + h + LIQ_Y) / 2;
-  for (const g of GROUPS) {
-    const sx = COL_X[g];
+  for (const g of Object.keys(LIQ_X) as LiquidTank[]) {
+    const sx = LIQ_X[g];
     const down: Vec3[] = [[sx - 0.8, LIQ_Y, PLANT_Z], [sx - 0.8, STK_Y + h, PLANT_Z]];
     const up: Vec3[] = down.map(([x, y, z]): Vec3 => [x + 1.6, y, z]).reverse();
     pipes.set(`lock.${g}`, down);

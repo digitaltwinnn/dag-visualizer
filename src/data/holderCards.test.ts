@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { partitionHolders, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
+import { groupStakeAt, groupStaked, bracketHoldings, bracketTanks, bridgeRows, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 
 const S: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, locked: 0.084e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
@@ -56,8 +56,19 @@ describe("the holder cards' facts", () => {
     expect(r.get("liq.exchanges")).toBeNull();
     expect(bracketHoldings("exchanges", r)).toBeNull();
   });
+  it("a group's staked reading sums its staked tanks; Team's is its three containers'", () => {
+    expect(groupStaked("team", R)).toEqual({ amount: 19e6, share: 19e6 / S.ledger });
+    expect(groupStaked("exchanges", R)).toEqual({ amount: 0, share: 0 });
+    expect(groupStaked("team", new Map())).toBeUndefined(); // off the stage
+    const cold = partitionHolders(S, WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null })), true, { metagraphs: METAS });
+    expect(groupStaked("team", tankReadings(S, cold))).toBeNull(); // not read yet
+    const at = partitionHolders(S, WALLETS.map((x, i) => ({ ...x, stakeAt: 1000 + i })), true, { metagraphs: METAS });
+    expect(groupStakeAt(at, "team")).toBe(1000);
+    expect(groupStakeAt(at, "exchanges")).toBe(1003);
+    expect(groupStakeAt(H, "team")).toBeNull();
+  });
   it("a bracket's tanks are its vessel parts on both planes", () => {
-    expect(bracketTanks("team")).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "stk.team"]);
+    expect(bracketTanks("team")).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "stk.treasury", "stk.stardust", "stk.foundation"]);
     expect(bracketTanks("deck")).toEqual([]);
   });
   it("a tank lists its wallets, a team wallet by the protocol's name", () => {
@@ -204,7 +215,8 @@ describe("each staked tank's unbonding", () => {
   });
   it("the compartment is the unbonding's share of its tank; nothing to draw in an empty tank", () => {
     const f = unbondingFractions(H, QUEUE);
-    expect(f.team).toBeCloseTo(1e6 / 19e6, 12);
+    expect(f.foundation).toBeCloseTo(1e6 / 19e6, 12);
+    expect(f.treasury).toBeNull(); // nothing staked there: no tank to draw it in
     expect(f.exchanges).toBeNull(); // a plate: zero staked
     expect(f.community).toBeCloseTo((1.1e6 + 26.5e6 - 1e6) / H.staked.community, 12);
     expect(unbondingFractions(H, null).community).toBeNull();

@@ -59,7 +59,7 @@
 // beads keep full strength and every other fee line steps back by the row's `dim`; the mint is
 // unaffected (its pipes are no network's).
 //
-// THE STAKING VALVES (Task 18). A lock runs FROST beads down its bracket's `lock.<group>` valve, a
+// THE STAKING VALVES (Task 18). A lock runs FROST beads down its bracket's `lock.<tank>` valve, a
 // payout runs them up `payout.<group>` (principal and rewards, when the queue's end epoch passes —
 // `supplyEvents.payoutEvents`). Every valve line stands DIM (`PLANT_LOOK.idle`) while idle and wakes to
 // full strength while beads ride it or within `PLANT_LOOK.wakeS` of a release, eased in `update`. A
@@ -87,7 +87,7 @@ import {
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
-import type { HolderGroup } from "@/src/data/supplyFacts";
+import type { LiquidTank } from "@/src/data/supplyFacts";
 import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
@@ -209,10 +209,10 @@ const ROUND_SEG = 64;
  *  dotted while it is not — the no-signal look, the hoops' own device. */
 const PAYOUT_DASH = { on: { dashSize: 1e3, gapSize: 0 }, off: { dashSize: 0.18, gapSize: 0.22 } } as const;
 
-/** The holder brackets in the order the per-group timers index them. */
-const STAKE_GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
-/** A plant id's holder-group index (`stk.team`, `valve.team`, `lock.team` → 0), -1 for none. */
-const groupIndex = (id: string): number => STAKE_GROUPS.indexOf(id.slice(id.indexOf(".") + 1) as HolderGroup);
+/** The staked tanks (one under each liquid tank) in the order the per-tank timers index them. */
+const STAKE_GROUPS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
+/** A plant id's staked-tank index (`stk.treasury`, `valve.treasury`, `lock.treasury` → 0), -1 for none. */
+const groupIndex = (id: string): number => STAKE_GROUPS.indexOf(id.slice(id.indexOf(".") + 1) as LiquidTank);
 
 /** Settled-enough for an eased emphasis value: below it the value snaps and `update` can skip. */
 const EASE_EPS = 0.002;

@@ -11,7 +11,7 @@ import { StakedTankStaking } from "@/components/inspector/supplyCards/StakingPar
 import { useSupplyTransfers } from "@/components/useSupplyTransfers";
 import { MintShare, TeamSentList, TeamSpending } from "@/components/inspector/supplyCards/TeamSent";
 import { LABEL_CREDITED, LabelTable, LabelsCredit, MetagraphTable, Note, WalletTable, figureWords, walletsWord } from "@/components/inspector/supplyCards/holderParts";
-import { bracketHoldings, bracketTanks, bridgeRows, exchangeRows, metagraphRows, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type Holdings, type Unread } from "@/src/data/holderCards";
+import { bracketHoldings, bracketTanks, bridgeRows, groupStakeAt, groupStaked, exchangeRows, metagraphRows, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type Holdings, type Unread } from "@/src/data/holderCards";
 import type { HolderPartition } from "@/src/data/holderGroups";
 import { LOCKED_ADDRESSES, STRANDED_STARDUST, type HolderGroup, type LiquidTank } from "@/src/data/supplyFacts";
 import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
@@ -49,7 +49,7 @@ const dag = (v: number) => `${compactDag(v)} $DAG`;
 
 /** The parts that rest on DAGScan's labels alone: with the labels unavailable they are off the stage,
  *  and their cards say why. */
-const LABEL_BORNE: ReadonlySet<string> = new Set(["exchanges", "bridge", "liq.foundation", "liq.exchanges", "liq.bridge", "stk.exchanges", "stk.bridge"]);
+const LABEL_BORNE: ReadonlySet<string> = new Set(["exchanges", "bridge", "liq.foundation", "liq.exchanges", "liq.bridge", "stk.exchanges", "stk.bridge", "stk.foundation"]);
 /** A wallet pass older than the stocks by more than this is dated on the card. */
 const HOLDERS_STALE_MS = 90_000;
 
@@ -82,7 +82,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
   // runs, or after one failed): the card says when they were read.
   const walletsAt = holders?.holdersAt ?? null;
   // A group's card ends on its staked tank's staking; a container's stake is in its own facts.
-  const stake = bracket ? stakedOf(`stk.${bracket}`, readings) : null;
+  const stake = bracket ? stakedOf(bracket, readings) : null;
   const dated = walletsAt != null && supply != null && supply.stocks.at - walletsAt > HOLDERS_STALE_MS;
   return (
     <>
@@ -122,10 +122,9 @@ type Readings = ReturnType<typeof tankReadings>;
 
 /** A staked tank on the stage: its group, and whether it is a "none staked" PLATE (a measured zero —
  *  Community staked is a remainder, never a plate). Null for every other part. */
-function stakedOf(id: PlantId, readings: Readings): { group: HolderGroup; plate: boolean } | null {
-  if (id.slice(0, 4) !== "stk." || !readings.has(id)) return null;
-  const group = id.slice(4) as HolderGroup;
-  const r = readings.get(id) ?? null;
+function stakedOf(group: HolderGroup, readings: Readings): { group: HolderGroup; plate: boolean } | null {
+  const r = groupStaked(group, readings);
+  if (r === undefined) return null;
   return { group, plate: group !== "community" && r != null && r.amount === 0 && !r.floor };
 }
 
@@ -142,9 +141,8 @@ function BracketFacts({ group, readings, holders, absent }: { group: HolderGroup
   const listed = bracketTanks(group).some((t) => readings.has(t));
   const value = (say: (h: Holdings) => ReactNode) => (!listed ? absent : held ? say(held) : stars);
   // The group's staked tank, the reading the scene's lower tank is drawn from.
-  const stk: PlantId = `stk.${group}`;
-  const sr = readings.get(stk) ?? null;
-  const staked: ReactNode = !readings.has(stk) ? absent : !sr ? stars : sr.disagree ? "readings disagree" : boundWords(sr, dag(sr.amount));
+  const sr = groupStaked(group, readings);
+  const staked: ReactNode = sr === undefined ? absent : !sr ? stars : sr.disagree ? "readings disagree" : boundWords(sr, dag(sr.amount));
   return (
     <>
       <FactGroup>
@@ -272,7 +270,7 @@ function StakeSection({ group, holders, plate }: { group: HolderGroup; holders: 
   if (group === "community") {
     // A named wallet whose stake is not read yet is counted here until it is (a cold stake cache).
     const u = holders.unread.staked;
-    const unread = u.team + u.exchanges + u.bridge + u.metagraphs;
+    const unread = u.treasury + u.stardust + u.foundation + u.exchanges + u.bridge + u.metagraphs;
     return (
       <>
         <Note>The staked plane minus every named group&apos;s stake.</Note>
@@ -288,7 +286,7 @@ function StakeSection({ group, holders, plate }: { group: HolderGroup; holders: 
   const s = stakeFacts(holders, group);
   // The stake is read hours apart from the balances beside it (cached 24 h, refreshed gently), so
   // the card says when; a stake not read yet says nothing more than its tank's "not read yet".
-  const at0 = holders.stakeAtOf[group];
+  const at0 = groupStakeAt(holders, group);
   const readAt = at0 != null && s.read > 0 ? <Fact label="Stake read"><Stamp ms={at0} /></Fact> : null;
   if (plate) {
     return (

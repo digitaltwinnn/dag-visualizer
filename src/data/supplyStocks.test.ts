@@ -102,7 +102,8 @@ describe("tankReadings with the holder groups", () => {
     const r = tankReadings(S, H);
     expect([...r.keys()]).toEqual([...HOLDER_TANKS]);
     expect(r.get("liq.exchanges")).toEqual({ amount: 500e6, share: 500e6 / S.ledger });
-    expect(r.get("stk.team")!.amount).toBe(16e6);
+    expect(r.get("stk.foundation")!.amount).toBe(16e6);
+    expect(r.get("stk.treasury")).toEqual({ amount: 0, share: 0 }); // a container with nothing staked: a measured zero
     expect(r.get("liq.community")!.amount).toBeCloseTo(S.circulated - 919e6, 0);
     expect(r.get("locked")!.amount).toBeCloseTo(stockPlanes(S).locked, 0);
   });
@@ -136,7 +137,8 @@ describe("tankReadings with the holder groups", () => {
   it("a named tank none of whose wallets was read is not read (a cold stake cache), never a 0", () => {
     const cold = WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null }));
     const r = tankReadings(S, partitionHolders(S, cold, true));
-    expect(r.get("stk.team")).toBeNull();
+    expect(r.get("stk.foundation")).toBeNull();
+    expect(r.get("stk.treasury")).toBeNull();
     expect(r.get("stk.exchanges")).toBeNull();
     expect(r.get("stk.community")!.amount).toBeCloseTo(stockPlanes(S).staked, 0);
     expect(r.get("liq.exchanges")!.amount).toBe(500e6);

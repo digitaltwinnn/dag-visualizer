@@ -11,7 +11,7 @@
 //
 // THE PARTITION. A named tank holds its wallets' LIQUID balances; Community's liquid tank is circulated
 // supply less every named one (the remainder, so the liquid tanks sum to circulated by construction).
-// Each group's STAKED tank holds its wallets' stake principal, accrued rewards and unbonding
+// Each liquid tank's STAKED tank (one per container, so Team has three) holds its wallets' stake principal, accrued rewards and unbonding
 // withdrawals (L0 `/delegated-stakes/{a}/info`); Community staked is the staked plane less the others.
 // Rule 10 throughout:
 //   · readings taken a moment apart can disagree — Community never goes negative; the excess is
@@ -86,7 +86,6 @@ export type WalletReading = {
 };
 
 const LIQUID_TANKS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
-const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
 
 const zeros = <K extends string>(keys: readonly K[]): Record<K, number> =>
   Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
@@ -94,7 +93,7 @@ const zeros = <K extends string>(keys: readonly K[]): Record<K, number> =>
 /** The stocks cut into the plant's tanks. Amounts in $DAG. */
 export type HolderPartition = {
   liquid: Record<LiquidTank, number>;
-  staked: Record<HolderGroup, number>;
+  staked: Record<LiquidTank, number>;
   /** Locked's two kinds: the address no key can sign for, and the six the protocol freezes. Null
    *  when a wallet of that kind was not read. */
   locked: { noKey: number | null; frozen: number | null };
@@ -107,13 +106,13 @@ export type HolderPartition = {
   /** Wallets DAGScan labels that no group claims: Community's "labelled, not grouped". */
   ungrouped: { address: string; label: string }[];
   /** Wallets with a failed read, per tank (a tank with any is a floor) and in all. */
-  unread: { liquid: Record<LiquidTank, number>; staked: Record<HolderGroup, number>; wallets: number };
+  unread: { liquid: Record<LiquidTank, number>; staked: Record<LiquidTank, number>; wallets: number };
   /** Wallets READ per tank: a tank with wallets none of which was read is not read at all. */
-  read: { liquid: Record<LiquidTank, number>; staked: Record<HolderGroup, number> };
+  read: { liquid: Record<LiquidTank, number>; staked: Record<LiquidTank, number> };
   /** When the oldest stake reading the staked tanks sum was made (ms epoch); null when none was. */
   stakeAt: number | null;
-  /** The same, per group: the oldest stake reading that group's staked tank sums. */
-  stakeAtOf: Record<HolderGroup, number | null>;
+  /** The same, per staked tank: the oldest stake reading that tank sums. */
+  stakeAtOf: Record<LiquidTank, number | null>;
   /** When the wallets' balances were read (ms epoch); null when not stated. A partition served from
    *  an earlier pass says so by this. */
   holdersAt: number | null;
@@ -140,11 +139,11 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
   const metas = new Map<string, MetagraphWallet>();
   for (const w of wallets) if (w.meta) metas.set(w.address, w.meta);
   const liquid = zeros(LIQUID_TANKS);
-  const staked = zeros(GROUPS);
-  const unread = { liquid: zeros(LIQUID_TANKS), staked: zeros(GROUPS), wallets: 0 };
-  const read = { liquid: zeros(LIQUID_TANKS), staked: zeros(GROUPS) };
+  const staked = zeros(LIQUID_TANKS);
+  const unread = { liquid: zeros(LIQUID_TANKS), staked: zeros(LIQUID_TANKS), wallets: 0 };
+  const read = { liquid: zeros(LIQUID_TANKS), staked: zeros(LIQUID_TANKS) };
   let stakeAt: number | null = null;
-  const stakeAtOf: Record<HolderGroup, number | null> = { team: null, exchanges: null, bridge: null, metagraphs: null, community: null };
+  const stakeAtOf = Object.fromEntries(LIQUID_TANKS.map((t) => [t, null])) as Record<LiquidTank, number | null>;
   const ungrouped: { address: string; label: string }[] = [];
   let noKey: number | null = null;
   let frozen: number | null = 0;
@@ -169,14 +168,14 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
     }
     let missed = false;
     if (w.liquid == null) { unread.liquid[at.tank]++; missed = true; } else { liquid[at.tank] += w.liquid; read.liquid[at.tank]++; }
-    if (w.staked == null || w.accrued == null || w.unbonding == null) { unread.staked[at.group]++; missed = true; }
+    if (w.staked == null || w.accrued == null || w.unbonding == null) { unread.staked[at.tank]++; missed = true; }
     else {
-      staked[at.group] += w.staked + w.accrued + w.unbonding;
-      read.staked[at.group]++;
+      staked[at.tank] += w.staked + w.accrued + w.unbonding;
+      read.staked[at.tank]++;
       if (w.stakeAt != null) {
         stakeAt = stakeAt == null ? w.stakeAt : Math.min(stakeAt, w.stakeAt);
-        const g = stakeAtOf[at.group];
-        stakeAtOf[at.group] = g == null ? w.stakeAt : Math.min(g, w.stakeAt);
+        const g = stakeAtOf[at.tank];
+        stakeAtOf[at.tank] = g == null ? w.stakeAt : Math.min(g, w.stakeAt);
       }
     }
     if (missed) unread.wallets++;
@@ -188,7 +187,7 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
   for (const t of LIQUID_TANKS) if (t !== "community") named += liquid[t];
   liquid.community = Math.max(0, stocks.circulated - named);
   let namedStake = 0;
-  for (const g of GROUPS) if (g !== "community") namedStake += staked[g];
+  for (const t of LIQUID_TANKS) if (t !== "community") namedStake += staked[t];
   const plane = stockPlanes(stocks).staked;
   staked.community = Math.max(0, plane - namedStake);
 
@@ -222,13 +221,13 @@ const numberOrNull = (v: unknown): boolean => v === null || (typeof v === "numbe
 export function isHolderPartition(v: unknown): v is HolderPartition {
   if (!isObj(v)) return false;
   const { unread, read, locked } = v;
-  return numbersAt(v.liquid, LIQUID_TANKS) && numbersAt(v.staked, GROUPS)
-    && isObj(unread) && numbersAt(unread.liquid, LIQUID_TANKS) && numbersAt(unread.staked, GROUPS) && typeof unread.wallets === "number"
-    && isObj(read) && numbersAt(read.liquid, LIQUID_TANKS) && numbersAt(read.staked, GROUPS)
+  return numbersAt(v.liquid, LIQUID_TANKS) && numbersAt(v.staked, LIQUID_TANKS)
+    && isObj(unread) && numbersAt(unread.liquid, LIQUID_TANKS) && numbersAt(unread.staked, LIQUID_TANKS) && typeof unread.wallets === "number"
+    && isObj(read) && numbersAt(read.liquid, LIQUID_TANKS) && numbersAt(read.staked, LIQUID_TANKS)
     && isObj(locked) && numberOrNull(locked.noKey) && numberOrNull(locked.frozen)
     && typeof v.labelsOk === "boolean" && typeof v.partial === "boolean"
     && numberOrNull(v.mismatch) && numberOrNull(v.stakedMismatch) && numberOrNull(v.stakeAt) && numberOrNull(v.holdersAt)
-    && isObj(v.stakeAtOf) && GROUPS.every((g) => numberOrNull((v.stakeAtOf as Record<string, unknown>)[g]))
+    && isObj(v.stakeAtOf) && LIQUID_TANKS.every((g) => numberOrNull((v.stakeAtOf as Record<string, unknown>)[g]))
     && Array.isArray(v.wallets) && Array.isArray(v.ungrouped) && Array.isArray(v.metagraphs) && Array.isArray(v.unreadNets);
 }
 

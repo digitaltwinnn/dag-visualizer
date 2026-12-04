@@ -20,7 +20,7 @@
 // `ledgerAt`: the planes may exceed the held ledger by that much, which is expected, not a mismatch,
 // and nothing clamps or flags it.
 import type { PlantId } from "@/src/engine/domain/plantLayout";
-import type { HolderGroup, LiquidTank } from "./supplyFacts";
+import type { LiquidTank } from "./supplyFacts";
 
 export type SupplyStocks = {
   ledger: number;
@@ -78,10 +78,10 @@ export function stockPlanes(s: SupplyStocks): StockPlanes {
  *  imported, so this module stays a leaf the partition builds on. */
 export type HolderLevels = {
   liquid: Readonly<Record<LiquidTank, number>>;
-  staked: Readonly<Record<HolderGroup, number>>;
+  staked: Readonly<Record<LiquidTank, number>>;
   labelsOk: boolean;
-  unread: { liquid: Readonly<Record<LiquidTank, number>>; staked: Readonly<Record<HolderGroup, number>> };
-  read: { liquid: Readonly<Record<LiquidTank, number>>; staked: Readonly<Record<HolderGroup, number>> };
+  unread: { liquid: Readonly<Record<LiquidTank, number>>; staked: Readonly<Record<LiquidTank, number>> };
+  read: { liquid: Readonly<Record<LiquidTank, number>>; staked: Readonly<Record<LiquidTank, number>> };
   unreadNets: readonly string[];
   mismatch: number | null;
   stakedMismatch: number | null;
@@ -93,19 +93,18 @@ export type HolderLevels = {
 export const READ_TANKS = ["liq.community", "stk.community", "locked"] as const satisfies readonly PlantId[];
 
 const LIQUID_ORDER: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
-const GROUP_ORDER: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
 
-/** Every tank the holder groups read, in the plant's order: the seven liquid tanks, the five staked
- *  ones, Locked. */
+/** Every tank the holder groups read, in the plant's order: the seven liquid tanks, the staked tank
+ *  under each, Locked. */
 export const HOLDER_TANKS: readonly PlantId[] = [
   ...LIQUID_ORDER.map((t): PlantId => `liq.${t}`),
-  ...GROUP_ORDER.map((g): PlantId => `stk.${g}`),
+  ...LIQUID_ORDER.map((t): PlantId => `stk.${t}`),
   "locked",
 ];
 
 /** The tanks whose membership rests on DAGScan's labels alone: off the stage when the labels cannot
  *  be read (folded into Community, never drawn as a zero). */
-const LABEL_TANKS: ReadonlySet<PlantId> = new Set<PlantId>(["liq.exchanges", "liq.bridge", "liq.foundation", "stk.exchanges", "stk.bridge"]);
+const LABEL_TANKS: ReadonlySet<PlantId> = new Set<PlantId>(["liq.exchanges", "liq.bridge", "liq.foundation", "stk.exchanges", "stk.bridge", "stk.foundation"]);
 
 /** One tank's reading: its amount in $DAG and its share of the LEDGER supply (0..1). `floor` marks a
  *  sum some of whose wallets were not read: it is "at least" that. `ceiling` marks a REMAINDER some of
@@ -173,8 +172,8 @@ export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | nul
       const t = name as LiquidTank;
       out.set(id, named(holders.liquid[t], holders.unread.liquid[t], holders.read.liquid[t], extra));
     } else {
-      const g = name as HolderGroup;
-      out.set(id, named(holders.staked[g], holders.unread.staked[g], holders.read.staked[g], extra));
+      const t = name as LiquidTank;
+      out.set(id, named(holders.staked[t], holders.unread.staked[t], holders.read.staked[t], extra));
     }
   }
   return out;

@@ -120,9 +120,9 @@ export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyE
   return out;
 }
 
-/** The bracket a staking wallet counts in: its placement's group, an address the placement does not
- *  know being an unnamed wallet (Community, the bus's own rule). */
-const stakeGroup = (placeOf: PlaceOf, address: string): HolderGroup => placeOf(address)?.group ?? "community";
+/** The staked tank a staking wallet counts in: its placement's own tank (a team wallet's container),
+ *  an address the placement does not know being an unnamed wallet (Community, the bus's own rule). */
+const stakeGroup = (placeOf: PlaceOf, address: string): LiquidTank => placeOf(address)?.tank ?? "community";
 
 function stakingEvents(s: NonNullable<SnapshotExact["staking"]>, placeOf: PlaceOf): SupplyEvent[] {
   const out: SupplyEvent[] = [];

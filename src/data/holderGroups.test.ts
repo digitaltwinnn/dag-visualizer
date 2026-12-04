@@ -88,7 +88,9 @@ describe("partitionHolders — every $DAG counted once", () => {
   it("sum of the staked tanks is the staked plane (Community staked is the remainder)", () => {
     const p = partitionHolders(STOCKS, WALLETS, true);
     expect(sum(p.staked)).toBeCloseTo(stockPlanes(STOCKS).staked, 0);
-    expect(p.staked.team).toBeCloseTo(18.87e6, 0);
+    expect(p.staked.foundation).toBeCloseTo(18.87e6, 0);
+    expect(p.staked.treasury).toBe(0);
+    expect(p.staked.stardust).toBe(0);
     expect(p.staked.metagraphs).toBeCloseTo(1.15e6, 0);
     expect(p.staked.exchanges).toBe(0);
     expect(p.staked.bridge).toBe(0);
@@ -115,7 +117,7 @@ describe("partitionHolders — every $DAG counted once", () => {
     expect(p.liquid.exchanges).toBe(0);
     expect(p.liquid.bridge).toBe(0);
     expect(p.liquid.foundation).toBe(0);
-    expect(p.staked.team).toBe(0); // Team Foundation's stake was the team's only stake
+    expect(p.staked.foundation).toBe(0); // Team Foundation's stake was the team's only stake
     expect(p.liquid.treasury).toBeGreaterThan(0);
     expect(sum(p.liquid)).toBeCloseTo(STOCKS.circulated, 0);
     expect(p.ungrouped).toEqual([]); // no label is trusted, so none is listed
@@ -140,11 +142,11 @@ describe("partitionHolders — every $DAG counted once", () => {
     expect(p.partial).toBe(true);
     expect(p.unread.wallets).toBe(2);
     expect(p.unread.liquid.exchanges).toBe(1);
-    expect(p.unread.staked.team).toBe(1);
+    expect(p.unread.staked.foundation).toBe(1);
     expect(p.unread.liquid.treasury).toBe(0);
     expect(p.liquid.exchanges).toBeCloseTo(500.1e6, 0);
     expect(p.liquid.foundation).toBeCloseTo(9.0e6, 0); // its balance landed; only its stake did not
-    expect(p.staked.team).toBe(0);
+    expect(p.staked.foundation).toBe(0);
     expect(partitionHolders(STOCKS, WALLETS, true).partial).toBe(false);
   });
   it("carries every metagraph wallet by role, and a network whose record was not read makes it partial", () => {
@@ -162,8 +164,8 @@ describe("partitionHolders — the stake, read apart and older", () => {
   it("no stored stake set yet: no named group's stake is read, and Community staked holds the whole staked plane", () => {
     const p = partitionHolders(STOCKS, cold, true);
     expect(p.staked.community).toBeCloseTo(stockPlanes(STOCKS).staked, 0);
-    expect(p.read.staked).toEqual({ team: 0, exchanges: 0, bridge: 0, metagraphs: 0, community: 0 });
-    expect(p.unread.staked.team).toBe(5);
+    expect(p.read.staked).toEqual({ treasury: 0, stardust: 0, foundation: 0, exchanges: 0, bridge: 0, metagraphs: 0, community: 0 });
+    expect(p.unread.staked).toMatchObject({ treasury: 2, stardust: 2, foundation: 1 });
     expect(p.partial).toBe(true);
     expect(p.stakeAt).toBeNull();
     expect(p.liquid.exchanges).toBeCloseTo(583.4e6, 0); // the balances stand
@@ -177,7 +179,7 @@ describe("partitionHolders — the stake, read apart and older", () => {
   it("stakeAtOf dates each group's stake by its own oldest reading", () => {
     const at = WALLETS.map((x) => (x.staked == null ? x : { ...x, stakeAt: x.meta ? 500 : 2000 }));
     const p = partitionHolders(STOCKS, at, true);
-    expect(p.stakeAtOf).toEqual({ team: 2000, exchanges: 2000, bridge: 2000, metagraphs: 500, community: null });
+    expect(p.stakeAtOf).toEqual({ treasury: 2000, stardust: 2000, foundation: 2000, exchanges: 2000, bridge: 2000, metagraphs: 500, community: null });
     expect(p.stakeAt).toBe(500);
   });
   it("named stake beyond the staked plane clamps Community staked and states the excess", () => {
@@ -212,14 +214,14 @@ describe("partitionHolders — the stake, read apart and older", () => {
   it("a partition every reader can use is recognised, and a malformed one is not", () => {
     const p = partitionHolders(STOCKS, WALLETS, true);
     expect(isHolderPartition(JSON.parse(JSON.stringify(p)))).toBe(true);
-    for (const bad of [null, {}, { ...p, read: undefined }, { ...p, unreadNets: undefined }, { ...p, unread: { ...p.unread, liquid: {} } }, { ...p, staked: { ...p.staked, team: "1" } }, { ...p, stakeAtOf: undefined }]) {
+    for (const bad of [null, {}, { ...p, read: undefined }, { ...p, unreadNets: undefined }, { ...p, unread: { ...p.unread, liquid: {} } }, { ...p, staked: { ...p.staked, foundation: "1" } }, { ...p, stakeAtOf: undefined }]) {
       expect(isHolderPartition(bad)).toBe(false);
     }
   });
   it("counts the wallets read per tank", () => {
     const p = partitionHolders(STOCKS, WALLETS, true);
     expect(p.read.liquid.treasury).toBe(2);
-    expect(p.read.staked.team).toBe(5);
+    expect(p.read.staked).toMatchObject({ treasury: 2, stardust: 2, foundation: 1 });
     expect(p.read.liquid.community).toBe(0); // the remainder is not a sum of wallets
   });
 });

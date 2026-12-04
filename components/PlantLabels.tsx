@@ -91,7 +91,7 @@ export default function PlantLabels() {
       className="absolute inset-0 z-[4] pointer-events-none select-none opacity-0 data-[on=1]:opacity-100 transition-opacity duration-200 motion-reduce:transition-none"
     >
       {[...readings].map(([id, r]) => {
-        // A container is its liquid tank and its stake: its group's staked tank states its line with it.
+        // A container is its liquid tank and its stake: its own staked tank states its line with it.
         const detail = subject != null && (subject === id || (!isBracketId(id) && bracketOf(id) === subject) || containerStakeOf(subject) === id);
         const line = detail ? readout(r) : amountOf(r);
         const name = detail ? plantName(id) : isNamed(id) ? plantSceneName(id) : null;

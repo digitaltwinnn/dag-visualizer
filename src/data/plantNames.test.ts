@@ -22,7 +22,7 @@ describe("plantName — the plant's one home for its words", () => {
     expect(plantName("liq.stardust")).toBe("Stardust Collective");
     expect(plantName("liq.foundation")).toBe("Team Foundation");
     expect(plantName("liq.community")).toBe("Community");
-    expect(plantName("stk.team")).toBe("Team staked");
+    expect(plantName("stk.foundation")).toBe("Team Foundation staked");
     expect(plantName("stk.community")).toBe("Community staked");
     expect(plantName("valve.exchanges")).toBe("Exchanges staking");
     expect(plantName("manifold")).toBe("Validators");
@@ -69,9 +69,9 @@ describe("flowEnds — a flow's from → to, read off the layout", () => {
     expect(flowEnds("fee.unlisted")).toEqual([{ label: "Flow", from: "Community", to: "Output" }]);
   });
   it("a valve pair locks down into the staked tank and pays out back up", () => {
-    expect(flowEnds("valve.team")).toEqual([
-      { label: "Lock", from: "Team", to: "Team staked" },
-      { label: "Payout", from: "Team staked", to: "Team" },
+    expect(flowEnds("valve.foundation")).toEqual([
+      { label: "Lock", from: "Team Foundation", to: "Team Foundation staked" },
+      { label: "Payout", from: "Team Foundation staked", to: "Team Foundation" },
     ]);
   });
   it("the bus runs between holder brackets", () => {
@@ -94,7 +94,7 @@ describe("plantSceneName — a part's short name on the scene", () => {
     // A container wears its group's name.
     expect(plantKind("liq.treasury")).toBe("Team");
     expect(plantKind("stk.community")).toBe("Staked");
-    expect(plantKind("valve.team")).toBe("Staking");
+    expect(plantKind("valve.treasury")).toBe("Staking");
     expect(plantKind("drop.protocol")).toBe("Input");
     expect(plantKind("manifold")).toBe("Input");
     expect(plantKind("fee.dor")).toBe("Output");

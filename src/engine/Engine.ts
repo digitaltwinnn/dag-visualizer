@@ -67,7 +67,7 @@ import { sentPlacement, tankPlacement, unbondingFractions } from "@/src/data/hol
 import type { Unbonding } from "@/src/data/unbonding";
 import type { PlaceOf } from "@/src/data/supplyTransfers";
 import type { HolderPartition, MetagraphWallet } from "@/src/data/holderGroups";
-import type { HolderGroup } from "@/src/data/supplyFacts";
+import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { fitDistance, focusDepth, stackPoses, windowCount } from "./domain/trendStack";
 import { stackRoster } from "@/src/data/trendScope";
@@ -2995,7 +2995,7 @@ export class Engine {
     const out = new Map<PlantId, number | null>();
     const h = supply?.holders;
     if (!h) return out;
-    for (const [g, f] of Object.entries(unbondingFractions(h, queue)) as [HolderGroup, number | null][]) out.set(`stk.${g}`, f);
+    for (const [g, f] of Object.entries(unbondingFractions(h, queue)) as [LiquidTank, number | null][]) out.set(`stk.${g}`, f);
     return out;
   }
   /** The `#plant-labels` root and its labels by id, cached the `[data-plane]` way: re-resolved

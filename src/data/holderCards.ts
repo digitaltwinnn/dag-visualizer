@@ -217,18 +217,54 @@ export function unbondingByGroup(h: HolderPartition, queue: readonly Unbonding[]
   return out;
 }
 
-/** The unbonding compartment's height as a fraction of its staked tank's fill (0..1): a group's
- *  unbonding over its staked tank's reading (`h.staked`, which sums principal, accrued and unbonding).
- *  Null where the unbonding is not stated (unread, or the readings disagree) or the tank holds nothing
- *  to draw it in. */
-export function unbondingFractions(h: HolderPartition, queue: readonly Unbonding[] | null): Record<HolderGroup, number | null> {
-  const u = unbondingByGroup(h, queue);
-  const out = {} as Record<HolderGroup, number | null>;
-  for (const g of Object.keys(u) as HolderGroup[]) {
-    const v = u[g].amount, tank = h.staked[g];
-    out[g] = v == null || !(tank > 0) ? null : Math.min(1, Math.max(0, v / tank));
+/** The unbonding compartment's height as a fraction of its staked tank's fill (0..1), PER STAKED TANK
+ *  (one under each liquid tank): a named tank's own wallets' unbonding (`tankStakeFacts`) and
+ *  Community's remainder of the queue (`unbondingByGroup`), each over its tank's reading (`h.staked`,
+ *  which sums principal, accrued and unbonding). Null where the unbonding is not stated (no wallet's
+ *  stake read, or the readings disagree) or the tank holds nothing to draw it in. */
+export function unbondingFractions(h: HolderPartition, queue: readonly Unbonding[] | null): Record<LiquidTank, number | null> {
+  const out = {} as Record<LiquidTank, number | null>;
+  for (const t of Object.keys(h.staked) as LiquidTank[]) {
+    let v: number | null;
+    if (t === "community") v = unbondingByGroup(h, queue).community.amount;
+    else {
+      const f = tankStakeFacts(h, t);
+      v = f.read === 0 ? null : f.unbonding;
+    }
+    const tank = h.staked[t];
+    out[t] = v == null || !(tank > 0) ? null : Math.min(1, Math.max(0, v / tank));
   }
   return out;
+}
+
+/** A GROUP'S STAKED READING, summed over its staked tanks (Team's three; every other group's one):
+ *  `undefined` when none of them has a reading source (off the stage), null while any is not read
+ *  yet, else the sum with every bound and `disagree` carried. The group card's "Staked" line. */
+export function groupStaked(group: HolderGroup, readings: Readings): TankReading | null | undefined {
+  const tanks = bracketTanks(group).filter((t) => t.slice(0, 4) === "stk." && readings.has(t));
+  if (!tanks.length) return undefined;
+  const out: TankReading = { amount: 0, share: 0 };
+  for (const t of tanks) {
+    const r = readings.get(t);
+    if (!r) return null;
+    out.amount += r.amount;
+    out.share += r.share;
+    if (r.floor) out.floor = true;
+    if (r.ceiling) out.ceiling = true;
+    if (r.disagree) out.disagree = true;
+  }
+  return out;
+}
+
+/** The oldest stake reading a group's staked tanks sum (ms epoch), null when none was made. */
+export function groupStakeAt(h: HolderPartition, group: HolderGroup): number | null {
+  let at: number | null = null;
+  for (const t of bracketTanks(group)) {
+    if (t.slice(0, 4) !== "stk.") continue;
+    const v = h.stakeAtOf[t.slice(4) as LiquidTank];
+    if (v != null) at = at == null ? v : Math.min(at, v);
+  }
+  return at;
 }
 
 /** What a tank or a holder bracket could not read: its wallets with a read missing, and (on
@@ -246,7 +282,7 @@ export function unreadOf(h: HolderPartition, id: PlantId): Unread {
   const name = id.slice(dot + 1);
   if (name === "community") return { wallets: 0, networks: 0 };
   if (id.slice(0, dot) === "liq") return { wallets: h.unread.liquid[name as LiquidTank], networks: networks(name) };
-  if (id.slice(0, dot) === "stk") return { wallets: h.unread.staked[name as HolderGroup], networks: networks(name) };
+  if (id.slice(0, dot) === "stk") return { wallets: h.unread.staked[name as LiquidTank], networks: networks(name) };
   return { wallets: 0, networks: 0 };
 }
 

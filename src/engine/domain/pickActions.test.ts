@@ -1180,9 +1180,9 @@ describe("plantSelectActions (a bracket or a part of the Supply view's plant)", 
       expect(plantSelectActions(id, none)).toEqual([{ kind: "plant", bracket: "exchanges", part: null }]);
       expect(plantSelectActions(id, { bracket: "exchanges", part: null })).toEqual([{ kind: "plant", bracket: null, part: null }]);
     }
-    // Team's staked tank and valve are Team's: from a held container they step up to the group.
-    expect(plantSelectActions("stk.team", { bracket: "team", part: "liq.treasury" })).toEqual([{ kind: "plant", bracket: "team", part: null }]);
-    expect(plantSelectActions("valve.team", none)).toEqual([{ kind: "plant", bracket: "team", part: null }]);
+    // A container's own staked tank and valve open the container, as its liquid tank does.
+    expect(plantSelectActions("stk.foundation", { bracket: "team", part: "liq.treasury" })).toEqual([{ kind: "plant", bracket: "team", part: "liq.foundation" }]);
+    expect(plantSelectActions("valve.treasury", none)).toEqual([{ kind: "plant", bracket: "team", part: "liq.treasury" }]);
   });
   it("a bracket commits alone; re-clicking it releases", () => {
     expect(plantSelectActions("exchanges", none)).toEqual([{ kind: "plant", bracket: "exchanges", part: null }]);

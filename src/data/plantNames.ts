@@ -43,7 +43,8 @@ const catalogName = (netId: string): string => METAGRAPHS.find((m) => m.id === n
 /** The family of a part id — the part before its first dot ("stk", "valve", "fee"), "" for none. */
 const familyOf = (id: string): string => (id.includes(".") ? id.slice(0, id.indexOf(".")) : "");
 
-const groupOf = (id: string): string => GROUP_NAMES[id.slice(id.indexOf(".") + 1) as HolderGroup] ?? id;
+/** Whose a staked tank or a valve pair is: its liquid tank's name ("Treasury", "Exchanges"). */
+const groupOf = (id: string): string => NAMES[`liq.${id.slice(id.indexOf(".") + 1)}`] ?? id;
 
 /** What the plant calls this bracket or part. A fee line is its network's ("Dor fees"), named by
  *  `netName` (the catalog's by default). */
