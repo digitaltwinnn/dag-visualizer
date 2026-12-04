@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
 import { useStore } from "@/src/store/store";
 import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
 import { bracketOf, containerStakeOf, isBracketId, type IoId, type PlantId } from "@/src/engine/domain/plantLayout";
@@ -14,7 +14,7 @@ import { useNowTick } from "@/components/useNowTick";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
 import type { LiquidTank } from "@/src/data/supplyFacts";
-import { epochClock, epochProgress, type EpochClock } from "@/src/data/supplyStaking";
+import { epochClock } from "@/src/data/supplyStaking";
 import { lastFeeAt } from "@/src/data/supplyWindow";
 import { ageWords } from "@/src/util/relativeAge";
 
@@ -87,53 +87,15 @@ const VALVES: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "ex
 
 /** The deck's two terminals: where $DAG enters the plant and where it leaves. The mint is the only
  *  input; fees are the only output — debited from the payer and credited to no one. */
-const TERMINALS: readonly { id: IoId; name: string; what: string }[] = [
-  { id: "io.in", name: "Input", what: "Mint" },
-  { id: "io.out", name: "Output", what: "Fees" },
+const TERMINALS: readonly { id: IoId; what: string }[] = [
+  { id: "io.in", what: "Mint" },
+  { id: "io.out", what: "Fees" },
 ];
 
-/** The epoch and its ring, beside Input. The ring remounts with the epoch, so a new one starts empty
- *  and never sweeps back. */
-function EpochRing({ clock }: { clock: EpochClock }) {
-  const now = useNowTick(1000);
-  const f = epochProgress(clock, now);
-  const R = 5.5, C = 2 * Math.PI * R;
-  return (
-    <div className="absolute left-full top-1/2 ml-2 flex -translate-y-1/2 items-center gap-1.5 whitespace-nowrap text-label normal-case tracking-normal">
-      <svg viewBox="0 0 16 16" className="size-4 -rotate-90 text-primary" aria-hidden>
-        <circle cx="8" cy="8" r={R} fill="none" stroke="currentColor" strokeWidth="2" className="opacity-20" />
-        {f != null && (
-          <circle
-            key={clock.epoch} cx="8" cy="8" r={R} fill="none" stroke="currentColor" strokeWidth="2"
-            strokeDasharray={C} strokeDashoffset={C * (1 - f)}
-            className="transition-[stroke-dashoffset] duration-1000 ease-linear motion-reduce:transition-none"
-          />
-        )}
-      </svg>
-      <span className="text-muted-foreground">Epoch</span>
-      <span className="tabular-nums text-foreground">{clock.epoch.toLocaleString()}</span>
-    </div>
-  );
-}
-
-/** How long ago the last fee was paid, under Output: counts up, and its dot lights when a fee lands. */
+/** How long ago the last fee was paid, under Output: counts up (the port's rim lights when one lands). */
 function FeeAge({ at }: { at: number }) {
   const now = useNowTick(1000);
-  const [lit, setLit] = useState(false);
-  const seen = useRef(at);
-  useEffect(() => {
-    if (seen.current === at) return;
-    seen.current = at;
-    setLit(true);
-    const id = setTimeout(() => setLit(false), 1200);
-    return () => clearTimeout(id);
-  }, [at]);
-  return (
-    <div className="flex items-center justify-center gap-1.5 text-label text-muted-foreground">
-      <span className={cn("size-1.5 rounded-full bg-primary transition-opacity duration-500 motion-reduce:transition-none", lit ? "opacity-100" : "opacity-30")} />
-      <span className="tabular-nums">{`last ${ageWords(Math.max(1000, now - at))} ago`}</span>
-    </div>
-  );
+  return <div className="tabular-nums text-foreground">{`last ${ageWords(Math.max(1000, now - at))} ago`}</div>;
 }
 
 export default function PlantLabels() {
@@ -189,15 +151,12 @@ function PlantLabelLayer() {
           </div>
         );
       })}
-      {TERMINALS.map(({ id, name, what }) => (
+      {TERMINALS.map(({ id, what }) => (
         <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
-          {/* On the plate: what the terminal is, and under it what flows through. */}
-          <div className="-translate-x-1/2 -translate-y-1/2 text-center whitespace-nowrap leading-tight">
-            <div className="relative text-label tracking-caps uppercase text-foreground">
-              {name}
-              {id === "io.in" && clock && <EpochRing clock={clock} />}
-            </div>
-            <div className="text-label text-muted-foreground">{what}</div>
+          {/* Under the port: what flows through it, and its clock (the name is a sign in the scene). */}
+          <div className="-translate-x-1/2 pt-1.5 text-center whitespace-nowrap leading-tight text-label">
+            <div className="text-muted-foreground">{what}</div>
+            {id === "io.in" && clock && <div className="tabular-nums text-foreground">{`Epoch ${clock.epoch.toLocaleString()}`}</div>}
             {id === "io.out" && feeAt != null && <FeeAge at={feeAt} />}
           </div>
         </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, IO_PLATE, SCALE_STEP, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, scaleMarks, scaleTop,
+  FILM_MIN, FULL_AT, IO_PORT, SCALE_STEP, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, scaleMarks, scaleTop,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -143,8 +143,8 @@ describe("plantLayout", () => {
     expect(tin.at[1]).toBe(tout.at[1]);
     const mint = L.pipes.get("mint.header")!, out = L.pipes.get("burn.header")!;
     expect(mint[0][1]).toBe(tin.at[1]); expect(out.at(-1)![1]).toBe(tout.at[1]);
-    // Each plate butts its pipe: Input ends where the mint header starts, Output starts where the neck ends.
-    expect(tin.at[0] + IO_PLATE.w / 2).toBeCloseTo(mint[0][0]); expect(tout.at[0] - IO_PLATE.w / 2).toBeCloseTo(out.at(-1)![0]);
+    // Each port touches its pipe: Input ends where the mint header starts, Output starts where the neck ends.
+    expect(tin.at[0] + IO_PORT.r).toBeCloseTo(mint[0][0]); expect(tout.at[0] - IO_PORT.r).toBeCloseTo(out.at(-1)![0]);
   });
   it("a container's own staked tank and valve pair open the container's card", () => {
     for (const t of ["treasury", "stardust", "foundation"] as const) {

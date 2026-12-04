@@ -24,8 +24,8 @@ export type ShelfId = "shelf.liquid" | "shelf.staked";
 /** Everything that carries a label in the scene: the plant's subjects and the two shelves. */
 /** The deck's two terminals: where $DAG enters the plant (the mint) and where it leaves (the fees). */
 export type IoId = "io.in" | "io.out";
-/** A terminal's plate: `w` wide, `h` high, its right end a point `tip` long (it points along the flow). */
-export const IO_PLATE = { w: 3.4, h: 1.5, tip: 0.75 } as const;
+/** A terminal's PORT: a round glass port `r` in radius, facing the front, touching its pipe's end. */
+export const IO_PORT = { r: 1.25 } as const;
 export type Terminal = { id: IoId; at: Vec3 };
 export type LabelId = PlantId | ShelfId | IoId;
 export interface Shelf { id: ShelfId; min: Vec3; max: Vec3 }
@@ -344,11 +344,11 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   const lanes = feeNets.length + 2;
   const ioY = DECK_Y + FEE_DY_MIN + (FEE_DY * (lanes - 1)) / 2;
   const terminals: Terminal[] = [
-    { id: "io.in", at: [MINT_X0 - IO_PLATE.w / 2, ioY, DECK_Z] },
-    { id: "io.out", at: [FLARE_X + IO_PLATE.w / 2, ioY, DECK_Z] },
+    { id: "io.in", at: [MINT_X0 - IO_PORT.r, ioY, DECK_Z] },
+    { id: "io.out", at: [FLARE_X + IO_PORT.r, ioY, DECK_Z] },
   ];
-  brackets.push({ id: "deck", side: "in", min: [MINT_X0 - IO_PLATE.w, ioY - 1, DECK_Z - 1.5], max: [DROP_X.delegators + 2, ioY + 1, DECK_Z + 1.5] });
-  brackets.push({ id: "deck", side: "out", min: [BURN_X0 - 2, DECK_Y - 1, DECK_Z - 1.5], max: [FLARE_X + IO_PLATE.w, DECK_Y + FEE_DY_MIN + FEE_DY * lanes, DECK_Z + 1.5] });
+  brackets.push({ id: "deck", side: "in", min: [MINT_X0 - IO_PORT.r * 2, ioY - 1, DECK_Z - 1.5], max: [DROP_X.delegators + 2, ioY + 1, DECK_Z + 1.5] });
+  brackets.push({ id: "deck", side: "out", min: [BURN_X0 - 2, DECK_Y - 1, DECK_Z - 1.5], max: [FLARE_X + IO_PORT.r * 2, DECK_Y + FEE_DY_MIN + FEE_DY * lanes, DECK_Z + 1.5] });
   anchors.set("deck", [0, ioY, DECK_Z]);
 
   // The deck: inflow.

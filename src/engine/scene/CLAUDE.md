@@ -959,13 +959,19 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   **The lanes FAN IN to the flare as they fan out of their tank** (user, same day): every lane turns
   in at one x and slants to the burn's collector, and `burn.header` is the collector's short neck
   into the flare.
-- **INPUT and OUTPUT are TERMINALS on one line** (user, 2026-12-03: "drop the word and the flame …
-  show as Input and Output … PLC type of representation"). `plantLayout.terminals` places two flat
-  plates with a pointed right end (`IO_PLATE`, the flow-diagram terminal) at one height: the mint
-  header's, which is the fee lanes' MIDDLE (`ioY`), so the lanes fan in level from above and below
-  and point right. `PlantLabels` writes "Input / Mint" and "Output / Fees" on them (`IoId` anchors);
-  both pick the deck. They replaced a pump box and a flare cone. The word "burn" is identifiers-only:
-  the source read (`src/data/CLAUDE.md`, "The supply") found no burn operation.
+- **INPUT and OUTPUT are GLASS PORTS on one line** (user, 2026-12-04, option B in the companion: the
+  words on the pointed plates were "hard to read", the two ends "need attention"; the plates had
+  replaced a pump box and a flare cone on 2026-12-03). `plantLayout.terminals` places two round ports
+  (`IO_PORT`) at one height, each touching its pipe's end: the mint header's, which is the fee lanes'
+  MIDDLE (`ioY`), so the lanes fan in level from above and below. A port is a film of glass, a dim
+  rim and a hub (`SupplyView._buildMachines`, `PORT`); both pick the deck. **Input's rim IS the epoch
+  clock**: it fills clockwise from the top as the epoch runs out (a draw range, `setEpochClock` —
+  the Engine's `_syncPlantClock` hands it `epochClock` over the settled window, the fold the label
+  reads) and stands empty unmeasured. **Output's rim lights when a fee lands** and fades
+  (`feeLanded`, from `_releaseSupply`). The names are signs over the ports (`PlantSign`); under each
+  port `PlantLabels` writes what flows and its clock ("Mint / Epoch N", "Fees / last N seconds ago",
+  `IoId` anchors). The word "burn" is identifiers-only: the source read (`src/data/CLAUDE.md`, "The
+  supply") found no burn operation.
 - **The delegators' drop lands on the STAKED ROW'S HEADER** (user, 2026-12-03: the drop "goes down
   through the top layer into nowhere"): `plantLayout.stubs` is a header just over the staked tanks
   and a stub into each, drawn in the drop's own material, that no bead rides. Each piece names the
@@ -985,11 +991,11 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   React never re-renders for a camera move.
 - **The plant's three clocks are DOM too** (user, 2026-12-04: the flows are not continuous, so "show
   some sort of timer, countdown or similar"; then "count/show the epoch + a bar filling" and
-  "snapshots don't come from input"). Beside INPUT the epoch's number and a ring that closes as the
-  epoch runs out (the mint is paid once per epoch; the fill uses the epoch's length timed start to
-  start over the window's own reads, `supplyStaking.epochClock`, and stands empty unmeasured). Under
-  OUTPUT "last N seconds ago" counting up from the last fee read, with a dot that lights when one
-  lands — fees have no schedule, so Output never counts down (`supplyWindow.lastFeeAt`). The next
+  "snapshots don't come from input"). Under INPUT the epoch's number; the ring that closes as the
+  epoch runs out is the port's own rim (above; the mint is paid once per epoch; the fill uses the
+  epoch's length timed start to start over the window's own reads, `supplyStaking.epochClock`). Under
+  OUTPUT "last N seconds ago" counting up from the last fee read — fees have no schedule, so Output
+  never counts down (`supplyWindow.lastFeeAt`); the port's rim lights when one lands. The next
   unstake ("in about 9 hours"; never "payout" on screen — the owner already owns it, the word
   survives in identifiers) stands beside the staked tank it returns from (`valve.<tank>` in
   `labelAnchors`, where the payout run leaves the tank; user, 2026-12-04: "put the next unstake back

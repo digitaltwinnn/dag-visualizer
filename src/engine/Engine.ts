@@ -63,6 +63,8 @@ import { feeLineOfNet, type LabelId, type PlantId } from "./domain/plantLayout";
 import { tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
 import { payerlessNets, payoutStep, supplyEvents } from "@/src/data/supplyEvents";
+import { epochClock } from "@/src/data/supplyStaking";
+import { settledWindow } from "@/src/data/supplyWindow";
 import { sentPlacement, tankPlacement, unbondingFractions } from "@/src/data/holderCards";
 import type { Unbonding } from "@/src/data/unbonding";
 import type { PlaceOf } from "@/src/data/supplyTransfers";
@@ -1214,7 +1216,7 @@ export class Engine {
         if (st.exactMiss !== prev.exactMiss) this.ledger.setExactMisses(st.exactMiss);
         if (st.snapshotExact !== prev.snapshotExact) {
           if (this.mode === "ledger") this.ledger.setExact(st.snapshotExact);
-          if (this._supplyIn) this._releaseSupply(st.snapshotExact, prev.snapshotExact);
+          if (this._supplyIn) { this._releaseSupply(st.snapshotExact, prev.snapshotExact); this._syncPlantClock(); }
           // event-time: one pass per landing exact read, over a ~30-entry record. Gated on the
           // dev-only scale check itself (`_scaleWatchOn`) so production never walks the record.
           if (this._scaleWatchOn()) {
@@ -2929,6 +2931,17 @@ export class Engine {
     if (newest != null) for (const k of Object.keys(exact)) newest = Math.max(newest, Number(k));
     this._supplyEntryOrd = newest;
     this._supplyEpoch = newest != null ? exact[newest]?.epoch ?? null : null;
+    this._syncPlantClock();
+  }
+
+  /** THE INPUT PORT'S CLOCK (event-time: an exact read landed, or the view was entered): the epoch
+   *  clock over the settled window — the same fold the port's own words read (`epochClock`), so the
+   *  rim and the number cannot disagree. */
+  private _syncPlantClock(): void {
+    const st = useStore.getState();
+    const snaps = getNetwork()?.globalSnapshots.slice(-POLL.maxSnapshots) ?? [];
+    const ticks = settledWindow(snaps.map((g) => ({ ordinal: g.ordinal, ts: Date.parse(g.timestamp) })), st.snapshotExact, st.exactMiss);
+    this.plant.setEpochClock(epochClock(ticks, st.snapshotExact));
   }
 
   /** THE BEADS LEAVE WHEN THE REAL EVENT HAPPENS (event-time: an exact read landed): each read that
@@ -2949,6 +2962,7 @@ export class Engine {
       const step = payoutStep(this._supplyEpoch, e.epoch, getNetwork()?.unstakes() ?? null, this._placeOf, !still);
       this._supplyEpoch = step.cursor;
       const payouts = step.events;
+      if (e.totalFee > 0 || (e.blocks ?? []).some((b) => b.fee > 0)) this.plant.feeLanded();
       if (still) continue;
       const events = supplyEvents(e, { feeNets: PLANT_FEE_NETS, metaWallets: this._metaWallets, groupOf: this._groupOf, placeOf: this._placeOf });
       this.plant.release(payouts.length ? [...events, ...payouts] : events);

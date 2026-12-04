@@ -82,7 +82,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, IO_PLATE, SHELF, UNLISTED_FEE_LINE, bracketOf, containerStakeOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, IO_PORT, SHELF, UNLISTED_FEE_LINE, bracketOf, containerStakeOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type LabelId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -93,6 +93,7 @@ import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
 import { disposeSign, makeSign, retintSign } from "../objects/PlantSign";
 import { plantName } from "@/src/data/plantNames";
+import { epochProgress, type EpochClock } from "@/src/data/supplyStaking";
 import type { StageLight } from "../objects/StageLight";
 import type { SceneView } from "./SceneView";
 
@@ -299,11 +300,21 @@ interface Pipe extends Unit {
   on: boolean;
 }
 
-/** An Input or Output terminal's plate, picking the deck. */
+/** An Input or Output terminal's port, picking the deck: its glass disc (`mesh`), the dim rim and
+ *  hub (`rimMat`) and the lit rim over it (`arc`) — Input's the epoch's fill, Output's a fee's flash. */
 interface Machine extends Unit {
   mesh: THREE.Mesh;
   mat: THREE.MeshBasicMaterial;
+  rimMat: THREE.MeshBasicMaterial;
+  arc: THREE.Mesh;
+  arcMat: THREE.MeshBasicMaterial;
+  out: boolean;
 }
+/** THE PORTS' LOOK: the rim's width `t` (world), its segments, the dim rim's opacity `track`, the lit
+ *  rim's `arc`, the hub's radius, how long a fee's light takes to fade (`flashS`), and the names'
+ *  sign height and its gap over the port. */
+const PORT: Readonly<{ t: number; seg: number; track: number; arc: number; hub: number; flashS: number; signH: number; signGap: number }> =
+  { t: 0.2, seg: 64, track: 0.3, arc: 0.95, hub: 0.24, flashS: 1.4, signH: 2.1, signGap: -0.35 };
 
 /** The most scale lines a plane can hold: one per 10% of the supply under a full tank. */
 const SCALE_LINES_MAX = 9;
@@ -389,6 +400,9 @@ export class SupplyView implements SceneView {
   private _camAz = NaN;
   private _camEl = 0;
   private _still = false;
+  private _clock: EpochClock | null = null;
+  private _feeFlash = 0;
+  private _arcSegs = -1;
   /** The tank the stage light is claimed for: the subject, when it is a shown tank. */
   private _spotTank: Tank | null = null;
   /** The emphasis or the alpha changed since the last material write. */
@@ -740,31 +754,54 @@ export class SupplyView implements SceneView {
     for (const m of this._machines) this._pickables.push(m.mesh);
   }
 
-  /** THE INPUT AND OUTPUT TERMINALS (user, 2026-12-03: "show as Input and Output … PLC type of
-   *  representation … no flame"): a flat plate with a pointed right end at each end of the deck — the
-   *  flow-diagram terminal — one where the mint enters, one where the fees leave, both pointing along
-   *  the flow. The words on them are DOM (`PlantLabels`). Both are the deck's: a click opens the Inflow
-   *  and outflow card. The protocol has no burn operation (a fee is debited and credited to no one),
-   *  so nothing here is a flame. */
+  /** THE INPUT AND OUTPUT TERMINALS ARE GLASS PORTS (user, 2026-12-04, option B: the words on the
+   *  pointed plates were "hard to read" and the two ends "need attention"). A round port at each end
+   *  of the deck, facing the front, touching its pipe: a film of glass, a dim rim and a hub. INPUT's
+   *  rim FILLS clockwise from the top as the epoch runs out (`setEpochClock`; the mint is paid once an
+   *  epoch) and stands empty unmeasured; OUTPUT's rim LIGHTS when a fee lands and fades (`feeLanded`;
+   *  fees have no schedule). The names are signs over the ports. Both pick the deck. The protocol has
+   *  no burn operation, so nothing here is a flame. */
   private _buildMachines(L: PlantLayout): void {
-    const { w, h, tip } = IO_PLATE;
+    const r = IO_PORT.r;
+    const disc = new THREE.CircleGeometry(r, PORT.seg), hub = new THREE.CircleGeometry(PORT.hub, 24); // event-time
+    const ring = new THREE.RingGeometry(r - PORT.t, r, PORT.seg, 1); // event-time
+    this._geo.push(disc, hub, ring);
     for (const t of L.terminals) {
-      const shape = new THREE.Shape(); // event-time
-      shape.moveTo(-w / 2, -h / 2); shape.lineTo(w / 2 - tip, -h / 2); shape.lineTo(w / 2, 0); shape.lineTo(w / 2 - tip, h / 2); shape.lineTo(-w / 2, h / 2); shape.closePath();
-      const geo = new THREE.ShapeGeometry(shape); // event-time
-      const edge = new THREE.BufferGeometry().setFromPoints(shape.getPoints()); // event-time
-      this._geo.push(geo, edge);
-      const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); // event-time
-      const mesh = new THREE.Mesh(geo, mat); // event-time
+      const out = t.id === "io.out";
+      const basic = () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); // event-time
+      const mat = basic(), rimMat = basic(), arcMat = basic();
+      const mesh = new THREE.Mesh(disc, mat); // event-time
       mesh.position.set(t.at[0], t.at[1], t.at[2]);
       mesh.renderOrder = 3;
       mesh.userData.pick = { kind: "plant", id: "deck" } satisfies PickDescriptor;
-      const outline = new THREE.LineLoop(edge, this._shelfEdgeMat); // event-time
-      outline.renderOrder = 4;
-      mesh.add(outline);
+      const track = new THREE.Mesh(ring, rimMat), dot = new THREE.Mesh(hub, rimMat); // event-time
+      // The lit rim has its own geometry (its draw range is the epoch's fill), turned to start at
+      // the top and run clockwise.
+      const arcGeo = out ? ring : ring.clone(); // event-time
+      if (!out) { this._geo.push(arcGeo); arcGeo.setDrawRange(0, 0); }
+      const arc = new THREE.Mesh(arcGeo, arcMat); // event-time
+      arc.rotation.set(0, Math.PI, Math.PI / 2);
+      track.renderOrder = dot.renderOrder = 4;
+      arc.renderOrder = 5;
+      mesh.add(track, dot, arc);
       this.group.add(mesh);
-      this._machines.push({ id: "deck", bracket: "deck", mesh, mat, presence: 1, presenceT: 1, focus: 0, focusT: 0 });
+      this._machines.push({ id: "deck", bracket: "deck", mesh, mat, rimMat, arc, arcMat, out, presence: 1, presenceT: 1, focus: 0, focusT: 0 });
+      const sign = makeSign(this._colors, out ? "Output" : "Input", t.at[0] - r, t.at[1] + r + PORT.signGap + PORT.signH / 2, t.at[2], PORT.signH, "left");
+      this._signs.push(sign);
+      this.group.add(sign);
     }
+    this._arcSegs = -1;
+  }
+
+  /** The epoch's clock (event-time: a read landed): when the epoch on screen began and how long an
+   *  epoch runs; unmeasured, the ring stands empty (rule 10, `epochProgress`). */
+  setEpochClock(clock: EpochClock | null): void {
+    this._clock = clock;
+  }
+
+  /** A fee landed (event-time): Output's rim lights and fades. */
+  feeLanded(): void {
+    this._feeFlash = PORT.flashS;
   }
 
   /** A global's events (event-time: an exact read arrived for a global newer than the view's entry).
@@ -931,8 +968,8 @@ export class SupplyView implements SceneView {
       const run = L.pipes.get(`payout.${name}` as PipeId);
       if (run?.[0]) out.set(`valve.${name}` as PlantId, run[0]);
     }
-    // The terminals' words stand on their plates.
-    for (const t of L.terminals) out.set(t.id, t.at);
+    // The terminals' clocks hang under their ports.
+    for (const t of L.terminals) out.set(t.id, [t.at[0], t.at[1] - IO_PORT.r, t.at[2]]);
     return out;
   }
 
@@ -1050,12 +1087,22 @@ export class SupplyView implements SceneView {
       if (this._tankPulse[i] > 0) { this._tankPulse[i] = Math.max(0, this._tankPulse[i] - dt); moving = true; }
       if (this._unbPulse[i] > 0) { this._unbPulse[i] = Math.max(0, this._unbPulse[i] - dt); moving = true; }
     }
+    // The ports: Input's rim draws the epoch's fill (a draw range, no material write), Output's a
+    // fee's fading light.
+    const span = this._clock ? epochProgress(this._clock, Date.now()) ?? 0 : 0;
+    const segs = Math.round(span * PORT.seg);
+    if (segs !== this._arcSegs) {
+      this._arcSegs = segs;
+      for (const m of this._machines) if (!m.out) m.arc.geometry.setDrawRange(0, segs * 6);
+    }
+    if (this._feeFlash > 0) { this._feeFlash = Math.max(0, this._feeFlash - dt); moving = true; }
     this._beads.write(this._flow, this._beadPath, this._beadTint, this._fades.alpha);
     this._slosh(dt);
     if (!moving && !this._dirty) return;
     this._dirty = false;
     const a = this._fades.alpha;
     for (const sg of this._signs) (sg.material as THREE.MeshBasicMaterial).opacity = SIGN.op * a;
+    const flash = this._feeFlash / PORT.flashS;
     const boost = FOCUS_ROWS.supply.boost;
     const pulseS = PLANT_LOOK.pulseS, pulseK = PLANT_LOOK.pulse;
     const body = isLightGround(this._colors) ? PLANT_LOOK.paperFill : 1;
@@ -1085,7 +1132,12 @@ export class SupplyView implements SceneView {
       p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a * (p.valve ? idle + (1 - idle) * p.wake : 1);
       p.tubeMat.uniforms.uOp.value = p.mat.opacity;
     }
-    for (const m of this._machines) m.mat.opacity = Math.min(1, PLANT_LOOK.machine * (m.presence + boost * m.focus)) * a;
+    for (const m of this._machines) {
+      const lift = m.presence + boost * m.focus;
+      m.mat.opacity = Math.min(1, PLANT_LOOK.machine * lift) * a;
+      m.rimMat.opacity = Math.min(1, PORT.track * lift) * a;
+      m.arcMat.opacity = PORT.arc * m.presence * a * (m.out ? flash : 1);
+    }
   }
 
   /** Reduced motion: the liquid stands level. */
@@ -1225,7 +1277,7 @@ export class SupplyView implements SceneView {
       p.tubeMat.uniforms.uBody.value = light ? PLANT_LOOK.tubeBodyPaper : PLANT_LOOK.tubeBody;
       p.tubeMat.uniforms.uRim.value = light ? PLANT_LOOK.tubeRimPaper : PLANT_LOOK.tubeRim;
     }
-    for (const m of this._machines) m.mat.color.setHex(ink);
+    for (const m of this._machines) { m.mat.color.setHex(ink); m.rimMat.color.setHex(ink); m.arcMat.color.setHex(ink); }
     this._dirty = true;
   }
 
@@ -1253,7 +1305,7 @@ export class SupplyView implements SceneView {
     for (const l of this._risers) l.removeFromParent();
     this._payoutMats.length = 0;
     this._risers = [];
-    for (const m of this._machines) { m.mat.dispose(); m.mesh.removeFromParent(); }
+    for (const m of this._machines) { m.mat.dispose(); m.rimMat.dispose(); m.arcMat.dispose(); m.mesh.removeFromParent(); }
     for (const g of this._geo) g.dispose();
     // A re-layout's pipes are new: beads on the old ones are dropped with them.
     this._flow.clear();
