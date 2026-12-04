@@ -3,16 +3,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "@/src/store/store";
 import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
-import { bracketShare } from "@/src/data/supplyRows";
-import { bracketOf, containerStakeOf, isBracketId, type BracketId, type IoId, type PlantId, type ShelfId } from "@/src/engine/domain/plantLayout";
+import { bracketOf, containerStakeOf, isBracketId, type IoId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { plantName, plantSceneName } from "@/src/data/plantNames";
 import { cn } from "@/lib/utils";
 import { VIEW_POLICIES } from "@/src/engine/domain/viewPolicy";
 import { compactDag } from "@/src/util/format";
 import { useBreakpoint } from "@/components/useBreakpoint";
+import { nextUnstakeWords, useNextUnstake } from "@/components/useNextUnstake";
 import { useNowTick } from "@/components/useNowTick";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
+import type { LiquidTank } from "@/src/data/supplyFacts";
 import { epochClock, epochProgress, type EpochClock } from "@/src/data/supplyStaking";
 import { lastFeeAt } from "@/src/data/supplyWindow";
 import { ageWords } from "@/src/util/relativeAge";
@@ -45,20 +46,18 @@ import { ageWords } from "@/src/util/relativeAge";
 //    or the epoch's start is not measured the number stands with an empty ring;
 //  - OUTPUT: how long ago the last fee was paid, counting up, with a dot that lights when one lands.
 //    Fees have no schedule, so Output never counts down; no fee read yet is no line;
-//  - the NEXT UNSTAKE is not on the scene: the staking valve's hover card states it (`useNextUnstake`).
+//  - THE NEXT UNSTAKE: "Next unstake in about 9 hours" beside the staked tank the queue's next
+//    withdrawal returns from (`useNextUnstake`; the valve's hover card says the same).
 //
 // THE AMOUNTS LEFT THE SCENE AT REST (user, same day: "lots of texts hovering around … callouts …
 // only show text for focused sections"): off a phone a tank's amount, share and name are the hover
-// card's and the subject callout's (`plantFigure`, one home for both); the scene keeps the groups'
-// names and shares at the foot, the shelves' names, Locked's name and the two terminals. A phone has
+// card's and the subject callout's (`plantFigure`, one home for both); the groups' and the shelves'
+// names are SIGNS in the scene itself (`scene/objects/PlantSign.ts` — as DOM they read "too detached"),
+// and this layer keeps Locked's name, the two terminals and the clocks. A phone has
 // neither a hover card nor a callout panel, so there the list above stands as it was.
 //
 // Every tank `tankReadings` names is labelled: the whole plant once the holder groups are read,
 // the three stock tanks while they are not; a tank it does not name is off the stage.
-
-/** The brackets that carry a foot name, in plant order (their words are `plantName`'s, the one home
- *  the cards read too). The deck is not among them: its terminals name it. */
-const NAMED_BRACKETS: readonly BracketId[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
 
 /** A tank's line at rest: its amount; nothing for a measured zero; the instrument states always. */
 function amountOf(r: TankReading | null | undefined): string | null {
@@ -82,11 +81,9 @@ function readout(r: TankReading | null | undefined): string {
 const isNamed = (id: PlantId): boolean =>
   isBracketId(id) || (id.slice(0, 4) !== "stk." && plantName(id) !== plantName(bracketOf(id)));
 
-/** The shelves' names, the Supply card's own words for the two stocks. */
-const SHELVES: readonly { id: ShelfId; name: string }[] = [
-  { id: "shelf.liquid", name: "Liquid" },
-  { id: "shelf.staked", name: "Staked" },
-];
+/** The valves a next-unstake line can stand at: one fixed label per tank, so the layer's label count
+ *  never changes with the queue (the Engine re-resolves the labels on a count change alone). */
+const VALVES: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
 
 /** The deck's two terminals: where $DAG enters the plant and where it leaves. The mint is the only
  *  input; fees are the only output — debited from the payer and credited to no one. */
@@ -156,6 +153,7 @@ function PlantLabelLayer() {
   const holders = supply?.holders ?? null;
   // A PHONE HAS NO HOVER CARD AND NO CALLOUT PANEL, so there the tanks keep their amounts and names.
   const phone = useBreakpoint() === "phone";
+  const unstake = useNextUnstake("PlantLabels", true, holders);
   const readings = tankReadings(supply?.stocks ?? null, holders);
 
   return (
@@ -204,24 +202,17 @@ function PlantLabelLayer() {
           </div>
         </div>
       ))}
-      {SHELVES.map(({ id, name }) => (
-        <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
-          {/* Just past the shelf's right end, level with its front edge. */}
-          <div className="-translate-y-1/2 pl-2 whitespace-nowrap text-label tracking-caps uppercase text-muted-foreground">{name}</div>
+      {VALVES.map((t) => (
+        <div key={t} data-plant-anchor={`valve.${t}`} className="fixed left-0 top-0 invisible">
+          {/* Right of the staked tank's top, where the payout run leaves it: the queue's next unstake. */}
+          {unstake?.tank === t && (
+            <div className="pl-7 pt-1 whitespace-nowrap leading-tight text-label">
+              <div className="text-muted-foreground">Next unstake</div>
+              <div className="tabular-nums text-foreground">{nextUnstakeWords(unstake)}</div>
+            </div>
+          )}
         </div>
       ))}
-      {NAMED_BRACKETS.map((id) => {
-        const share = bracketShare(id, readings);
-        return (
-          <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
-            {/* Under its staked row's amounts, the share muted under the name. */}
-            <div className="-translate-x-1/2 pt-7 text-center whitespace-nowrap leading-tight">
-              <div className="text-label tracking-caps uppercase text-muted-foreground">{plantName(id)}</div>
-              {share != null && <div className="text-label tabular-nums text-muted-foreground">{boundWords(share, sharePercent(share.share))}</div>}
-            </div>
-          </div>
-        );
-      })}
     </div>
   );
 }

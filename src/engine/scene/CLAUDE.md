@@ -991,12 +991,18 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   OUTPUT "last N seconds ago" counting up from the last fee read, with a dot that lights when one
   lands — fees have no schedule, so Output never counts down (`supplyWindow.lastFeeAt`). The next
   unstake ("in about 9 hours"; never "payout" on screen — the owner already owns it, the word
-  survives in identifiers) is the staking valve's HOVER CARD's line, not the scene's. No snapshot
+  survives in identifiers) stands beside the staked tank it returns from (`valve.<tank>` in
+  `labelAnchors`, where the payout run leaves the tank; user, 2026-12-04: "put the next unstake back
+  on the scene") and on the staking valve's hover card. No snapshot
   tick: a snapshot is the whole network's event, not the plant's.
 - **The amounts are the hover card's and the callout's, not the scene's** (user, 2026-12-04: "lots
   of texts hovering around … callouts … only show text for focused sections"). Off a phone a tank's
   label states only "reading…" or "readings disagree" (and Locked its name); the scene at rest keeps
-  the groups' names and shares at the foot, the shelves' names and the two terminals. The hover card
+  the groups' and the shelves' names and the two terminals. **The groups' and shelves' names are
+  SIGNS in the scene** (`objects/PlantSign.ts`, user 2026-12-04: as DOM they "look too detached and
+  attract too much attention"): upright canvas-texture planes in the plant's own plane, a group's
+  under the staked shelf's front edge, a shelf's past its right end, tinted `labelInk` and faded with
+  the furniture. The groups' shares are the explorer's and the hover card's, no longer the scene's. The hover card
   states a tank's amount and share and a group's holdings; the SUBJECT CALLOUT (`viewPolicy.callout`,
   the app's one species) names the BOXED card's subject — a container on its liquid tank, a group
   over its liquid tanks, Input and output on the deck (`SupplyView.calloutAnchor`, layout data) —

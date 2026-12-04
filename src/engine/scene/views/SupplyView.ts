@@ -91,6 +91,8 @@ import type { LiquidTank } from "@/src/data/supplyFacts";
 import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
+import { disposeSign, makeSign, retintSign } from "../objects/PlantSign";
+import { plantName } from "@/src/data/plantNames";
 import type { StageLight } from "../objects/StageLight";
 import type { SceneView } from "./SceneView";
 
@@ -216,6 +218,9 @@ const groupIndex = (id: string): number => STAKE_GROUPS.indexOf(id.slice(id.inde
 
 /** Settled-enough for an eased emphasis value: below it the value snaps and `update` can skip. */
 const EASE_EPS = 0.002;
+/** The signs: the plane's height (the capitals stand about half of it), how far a group's name hangs
+ *  under the staked shelf, how far a shelf's name stands off its right end, and their strength. */
+const SIGN: Readonly<{ h: number; drop: number; gap: number; op: number }> = { h: 1.5, drop: 1.0, gap: 0.5, op: 0.9 };
 /** The pick slab under a bracket: how thick it stands off the frame's floor (world units). */
 const SLAB_H = 0.25;
 
@@ -334,6 +339,8 @@ export class SupplyView implements SceneView {
   private _anchors: ReadonlyMap<LabelId, Vec3> = new Map();
   /** The two shelves' meshes (their materials are shared and ride the FadeSet). */
   private _shelves: THREE.Object3D[] = [];
+  /** The signs: each holder group's name under its column, each shelf's at its right end. */
+  private _signs: THREE.Mesh[] = [];
   private readonly _shelfMat: THREE.MeshStandardMaterial;
   private readonly _shelfEdgeMat: THREE.LineBasicMaterial;
   private readonly _wallMat: THREE.MeshBasicMaterial;
@@ -542,6 +549,18 @@ export class SupplyView implements SceneView {
         this._shelves.push(o);
       }
     }
+    // THE SIGNS (user, 2026-12-04): the groups' names stand under the staked shelf's front edge, each
+    // centred on its column, and each shelf's name stands just past its right end — text in the scene,
+    // not over it. Furniture: never picked, never emphasised.
+    const front = L.shelves[0]?.max[2] ?? 0;
+    const floor = Math.min(...L.shelves.map((sh) => sh.min[1]));
+    for (const w of L.walls) {
+      this._signs.push(makeSign(this._colors, plantName(w.id), (w.min[0] + w.max[0]) / 2, floor - SIGN.drop, front, SIGN.h, "center"));
+    }
+    for (const sh of L.shelves) {
+      this._signs.push(makeSign(this._colors, sh.id === "shelf.liquid" ? "Liquid" : "Staked", sh.max[0] + SIGN.gap, (sh.min[1] + sh.max[1]) / 2, front, SIGN.h, "left"));
+    }
+    for (const sg of this._signs) this.group.add(sg);
     for (const f of L.brackets) this._frames.push(this._buildFrame(f));
     for (const [id, path] of L.pipes) this._buildPipe(id, path);
     this._buildRisers(L);
@@ -903,18 +922,17 @@ export class SupplyView implements SceneView {
       const sl = t.slot;
       out.set(t.id, [sl.x, sl.y - SHELF.drop - SHELF.thick, sl.z + sl.d / 2 + SHELF.padZ]);
     }
-    // A bracket's name stands at its foot; the deck's stands OVER it, at its top back edge.
-    const feet = new Map<BracketId, { x0: number; x1: number; y: number; y1: number; z: number }>();
-    for (const f of L.brackets) {
-      const cur = feet.get(f.id);
-      if (!cur) feet.set(f.id, { x0: f.min[0], x1: f.max[0], y: f.min[1], y1: f.max[1], z: f.max[2] });
-      else { cur.x0 = Math.min(cur.x0, f.min[0]); cur.x1 = Math.max(cur.x1, f.max[0]); cur.y = Math.min(cur.y, f.min[1]); cur.y1 = Math.max(cur.y1, f.max[1]); cur.z = Math.max(cur.z, f.max[2]); }
+    // The next unstake's words stand just right of a payout run, where the run leaves the staked
+    // tank (the valve's own height runs through the phone tier's liquid amounts) — only where the
+    // staked tank, and so the valve pair, stands.
+    for (const t of this._tanks) {
+      if (!t.shown || t.id.slice(0, 4) !== "stk.") continue;
+      const name = t.id.slice(4);
+      const run = L.pipes.get(`payout.${name}` as PipeId);
+      if (run?.[0]) out.set(`valve.${name}` as PlantId, run[0]);
     }
-    for (const [id, f] of feet) out.set(id, [(f.x0 + f.x1) / 2, id === "deck" ? f.y1 : f.y, f.z]);
     // The terminals' words stand on their plates.
     for (const t of L.terminals) out.set(t.id, t.at);
-    // A shelf's name stands at the right end of its front edge (the left end lies under the rail).
-    for (const sh of L.shelves) out.set(sh.id, [sh.max[0], sh.max[1], sh.max[2]]);
     return out;
   }
 
@@ -1037,6 +1055,7 @@ export class SupplyView implements SceneView {
     if (!moving && !this._dirty) return;
     this._dirty = false;
     const a = this._fades.alpha;
+    for (const sg of this._signs) (sg.material as THREE.MeshBasicMaterial).opacity = SIGN.op * a;
     const boost = FOCUS_ROWS.supply.boost;
     const pulseS = PLANT_LOOK.pulseS, pulseK = PLANT_LOOK.pulse;
     const body = isLightGround(this._colors) ? PLANT_LOOK.paperFill : 1;
@@ -1145,6 +1164,7 @@ export class SupplyView implements SceneView {
    *  are the accent — liquid as it is, the stake frozen toward the pale end of the ground (white on
    *  dark, the page on paper), its unbonding band part-way back. */
   private _restyle(): void {
+    for (const sg of this._signs) retintSign(sg, this._colors);
     const ink = structureInk(this._colors);
     const light = isLightGround(this._colors);
     const pale = _pale.setHex(light ? this._colors.bg : this._colors.fg);
@@ -1221,6 +1241,8 @@ export class SupplyView implements SceneView {
     for (const l of this._scale) l.removeFromParent();
     for (const o of this._shelves) o.removeFromParent();
     this._shelves = [];
+    for (const sg of this._signs) disposeSign(sg);
+    this._signs = [];
     for (const p of this._pipes) {
       p.mat.dispose();
       p.tubeMat.dispose();
