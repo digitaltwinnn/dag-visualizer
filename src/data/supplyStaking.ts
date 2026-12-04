@@ -1,4 +1,4 @@
-import type { HolderGroup } from "@/src/data/supplyFacts";
+import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import type { PlaceOf } from "@/src/data/supplyTransfers";
 import type { SnapshotExact } from "@/src/data/types";
 import { payoutsBetween, withdrawalAmount, type Unbonding } from "@/src/data/unbonding";
@@ -35,6 +35,9 @@ export type GroupStaking = {
 };
 export type StakingWindow = {
   byGroup: Record<HolderGroup, GroupStaking>;
+  /** The same lines by the source wallet's TANK: a Team container's card reads its own (a group with
+   *  one tank reads the same under either key). */
+  byTank: Record<LiquidTank, GroupStaking>;
   /** The oldest landed read's time, null before any. */
   since: number | null;
   ticks: number;
@@ -48,6 +51,7 @@ export type StakingWindow = {
 };
 
 const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
+const TANKS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
 
 const emptyGroup = (payouts: boolean): GroupStaking => ({
   locks: { count: 0, amount: 0 },
@@ -99,7 +103,6 @@ export function foldStaking(
   queue: readonly Unbonding[] | null,
 ): StakingWindow {
   const seen = new Set<number>();
-  const groupOf = (a: string): HolderGroup => placeOf(a)?.group ?? "community";
   let since: number | null = null;
   let read = 0;
   const landed: { ordinal: number; e: SnapshotExact }[] = [];
@@ -115,45 +118,46 @@ export function foldStaking(
   const epochs = windowEpochs(ticks, exact);
   const payoutsKnown = queue != null && epochs.first != null && epochs.now != null;
   const byGroup = Object.fromEntries(GROUPS.map((g) => [g, emptyGroup(payoutsKnown)])) as Record<HolderGroup, GroupStaking>;
-  const nodes = new Map<HolderGroup, Map<string, NodeStake>>();
+  const byTank = Object.fromEntries(TANKS.map((t) => [t, emptyGroup(payoutsKnown)])) as Record<LiquidTank, GroupStaking>;
+  // Every event lands twice: on its wallet's group and on its wallet's tank.
+  const at = (a: string): [GroupStaking, GroupStaking] => {
+    const p = placeOf(a);
+    return [byGroup[p?.group ?? "community"], byTank[p?.tank ?? "community"]];
+  };
+  const nodes = new Map<GroupStaking, Map<string, NodeStake>>();
   for (const { ordinal, e } of landed) {
     const s = e.staking;
     if (!s) continue;
-    for (const l of s.locks) {
-      const g = byGroup[groupOf(l.source)].locks;
-      g.count++; g.amount += l.amount;
-    }
-    for (const l of s.collateral.locks) {
-      const g = byGroup[groupOf(l.source)].collateral;
-      g.count++; g.amount += l.amount;
-    }
-    for (const w of s.collateral.withdrawals) byGroup[groupOf(w.source)].collateralWithdrawals++;
+    for (const l of s.locks) for (const g of at(l.source)) { g.locks.count++; g.locks.amount += l.amount; }
+    for (const l of s.collateral.locks) for (const g of at(l.source)) { g.collateral.count++; g.collateral.amount += l.amount; }
+    for (const w of s.collateral.withdrawals) for (const g of at(w.source)) g.collateralWithdrawals++;
     for (const d of s.delegations) {
-      const grp = groupOf(d.source);
-      const g = byGroup[grp].delegations;
-      g.count++; g.amount += d.amount;
-      let m = nodes.get(grp);
-      if (!m) nodes.set(grp, (m = new Map()));
-      const n = m.get(d.node);
-      if (n) { n.count++; n.amount += d.amount; } else m.set(d.node, { node: d.node, count: 1, amount: d.amount });
+      for (const g of at(d.source)) {
+        g.delegations.count++; g.delegations.amount += d.amount;
+        let m = nodes.get(g);
+        if (!m) nodes.set(g, (m = new Map()));
+        const n = m.get(d.node);
+        if (n) { n.count++; n.amount += d.amount; } else m.set(d.node, { node: d.node, count: 1, amount: d.amount });
+      }
     }
     for (const w of s.withdrawals) {
-      const g = byGroup[groupOf(w.source)].withdrawals;
-      g.count++;
       const hit = queue ? withdrawalAmount(w, queue, ordinal) : null;
-      if (hit) g.amount += hit.principal;
-      else g.unknown++;
+      for (const g of at(w.source)) {
+        g.withdrawals.count++;
+        if (hit) g.withdrawals.amount += hit.principal;
+        else g.withdrawals.unknown++;
+      }
     }
   }
-  for (const [grp, m] of nodes) byGroup[grp].delegations.byNode = [...m.values()].sort((a, b) => b.amount - a.amount);
+  for (const [g, m] of nodes) g.delegations.byNode = [...m.values()].sort((x, y) => y.amount - x.amount);
   if (payoutsKnown) {
     for (const u of payoutsBetween(queue, epochs.first!, epochs.now!)) {
-      const p = byGroup[groupOf(u.source)].payouts!;
-      p.count++; p.amount += u.principal + u.rewards;
+      for (const g of at(u.source)) { g.payouts!.count++; g.payouts!.amount += u.principal + u.rewards; }
     }
   }
   return {
     byGroup,
+    byTank,
     since,
     ticks: seen.size,
     read,

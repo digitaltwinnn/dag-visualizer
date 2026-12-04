@@ -107,17 +107,34 @@ describe("plantLayout", () => {
     expect(cardKindOf("bus")).toBe("flow");
     expect(cardKindOf("locked")).toBe("vessel");
   });
-  it("the delegators' drop ends on the staked row's header, which reaches every staked tank", () => {
+  it("the delegators' drop ends on the staked row's header: a stub into each staked tank, header segments out to them", () => {
     const L = layoutPlant([]);
     const end = L.pipes.get("drop.delegators")!.at(-1)!;
     expect(end[1]).toBeCloseTo(STAKED_HEADER_Y);
-    const [header, ...stubs] = L.branches.get("drop.delegators")!;
-    // The drop lands ON the header, and a stub runs from the header to each staked tank's top.
-    expect(end[1]).toBe(header[0][1]); expect(end[2]).toBe(header[0][2]);
-    expect(end[0]).toBeGreaterThan(header[0][0]); expect(end[0]).toBeLessThan(header[1][0]);
-    const tops = L.tanks.filter((t) => t.plane === "staked").map((t) => [t.x, t.y + t.h]);
-    expect(stubs.map((st) => [st[1][0], st[1][1]])).toEqual(tops);
-    for (const st of stubs) expect(st[0][1]).toBe(header[0][1]);
+    const down = L.stubs.filter((s) => s.run[0][0] === s.run[1][0]);
+    const along = L.stubs.filter((s) => s.run[0][0] !== s.run[1][0]);
+    // One stub per staked tank, from the header to the tank's top, serving that tank alone.
+    const staked = L.tanks.filter((t) => t.plane === "staked");
+    expect(down).toHaveLength(staked.length);
+    for (const t of staked) {
+      const st = down.find((s) => s.serves[0] === t.id)!;
+      expect(st.serves).toEqual([t.id]);
+      expect(st.run[0]).toEqual([t.x, end[1], end[2]]);
+      expect(st.run[1][1]).toBe(t.y + t.h);
+    }
+    // The header's segments join end to end from the leftmost tank to the rightmost, through the drop.
+    const xs = staked.map((t) => t.x);
+    expect(along[0].run[0][0]).toBe(Math.min(...xs));
+    expect(along.at(-1)!.run[1][0]).toBe(Math.max(...xs));
+    for (let i = 1; i < along.length; i++) expect(along[i].run[0]).toEqual(along[i - 1].run[1]);
+    expect(along.some((s) => s.run[0][0] === end[0] || s.run[1][0] === end[0])).toBe(true);
+    // A segment feeds exactly the tanks at its far end and beyond, away from the drop.
+    for (const s of along) {
+      const left = s.run[1][0] <= end[0];
+      const want = staked.filter((t) => (left ? t.x <= s.run[0][0] : t.x >= s.run[1][0])).map((t) => t.id);
+      expect([...s.serves].sort()).toEqual([...want].sort());
+      expect(s.serves.length).toBeGreaterThan(0);
+    }
   });
   it("Input and Output stand on one line: the mint header's height and the fee lanes' middle", () => {
     const L = layoutPlant(["dor", "ded"]);

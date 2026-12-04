@@ -966,9 +966,12 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   and point right. `PlantLabels` writes "Input / Mint" and "Output / Fees" on them (`IoId` anchors);
   both pick the deck. They replaced a pump box and a flare cone. The word "burn" is identifiers-only:
   the source read (`src/data/CLAUDE.md`, "The supply") found no burn operation.
-- **The delegators' drop lands on the STAKED ROW'S HEADER** (user, same day: the drop "goes down
-  through the top layer into nowhere"): `plantLayout.branches` gives a pipe further runs drawn in
-  its own material that no bead rides — a header just over the staked tanks and a stub into each.
+- **The delegators' drop lands on the STAKED ROW'S HEADER** (user, 2026-12-03: the drop "goes down
+  through the top layer into nowhere"): `plantLayout.stubs` is a header just over the staked tanks
+  and a stub into each, drawn in the drop's own material, that no bead rides. Each piece names the
+  staked tanks it `serves` — a stub its own tank, a header piece every tank at its far end and
+  beyond — and `setLevels` draws a piece only while one of them stands (user, 2026-12-04: "hide the
+  stub when its tank is hidden"), so the header reaches the outermost standing tank and no further.
   The beads end where the drop meets the header: the reward is the staked tanks', and its split
   between them is not read, so no bead picks a tank.
 - **Beads.** `domain/beads.ts`'s `BeadFlow` is the simulation (lanes per pipe segment, so beads on

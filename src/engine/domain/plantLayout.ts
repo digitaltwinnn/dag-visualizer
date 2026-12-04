@@ -55,9 +55,11 @@ export type PlantLayout = {
   brackets: BracketFrame[];
   pipes: Map<PipeId, Vec3[]>;
   anchors: Map<PlantId, Vec3>;
-  /** A pipe's BRANCHES: further runs drawn as part of it that no bead rides (the staked row's header
-   *  and its stubs, the delegators' drop's). */
-  branches: Map<PipeId, Vec3[][]>;
+  /** THE STAKED ROW'S HEADER, in pieces that stand only while a tank they feed does (user, 2026-12-04:
+   *  "hide the stub when its tank is hidden"): each stub down into one staked tank serves that tank, and
+   *  each header segment serves every tank beyond it, away from the drop. A piece is drawn while any
+   *  tank it `serves` is on the stage (`tankOnStage`). Drawn as part of `pipe`; no bead rides one. */
+  stubs: { pipe: PipeId; serves: PlantId[]; run: Vec3[] }[];
   /** The Input and Output terminals' centres: one height, the mint header's and the fee lanes' middle. */
   terminals: Terminal[];
   /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
@@ -367,11 +369,17 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   pipes.set("drop.delegators", [
     [DROP_X.delegators, ioY, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, hz],
   ]);
-  const branches = new Map<PipeId, Vec3[][]>();
-  branches.set("drop.delegators", [
-    [[LIQ_X.treasury, STAKED_HEADER_Y, hz], [COL_X.community, STAKED_HEADER_Y, hz]],
-    ...(Object.keys(LIQ_X) as LiquidTank[]).map((t): Vec3[] => [[LIQ_X[t], STAKED_HEADER_Y, hz], [LIQ_X[t], STK_Y + h, hz]]),
-  ]);
+  const stubs: PlantLayout["stubs"] = [];
+  const staked = (Object.keys(LIQ_X) as LiquidTank[]).sort((a, b) => LIQ_X[a] - LIQ_X[b]);
+  for (const t of staked) stubs.push({ pipe: "drop.delegators", serves: [`stk.${t}`], run: [[LIQ_X[t], STAKED_HEADER_Y, hz], [LIQ_X[t], STK_Y + h, hz]] });
+  // The header, cut at every stub and at the drop: a segment feeds the tanks at its far end and beyond.
+  const cuts = [...new Set([...staked.map((t) => LIQ_X[t]), DROP_X.delegators])].sort((a, b) => a - b);
+  for (let i = 1; i < cuts.length; i++) {
+    const x0 = cuts[i - 1], x1 = cuts[i];
+    const left = x1 <= DROP_X.delegators;
+    const serves = staked.filter((t) => (left ? LIQ_X[t] <= x0 : LIQ_X[t] >= x1)).map((t): PlantId => `stk.${t}`);
+    stubs.push({ pipe: "drop.delegators", serves, run: [[x0, STAKED_HEADER_Y, hz], [x1, STAKED_HEADER_Y, hz]] });
+  }
   anchors.set("manifold", [MANIFOLD_X, LANE_Y, DECK_Z]);
   for (const c of MINT_CLASSES) anchors.set(`drop.${c}`, pipes.get(`drop.${c}`)!.at(-1)!);
 
@@ -445,7 +453,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     return { id: g, min: [b.min[0] + WALL_GAP, shelves[1].min[1], wallZ] as Vec3, max: [b.max[0] - WALL_GAP, b.max[1], wallZ] as Vec3 };
   });
   return {
-    tanks, brackets, pipes, branches, terminals, anchors, risers, busT, walls,
+    tanks, brackets, pipes, stubs, terminals, anchors, risers, busT, walls,
     shelves,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },

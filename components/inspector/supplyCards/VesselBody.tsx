@@ -83,6 +83,10 @@ export default function VesselBody({ id }: { id: PlantId }) {
   const walletsAt = holders?.holdersAt ?? null;
   // A group's card ends on its staked tank's staking; a container's stake is in its own facts.
   const stake = bracket ? stakedOf(bracket, readings) : null;
+  // A container: its own tank's window, said only when it holds something while nothing is staked.
+  const ownStake = containerStakeOf(id);
+  const ownRead = ownStake ? readings.get(ownStake) : undefined;
+  const own = ownStake ? { tank: id.slice(4) as LiquidTank, plate: ownRead != null && ownRead.amount === 0 && !ownRead.floor } : null;
   const dated = walletsAt != null && supply != null && supply.stocks.at - walletsAt > HOLDERS_STALE_MS;
   return (
     <>
@@ -102,7 +106,12 @@ export default function VesselBody({ id }: { id: PlantId }) {
         </FactGroup>
       )}
       {/* The group's staking section ends the card and carries its credits (queue and labels). */}
-      {stake ? <StakedTankStaking group={stake.group} holders={holders} plate={stake.plate} labels={credit} /> : credit && <LabelsCredit />}
+      {stake ? (
+        <StakedTankStaking group={stake.group} holders={holders} plate={stake.plate} labels={credit} />
+      ) : own ? (
+        /* A container's card states its OWN wallets' staking over the window, never its group's. */
+        <StakedTankStaking group="team" tank={own.tank} holders={holders} plate={own.plate} labels={credit} />
+      ) : credit && <LabelsCredit />}
     </>
   );
 }

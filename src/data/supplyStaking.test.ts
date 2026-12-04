@@ -43,6 +43,12 @@ describe("foldStaking", () => {
     expect(w.byGroup.team.locks).toEqual({ count: 1, amount: 17805 });
     expect(w.byGroup.team.delegations).toEqual({ count: 1, amount: 17805, byNode: [{ node: NODE, count: 1, amount: 17805 }] });
     expect(w.byGroup.community.locks).toEqual({ count: 0, amount: 0 });
+    // The same events by the wallet's tank: Team Foundation's, and none of Treasury's.
+    expect(w.byTank.foundation.locks).toEqual({ count: 1, amount: 17805 });
+    expect(w.byTank.foundation.delegations.byNode).toEqual([{ node: NODE, count: 1, amount: 17805 }]);
+    expect(w.byTank.treasury.locks).toEqual({ count: 0, amount: 0 });
+    expect(w.byTank.community.withdrawals.count).toBe(1);
+    expect(w.byTank.foundation.payouts).toEqual({ count: 1, amount: 1_050 });
   });
   it("a withdrawal's amount is the queue's; one the queue does not name is unknown, never a guess", () => {
     const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);

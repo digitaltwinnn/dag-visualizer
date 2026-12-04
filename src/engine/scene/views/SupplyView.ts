@@ -314,6 +314,8 @@ export class SupplyView implements SceneView {
   private _colors: SceneColors;
   private _layout: PlantLayout | null = null;
   private _tanks: Tank[] = [];
+  /** The staked row's header pieces and stubs, each with the staked tanks it serves. */
+  private _stubs: { serves: readonly PlantId[]; tube: THREE.Mesh }[] = [];
   private _frames: Frame[] = [];
   /** The scale lines: their materials ride the FadeSet, built once per layout. */
   private _scale: THREE.Line[] = [];
@@ -666,12 +668,13 @@ export class SupplyView implements SceneView {
       proxies.push(proxy);
       tubes.push(this._tube(a, b, tubeMat));
     }
-    // The pipe's branches: tubes of the same material that no bead rides, picking as the pipe does.
-    for (const run of this._layout?.branches.get(pipe) ?? []) {
-      for (let i = 1; i < run.length; i++) {
-        const a = new THREE.Vector3(...run[i - 1]), b = new THREE.Vector3(...run[i]); // event-time
-        tubes.push(this._tube(a, b, tubeMat));
-      }
+    // The staked row's header and stubs, in the pipe's own material, that no bead rides: each piece
+    // stands only while a tank it serves does.
+    for (const st of this._layout?.stubs ?? []) {
+      if (st.pipe !== pipe) continue;
+      const tube = this._tube(new THREE.Vector3(...st.run[0]), new THREE.Vector3(...st.run[1]), tubeMat); // event-time
+      tube.visible = false;
+      this._stubs.push({ serves: st.serves, tube });
     }
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: Pipe = {
@@ -807,6 +810,12 @@ export class SupplyView implements SceneView {
       const level = this._levelOf(t);
       t.fill.visible = shown && level > 0;
       this._placeFill(t, level);
+    }
+    // The staked row's header and stubs reach only the tanks that stand.
+    for (const st of this._stubs) {
+      let on = false;
+      for (const id of st.serves) if (tankOnStage(id, shares.get(id))) { on = true; break; }
+      if (on !== st.tube.visible) { st.tube.visible = on; changed = true; }
     }
     // A valve pair is drawn only while its staked tank stands.
     for (const p of this._pipes) {
@@ -1204,6 +1213,8 @@ export class SupplyView implements SceneView {
     this._pipeBy.clear();
     this._machines = [];
     this._tanks = [];
+    for (const st of this._stubs) st.tube.removeFromParent();
+    this._stubs = [];
     this._frames = [];
     this._scale = [];
     this._scaleRows = [];

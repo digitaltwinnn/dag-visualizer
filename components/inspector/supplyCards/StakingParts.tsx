@@ -9,7 +9,7 @@ import { nodeName, useNodeNames } from "@/components/useNodeNames";
 import { useSupplyStaking } from "@/components/useSupplyStaking";
 import { unbondingByGroup, type UnbondingFigure } from "@/src/data/holderCards";
 import type { HolderPartition } from "@/src/data/holderGroups";
-import type { HolderGroup } from "@/src/data/supplyFacts";
+import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import { boundWords } from "@/src/data/supplyStocks";
 import { etaWords, nextPayouts, stakingIdle, usesQueue, type GroupStaking, type StakingWindow } from "@/src/data/supplyStaking";
 import { windowNote } from "@/src/data/supplyWindow";
@@ -95,12 +95,13 @@ function StakingCredits({ queue, labels }: { queue: boolean; labels: boolean }) 
 
 /** THE WINDOW'S STAKING FOR ONE GROUP, under a heading, then `after` (the queue section) and the credit
  *  foot. `idle` is the sentence for an all-zero window ("No staking activity since", "Idle since");
+ *  `tank` reads one container's own lines in place of its group's;
  *  `quiet` leaves the window unsaid unless it holds something (the plate's card keeps its own words);
  *  `queueShown` says `after` states the queue's figures; `labels` that the group rests on DAGScan's labels. */
 export function StakingWindowSection({
-  w, group, queueRead, idle = "No staking activity since", quiet = false, after, queueShown = false, labels = false,
+  w, group, tank, queueRead, idle = "No staking activity since", quiet = false, after, queueShown = false, labels = false,
 }: {
-  w: StakingWindow | "labels" | null; group: HolderGroup; queueRead: boolean; idle?: string; quiet?: boolean;
+  w: StakingWindow | "labels" | null; group: HolderGroup; tank?: LiquidTank; queueRead: boolean; idle?: string; quiet?: boolean;
   after?: ReactNode; queueShown?: boolean; labels?: boolean;
 }) {
   const label = "Over the live window";
@@ -110,7 +111,7 @@ export function StakingWindowSection({
   else if (w == null) body = quiet ? null : <FactGroup className="mt-2.5"><Fact label={label}><Empty why="Wallets not read yet" /></Fact></FactGroup>;
   else if (w.read === 0 || w.since == null) body = quiet ? null : <FactGroup className="mt-2.5"><Fact label={label}><NodeStars count={3} /></Fact></FactGroup>;
   else {
-    const g = w.byGroup[group];
+    const g = tank ? w.byTank[tank] : w.byGroup[group];
     const still = stakingIdle(g);
     fromQueue ||= usesQueue(g);
     const note = windowNote(w);
@@ -191,11 +192,11 @@ export function UnbondingQueue({ queue, epochNow, secondsPerEpoch, community }: 
 /** A staked tank's or a plate's staking section: the window's lines and, on Community staked, the
  *  unbonding queue, then the credits. The hook holds the global, exact and unbonding-queue feeds in
  *  the card's name. */
-export function StakedTankStaking({ group, holders, plate, labels }: { group: HolderGroup; holders: HolderPartition | null; plate: boolean; labels: boolean }) {
+export function StakedTankStaking({ group, tank, holders, plate, labels }: { group: HolderGroup; tank?: LiquidTank; holders: HolderPartition | null; plate: boolean; labels: boolean }) {
   const { w, epochs, queue } = useSupplyStaking("Vessel card", holders);
   const community = group === "community";
   const queueSection = community ? (
     <UnbondingQueue queue={queue} epochNow={epochs.now} secondsPerEpoch={epochs.secondsPerEpoch} community={holders ? unbondingByGroup(holders, queue).community : null} />
   ) : undefined;
-  return <StakingWindowSection w={w} group={group} queueRead={queue != null} quiet={plate} after={queueSection} queueShown={community && queue != null} labels={labels} />;
+  return <StakingWindowSection w={w} group={group} tank={tank} queueRead={queue != null} quiet={plate} after={queueSection} queueShown={community && queue != null} labels={labels} />;
 }
