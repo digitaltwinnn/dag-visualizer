@@ -903,15 +903,6 @@ export class SupplyView implements SceneView {
       const sl = t.slot;
       out.set(t.id, [sl.x, sl.y - SHELF.drop - SHELF.thick, sl.z + sl.d / 2 + SHELF.padZ]);
     }
-    // A payout valve's words (the next payout) stand just right of its payout run, where the run
-    // leaves the staked tank — under the liquid row's amounts, which the valve's own height runs
-    // through — and only where the staked tank, and so the valve pair, stands.
-    for (const t of this._tanks) {
-      if (!t.shown || t.id.slice(0, 4) !== "stk.") continue;
-      const name = t.id.slice(4);
-      const run = L.pipes.get(`payout.${name}` as PipeId);
-      if (run?.[0]) out.set(`valve.${name}` as PlantId, run[0]);
-    }
     // A bracket's name stands at its foot; the deck's stands OVER it, at its top back edge.
     const feet = new Map<BracketId, { x0: number; x1: number; y: number; y1: number; z: number }>();
     for (const f of L.brackets) {
@@ -925,6 +916,32 @@ export class SupplyView implements SceneView {
     // A shelf's name stands at the right end of its front edge (the left end lies under the rail).
     for (const sh of L.shelves) out.set(sh.id, [sh.max[0], sh.max[1], sh.max[2]]);
     return out;
+  }
+
+  /** WHERE THE SUBJECT CALLOUT POINTS for a plant subject, in world space (layout data, rule 6): a
+   *  tank's top, a group's liquid tanks' tops at their middle, the deck between its terminals. False
+   *  when the subject has nothing on the stage — the label then stays down. */
+  calloutAnchor(id: PlantId, v: THREE.Vector3): boolean {
+    const L = this._layout;
+    if (!L) return false;
+    if (isBracketId(id) && id !== "deck" && id !== "locked") {
+      let n = 0, x = 0, y = 0, z = 0;
+      for (const t of this._tanks) {
+        if (!t.shown || t.bracket !== id || t.id.slice(0, 4) !== "liq.") continue;
+        const a = L.anchors.get(t.id);
+        if (!a) continue;
+        x += a[0]; y = a[1]; z = a[2]; n++;
+      }
+      if (!n) return false;
+      v.set(x / n, y, z);
+    } else {
+      if (id !== "deck" && !this._tanks.some((t) => t.id === id && t.shown)) return false;
+      const a = L.anchors.get(id);
+      if (!a) return false;
+      v.set(a[0], a[1], a[2]);
+    }
+    this.group.localToWorld(v); // event-time read of the plant's own placement. render-state OK
+    return true;
   }
 
   /** What the pointer may land on: the shown tanks and the brackets' floors. A stable array. */

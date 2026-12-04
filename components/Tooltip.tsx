@@ -13,6 +13,10 @@ import { PART_ICON, iconForPick, iconForPlant } from "@/components/icons";
 import { metagraphById } from "@/src/data/network";
 import type { HoverSubject } from "@/src/data/hoverSubject";
 import { useFeedRead } from "@/components/useFeedRead";
+import { useSupplyStocks } from "@/components/useSupplyStocks";
+import { nextUnstakeWords, useNextUnstake } from "@/components/useNextUnstake";
+import { plantFigure } from "@/src/data/plantFigures";
+import { tankReadings } from "@/src/data/supplyStocks";
 
 // The country's display name: the one its nodes carry (what the country card is titled with),
 // else the platform's English name for the code.
@@ -43,6 +47,13 @@ export default function Tooltip() {
   const selNodes = useStore((s) => s.selNodes);
   const nodeNames = useNodeNames().names;
   const ref = useRef<HTMLDivElement>(null);
+  // A PLANT SUBJECT STATES ITS FIGURES HERE (user, 2026-12-04: the plant's amounts left the scene at
+  // rest — "only show text for focused sections"): a tank its amount and share, a group what it owns,
+  // a staking valve the next unstake it will carry. The callout's own figures (`plantFigure`).
+  const plant = hover?.kind === "plant" ? hover.plant ?? null : null;
+  const supply = useSupplyStocks("Tooltip", plant != null);
+  const valveTank = plant && plant.slice(0, 6) === "valve." ? plant.slice(6) : null;
+  const unstake = useNextUnstake("Tooltip", valveTank != null, supply?.holders ?? null);
 
   useEffect(() => {
     const mm = (e: PointerEvent) => {
@@ -72,6 +83,7 @@ export default function Tooltip() {
     hover.kind === "country"
       ? countryName(hover.name, selNodes.map((r) => ("geo" in r.pick ? r.pick.geo : undefined)).find((g) => g?.cc === hover.name)?.country)
       : name;
+  const figure = plant ? plantFigure(plant, tankReadings(supply?.stocks ?? null, supply?.holders ?? null)) : undefined;
   const mark = markOf(hover, metaList.find((m) => m.id === hover.netId)?.iconUrl);
   return (
     <div
@@ -88,6 +100,12 @@ export default function Tooltip() {
       <span className={cn("text-body font-semibold text-foreground", mono && "font-mono tabular-nums")}>{label}</span>
       {/* The ticker beside a name is the one chip (`TickerChip`) — hover and commit are one species. */}
       {hover.ident && <TickerChip text={hover.ident} hue={hover.color} className="self-center" />}
+      {figure && <span className="text-body tabular-nums text-foreground">{figure.text}</span>}
+      {figure?.chip && <span className="text-body tabular-nums text-muted-foreground">{figure.chip}</span>}
+      {figure === null && <span className="text-body text-muted-foreground">reading…</span>}
+      {unstake && unstake.tank === valveTank && (
+        <span className="text-body text-muted-foreground">{`Next unstake ${nextUnstakeWords(unstake)}`}</span>
+      )}
     </div>
   );
 }

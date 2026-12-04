@@ -14,6 +14,8 @@ import type { SceneCtx } from "./scene/SceneContext";
 import type { Globe } from "./scene/Globe";
 import type { LedgerView } from "./scene/views/LedgerView";
 import type { HyperView } from "./scene/views/HyperView";
+import type { SupplyView } from "./scene/views/SupplyView";
+import type { PlantId } from "./domain/plantLayout";
 
 // THE SUBJECT CALLOUT'S PER-FRAME PLACEMENT, lifted out of Engine.ts (2026-08-31).
 //
@@ -56,6 +58,8 @@ export interface CalloutHost {
   globe: Globe;
   ledger: LedgerView;
   layers: HyperView;
+  /** The Supply plant: its callout anchors are its own layout's. */
+  plant: SupplyView;
   mode: Mode;
   filter: string;
   /** The network the LEDGER resolves against — the tick-local one inside its tick, else the
@@ -164,7 +168,9 @@ export class CalloutSync {
         ? this._geoCalloutAnchor(v)
         : this.h.mode === "ledger"
           ? this._ledgerCalloutAnchor(v)
-          : this._hyperCalloutAnchor(v)) &&
+          : this.h.mode === "supply"
+            ? this._plantCalloutAnchor(subj, v)
+            : this._hyperCalloutAnchor(v)) &&
       // The global snapshot's label HANGS below its bar where the strip has room (design A,
       // 2026-10-03: standing up from the floor it covered the ribbons); every other subject stands.
       this._placeCallout(el, v, this.h.mode === "ledger" && this._subject === "global", phone);
@@ -181,6 +187,14 @@ export class CalloutSync {
     // (data-on="0") whenever the label returns from absence, so a field would go stale exactly then.
     const flag = on ? "1" : "0";
     if (el.dataset.on !== flag) el.dataset.on = flag;
+  }
+
+  /** THE SUPPLY PLANT ANCHORS WHAT THE LABEL NAMES — the Snapshots view's rule: the component decides
+   *  the subject from the boxed card and writes it to `data-subject` as `plant|<id>`; this reads it, so
+   *  the words and the point are one decision. */
+  private _plantCalloutAnchor(subj: string | null, v: THREE.Vector3): boolean {
+    if (subj == null || subj.slice(0, 6) !== "plant|") return false;
+    return this.h.plant.calloutAnchor(subj.slice(6) as PlantId, v);
   }
 
   // The glide's state: the subject identity last seen, and when the running glide began (−1: none).

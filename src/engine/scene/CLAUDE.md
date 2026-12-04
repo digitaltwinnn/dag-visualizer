@@ -989,11 +989,20 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   epoch runs out (the mint is paid once per epoch; the fill uses the epoch's length timed start to
   start over the window's own reads, `supplyStaking.epochClock`, and stands empty unmeasured). Under
   OUTPUT "last N seconds ago" counting up from the last fee read, with a dot that lights when one
-  lands — fees have no schedule, so Output never counts down (`supplyWindow.lastFeeAt`). At the
-  payout run of the tank the queue's next withdrawal returns to, "Next unstake in about 9 hours" (never "payout" on screen: the owner already owns it; the word survives in identifiers)
-  (`valve.<tank>` in `labelAnchors`, where the run leaves the staked tank). No snapshot tick: a
-  snapshot is the whole network's event, not the plant's.
-- **Each fact once, in a fixed place, the rest on hover** (user, 2026-12-03: the labels "make it very
+  lands — fees have no schedule, so Output never counts down (`supplyWindow.lastFeeAt`). The next
+  unstake ("in about 9 hours"; never "payout" on screen — the owner already owns it, the word
+  survives in identifiers) is the staking valve's HOVER CARD's line, not the scene's. No snapshot
+  tick: a snapshot is the whole network's event, not the plant's.
+- **The amounts are the hover card's and the callout's, not the scene's** (user, 2026-12-04: "lots
+  of texts hovering around … callouts … only show text for focused sections"). Off a phone a tank's
+  label states only "reading…" or "readings disagree" (and Locked its name); the scene at rest keeps
+  the groups' names and shares at the foot, the shelves' names and the two terminals. The hover card
+  states a tank's amount and share and a group's holdings; the SUBJECT CALLOUT (`viewPolicy.callout`,
+  the app's one species) names the BOXED card's subject — a container on its liquid tank, a group
+  over its liquid tanks, Input and output on the deck (`SupplyView.calloutAnchor`, layout data) —
+  and one home, `src/data/plantFigures.ts`, words the figures for both. A phone has neither, so
+  there the labels below stand as written.
+- **On a phone: each fact once, in a fixed place, the rest on hover** (user, 2026-12-03: the labels "make it very
   busy and they often overlap"). A tank's label hangs under the FRONT EDGE of its shelf (below the
   tank, clear of the pipes and the deck's title) and states its AMOUNT alone — its level already draws
   the share, and a measured zero says nothing at rest. The column's name and its share (muted) stand

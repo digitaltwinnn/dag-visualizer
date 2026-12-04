@@ -36,6 +36,9 @@
 //   spread across the globe, so no surface point stands for it; the ring does).
 // - ledger: the pinned metagraph snapshot's own tile (rewind included), else the committed
 //   global tick's byte-bar lead.
+// - supply: the BOXED card's subject and no other (user, 2026-12-04) — a container on its liquid
+//   tank, a group of holders over its liquid tanks, Input and output on the deck; the Supply card
+//   has none. The label writes `plant|<id>` to `data-subject` and CalloutSync anchors exactly that.
 import { viewNetwork } from "@/src/engine/domain/viewNetwork";
 import { useState, type CSSProperties, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
@@ -77,6 +80,16 @@ import { IDENT_INK } from "@/components/identInk";
 import { ledgerNetwork } from "@/src/engine/domain/tickNet";
 import { useFeedRead } from "@/components/useFeedRead";
 import { useFollowPaused } from "@/components/useRegisterScope";
+import { useSupplyStocks } from "@/components/useSupplyStocks";
+import { useSupplyWindow } from "@/components/useSupplyWindow";
+import { iconForPlant } from "@/components/icons";
+import { UNOWNED_HUE } from "@/src/data/hoverSubject";
+import { plantFigure } from "@/src/data/plantFigures";
+import { plantKind, plantName } from "@/src/data/plantNames";
+import { tankReadings } from "@/src/data/supplyStocks";
+import { burnedOf, windowAmount } from "@/src/data/supplyWindow";
+import { compactDag } from "@/src/util/format";
+import type { PlantId } from "@/src/engine/domain/plantLayout";
 
 // The panel's standoff from the anchor lives in `src/engine/domain/calloutPlacement.ts`, with the
 // reach thresholds derived from it and the placement rules that read them. It used to be a local
@@ -342,6 +355,14 @@ export default function SceneCallout() {
   // the callout mirrors it. Inspector publishes the boxed slot; the Engine's anchor resolvers
   // apply the SAME preference, so label and anchor step up and down together.
   const boxedCard = useStore((s) => s.boxedCard);
+  // THE SUPPLY PLANT'S SUBJECT is the boxed card's (user, 2026-12-04: "a callout relates to the active
+  // card … if rung is not active it has no callout"): a container, a group of holders, or Input and
+  // output. Its feeds are held only while the plant's view shows the scene.
+  const plantOn = VIEW_POLICIES[mode].show.supplyPlant && section === "scene";
+  const plantPart = useStore((s) => s.plantPart);
+  const plantBracket = useStore((s) => s.plantBracket);
+  const supply = useSupplyStocks("SceneCallout", plantOn);
+  const plantWindow = useSupplyWindow("SceneCallout", plantOn && boxedCard === "deck").w;
   // The global tick's aside is its AGE, ticking (user, 2026-08-15 — "same as card"):
   // The card's two states mirrored as a label — `live · Xs` with the beating dot while
   // following, `pinned · Xs` on a pin, in the card's own words (2026-10-02, B1: the callout is the
@@ -713,6 +734,29 @@ export default function SceneCallout() {
       : subject === "lane" ? laneModel()
       : null;
     if (m && subject) m = { ...m, kind: subject };
+  } else if (plantOn) {
+    // The boxed card's subject, and no other: the rail's `deck`, `bracket` and `part` slots.
+    const id: PlantId | null =
+      boxedCard === "part" ? plantPart
+      : boxedCard === "bracket" ? (plantBracket !== "deck" ? plantBracket : null)
+      : boxedCard === "deck" ? "deck"
+      : null;
+    if (id) {
+      const head = { key: `plant|${id}`, eyebrow: plantKind(id), title: plantName(id), ring: UNOWNED_HUE, mark: { icon: iconForPlant(id), hue: UNOWNED_HUE } };
+      if (id === "deck") {
+        // Input and output: what the live window minted and what it paid in fees.
+        const minted = windowAmount(plantWindow.minted, plantWindow), fees = windowAmount(burnedOf(plantWindow), plantWindow);
+        const say = (a: typeof minted) => (a.state === "amount" ? `${compactDag(a.amount)} $DAG` : "0 $DAG");
+        m = {
+          ...head,
+          lead: minted.state === "absent" ? { pending: true } : { text: `Minted ${say(minted)}`, chip: fees.state === "absent" ? undefined : `Fees ${say(fees)}` },
+        };
+      } else {
+        const f = plantFigure(id, tankReadings(supply?.stocks ?? null, supply?.holders ?? null), true);
+        // A subject off the stage (no reading source) has no anchor and no label.
+        if (f !== undefined) m = { ...head, lead: f ? { text: f.text, chip: f.chip } : { pending: true } };
+      }
+    }
   }
   // One label on a phone — WITH its lead since 2026-11-09 (user: "on phone the callouts are missing
   // the bottom section, can you add it?"): the head-only phone label (2026-10-04) said what the

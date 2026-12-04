@@ -517,7 +517,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     vitalsLane: true,
     bandContent: "vitals",
     bandWindow: null,
-    callout: false,
+    callout: true, // the boxed card's subject: a container's tank, a group's column, the deck
     bloom: BLOOM_CALM,
     chipEnv: 1,
     fleet: "parked",

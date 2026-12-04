@@ -705,6 +705,7 @@ export class Engine {
       globe: this.globe,
       ledger: this.ledger,
       layers: this.layers,
+      get plant() { return engineSelf.plant; },
       get mode() { return engineSelf.mode; },
       get filter() { return engineSelf.filter; },
       get ledgerNet() { return engineSelf._ledgerNet(); },

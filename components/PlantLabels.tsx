@@ -9,13 +9,11 @@ import { plantName, plantSceneName } from "@/src/data/plantNames";
 import { cn } from "@/lib/utils";
 import { VIEW_POLICIES } from "@/src/engine/domain/viewPolicy";
 import { compactDag } from "@/src/util/format";
+import { useBreakpoint } from "@/components/useBreakpoint";
 import { useNowTick } from "@/components/useNowTick";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
-import { useUnstakes } from "@/components/useUnstakes";
-import { tankPlacement } from "@/src/data/holderCards";
-import type { LiquidTank } from "@/src/data/supplyFacts";
-import { epochClock, epochProgress, nextPayouts, type EpochClock } from "@/src/data/supplyStaking";
+import { epochClock, epochProgress, type EpochClock } from "@/src/data/supplyStaking";
 import { lastFeeAt } from "@/src/data/supplyWindow";
 import { ageWords } from "@/src/util/relativeAge";
 
@@ -40,15 +38,20 @@ import { ageWords } from "@/src/util/relativeAge";
 // Amounts and shares are `tankReadings`', the reading the scene's levels are drawn from.
 //
 // THE PLANT'S CLOCKS (user, 2026-12-04: the flows are not continuous, so "show some sort of timer,
-// countdown or similar to tell the viewer that something is going to happen"). Three, each where its
-// event happens, each from a reading:
+// countdown or similar to tell the viewer that something is going to happen"). Each where its event
+// happens, each from a reading:
 //  - INPUT: the EPOCH's number and a ring that closes as the epoch runs out — the mint is paid once
 //    per epoch. The ring fills by the epoch's length measured from the window's own reads; while that
 //    or the epoch's start is not measured the number stands with an empty ring;
 //  - OUTPUT: how long ago the last fee was paid, counting up, with a dot that lights when one lands.
 //    Fees have no schedule, so Output never counts down; no fee read yet is no line;
-//  - A PAYOUT VALVE: "Next unstake in about 5 hours" (the withdrawal's wait ends and the stake is liquid again; nobody is paid — user, 2026-12-04: "they already own it"; `payout` survives in identifiers only), at the valve of the tank the queue's next
-//    withdrawal pays into, on the same epoch clock ("at epoch N" while its length is not measured).
+//  - the NEXT UNSTAKE is not on the scene: the staking valve's hover card states it (`useNextUnstake`).
+//
+// THE AMOUNTS LEFT THE SCENE AT REST (user, same day: "lots of texts hovering around … callouts …
+// only show text for focused sections"): off a phone a tank's amount, share and name are the hover
+// card's and the subject callout's (`plantFigure`, one home for both); the scene keeps the groups'
+// names and shares at the foot, the shelves' names, Locked's name and the two terminals. A phone has
+// neither a hover card nor a callout panel, so there the list above stands as it was.
 //
 // Every tank `tankReadings` names is labelled: the whole plant once the holder groups are read,
 // the three stock tanks while they are not; a tank it does not name is off the stage.
@@ -91,10 +94,6 @@ const TERMINALS: readonly { id: IoId; name: string; what: string }[] = [
   { id: "io.in", name: "Input", what: "Mint" },
   { id: "io.out", name: "Output", what: "Fees" },
 ];
-
-/** The valves a next-payout line can stand at: one fixed label per tank, so the layer's label count
- *  never changes with the queue (the Engine re-resolves the labels on a count change alone). */
-const VALVES: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
 
 /** The epoch and its ring, beside Input. The ring remounts with the epoch, so a new one starts empty
  *  and never sweeps back. */
@@ -150,19 +149,13 @@ export default function PlantLabels() {
 function PlantLabelLayer() {
   const supply = useSupplyStocks("PlantLabels");
   const { ticks, exact } = useSupplyWindow("PlantLabels");
-  const queue = useUnstakes("PlantLabels");
   // The subject the scene emphasises: the hover previews, else the committed part, else its bracket.
   const subject = useStore((s) => s.hoverPlant ?? s.plantPart ?? s.plantBracket);
   const clock = useMemo(() => epochClock(ticks, exact), [ticks, exact]);
   const feeAt = useMemo(() => lastFeeAt(ticks, exact), [ticks, exact]);
   const holders = supply?.holders ?? null;
-  // The queue's next withdrawal to pay out, and the tank its wallet's stake stands in.
-  const payout = useMemo(() => {
-    const next = queue ? nextPayouts(queue, clock?.epoch ?? null, clock?.secondsPerEpoch ?? null, 1)[0] : undefined;
-    if (!next || !holders) return null;
-    // With the labels unavailable nothing is placed (the named tanks are off the stage): Community's.
-    return { ...next, tank: tankPlacement(holders)?.(next.source)?.tank ?? ("community" as LiquidTank) };
-  }, [queue, clock, holders]);
+  // A PHONE HAS NO HOVER CARD AND NO CALLOUT PANEL, so there the tanks keep their amounts and names.
+  const phone = useBreakpoint() === "phone";
   const readings = tankReadings(supply?.stocks ?? null, holders);
 
   return (
@@ -175,10 +168,19 @@ function PlantLabelLayer() {
       className="absolute inset-0 z-[4] pointer-events-none select-none opacity-0 data-[on=1]:opacity-100 transition-opacity duration-200 motion-reduce:transition-none"
     >
       {[...readings].map(([id, r]) => {
-        // A container is its liquid tank and its stake: its own staked tank states its line with it.
-        const detail = subject != null && (subject === id || (!isBracketId(id) && bracketOf(id) === subject) || containerStakeOf(subject) === id);
-        const line = detail ? readout(r) : amountOf(r);
-        const name = detail ? plantName(id) : isNamed(id) ? plantSceneName(id) : null;
+        // Off a phone a tank states only what the hover card and the callout cannot: that its reading
+        // is still coming or that its readings disagree — and Locked its name, since no group's foot
+        // says it. Its amount, share and name are the hover card's and the callout's.
+        let detail = false, line: string | null, name: string | null;
+        if (phone) {
+          // A container is its liquid tank and its stake: its own staked tank states its line with it.
+          detail = subject != null && (subject === id || (!isBracketId(id) && bracketOf(id) === subject) || containerStakeOf(subject) === id);
+          line = detail ? readout(r) : amountOf(r);
+          name = detail ? plantName(id) : isNamed(id) ? plantSceneName(id) : null;
+        } else {
+          line = !r ? "reading…" : r.disagree ? "readings disagree" : null;
+          name = id === "locked" ? plantName(id) : null;
+        }
         return (
           <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
             {/* Under the shelf's front edge, one line: the name (where it has one) then the amount. */}
@@ -200,19 +202,6 @@ function PlantLabelLayer() {
             <div className="text-label text-muted-foreground">{what}</div>
             {id === "io.out" && feeAt != null && <FeeAge at={feeAt} />}
           </div>
-        </div>
-      ))}
-      {VALVES.map((t) => (
-        <div key={t} data-plant-anchor={`valve.${t}`} className="fixed left-0 top-0 invisible">
-          {/* Right of the staked tank's top, where the payout run leaves it: the queue's next payout. */}
-          {payout?.tank === t && (
-            <div className="pl-7 pt-1 whitespace-nowrap leading-tight text-label">
-              <div className="text-muted-foreground">Next unstake</div>
-              <div className="tabular-nums text-foreground">
-                {payout.inMs != null ? `in about ${ageWords(payout.inMs)}` : `at epoch ${payout.endEpoch.toLocaleString()}`}
-              </div>
-            </div>
-          )}
         </div>
       ))}
       {SHELVES.map(({ id, name }) => (
