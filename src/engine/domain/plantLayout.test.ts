@@ -255,7 +255,7 @@ describe("plantLayout", () => {
   it("a back wall stands behind each holder bracket: both of its rows, behind every tank, apart from its neighbours", () => {
     const L = layoutPlant([]);
     expect(L.walls.map((w) => w.id)).toEqual(["team", "exchanges", "bridge", "community", "metagraphs"]);
-    L.walls.forEach((w, i) => {
+    L.walls.forEach((w) => {
       const mine = L.tanks.filter((t: TankSlot) => t.plane !== "locked" && bracketOf(t.id as PartId) === w.id);
       expect(mine.length).toBeGreaterThan(1);
       for (const t of mine) {
