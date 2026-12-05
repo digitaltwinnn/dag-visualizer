@@ -952,6 +952,11 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   (`_relayPlant`), and the tall plant has the view's one state-keyed pose (`FOCI.supplyTall`).
   `PlantLabels` hangs a phone's words BESIDE the tank (liquid left, staked right); the tall plant has no
   group signs, so every liquid tank says its name.
+- **The plant's pitch is locked, and a finger slides it** (user, 2026-12-05). `viewPolicy.pitchLocked`:
+  the Engine pins both polar limits to the pitch the pose rests at, so a drag turns the plant sideways
+  only (inside `azimuthSpan`); a solo touch drag's vertical travel moves the camera and its look-at up
+  or down together, inside the plant's own height (`cameraRig.panRise`, `SupplyView.heightSpan`). The
+  next pose flight takes the camera back.
 - **THE BRIDGE IS TEAM'S FOURTH CONTAINER** (user, 2026-12-05: "The bridge is also owned by the team? I
   think we should add it to the right on their shelf" — "yes moveit"). It stands at the right end of
   Team's pads (Treasury, Stardust, Team Foundation, Bridge), under the mint header with no drop of its

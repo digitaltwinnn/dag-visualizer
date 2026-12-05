@@ -508,6 +508,7 @@ export class SupplyView implements SceneView {
     this._feeNets = feeNets;
     const L = layoutPlant(feeNets, arrangement);
     this._layout = L;
+    this._span = [Math.min(...L.tanks.map((t) => t.y)), Math.max(...L.tanks.map((t) => t.y + t.h))];
 
     // The one vessel's geometry: a round wall standing on its base (the layout's y is the base
     // centre; `w` is the diameter), its two rim circles as hairlines, the contents a unit-high
@@ -1031,6 +1032,13 @@ export class SupplyView implements SceneView {
     t.unb.scale.y = Math.max(band, 1e-4);
     t.unb.position.y = h - band;
   }
+
+  /** The plant's own height, floor to the tallest tank's top (layout data): what a vertical pan of
+   *  the camera stays inside. */
+  heightSpan(): readonly [number, number] {
+    return this._span;
+  }
+  private _span: [number, number] = [0, 0];
 
   /** Where each label stands: a shown tank's readout over its top, a bracket's name at its foot
    *  (front edge, floor). The deck's two frames are one subject with one name, centred between

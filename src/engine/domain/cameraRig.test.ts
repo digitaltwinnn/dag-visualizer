@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { FOCUS_LEAN } from "./trendStack";
-import { FOCI, hubFraming, HUB_CLOSE, geoFraming, REST_ASPECT, aspectFit, easeInOutQuad, CAM_ZOOM, dollyBack, RAILS_HIDDEN_DOLLY, railsLean, restOrbit, restPitch, nodeFraming, cohortFraming, isSamePose, nudgeMix, NUDGE_AMP, NUDGE_DUR, NUDGE_SAME, closeness, CLOSE_FAR_ALT, CLOSE_NEAR_ALT, NODE_RAISE, orbitLerp, clampPose, trendFocusPush, TREND_FOCUS_PUSH, trendFit } from "./cameraRig";
+import { FOCI, hubFraming, HUB_CLOSE, geoFraming, REST_ASPECT, aspectFit, easeInOutQuad, CAM_ZOOM, dollyBack, RAILS_HIDDEN_DOLLY, railsLean, restOrbit, restPitch, nodeFraming, cohortFraming, isSamePose, nudgeMix, NUDGE_AMP, NUDGE_DUR, NUDGE_SAME, closeness, CLOSE_FAR_ALT, CLOSE_NEAR_ALT, NODE_RAISE, orbitLerp, clampPose, trendFocusPush, TREND_FOCUS_PUSH, trendFit, panRise } from "./cameraRig";
 
 // NO Snapshots framing is pinned here, because the view HAS none: it owns one pose, `FOCI.ledger`,
 // and every rung stands on it (the commit tilt became that pose, user 2026-11-01). Five framings
@@ -624,5 +624,18 @@ describe("clampPose — a flight's destination passes the clamps the frame loop 
     const before = ok.clone();
     clampPose(ok, okTgt, 12, 200, 18);
     expect(ok.distanceTo(before)).toBe(0);
+  });
+});
+
+describe("panRise", () => {
+  it("the scene follows the finger one to one at the look-at's distance: down brings it down, so the camera rises", () => {
+    // fov 90 at distance 10: the screen's height covers 20 world units.
+    expect(panRise(100, 10, 90, 1000, 5, -100, 100)).toBeCloseTo(2, 9);
+    expect(panRise(-100, 10, 90, 1000, 5, -100, 100)).toBeCloseTo(-2, 9);
+  });
+  it("the target never leaves the subject's span, and a zero-height view moves nothing", () => {
+    expect(panRise(1000, 10, 90, 1000, 5, 0, 8)).toBeCloseTo(3, 9);
+    expect(panRise(-1000, 10, 90, 1000, 5, 0, 8)).toBeCloseTo(-5, 9);
+    expect(panRise(100, 10, 90, 0, 5, 0, 8)).toBe(0);
   });
 });

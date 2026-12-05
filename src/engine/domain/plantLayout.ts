@@ -662,12 +662,12 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
 }
 
 /** THE TALL PLANT'S MEASURES. `S` how far each column stands off the columns' middle, itself `off` right of the plant's axis, `pitch` one row to the
- *  next, `gap` the extra between two groups, `head` how far outside its column a header runs. A pipe
+ *  next, `gap` the extra between two groups, `head` how far outside the liquid column the mint header runs, `feeHead` how far outside the staked column the fees' collector rises. A pipe
  *  meets a tank's SIDE here: `inAt` the height (× tank height) a mint drop or a stub enters at,
  *  `lock` / `payout` the two valve runs'. Community's fee lines leave low on its right side, `feeBase`
  *  up and `feeStep` apart, and come down the channel `feeX0` off the tank and `feeDX` apart. */
 const TALL = {
-  S: 5.2, off: 2.2, pitch: 7.1, gap: 0.4, head: 1.3, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.7, payout: 0.45,
+  S: 4.4, off: 2.7, pitch: 7.1, gap: 0.4, head: 1.3, feeHead: 2.6, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.7, payout: 0.45,
   feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, fan: 1.8, neck: 1.2,
   signUp: 1.2, portUp: 2.7, label: 0.5,
 } as const;
@@ -687,7 +687,7 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   const { w, h, d } = TANK_SIZE, r = IO_PORT.r, Z = PLANT_Z;
   // The columns stand `off` right of the middle: the liquid tanks' names are the long ones, on the left.
   const CL = TALL.off - TALL.S, CR = TALL.off + TALL.S, xl = CL - w / 2, xr = CL + w / 2, sl = CR - w / 2, sr = CR + w / 2;
-  const Lx = xl - TALL.head, Rx = sr + TALL.head;
+  const Lx = xl - TALL.head, Rx = sr + TALL.feeHead;
   const all = Object.keys(LIQ_X) as LiquidTank[];
   // Row bases, from Locked's floor up: a pitch per row, and a gap more where the group changes.
   const base = {} as Record<LiquidTank, number>;

@@ -37,7 +37,7 @@ import { liveArrivals } from "./domain/arrivals";
 import { BRIEFING_COVER, BRIEFING_PACE, BRIEFING_RELEASE_MS, BRIEFING_SETTLE_MS, liftSettling } from "./domain/briefing";
 import { SHEET_SHIFT_K, chromeShiftPx, sheetShiftPx, stripShiftPx } from "./domain/sheetShift";
 import { ChromeBounds } from "./ChromeBounds";
-import { FOCI, nodeFraming, cohortFraming, trendFocusPush, trendFit } from "./domain/cameraRig";
+import { FOCI, nodeFraming, cohortFraming, trendFocusPush, trendFit, panRise } from "./domain/cameraRig";
 import { elevationCap, isDrag, orbitAbout, orbitAllowed, orbitAngles } from "./domain/subjectOrbit";
 import { countryFraming } from "./domain/countryShape";
 import { R as GEO_R, LAND_H } from "./domain/geoLayout";
@@ -264,6 +264,7 @@ export class Engine {
   private onClick = (e: MouseEvent) => this._handleClick(e);
   private onMove = (e: MouseEvent) => {
     this._globeDragMove(e);
+    this._panMove(e);
     this._handleMove(e);
   };
   // ── A DRAG ORBITS THE SUBJECT (domain/subjectOrbit.ts has the design; viewPolicy
@@ -276,6 +277,23 @@ export class Engine {
   // travel gate keeps the release from picking. A second pointer is a pinch and ends it;
   // OrbitControls still dollies the pinch and the wheel toward the (moved) target.
   private _gDrag: { x: number; y: number; on: boolean } | null = null;
+  // ── A FINGER'S VERTICAL TRAVEL SLIDES A PITCH-LOCKED VIEW (viewPolicy.pitchLocked, the Supply
+  // plant): the stock orbit still turns it sideways, its pitch is pinned (the camera phase), and a
+  // solo touch drag's vertical part moves the camera and its look-at up or down together, inside
+  // the plant's own height (`cameraRig.panRise`). `_panY` is the finger's last height while armed.
+  private _panY: number | null = null;
+  private _lockedPolar: number | null = null;
+  private _panMove(e: MouseEvent): void {
+    if (this._panY == null) return;
+    if (this._ptrDown !== 1 || this.cam.flying || this.transition.active()) { this._panY = null; return; }
+    if (!isDrag(e.clientX - this._downX, e.clientY - this._downY)) return;
+    const cam = this.ctx.camera, tgt = this.ctx.controls.target;
+    const span = this.plant.heightSpan();
+    const rise = panRise(e.clientY - this._panY, cam.position.distanceTo(tgt), cam.fov, this.canvas.clientHeight, tgt.y, span[0], span[1]);
+    this._panY = e.clientY;
+    cam.position.y += rise;
+    tgt.y += rise;
+  }
   private readonly _pivot = new THREE.Vector3();
   private readonly _oPos = new THREE.Vector3();
   private readonly _oTgt = new THREE.Vector3();
@@ -342,6 +360,7 @@ export class Engine {
     this._ptrDown++;
     // A stale eat-flag would swallow the NEXT real click, so every gesture starts clean.
     this._eatClick = false;
+    this._panY = VIEW_POLICIES[this.mode].pitchLocked && e.pointerType === "touch" && this._ptrDown === 1 ? e.clientY : null;
     // The subject orbit arms on a SOLO primary press (above); a second pointer ends it.
     if (this._ptrDown > 1) this._globeDragEnd();
     else if (VIEW_POLICIES[this.mode].dragOrbitsSubject && (e.pointerType !== "mouse" || e.button === 0) && !this.transition.active() && !this.cam.flying) {
@@ -2404,7 +2423,11 @@ export class Engine {
     // or a transition may start from a pose outside them, and a clamp there would snap the camera.
     const held = !this.cam.flying && !this.transition.active();
     const span = held ? policy.azimuthSpan : null;
-    this.ctx.controls.maxPolarAngle = held ? policy.maxPolarAngle : Math.PI - 0.25;
+    // A pitch-locked view pins both polar limits to the pitch the pose came to rest at.
+    if (held && policy.pitchLocked) this._lockedPolar ??= this.ctx.controls.getPolarAngle();
+    else this._lockedPolar = null;
+    this.ctx.controls.minPolarAngle = this._lockedPolar ?? policy.minPolarAngle;
+    this.ctx.controls.maxPolarAngle = this._lockedPolar ?? (held ? policy.maxPolarAngle : Math.PI - 0.25);
     this.ctx.controls.minAzimuthAngle = span == null ? -Infinity : -span;
     this.ctx.controls.maxAzimuthAngle = span == null ? Infinity : span;
     this.ctx.controls.update();

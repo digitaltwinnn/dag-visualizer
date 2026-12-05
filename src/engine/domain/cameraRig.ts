@@ -521,3 +521,14 @@ export function trendFocusPush(pos: THREE.Vector3, target: THREE.Vector3, depth:
   outPos.copy(pos);
   if (d > 1e-6 && push !== 0) outPos.addScaledVector(_out, push / d);
 }
+
+/** HOW FAR A FINGER'S VERTICAL TRAVEL SLIDES THE CAMERA (`viewPolicy.pitchLocked`, a touch drag): the
+ *  world height `dyPx` of screen covers at the look-at's distance — so the scene follows the finger
+ *  one to one — as a rise of the camera and its target together: a finger moving DOWN brings the
+ *  scene down, so the camera rises. The target's height `y` never leaves [`lo`, `hi`] (the subject's
+ *  own span, layout data), so the scene cannot be pushed off the screen. */
+export function panRise(dyPx: number, dist: number, fovDeg: number, viewH: number, y: number, lo: number, hi: number): number {
+  if (!(viewH > 0)) return 0;
+  const rise = (dyPx * 2 * dist * Math.tan((fovDeg * Math.PI) / 360)) / viewH;
+  return Math.min(hi, Math.max(lo, y + rise)) - y;
+}

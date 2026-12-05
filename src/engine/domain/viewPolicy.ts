@@ -72,6 +72,13 @@ export interface ViewPolicy {
   // 2026-12-03): the liquid answers a camera move with a slosh and nothing more is asked of it.
   maxPolarAngle: number;
   azimuthSpan: number | null;
+  // Is the camera's PITCH held at the resting pose's, so a drag turns the scene sideways only? The
+  // Supply plant (user, 2026-12-05: "Make the scene only draggable horizontally, not vertically
+  // (especially on phone … it should allow the scene to move up/down by finger"): its tanks are read
+  // level, and on a phone the tall plant is a column the finger moves UP AND DOWN — there a touch
+  // drag's vertical travel slides the camera along the plant's height (`cameraRig.panRise`) instead
+  // of tilting it.
+  pitchLocked: boolean;
   // Does a pointer drag ORBIT the camera here? The stock controls everywhere but History
   // (user, 2026-09-26: "disable camera control, maybe keep zoom only, and always keep the trend
   // cards fixed in their implied 3D position — let the clicking of a background card do the
@@ -252,6 +259,7 @@ const FLAT: ViewPolicy = {
   minPolarAngle: 0.25,
   maxPolarAngle: Math.PI - 0.25,
   azimuthSpan: null,
+  pitchLocked: false,
   rotate: true,
   dragOrbitsSubject: false,
   metagraphCard: "filter",
@@ -311,6 +319,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     minPolarAngle: 0.25, // standard clamp: the structure is TILTED (HYPER_TILT), not the camera —
     maxPolarAngle: Math.PI - 0.25,
     azimuthSpan: null,
+    pitchLocked: false,
     // so hyper shares the overview pose with the other views and never needs the pole-crossing relax
     rotate: true,
     dragOrbitsSubject: false,
@@ -357,6 +366,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     minPolarAngle: 0.25,
     maxPolarAngle: Math.PI - 0.25,
     azimuthSpan: null,
+    pitchLocked: false,
     rotate: false, // the drag orbits the subject (next line); two movers would fight
     dragOrbitsSubject: true,
     metagraphCard: "node",
@@ -410,6 +420,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     minPolarAngle: 0.25,
     maxPolarAngle: Math.PI - 0.25,
     azimuthSpan: null,
+    pitchLocked: false,
     rotate: true,
     dragOrbitsSubject: false,
     metagraphCard: "tickNet",
@@ -462,6 +473,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     minPolarAngle: 0.25,
     maxPolarAngle: Math.PI - 0.25,
     azimuthSpan: null,
+    pitchLocked: false,
     rotate: false,
     dragOrbitsSubject: false,
     metagraphCard: "plane",
@@ -511,6 +523,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     minPolarAngle: 0.25,
     maxPolarAngle: Math.PI / 2 - 0.06,
     azimuthSpan: 1.1,
+    pitchLocked: true,
     rotate: true,
     dragOrbitsSubject: false,
     metagraphCard: "filter", // the Supply lane holds no Metagraph card (user, 2026-12-04)
