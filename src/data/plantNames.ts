@@ -20,7 +20,6 @@ const NAMES: Readonly<Record<string, string>> = {
   deck: "Mint and fees",
   ...GROUP_NAMES,
   locked: "Locked",
-  bus: "Transfers between groups",
   "liq.treasury": "Treasury",
   "liq.stardust": "Stardust Collective",
   "liq.foundation": "Team Foundation",
@@ -64,7 +63,7 @@ export function plantName(id: PlantId, netName: (netId: string) => string = cata
  *  validators belong to the Mint, a fee line to the Fees (user, 2026-12-05: "Mint and Fees", for
  *  "Input" and "Output"); the deck and the transfers are flows. */
 export function plantKind(id: PlantId): string {
-  if (id === "deck" || id === "bus") return "Flow";
+  if (id === "deck") return "Flow";
   if (id === "locked") return "Protocol";
   if (isBracketId(id)) return "Holders";
   const family = familyOf(id);
@@ -107,7 +106,6 @@ export function flowEnds(id: PlantId, opts: { community?: boolean } = {}): FlowE
       { label: "Unstake", from: `${g} staked`, to: g },
     ];
   }
-  if (id === "bus") return [{ label: "Flow", from: "A holder group", to: "Another holder group" }];
   return [];
 }
 

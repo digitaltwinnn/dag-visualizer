@@ -38,7 +38,7 @@ describe("classifyTransfers", () => {
       { from: "exchanges", to: "treasury", amount: 2 },
     ]);
   });
-  it("a transfer into Locked draws no bus beads and is listed apart", () => {
+  it("a transfer into Locked is no crossing and is listed apart", () => {
     const r = classifyTransfers([BLOCK(KUCOIN_1, LOCKED, 40)], placeOf);
     expect(r.crossings).toEqual([]);
     expect(r.toLocked).toEqual([{ from: "exchanges", amount: 40 }]);

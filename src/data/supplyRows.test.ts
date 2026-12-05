@@ -29,9 +29,8 @@ describe("the supply explorer's rows", () => {
     for (const id of ["team", "exchanges", "bridge", "metagraphs"] as const) expect(rows.get(id)).toBeNull();
     for (const r of supplyBracketRows(none)) expect(r.share).toBeNull();
   });
-  it("the deck and the bus are flows and never carry a share", () => {
+  it("the deck is a flow and never carries a share", () => {
     expect(bracketShare("deck", read)).toBeNull();
-    expect(bracketShare("bus", read)).toBeNull();
   });
   it("a Community whose liquid tank is not read states no share; a staked tank not read makes it a floor; a measured zero is a reading", () => {
     expect(bracketShare("community", new Map([["liq.community", null], ["stk.community", { amount: 1, share: 0.1 }]]))).toBeNull();

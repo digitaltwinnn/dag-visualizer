@@ -3,7 +3,7 @@
 // The component dresses a row (glyph, bar, click, pairing); this module decides only membership,
 // order and whether a figure exists. Pure: plain values in, plain rows out.
 //
-// HONESTY (rule 10): a subject with no reading source carries NO share — not 0. The deck and the bus
+// HONESTY (rule 10): a subject with no reading source carries NO share — not 0. The deck
 // are flows, never a share of anything. A bracket's share is `holderCards.bracketHoldings`' — the sum
 // of its tanks' readings (`tankReadings`, the one source): a tank ABSENT from the readings is off the
 // stage and adds nothing; a liquid tank not read leaves the bracket without a share; a staked tank not
@@ -23,7 +23,7 @@ export type BoundShare = { share: number; floor?: true; ceiling?: true };
 
 /** A bracket's share of the ledger supply, with its bound, or null where it has no reading (yet). */
 export function bracketShare(bracket: BracketId, readings: Readings): BoundShare | null {
-  if (bracket === "deck" || bracket === "bus") return null;
+  if (bracket === "deck") return null;
   const h = bracketHoldings(bracket, readings);
   if (!h) return null;
   return { share: h.share, ...(h.owns.floor ? { floor: true as const } : {}), ...(h.owns.ceiling ? { ceiling: true as const } : {}) };
@@ -38,7 +38,7 @@ export function supplyBracketRows(readings: Readings): PlantRow[] {
 }
 
 /** THE PARTS LEVEL of an open bracket: its parts in the layout's order, a tank's share where it has
- *  a reading and none otherwise. Empty for a bracket that holds no parts (Locked, the bus). */
+ *  a reading and none otherwise. Empty for a bracket that holds no parts (Locked). */
 export function supplyPartRows(bracket: BracketId, feeNets: readonly string[], readings: Readings): PlantRow[] {
   return plantPartsLevel(bracket, feeNets).map((id: PartId) => row(id, readings.get(id)));
 }

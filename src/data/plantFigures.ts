@@ -22,7 +22,7 @@ const dag = (v: number) => `${compactDag(v)} $DAG`;
  *  reading source. `container` words a Team container's tank as its card does: liquid, then its stake. */
 export function plantFigure(id: PlantId, readings: Readings, container = false): PlantFigure | null | undefined {
   if (isBracketId(id) && id !== "locked") {
-    if (id === "deck" || id === "bus") return undefined;
+    if (id === "deck") return undefined;
     const h = bracketHoldings(id, readings);
     return h ? { text: `Owns ${boundWords(h.owns, dag(h.owns.amount))}`, chip: sharePercent(h.share) } : null;
   }

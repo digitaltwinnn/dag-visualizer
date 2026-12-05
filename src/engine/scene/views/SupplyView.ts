@@ -51,7 +51,7 @@
 // a fee line in its network's identity hue (the hues are plain data from the Engine,
 // `setSceneColors`) — with an invisible, thicker PICK PROXY along each segment (a hairline is a poor
 // ray target; the bracket slabs' device): a mint drop or a fee line picks as its part, the mint and
-// burn headers as the deck, a valve's run as its valve, the bus as itself. The mint PUMP (a box at the
+// burn headers as the deck, a valve's run as its valve. The mint PUMP (a box at the
 // header's start) and the FLARE (a cone at the burn header's end) are stand-ins, both picking the deck.
 // The BEADS are one `BeadFlow` (the accounting, `domain/beads.ts`) drawn by one `BeadPool`; `release`
 // takes a global's events (`src/data/supplyEvents.ts`) and releases ONE bead per event on its pipe
@@ -401,8 +401,6 @@ export class SupplyView implements SceneView {
   private _levels: ReadonlyMap<PlantId, number | null> = new Map();
   private _subject: PlantId | null = null;
   private _pipes: Pipe[] = [];
-  /** The bus risers' lines (they share the bus pipe's material). */
-  private _risers: THREE.Line[] = [];
   private readonly _pipeBy = new Map<PipeId, Pipe>();
   private _machines: Machine[] = [];
   /** The identity scene map (network → hue), handed in by the Engine. */
@@ -629,7 +627,6 @@ export class SupplyView implements SceneView {
     for (const sg of this._signs) this.group.add(sg);
     for (const f of L.brackets) this._frames.push(this._buildFrame(f));
     for (const [id, path] of L.pipes) this._buildPipe(id, path);
-    this._buildRisers(L);
     this._buildMachines(L);
 
     // The MEASURING MARKS: one per round step of $DAG (`scaleMarks`), drawn ON each vessel's glass as a short
@@ -693,23 +690,6 @@ export class SupplyView implements SceneView {
     this.group.add(slab);
     this._pickables.push(slab);
     return { id: f.id, bracket: f.id, slab, presence: 1, presenceT: 1, focus: 0, focusT: 0 };
-  }
-
-  /** The short risers from each liquid tank to the bus: static lines in the bus's own material, so
-   *  they fade and light with it; no beads ride them. */
-  private _buildRisers(L: PlantLayout): void {
-    const bus = this._pipeBy.get("bus");
-    if (!bus) return;
-    for (const path of L.risers.values()) {
-      const flat: number[] = [];
-      for (const p of path) flat.push(p[0], p[1], p[2]);
-      const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(flat, 3)); // event-time
-      this._geo.push(geo);
-      const line = new THREE.Line(geo, bus.mat); // event-time
-      line.renderOrder = 3;
-      this.group.add(line);
-      this._risers.push(line);
-    }
   }
 
   /** One glass tube from `a` to `b`, overrunning each end by its radius (event-time). */
@@ -917,14 +897,6 @@ export class SupplyView implements SceneView {
         continue;
       }
       if (p.valve) p.hold = PLANT_LOOK.wakeS;
-      // A bus crossing runs on the segment between its two tanks' risers.
-      if (e.pipe === "bus") {
-        const t0 = e.from != null ? this._layout?.busT.get(e.from) : undefined;
-        const t1 = e.to != null ? this._layout?.busT.get(e.to) : undefined;
-        if (t0 == null || t1 == null) continue;
-        if (e.amount > 0) this._flow.release("bus", 1, p.len, t0, t1);
-        continue;
-      }
       // The headers run no bead of their own: a mint drop's bead and a fee line's ride through them
       // (`beadPaths`), so the element that leaves the Input is the one that turns down into its tank.
       if (e.pipe === "mint.header" || e.pipe === "burn.header") continue;
@@ -1150,9 +1122,7 @@ export class SupplyView implements SceneView {
     for (const p of this._pipes) {
       const lit = pipeLit(p.pipe, s, this._standing);
       p.presenceT = lit ? 1 : back;
-      // The transfer bus runs to every liquid tank: it stays with the subject but takes the lift only
-      // as the subject itself, or it would glow under every container.
-      p.focusT = s != null && lit && (p.pipe !== "bus" || s === "bus") ? 1 : 0;
+      p.focusT = s != null && lit ? 1 : 0;
     }
     for (const m of this._machines) aim(m);
     // A piece of the staked row's header is lit with the tanks it serves, not with the whole drop.
@@ -1442,8 +1412,6 @@ export class SupplyView implements SceneView {
       p.line.removeFromParent();
       for (const x of p.proxies) x.removeFromParent();
     }
-    for (const l of this._risers) l.removeFromParent();
-    this._risers = [];
     for (const m of this._machines) { m.mat.dispose(); m.rimMat.dispose(); m.arcMat.dispose(); m.mesh.removeFromParent(); }
     for (const g of this._geo) g.dispose();
     // A re-layout's pipes are new: beads on the old ones are dropped with them.

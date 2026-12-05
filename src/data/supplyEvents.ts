@@ -1,7 +1,7 @@
 import type { MintClass } from "@/src/data/supplyFacts";
 import { UNLISTED_FEE_LINE, communityLine, type PartId, type PipeId } from "@/src/engine/domain/plantLayout";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
-import { classifyTransfers, type PlaceOf } from "@/src/data/supplyTransfers";
+import type { PlaceOf } from "@/src/data/supplyTransfers";
 import type { MetagraphWallet } from "@/src/data/holderGroups";
 import type { SnapshotExact } from "@/src/data/types";
 import { metagraphById } from "@/src/data/network";
@@ -17,9 +17,8 @@ import { metagraphById } from "@/src/data/network";
 //  - each LISTED network's snapshot fees on its own fee line (`fee.<id>`), every network outside the
 //    catalog summed on the unlisted networks' line (its card says so);
 //  - the DAG's transfer fees (Σ blocks' fees) on the transfers' line;
-//  - each CROSSING between two holder brackets' tanks, one event on the bus (`from`/`to` the tanks);
-//    a transfer inside one bracket is no event, and with no placement (`ctx.placeOf`: the holders
-//    reading has not landed) there are no bus events at all;
+//  - a TRANSFER between holder groups is NO event (user, 2026-12-05: "remove the transfer bus, focus
+//    on the mint / fees"); a group's card states the window's transfers (`supplyTransfers.ts`);
 //  - the STAKING events (Task 18), only with a placement (`ctx.placeOf`) — without one no staking
 //    event is said at all, never a Community guess: a token lock on its source's bracket's lock valve
 //    (`lock.<group>`, the valve its part), a node collateral lock the same, labelled `collateral`; a
@@ -59,12 +58,9 @@ export type StakingKind = "lock" | "delegation" | "withdrawal" | "unlock" | "pay
 export type SupplyEvent = {
   pipe: PipeId;
   amount: number;
-  part: PartId | "deck" | "bus";
+  part: PartId | "deck";
   fromGroup?: HolderGroup;
   payer?: string;
-  /** A bus event's two tanks: the beads run from one to the other. */
-  from?: LiquidTank;
-  to?: LiquidTank;
   kind?: StakingKind;
   node?: string;
   source?: string;
@@ -77,7 +73,7 @@ export type SupplyEventCtx = {
   metaWallets?: readonly MetagraphWallet[];
   /** The group an address counts in (a transfer's sender); an address it does not know is Community. */
   groupOf?: (address: string) => HolderGroup;
-  /** Where an address sits (its group and tank), for the bus; absent before the holders reading lands. */
+  /** Where an address sits (its group and tank), for the staking events; absent before the holders reading lands. */
   placeOf?: PlaceOf;
 };
 
@@ -93,7 +89,7 @@ export function payerlessNets(feeNets: readonly string[], wallets: readonly Meta
 
 export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyEvent[] {
   const out: SupplyEvent[] = [];
-  const push = (pipe: PipeId, amount: number, part: PartId | "deck" | "bus", who?: Pick<SupplyEvent, "fromGroup" | "payer">) => {
+  const push = (pipe: PipeId, amount: number, part: PartId | "deck", who?: Pick<SupplyEvent, "fromGroup" | "payer">) => {
     if (Number.isFinite(amount) && amount > 0) out.push({ pipe, amount, part, ...who });
   };
   if (exact.mint) {
@@ -112,9 +108,6 @@ export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyE
   const transfers = transferFees(exact);
   push("fee.transfers", transfers, "fee.transfers", transferSource(exact, ctx));
   if (ctx.placeOf) {
-    for (const c of classifyTransfers(exact.blocks ?? [], ctx.placeOf).crossings) {
-      if (c.amount > 0) out.push({ pipe: "bus", amount: c.amount, part: "bus", from: c.from, to: c.to });
-    }
     if (exact.staking) out.push(...stakingEvents(exact.staking, ctx.placeOf));
     for (const p of exact.payouts ?? []) {
       const g = stakeGroup(ctx.placeOf, p.address);
@@ -126,7 +119,7 @@ export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyE
 }
 
 /** The staked tank a staking wallet counts in: its placement's own tank (a team wallet's container),
- *  an address the placement does not know being an unnamed wallet (Community, the bus's own rule). */
+ *  an address the placement does not know being an unnamed wallet (Community). */
 const stakeGroup = (placeOf: PlaceOf, address: string): LiquidTank => placeOf(address)?.tank ?? "community";
 
 function stakingEvents(s: NonNullable<SnapshotExact["staking"]>, placeOf: PlaceOf): SupplyEvent[] {

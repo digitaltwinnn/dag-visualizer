@@ -27,7 +27,7 @@ describe("a plant subject's figures", () => {
     expect(plantFigure("locked", tankReadings(null))).toBeNull();
     expect(plantFigure("liq.community", of([["liq.community", { amount: 5, share: 0.5, disagree: true }]]))).toEqual({ text: "readings disagree" });
     expect(plantFigure("team", read)).toBeNull();
-    for (const id of ["deck", "bus", "manifold", "valve.community", "fee.transfers"] as PlantId[]) expect(plantFigure(id, read)).toBeUndefined();
+    for (const id of ["deck", "manifold", "valve.community", "fee.transfers"] as PlantId[]) expect(plantFigure(id, read)).toBeUndefined();
     expect(plantFigure("liq.exchanges", read)).toBeUndefined();
   });
 });

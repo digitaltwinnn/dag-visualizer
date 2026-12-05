@@ -1191,9 +1191,8 @@ describe("plantSelectActions (a bracket or a part of the Supply view's plant)", 
   it("a click on the bracket of a held part steps up to the bracket, never releases it", () => {
     expect(plantSelectActions("team", { bracket: "team", part: "liq.treasury" })).toEqual([{ kind: "plant", bracket: "team", part: null }]);
   });
-  it("Locked and the bus are bracket-rung subjects with no parts", () => {
+  it("Locked is a bracket-rung subject with no parts", () => {
     expect(plantSelectActions("locked", none)).toEqual([{ kind: "plant", bracket: "locked", part: null }]);
-    expect(plantSelectActions("bus", none)).toEqual([{ kind: "plant", bracket: "bus", part: null }]);
   });
   it("a fee line and a drop are the deck's parts", () => {
     expect(plantSelectActions("fee.dor", none)).toEqual([{ kind: "plant", bracket: "deck", part: "fee.dor" }]);

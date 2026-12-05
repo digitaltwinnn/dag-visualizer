@@ -280,6 +280,5 @@ describe("the plant's levels", () => {
     expect(plantPartsLevel("locked", ["a"])).toEqual([]);
     // The fee lines' networks are the catalog's, in its order.
     expect(PLANT_FEE_NETS).toEqual(METAGRAPHS.map((m) => m.id));
-    expect(plantPartsLevel("bus", ["a"])).toEqual([]);
   });
 });

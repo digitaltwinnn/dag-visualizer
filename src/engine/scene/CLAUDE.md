@@ -891,7 +891,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   MEASURING MARKS on each vessel's glass — a short arc across its front — mark each round step of $DAG
   on that scale (`scaleMarks(top, ledger)`: 1, 2 or 5 × a power of ten, at most 9 — "200M" … "1.8B"; none while the ledger is unread; a fixed pool of 9 per tank, placed in `setLevels`), each with its FIGURE as a patch of the vessel's own curved surface right of the arc (`MARK_TEXT`, nine shared textures written when the figures change; user, 2026-12-05: "instead of % on the container scales use the actual values", "smaller and in the scene on the curved surface"); lines
   behind the planes were removed, user 2026-12-03: "distracting"). The scale moves only when a reading lands. The
-  transfer bus runs along the liquid tanks' FLOOR, behind them, so no pipe lies on a scale line.
+  plant draws NO transfers between groups (the transfer bus was removed, user 2026-12-05: "focus on the
+  mint / fees, it logical that it can move between groups no need to show it"; a group's card still
+  states the window's transfers).
 - **Every tank is the same round GLASS VESSEL** (design round 1, user 2026-12-03: "glass and liquid",
   liquid variant C, container 3). An open cylinder standing in `TANK_SIZE`'s box (`w`/`d` are its
   diameter) on a base, a band around its rim; the glass is one unlit fresnel material (`vesselGlass`)
@@ -955,19 +957,18 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   pipe's glass fills with its colour (`PLANT_LOOK.tubeLit` × focus on `uBody`). A valve run stands
   awake while it is the subject's (its focus overrides `idle`). Each piece of the staked row's header
   and each stub wears its OWN glass and is lit with the tanks it `serves`, not with the whole drop.
-  The transfer bus runs to every liquid tank, so it stays with a subject but takes the lift only as the
-  subject itself. The beads ride their pipe's presence. Shelves, walls and signs do not answer.
+  The beads ride their pipe's presence. Shelves, walls and signs do not answer.
 - **The columns' order: Team, Community, Metagraphs — then, past Fees, Exchanges and Bridge** (user,
   2026-12-05, two rounds: "Bridge & exchange don't get mints", then should they "sit somewhere else, so
   it does not visually imply that its affected by either mints or fees"). The deck — Mint, the mint
   header, the fee lanes, Fees — spans only the holders the mint pays or whose fees leave; the Fees
   terminal stands right after Metagraphs, and Exchanges and Bridge stand right of it, a gap away, with
-  no pipe over them, beside Locked. They stay on the two shelves and on the transfer bus (they hold
+  no pipe over them, beside Locked. They stay on shelves of their own (they hold
   liquid $DAG, can stake and take part in transfers). **The shelves stand in TWO PARTS** (same day:
   "separate shelves, place locked on it also (on the staked shelf)"): a liquid and a staked shelf under
   Team, Community and Metagraphs, and past the gap a liquid shelf under Exchanges and Bridge and a
   staked shelf under them that runs on under Locked (`layout.shelves`, four slabs, the deck's two
-  first); each row is named once, past its last shelf's right end; the bus alone crosses the gap. The
+  first); each row is named once, past its last shelf's right end; nothing crosses the gap. The
   notes above that say "Locked outside both shelves" describe the plant before this. The delegators' drop comes down between Team and
   Community. The explorer keeps its own order. **The mint header is drawn in PIECES** (`layout.pieces`, cut at every
   drop; same day: under a Team container "the top tube extends too long"): a piece serves the tanks of
@@ -975,7 +976,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   drop and no further.
 - **The filter lights its line.** `feeLineOfNet` maps the committed network to its line and
   `feeLineDimmed` (both `plantLayout`, tested) says which pipes step back by the row's `dim`: only the
-  OTHER fee lines; tanks, mint pipes, valves and the bus never answer the filter.
+  OTHER fee lines; tanks, mint pipes and valves never answer the filter.
 - **Valves.** Every lock/payout run stands DIM (`PLANT_LOOK.idle`) while idle, wakes while beads ride it
   or within `wakeS` of a release, and eases at the shared rate. A payout run carries the snapshot's own unlocks and unstake
   reward payments (2026-12-05), so it needs no queue and has no no-signal look. Reduced motion releases nothing.

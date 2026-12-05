@@ -856,7 +856,7 @@ export function followToggleActions(
  *  2026-11-03). ONLY A PART WITH A CARD IS COMMITTED (`cardPartOf`, user 2026-12-04): a Team
  *  container, a mint line, the validators' stop, a fee line. Any other tank or a valve is its group —
  *  the group is one container, liquid and staked together — and commits as the bracket does. Locked
- *  and the bus are bracket-rung subjects with no parts. Nothing in the plant
+ *  is a bracket-rung subject with no parts. Nothing in the plant
  *  writes the filter: a fee line is its network's pipe, read, never a lens. One builder for the
  *  scene and the explorer's rows alike. */
 export function plantSelectActions(id: PlantId, current: { bracket: BracketId | null; part: PartId | null }): ClickAction[] {

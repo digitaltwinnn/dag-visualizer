@@ -252,8 +252,8 @@ The design rules behind the table, which the tests pin but don't explain:
   `plantClearActions` in `pickActions.ts` emit ONE `plant` action (`{ bracket, part }`, written together
   — a part never stands without its bracket, and null/null is the release) and
   `applyClickActions` applies it. A click on a bracket commits it (the same one again releases); a click
-  on a part commits its bracket and the part, the same part again steps back to the bracket; Locked and
-  the bus are bracket-rung subjects with no parts. `plantLayout.ts` is the ONE home of the plant's ids,
+  on a part commits its bracket and the part, the same part again steps back to the bracket; Locked
+  is a bracket-rung subject with no parts. `plantLayout.ts` is the ONE home of the plant's ids,
   paths and pure rules (`bracketOf`, `partsOf`, `cardKindOf`, `levelOf`, `pipeSubject`, `feeLineOfNet`,
   `feeLineDimmed`), and the ladder is part → bracket → all (no node rung, user 2026-12-04; only a part with a card commits — `cardPartOf`: a Team container or a deck line, any other tank or valve is its group) with ONE pose (`FOCI.supply`, camera
   principle 2); a carried node holds as in the other views. `beads.ts` is the bead simulation, pure

@@ -3,11 +3,8 @@
 import { useMemo } from "react";
 import { Empty, Fact, FactGroup, FOOT_HASH, FootRow } from "@/components/inspector/parts";
 import { networkMark } from "@/components/explorer/nodeRow";
-import { BusCrossings } from "@/components/inspector/supplyCards/TransferParts";
-import { useSupplyTransfers } from "@/components/useSupplyTransfers";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import type { HolderPartition } from "@/src/data/holderGroups";
 import { feesByLine } from "@/src/data/supplyEvents";
 import { windowAmount, windowNote } from "@/src/data/supplyWindow";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
@@ -35,12 +32,6 @@ import { compactDag, midHash } from "@/src/util/format";
 const FEE_RATE = "0.001 $DAG per KB before the staking discount";
 const percent = (v: number) => `${(v * 100).toLocaleString(undefined, { maximumFractionDigits: v < 0.1 ? 1 : 0 })}%`;
 
-/** The transfer bus: the window's crossings, largest first (the "from → to" is each row's own). */
-function BusBody({ holders }: { holders: HolderPartition | null }) {
-  const w = useSupplyTransfers("Flow card", holders);
-  return <BusCrossings w={w} />;
-}
-
 /** A drop's or a fee line's amount over the window; `Fees` for a fee line, `Minted` for a drop. */
 function WindowAmountFact({ id }: { id: PlantId }) {
   const { ticks, exact, w } = useSupplyWindow("Flow card");
@@ -63,11 +54,10 @@ function WindowAmountFact({ id }: { id: PlantId }) {
 export default function FlowBody({ id }: { id: PlantId }) {
   const net = feeNetOf(id);
   const listed = net != null && net !== "dag" && id !== UNLISTED_FEE_LINE;
-  const supply = useSupplyStocks("Flow card", listed || id === "bus");
+  const supply = useSupplyStocks("Flow card", listed);
   const facts = listed && supply?.holders ? feePayerFacts(supply.holders, net) : null;
   const community = listed && facts?.owner == null;
   const name = listed ? networkMark(net).label : null;
-  if (id === "bus") return <BusBody holders={supply?.holders ?? null} />;
   return (
     <FactGroup>
       {flowEnds(id, { community }).map((e) => (

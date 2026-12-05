@@ -5,22 +5,10 @@ import {
 } from "./plantLayout";
 
 describe("plantLayout", () => {
-  it("every liquid tank has a riser to the bus and a bus parameter that places it on the bus line", () => {
-    const L = layoutPlant([]);
-    const bus = L.pipes.get("bus")!;
-    const tanks = L.tanks.filter((t) => t.plane === "liquid");
-    expect(L.risers.size).toBe(tanks.length);
-    expect(L.busT.size).toBe(tanks.length);
-    for (const t of tanks) {
-      const id = t.id.slice(4) as Parameters<typeof L.risers.get>[0];
-      const x = bus[0][0] + (bus[1][0] - bus[0][0]) * L.busT.get(id)!;
-      expect(x).toBeCloseTo(t.x, 10);
-      const r = L.risers.get(id)!;
-      expect(r.at(-1)![0]).toBe(t.x);
-      expect(r.at(-1)![2]).toBe(bus[0][2]);
-    }
-    expect(L.busT.get("treasury")).toBe(0);
-    expect(L.busT.get("bridge")).toBe(1);
+  it("the plant draws no transfers between groups: no bus pipe, no bus subject", () => {
+    const L = layoutPlant(["dor"]);
+    expect([...L.pipes.keys()].some((id) => !/^(mint|burn|drop|fee|lock|payout)\./.test(id))).toBe(false);
+    expect(isBracketId("bus" as PlantId)).toBe(false);
   });
   it("every tank is the one size", () => {
     const L = layoutPlant(["dor", "ded"]);
@@ -59,11 +47,6 @@ describe("plantLayout", () => {
     expect(scaleMarks(0.5, null)).toEqual([]);
     expect(scaleMarks(0.5, 0)).toEqual([]);
   });
-  it("the bus runs along the liquid tanks' floor, off every scale line", () => {
-    const L = layoutPlant([]);
-    const liq = L.scaleLines.find((l) => l.plane === "liquid")!;
-    for (const p of L.pipes.get("bus")!) expect(p[1]).toBe(liq.y);
-  });
   it("the levels stack straight up: deck above liquid above staked, one z", () => {
     const L = layoutPlant([]);
     const y = (id: PlantId) => L.anchors.get(id)![1], z = (id: PlantId) => L.anchors.get(id)![2];
@@ -92,7 +75,6 @@ describe("plantLayout", () => {
     expect(PARTS_OF.metagraphs).toEqual(expect.arrayContaining(["liq.metagraphs", "stk.metagraphs", "valve.metagraphs"]));
     for (const b of ["deck", "team", "exchanges", "bridge", "metagraphs", "community"] as const) expect(PARTS_OF[b]).not.toContain("locked");
     expect(PARTS_OF.locked).toEqual([]);
-    expect(PARTS_OF.bus).toEqual([]);
   });
   it("every metagraph's fee line rises from the Metagraphs tank", () => {
     const L = layoutPlant(["dor", "ded"]);
@@ -133,7 +115,6 @@ describe("plantLayout", () => {
     expect(cardKindOf("deck")).toBe("deck");
     expect(cardKindOf("fee.dor")).toBe("flow");
     expect(cardKindOf("stk.treasury")).toBe("vessel");
-    expect(cardKindOf("bus")).toBe("flow");
     expect(cardKindOf("locked")).toBe("vessel");
   });
   it("the delegators' drop ends on the staked row's header: a stub into each staked tank, header segments out to them", () => {
@@ -230,11 +211,11 @@ describe("plantLayout", () => {
   });
   it("anchors cover every plant id, the deck has two frames and Locked none", () => {
     const L: PlantLayout = layoutPlant(["dor"]);
-    const ids: PlantId[] = [...L.tanks.map((t: TankSlot) => t.id), "deck", "bus", "manifold", "fee.dor", "valve.treasury", "team", "drop.protocol"];
+    const ids: PlantId[] = [...L.tanks.map((t: TankSlot) => t.id), "deck", "manifold", "fee.dor", "valve.treasury", "team", "drop.protocol"];
     for (const id of ids) expect(L.anchors.has(id)).toBe(true);
     const deck = L.brackets.filter((b: BracketFrame) => b.id === "deck");
     expect(deck.map((b) => b.side).sort()).toEqual(["in", "out"]);
-    expect(L.brackets.some((b) => b.id === "locked" || b.id === "bus")).toBe(false);
+    expect(L.brackets.some((b) => b.id === "locked")).toBe(false);
     expect(L.scaleLines).toHaveLength(2);
   });
   it("the shelves stand in two parts: the deck's holders, then Exchanges and Bridge with Locked on the staked one", () => {
@@ -282,7 +263,7 @@ describe("plantLayout", () => {
   });
   it("pipes exist for every id and stay in the frame", () => {
     const L = layoutPlant(["dor", "ded"]);
-    const need: PipeId[] = ["mint.header", "burn.header", "bus", "drop.protocol", "drop.stardust", "drop.validators", "lock.treasury", "payout.community"];
+    const need: PipeId[] = ["mint.header", "burn.header", "drop.protocol", "drop.stardust", "drop.validators", "lock.treasury", "payout.community"];
     for (const id of need) expect(L.pipes.get(id)!.length).toBeGreaterThan(1);
     // The fee lanes stack over the burn header, inside the deck's own frame.
     const top = Math.max(...L.brackets.filter((b) => b.id === "deck").map((b) => b.max[1]));
@@ -373,7 +354,6 @@ describe("plantLayout", () => {
     expect(pipeSubject("payout.bridge")).toBe("valve.bridge");
     expect(pipeSubject("drop.delegators")).toBe("drop.delegators");
     expect(pipeSubject("fee.dor")).toBe("fee.dor");
-    expect(pipeSubject("bus")).toBe("bus");
   });
   it("roundPath turns each corner as a curve that leaves and rejoins the straight runs, ends kept", () => {
     const path: [number, number, number][] = [[0, 0, 0], [10, 0, 0], [10, -10, 0]];
@@ -432,7 +412,6 @@ describe("plantLayout", () => {
       expect(ride.slice(0, own.length)).toEqual(own);
       expect(ride.at(-1)).toEqual(neck[1]);
     }
-    expect(L.beadPaths.has("bus")).toBe(false);
   });
   it("pipeLength sums the polyline's segments", () => {
     expect(pipeLength([[0, 0, 0], [3, 4, 0], [3, 4, 12]])).toBeCloseTo(17);
@@ -440,7 +419,7 @@ describe("plantLayout", () => {
   });
   it("isBracketId tells a bracket from a part, by the bracket table rather than a spelling", () => {
     for (const b of Object.keys(PARTS_OF) as BracketId[]) expect(isBracketId(b)).toBe(true);
-    for (const id of ["deck", "team", "exchanges", "bridge", "metagraphs", "community", "locked", "bus"] as const) expect(isBracketId(id)).toBe(true);
+    for (const id of ["deck", "team", "exchanges", "bridge", "metagraphs", "community", "locked"] as const) expect(isBracketId(id)).toBe(true);
     for (const id of ["liq.treasury", "stk.treasury", "manifold", "drop.protocol", "fee.dor", "fee.transfers", "valve.bridge"] as const) expect(isBracketId(id)).toBe(false);
   });
 });
@@ -464,7 +443,7 @@ describe("valveTankOf", () => {
     expect(valveTankOf("valve.exchanges")).toBe("stk.exchanges");
     expect(valveTankOf(pipeSubject("lock.bridge"))).toBe("stk.bridge");
     expect(valveTankOf(pipeSubject("payout.foundation"))).toBe("stk.foundation");
-    for (const id of ["stk.foundation", "liq.bridge", "fee.dor", "bus", "team"] as PlantId[]) expect(valveTankOf(id)).toBeNull();
+    for (const id of ["stk.foundation", "liq.bridge", "fee.dor", "team"] as PlantId[]) expect(valveTankOf(id)).toBeNull();
   });
 });
 
@@ -507,11 +486,10 @@ describe("a container's pipes", () => {
     expect(pipeTanks("payout.treasury")).toEqual(["liq.treasury", "stk.treasury"]);
     expect(pipeTanks("burn.header")).toEqual(["liq.community", "liq.metagraphs"]);
     expect(pipeTanks("mint.header")).toContain("liq.treasury");
-    expect(pipeTanks("bus")).toContain("liq.exchanges");
   });
 
   it("with no subject every pipe is lit", () => {
-    for (const p of ["mint.header", "drop.protocol", "fee.dor", "bus", "lock.bridge"] as PipeId[]) expect(pipeLit(p, null)).toBe(true);
+    for (const p of ["mint.header", "drop.protocol", "fee.dor", "lock.bridge"] as PipeId[]) expect(pipeLit(p, null)).toBe(true);
   });
 
   it("a group lights the pipes on its tanks and dims the others", () => {
@@ -542,7 +520,7 @@ describe("a container's pipes", () => {
     expect(pipeLit(communityLine("fee.dor"), "fee.dor")).toBe(true);
     expect(pipeLit("fee.transfers", "fee.dor")).toBe(false);
     expect(pipeLit("drop.protocol", "deck")).toBe(true);
-    expect(pipeLit("bus", "deck")).toBe(false);
+    expect(pipeLit("lock.bridge", "deck")).toBe(false);
   });
 
   it("tankOfSubject: a group's tanks, a container's liquid tank and its stake", () => {

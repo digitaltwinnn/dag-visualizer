@@ -710,10 +710,9 @@ describe("one list per level — the rail steps the explorer's own lists", () =>
   it("supply: the ghost under Input and output opens the first group of holders, the holders pager steps them in plant order", () => {
     const s = plant({});
     expect(childStep("supply", s)).toBeNull();
-    // The deck and the transfers are no holders: never stepped, and their cards carry no pager.
+    // The deck is no holder: never stepped, and its card carries no pager.
     expect(PLANT_BRACKETS).not.toContain("deck");
     expect(siblingSet("bracket", plant({ plantBracket: "deck" }))).toBeNull();
-    expect(siblingSet("bracket", plant({ plantBracket: "bus" }))).toBeNull();
     expect(childStep("deck", s)).toEqual({ key: PLANT_BRACKETS[0], label: plantName(PLANT_BRACKETS[0]!), actions: plantSelectActions(PLANT_BRACKETS[0]!, { bracket: null, part: null }) });
     const set = siblingSet("bracket", plant({ plantBracket: "exchanges" }))!;
     expect(set.items.map((i) => i.key)).toEqual([...PLANT_BRACKETS]);
@@ -729,9 +728,8 @@ describe("one list per level — the rail steps the explorer's own lists", () =>
     expect(deck.items[deck.index]!.key).toBe("fee.n2");
     expect(deck.parentLabel).toBe(plantName("deck"));
   });
-  it("supply: Locked and the bus hold no parts — no ghost step, and no pager on a lone subject", () => {
+  it("supply: Locked holds no parts — no ghost step, and no pager on a lone subject", () => {
     expect(childStep("bracket", plant({ plantBracket: "locked" }))).toBeNull();
-    expect(childStep("bracket", plant({ plantBracket: "bus" }))).toBeNull();
     expect(childStep("bracket", plant({}))).toBeNull();
     expect(siblingSet("part", plant({ plantBracket: "team" }))).toBeNull();
   });

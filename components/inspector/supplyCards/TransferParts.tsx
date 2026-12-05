@@ -10,7 +10,7 @@ import { bracketFlow, flowTotal, type TransferWindow } from "@/src/data/supplyTr
 import { windowNote } from "@/src/data/supplyWindow";
 import { compactDag } from "@/src/util/format";
 
-// THE TRANSFER PARTS (2026-12-03): what the live window moved, as the Vessel and bus cards say it.
+// THE TRANSFER PARTS (2026-12-03): what the live window moved, as the Vessel cards say it.
 // One window (`useSupplyTransfers`), one placement (`holderCards.tankPlacement`). Rule 10: no holders
 // reading (null window) is "wallets not read yet"; no landed read is the stars; a sum over reads that
 // did not all land is a floor ("at least") with "N of M snapshots read"; a window with no transfers
@@ -47,39 +47,6 @@ export function TransferWindowSection({ w, tanks, within }: { w: TransferWindow 
           {outRows.length > 0 && <Fact label="Out">{dag(flowTotal(f.out))}</Fact>}
           {outRows.map(([g, v]) => <Fact key={`out-${g}`} label={`to ${groupWord(g)}`}>{dag(v)}</Fact>)}
           {moved > 0 && within && <Fact label={`Moved within ${groupWord(within)}`}>{dag(moved)}</Fact>}
-        </FactGroup>
-      )}
-      {note && <Note>{note}</Note>}
-    </>
-  );
-}
-
-/** The bus card's body: the window's crossings between brackets, largest first, and what went into Locked. */
-export function BusCrossings({ w }: { w: TransferWindow | "labels" | null }) {
-  if (w === "labels") return <FactGroup><Fact label="Crossings">{UNAVAILABLE}</Fact></FactGroup>;
-  if (w == null) return <FactGroup><Fact label="Crossings"><Empty why="Wallets not read yet" /></Fact></FactGroup>;
-  if (w.read === 0 || w.since == null) return <FactGroup><Fact label="Crossings"><NodeStars count={3} /></Fact></FactGroup>;
-  const note = windowNote(w);
-  return (
-    <>
-      {w.crossings.length === 0 ? (
-        <Note>No transfers between groups since <Stamp ms={w.since} /></Note>
-      ) : (
-        <>
-          <SectionLabel label="Since" total={<Stamp ms={w.since} />} className="mt-3" />
-          <FactGroup className="mt-1.5">
-            {w.crossings.map((c) => (
-              <Fact key={`${c.from}>${c.to}`} label={`${plantName(`liq.${c.from}`)} → ${plantName(`liq.${c.to}`)}`}>
-                {dag(c.amount)}
-                {c.count > 1 && <span className="text-muted-foreground">{`, ${c.count.toLocaleString()} transfers`}</span>}
-              </Fact>
-            ))}
-          </FactGroup>
-        </>
-      )}
-      {w.toLocked > 0 && (
-        <FactGroup className="mt-2.5">
-          <Fact label="Into Locked">{dag(w.toLocked)}</Fact>
         </FactGroup>
       )}
       {note && <Note>{note}</Note>}
