@@ -272,6 +272,39 @@ export function containerStakeOf(id: PlantId): PlantId | null {
   return `stk.${id.slice(id.indexOf(".") + 1) as LiquidTank}`;
 }
 
+/** THE TANKS A PIPE STARTS OR ENDS ON — what makes it one of a container's pipes (user, 2026-12-05:
+ *  "when we hover a container, highlight it and also its pipes while dimming the others"). A mint drop
+ *  its recipient's liquid tank, the delegators' drop every staked tank (it lands on their header); a
+ *  fee line the tank its payer is counted in (Metagraphs; Community for the transfers' line and a
+ *  payer-less network's variant); a valve run its liquid and its staked tank; the mint header every
+ *  tank a drop reaches, the fees' neck both payers' tanks, the transfer bus every liquid tank. */
+export function pipeTanks(pipe: PipeId): readonly PartId[] {
+  if (pipe === "mint.header") return MINT_CLASSES.flatMap((c) => pipeTanks(`drop.${c}`));
+  if (pipe === "burn.header") return ["liq.community", "liq.metagraphs"];
+  if (pipe === "bus") return (Object.keys(LIQ_X) as LiquidTank[]).map((t): PartId => `liq.${t}`);
+  const family = familyOf(pipe), name = pipe.slice(pipe.indexOf(".") + 1);
+  if (family === "lock" || family === "payout") return [`liq.${name as LiquidTank}`, `stk.${name as LiquidTank}`];
+  if (family === "fee") return [pipe === "fee.transfers" || isCommunityLine(pipe) ? "liq.community" : "liq.metagraphs"];
+  if (pipe === "drop.protocol") return ["liq.treasury"];
+  if (pipe === "drop.stardust") return ["liq.stardust"];
+  if (pipe === "drop.validators") return ["liq.community"];
+  return (Object.keys(LIQ_X) as LiquidTank[]).map((t): PartId => `stk.${t}`);
+}
+
+/** IS THIS PIPE LIT UNDER A SUBJECT (hovered, else committed): every pipe with none; under a GROUP its
+ *  own pipes and every pipe on one of its tanks; under a CONTAINER the pipes on its liquid tank or its
+ *  stake; under any other part (a deck line, a tank) the pipe that is that part, or one on that tank. */
+export function pipeLit(pipe: PipeId, subject: PlantId | null): boolean {
+  if (subject == null) return true;
+  const own = pipeSubject(pipe);
+  if (isBracketId(subject)) {
+    return (isBracketId(own) ? own : bracketOf(own)) === subject || pipeTanks(pipe).some((t) => bracketOf(t) === subject);
+  }
+  if (own === subject) return true;
+  const stake = containerStakeOf(subject);
+  return pipeTanks(pipe).some((t) => t === subject || t === stake);
+}
+
 /** WHETHER A TANK STANDS ON THE STAGE, from its reading's share (`undefined`: it has no reading
  *  source; `null`: its reading has not landed). A tank with no source is off the stage; one still
  *  being read stands as its empty shell. A STAKED tank whose stake is a MEASURED ZERO is off the stage

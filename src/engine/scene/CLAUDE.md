@@ -944,6 +944,13 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   community and metagraph … and their pipes"), so the fee stack rises beside Output; the explorer
   keeps its own order. A hairline is a poor ray target, so each
   pipe carries an invisible thicker PICK PROXY per segment.
+- **A container lights its pipes** (user, 2026-12-05: "when we hover a container, highlight it and also
+  its pipes while dimming the others", on hover and on select). `plantLayout.pipeTanks` names the tanks
+  a pipe starts or ends on and `pipeLit(pipe, subject)` is the one rule (tested): under a group its own
+  pipes and every pipe on one of its tanks, under a container the pipes on its liquid tank or its
+  stake, under a deck line that line alone. The subject's tanks and pipes take the row's `boost`;
+  every other tank and pipe keeps `1 − back` of its presence (`FOCUS_ROWS.supply.back`, 0.7). The
+  beads ride their pipe's presence. Shelves, walls and signs are furniture and do not answer.
 - **The filter lights its line.** `feeLineOfNet` maps the committed network to its line and
   `feeLineDimmed` (both `plantLayout`, tested) says which pipes step back by the row's `dim`: only the
   OTHER fee lines; tanks, mint pipes, valves and the bus never answer the filter.

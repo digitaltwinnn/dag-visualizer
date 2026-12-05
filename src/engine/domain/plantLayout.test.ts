@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop,
+  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -481,5 +481,59 @@ describe("a fee line's Community variant", () => {
     const L = layoutPlant(["dor"]);
     expect(L.pipes.has(communityLine(UNLISTED_FEE_LINE))).toBe(false);
     expect(L.pipes.has("fee.transfers.community")).toBe(false);
+  });
+});
+
+describe("a container's pipes", () => {
+  it("pipeTanks names the tanks a pipe starts or ends on", () => {
+    expect(pipeTanks("drop.protocol")).toEqual(["liq.treasury"]);
+    expect(pipeTanks("drop.stardust")).toEqual(["liq.stardust"]);
+    expect(pipeTanks("drop.validators")).toEqual(["liq.community"]);
+    expect(pipeTanks("drop.delegators")).toContain("stk.community");
+    expect(pipeTanks("drop.delegators").every((t) => t.startsWith("stk."))).toBe(true);
+    expect(pipeTanks("fee.dor")).toEqual(["liq.metagraphs"]);
+    expect(pipeTanks(UNLISTED_FEE_LINE)).toEqual(["liq.metagraphs"]);
+    expect(pipeTanks("fee.transfers")).toEqual(["liq.community"]);
+    expect(pipeTanks(communityLine("fee.dor"))).toEqual(["liq.community"]);
+    expect(pipeTanks("lock.bridge")).toEqual(["liq.bridge", "stk.bridge"]);
+    expect(pipeTanks("payout.treasury")).toEqual(["liq.treasury", "stk.treasury"]);
+    expect(pipeTanks("burn.header")).toEqual(["liq.community", "liq.metagraphs"]);
+    expect(pipeTanks("mint.header")).toContain("liq.treasury");
+    expect(pipeTanks("bus")).toContain("liq.exchanges");
+  });
+
+  it("with no subject every pipe is lit", () => {
+    for (const p of ["mint.header", "drop.protocol", "fee.dor", "bus", "lock.bridge"] as PipeId[]) expect(pipeLit(p, null)).toBe(true);
+  });
+
+  it("a group lights the pipes on its tanks and dims the others", () => {
+    expect(pipeLit("fee.dor", "metagraphs")).toBe(true);
+    expect(pipeLit("burn.header", "metagraphs")).toBe(true);
+    expect(pipeLit("lock.metagraphs", "metagraphs")).toBe(true);
+    expect(pipeLit("fee.transfers", "metagraphs")).toBe(false);
+    expect(pipeLit("drop.validators", "metagraphs")).toBe(false);
+    expect(pipeLit("drop.validators", "community")).toBe(true);
+    expect(pipeLit("fee.transfers", "community")).toBe(true);
+    expect(pipeLit("fee.dor", "community")).toBe(false);
+    expect(pipeLit("drop.protocol", "exchanges")).toBe(false);
+    expect(pipeLit("drop.delegators", "exchanges")).toBe(true);
+  });
+
+  it("a container lights the pipes on its liquid tank and its stake, not its neighbours'", () => {
+    expect(pipeLit("drop.protocol", "liq.treasury")).toBe(true);
+    expect(pipeLit("mint.header", "liq.treasury")).toBe(true);
+    expect(pipeLit("lock.treasury", "liq.treasury")).toBe(true);
+    expect(pipeLit("drop.delegators", "liq.treasury")).toBe(true);
+    expect(pipeLit("drop.stardust", "liq.treasury")).toBe(false);
+    expect(pipeLit("lock.stardust", "liq.treasury")).toBe(false);
+    expect(pipeLit("fee.dor", "liq.treasury")).toBe(false);
+  });
+
+  it("a deck line lights itself alone, and the deck its own lines", () => {
+    expect(pipeLit("fee.dor", "fee.dor")).toBe(true);
+    expect(pipeLit(communityLine("fee.dor"), "fee.dor")).toBe(true);
+    expect(pipeLit("fee.transfers", "fee.dor")).toBe(false);
+    expect(pipeLit("drop.protocol", "deck")).toBe(true);
+    expect(pipeLit("bus", "deck")).toBe(false);
   });
 });

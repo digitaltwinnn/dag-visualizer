@@ -81,7 +81,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, SHELF, UNLISTED_FEE_LINE, bracketOf, containerStakeOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, SHELF, UNLISTED_FEE_LINE, bracketOf, containerStakeOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type LabelId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
@@ -1104,26 +1104,34 @@ export class SupplyView implements SceneView {
    *  container its group's staked tank with it. */
   private _applySubject(): void {
     const s = this._subject;
-    const back = FOCUS_ROWS.supply.back;
+    // What survives of a unit that is not the subject's: the row's `back` is how far it steps back.
+    const back = 1 - FOCUS_ROWS.supply.back;
     const sBracket = s == null ? null : isBracketId(s) ? s : bracketOf(s);
     // A container is its liquid tank AND its stake: its group's staked tank is lit with it.
     const stake = s == null ? null : containerStakeOf(s);
     for (const t of this._tanks) {
       const lit = s == null || (isBracketId(s) ? t.bracket === s : t.id === s || t.id === stake);
       t.presenceT = lit ? 1 : back;
-      t.focusT = s != null && t.id === s ? 1 : 0;
+      // Every tank of the subject is lifted: a group's tanks, a container's liquid tank and its stake.
+      t.focusT = s != null && lit ? 1 : 0;
     }
     for (const f of this._frames) {
       f.presenceT = s == null || f.bracket === sBracket ? 1 : back;
       f.focusT = s != null && f.id === s ? 1 : 0;
     }
-    // Pipes and the machines answer like a tank: lit with their bracket, or as the subject itself.
+    // The machines answer like a tank: lit with their bracket, or as the subject itself.
     const aim = (u: Unit) => {
       const lit = s == null || (isBracketId(s) ? u.bracket === s : u.id === s);
       u.presenceT = lit ? 1 : back;
       u.focusT = s != null && u.id === s ? 1 : 0;
     };
-    for (const p of this._pipes) aim(p);
+    // A pipe is lit with the tanks it runs to (`pipeLit`): a container's or a group's own pipes stay
+    // with it while every other pipe steps back.
+    for (const p of this._pipes) {
+      const lit = pipeLit(p.pipe, s);
+      p.presenceT = lit ? 1 : back;
+      p.focusT = s != null && lit ? 1 : 0;
+    }
     for (const m of this._machines) aim(m);
     this._spotTank = (s != null && this._tanks.find((t) => t.id === s)) || null;
     const off = 1 - FOCUS_ROWS.supply.dim;
