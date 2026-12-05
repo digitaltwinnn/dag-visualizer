@@ -946,11 +946,17 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   pipe carries an invisible thicker PICK PROXY per segment.
 - **A container lights its pipes** (user, 2026-12-05: "when we hover a container, highlight it and also
   its pipes while dimming the others", on hover and on select). `plantLayout.pipeTanks` names the tanks
-  a pipe starts or ends on and `pipeLit(pipe, subject)` is the one rule (tested): under a group its own
-  pipes and every pipe on one of its tanks, under a container the pipes on its liquid tank or its
-  stake, under a deck line that line alone. The subject's tanks and pipes take the row's `boost`;
-  every other tank and pipe keeps `1 − back` of its presence (`FOCUS_ROWS.supply.back`, 0.7). The
-  beads ride their pipe's presence. Shelves, walls and signs are furniture and do not answer.
+  a pipe starts or ends on, `tankOfSubject` which tanks are the subject's, and `pipeLit(pipe, subject,
+  standing)` is the one rule (tested): a pipe is lit when it is the subject, one of the subject group's
+  own lines, or runs to one of the subject's tanks that STANDS (a staked tank at zero is off the stage,
+  so the delegators' drop is not that group's). Every other tank and pipe keeps `1 − back` of its
+  presence (`FOCUS_ROWS.supply.back`, 0.7). **The highlight is the tube's BODY, not its opacity** (same
+  day: "you only dim or also highlight?" — a pipe rests at 0.8 opacity, so the boost had no room): a lit
+  pipe's glass fills with its colour (`PLANT_LOOK.tubeLit` × focus on `uBody`). A valve run stands
+  awake while it is the subject's (its focus overrides `idle`). Each piece of the staked row's header
+  and each stub wears its OWN glass and is lit with the tanks it `serves`, not with the whole drop.
+  The transfer bus runs to every liquid tank, so it stays with a subject but takes the lift only as the
+  subject itself. The beads ride their pipe's presence. Shelves, walls and signs do not answer.
 - **The filter lights its line.** `feeLineOfNet` maps the committed network to its line and
   `feeLineDimmed` (both `plantLayout`, tested) says which pipes step back by the row's `dim`: only the
   OTHER fee lines; tanks, mint pipes, valves and the bus never answer the filter.

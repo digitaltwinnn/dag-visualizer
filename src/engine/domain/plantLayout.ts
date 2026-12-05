@@ -291,18 +291,24 @@ export function pipeTanks(pipe: PipeId): readonly PartId[] {
   return (Object.keys(LIQ_X) as LiquidTank[]).map((t): PartId => `stk.${t}`);
 }
 
-/** IS THIS PIPE LIT UNDER A SUBJECT (hovered, else committed): every pipe with none; under a GROUP its
- *  own pipes and every pipe on one of its tanks; under a CONTAINER the pipes on its liquid tank or its
- *  stake; under any other part (a deck line, a tank) the pipe that is that part, or one on that tank. */
-export function pipeLit(pipe: PipeId, subject: PlantId | null): boolean {
+/** IS THIS TANK ONE OF THE SUBJECT'S: every tank of a group, a container's liquid tank and its stake,
+ *  a tank that is the subject itself. Never with no subject or under a deck line. */
+export function tankOfSubject(tank: PartId, subject: PlantId | null): boolean {
+  if (subject == null) return false;
+  if (isBracketId(subject)) return bracketOf(tank) === subject;
+  return tank === subject || tank === containerStakeOf(subject);
+}
+
+/** IS THIS PIPE LIT UNDER A SUBJECT (hovered, else committed): every pipe with none; a pipe that is
+ *  the subject (a deck line) or of the subject group's own (a valve run, the deck's lines); and a pipe
+ *  on one of the subject's tanks (`tankOfSubject`) that STANDS — `standing` says which do (a staked
+ *  tank at a measured zero is off the stage, so the delegators' drop is not that group's pipe). */
+export function pipeLit(pipe: PipeId, subject: PlantId | null, standing: (tank: PartId) => boolean = () => true): boolean {
   if (subject == null) return true;
   const own = pipeSubject(pipe);
-  if (isBracketId(subject)) {
-    return (isBracketId(own) ? own : bracketOf(own)) === subject || pipeTanks(pipe).some((t) => bracketOf(t) === subject);
-  }
   if (own === subject) return true;
-  const stake = containerStakeOf(subject);
-  return pipeTanks(pipe).some((t) => t === subject || t === stake);
+  if (isBracketId(subject) && !isBracketId(own) && familyOf(own) !== "valve" && bracketOf(own) === subject) return true;
+  return pipeTanks(pipe).some((t) => tankOfSubject(t, subject) && standing(t));
 }
 
 /** WHETHER A TANK STANDS ON THE STAGE, from its reading's share (`undefined`: it has no reading

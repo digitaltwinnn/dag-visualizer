@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop,
+  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -535,5 +535,23 @@ describe("a container's pipes", () => {
     expect(pipeLit("fee.transfers", "fee.dor")).toBe(false);
     expect(pipeLit("drop.protocol", "deck")).toBe(true);
     expect(pipeLit("bus", "deck")).toBe(false);
+  });
+
+  it("tankOfSubject: a group's tanks, a container's liquid tank and its stake", () => {
+    expect(tankOfSubject("liq.metagraphs", "metagraphs")).toBe(true);
+    expect(tankOfSubject("stk.metagraphs", "metagraphs")).toBe(true);
+    expect(tankOfSubject("liq.community", "metagraphs")).toBe(false);
+    expect(tankOfSubject("liq.treasury", "liq.treasury")).toBe(true);
+    expect(tankOfSubject("stk.treasury", "liq.treasury")).toBe(true);
+    expect(tankOfSubject("liq.stardust", "liq.treasury")).toBe(false);
+    expect(tankOfSubject("liq.treasury", null)).toBe(false);
+    expect(tankOfSubject("liq.metagraphs", "fee.dor")).toBe(false);
+  });
+
+  it("a pipe on a tank that does not stand is not that subject's", () => {
+    const noStake = (t: PartId) => !t.startsWith("stk.");
+    expect(pipeLit("drop.delegators", "exchanges", noStake)).toBe(false);
+    expect(pipeLit("lock.exchanges", "exchanges", noStake)).toBe(true);
+    expect(pipeLit("drop.validators", "community", noStake)).toBe(true);
   });
 });
