@@ -951,7 +951,13 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   or within `wakeS` of a release, and eases at the shared rate. A payout run carries the snapshot's own unlocks and unstake
   reward payments (2026-12-05), so it needs no queue and has no no-signal look. Reduced motion releases nothing.
 - **Pipes are GLASS TUBES, and a bead is one EVENT** (user, 2026-12-03). Each pipe draws the vessels'
-  own glass (`vesselGlass`, no glint) as a cylinder per segment, overrunning each bend by the radius
+  own glass (`vesselGlass`, no glint) as ONE tube swept along its path with every bend ROUNDED
+  (`plantLayout.roundPath`, `PIPE_BEND`; user, 2026-12-05: cylinders meeting at a corner read as "two straight lines
+  attached to each other"). **Where a pipe SPLITS it wears a TEE** (`layout.tees`: a sleeve round the through pipe and
+  one round the branch, `TEE`; same day: "when tube splits, shouldn't you use a t-junction instead?") — the mint
+  drops off the header, the staked row's stubs; the header's LAST drop is the header turning, so it is a bend.
+  **A bead rides the whole way** (`layout.beadPaths`): a mint drop's leaves the Input, runs the header and turns down its
+  own drop; a fee line's runs its lane and on through the neck into the Output; the two headers release no bead of their own.
   (`PLANT_LOOK.tubeBody` / `tubeRim` and their paper pair, `tubeR`; one material per pipe on the
   pipe's opacity and hue). A lit translucent tube with joint balls was built first and read "fuzzy".
   The axis line is never drawn. `release` puts ONE

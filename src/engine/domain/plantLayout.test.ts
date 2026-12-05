@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, scaleMarks, scaleTop,
+  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -356,6 +356,65 @@ describe("plantLayout", () => {
     expect(pipeSubject("drop.delegators")).toBe("drop.delegators");
     expect(pipeSubject("fee.dor")).toBe("fee.dor");
     expect(pipeSubject("bus")).toBe("bus");
+  });
+  it("roundPath turns each corner as a curve that leaves and rejoins the straight runs, ends kept", () => {
+    const path: [number, number, number][] = [[0, 0, 0], [10, 0, 0], [10, -10, 0]];
+    const r = roundPath(path);
+    expect(r[0]).toEqual([0, 0, 0]);
+    expect(r.at(-1)).toEqual([10, -10, 0]);
+    expect(r).toContainEqual([10 - PIPE_BEND, 0, 0]); // leaves the run a bend before the corner
+    expect(r).toContainEqual([10, -PIPE_BEND, 0]); // joins the next a bend after it
+    expect(r).not.toContainEqual([10, 0, 0]); // the sharp corner itself is gone
+    // No step turns sharply: consecutive directions differ a little each.
+    for (let i = 2; i < r.length; i++) {
+      const a = [r[i - 1][0] - r[i - 2][0], r[i - 1][1] - r[i - 2][1]], b = [r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]];
+      const cos = (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(a[0], a[1]) * Math.hypot(b[0], b[1]));
+      expect(cos).toBeGreaterThan(0.95);
+    }
+    expect(pipeLength(r)).toBeLessThan(pipeLength(path)); // a bend cuts the corner
+  });
+  it("roundPath never takes more than half of a short run, and keeps a straight-through point", () => {
+    const short = roundPath([[0, 0, 0], [0.4, 0, 0], [0.4, 5, 0]]);
+    expect(short).toContainEqual([0.2, 0, 0]);
+    expect(roundPath([[0, 0, 0], [1, 0, 0], [2, 0, 0]])).toEqual([[0, 0, 0], [1, 0, 0], [2, 0, 0]]);
+    expect(roundPath([[0, 0, 0], [1, 0, 0]])).toEqual([[0, 0, 0], [1, 0, 0]]);
+  });
+  it("a mint drop's bead leaves the Input, runs the header and turns down its own drop", () => {
+    const L = layoutPlant(["dor"]);
+    const header = L.pipes.get("mint.header")!;
+    for (const c of ["protocol", "stardust", "validators", "delegators"] as const) {
+      const ride = L.beadPaths.get(`drop.${c}`)!, own = L.pipes.get(`drop.${c}`)!;
+      expect(ride[0]).toEqual(header[0]);
+      expect(ride.at(-1)).toEqual(own.at(-1));
+    }
+    // The header stops where its last drop's bend begins: the validators' drop curves out of it.
+    const last = L.pipes.get("drop.validators")!;
+    expect(header[1][0]).toBe(last[0][0]);
+    expect(last[0][0]).toBeLessThan(last[1][0]);
+    expect(L.tees.some((t) => t.pipe === "drop.validators")).toBe(false);
+  });
+  it("a drop the header carries on past leaves through a tee, and so does each staked stub", () => {
+    const L = layoutPlant(["dor"]);
+    expect(TEE_BEND).toBeLessThan(PIPE_BEND);
+    for (const c of ["protocol", "stardust", "delegators"] as const) {
+      const own = L.pipes.get(`drop.${c}`)!;
+      const tee = L.tees.find((t) => t.pipe === `drop.${c}` && t.at[1] === own[0][1] && !t.serves)!;
+      expect(tee.at).toEqual(own[0]); // the drawn drop starts at the junction
+      expect(tee.run).toEqual([1, 0, 0]);
+    }
+    const stubTees = L.tees.filter((t) => t.serves);
+    expect(stubTees.map((t) => t.serves![0]).sort()).toEqual(L.tanks.filter((t) => t.plane === "staked").map((t) => t.id).sort());
+    for (const t of L.tees) expect(Math.hypot(...t.branch)).toBe(1);
+  });
+  it("a fee line's bead runs on through the neck into the Output", () => {
+    const L = layoutPlant(["dor"]);
+    const neck = L.pipes.get("burn.header")!;
+    for (const id of ["fee.dor", "fee.transfers", UNLISTED_FEE_LINE, communityLine("fee.dor")] as const) {
+      const ride = L.beadPaths.get(id)!, own = L.pipes.get(id)!;
+      expect(ride.slice(0, own.length)).toEqual(own);
+      expect(ride.at(-1)).toEqual(neck[1]);
+    }
+    expect(L.beadPaths.has("bus")).toBe(false);
   });
   it("pipeLength sums the polyline's segments", () => {
     expect(pipeLength([[0, 0, 0], [3, 4, 0], [3, 4, 12]])).toBeCloseTo(17);

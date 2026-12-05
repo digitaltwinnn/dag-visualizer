@@ -60,6 +60,17 @@ export type PlantLayout = {
    *  each header segment serves every tank beyond it, away from the drop. A piece is drawn while any
    *  tank it `serves` is on the stage (`tankOnStage`). Drawn as part of `pipe`; no bead rides one. */
   stubs: { pipe: PipeId; serves: PlantId[]; run: Vec3[] }[];
+  /** THE PATH A PIPE'S BEADS RIDE, where it is longer than the pipe drawn (user, 2026-12-05: "the
+   *  mint element does not traverse these corners"): a mint drop's bead leaves the Input terminal,
+   *  runs the header and turns down its own drop; a fee line's bead runs its lane and on through the
+   *  neck into the Output terminal. A pipe absent here rides its own path. */
+  beadPaths: Map<PipeId, Vec3[]>;
+  /** WHERE A PIPE SPLITS IT WEARS A TEE (user, 2026-12-05: "when tube splits, shouldn't you use a
+   *  t-junction instead?"): a branch off a pipe that carries on is a fitting, a bend is for a pipe
+   *  that turns. `at` the junction, `run` the through pipe's direction, `branch` the direction the
+   *  branch leaves in (unit vectors); drawn as part of `pipe`, and only while a tank it `serves`
+   *  stands when it names any. */
+  tees: { pipe: PipeId; at: Vec3; run: Vec3; branch: Vec3; serves?: PlantId[] }[];
   /** The Input and Output terminals' centres: one height, the mint header's and the fee lanes' middle. */
   terminals: Terminal[];
   /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
@@ -109,7 +120,7 @@ const LIQ_X: Record<LiquidTank, number> = {
 };
 const LOCKED_X = 24;
 const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, validators: -10, delegators: -3 };
-const MINT_X0 = -24.5;
+const MINT_X0 = -25.3;
 const BURN_X0 = 9, FLARE_X = 21.5;
 /** The fee lines' lanes are STACKED OVER the burn header, one above the next (user, 2026-12-03: "don't
  *  put pipes behind each other but on top so that they can all be seen from our camera angle"): the
@@ -320,6 +331,39 @@ export function scaleMarks(top: number, ledger: number | null | undefined): { at
   return out;
 }
 
+/** How far before and after a corner a pipe leaves the straight to round it (world units). */
+export const PIPE_BEND = 0.6;
+/** The same inside a tee: tight enough that the bead's turn stays inside the fitting. */
+export const TEE_BEND = 0.3;
+
+/** A PIPE'S BENDS ARE ROUNDED (user, 2026-12-05: the corners "look like two straight lines attached
+ *  to each other instead of one line"): every interior corner of `path` is replaced by a curve that
+ *  leaves the incoming run `bend` before the corner and joins the outgoing run `bend` after it (never
+ *  more than half of either run), sampled in `segs` steps — one polyline the tube is drawn along and
+ *  the beads ride, so a bead turns the corner with the pipe. A straight-through point is kept as is. */
+export function roundPath(path: readonly Vec3[], bend: number = PIPE_BEND, segs = 8): Vec3[] {
+  if (path.length < 3 || !(bend > 0)) return path.map((p): Vec3 => [p[0], p[1], p[2]]);
+  const out: Vec3[] = [[...path[0]]];
+  const dist = (a: Vec3, b: Vec3) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  for (let i = 1; i < path.length - 1; i++) {
+    const a = path[i - 1], c = path[i], b = path[i + 1];
+    const la = dist(a, c), lb = dist(c, b);
+    const d = Math.min(bend, la / 2, lb / 2);
+    const u: Vec3 = la > 0 ? [(c[0] - a[0]) / la, (c[1] - a[1]) / la, (c[2] - a[2]) / la] : [0, 0, 0];
+    const v: Vec3 = lb > 0 ? [(b[0] - c[0]) / lb, (b[1] - c[1]) / lb, (b[2] - c[2]) / lb] : [0, 0, 0];
+    const straight = u[0] * v[0] + u[1] * v[1] + u[2] * v[2] > 1 - 1e-9;
+    if (!(d > 0) || straight) { out.push([...c]); continue; }
+    const p0: Vec3 = [c[0] - u[0] * d, c[1] - u[1] * d, c[2] - u[2] * d];
+    const p1: Vec3 = [c[0] + v[0] * d, c[1] + v[1] * d, c[2] + v[2] * d];
+    for (let k = 0; k <= segs; k++) {
+      const t = k / segs, w0 = (1 - t) * (1 - t), w1 = 2 * (1 - t) * t, w2 = t * t;
+      out.push([w0 * p0[0] + w1 * c[0] + w2 * p1[0], w0 * p0[1] + w1 * c[1] + w2 * p1[1], w0 * p0[2] + w1 * c[2] + w2 * p1[2]]);
+    }
+  }
+  out.push([...path[path.length - 1]]);
+  return out;
+}
+
 export function pipeLength(path: readonly Vec3[]): number {
   let len = 0;
   for (let i = 1; i < path.length; i++) {
@@ -381,22 +425,38 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   // THE HEADER RUNS RIGHT TO ITS LAST DROP, AND EVERY DROP GOES STRAIGHT DOWN (user, 2026-12-04: "why
   // does mint to validators not just go right and then down"): the validators' drop is the header's
   // end over Community (it branched off early and ran its own lane under the header until then).
-  pipes.set("mint.header", [[MINT_X0, ioY, DECK_Z], [comIn[0], ioY, DECK_Z]]);
-  pipes.set("drop.protocol", [[DROP_X.protocol, ioY, DECK_Z], [...liqTop("treasury")]]);
-  pipes.set("drop.stardust", [[DROP_X.stardust, ioY, DECK_Z], [...liqTop("stardust")]]);
-  pipes.set("drop.validators", [[comIn[0], ioY, DECK_Z], comIn]);
+  // A DROP LEAVES THE HEADER THROUGH A TEE, AND THE LAST ONE ROUND A BEND (2026-12-05): where the
+  // header carries on past a drop the junction is a fitting (`tees`); the validators' drop is the
+  // header's own end, so its pipe starts on the header a lead before its turn and curves down, and
+  // the header stops where that bend begins.
+  const lead = 2 * PIPE_BEND;
+  const beadPaths = new Map<PipeId, Vec3[]>();
+  const tees: PlantLayout["tees"] = [];
+  const drop = (c: MintClass, x: number, ...down: Vec3[]) => {
+    const last = x >= comIn[0];
+    pipes.set(`drop.${c}`, last ? [[x - lead, ioY, DECK_Z], [x, ioY, DECK_Z], ...down] : [[x, ioY, DECK_Z], ...down]);
+    beadPaths.set(`drop.${c}`, [[MINT_X0, ioY, DECK_Z], [x, ioY, DECK_Z], ...down]);
+    if (!last) tees.push({ pipe: `drop.${c}`, at: [x, ioY, DECK_Z], run: [1, 0, 0], branch: [0, -1, 0] });
+  };
+  pipes.set("mint.header", [[MINT_X0, ioY, DECK_Z], [comIn[0] - lead, ioY, DECK_Z]]);
+  drop("protocol", DROP_X.protocol, [...liqTop("treasury")]);
+  drop("stardust", DROP_X.stardust, [...liqTop("stardust")]);
+  drop("validators", comIn[0], comIn);
   // The delegators' drop runs down to the STAKED ROW'S HEADER: a pipe over the staked tanks with a
   // stub into each (user, 2026-12-03: the drop "goes down through the top layer into nowhere"). The
   // beads end where the drop meets the header — the reward is the staked tanks', and how it splits
   // between them is not read, so no bead picks a tank. The header runs just behind the plant's
   // plane, clear of the valve runs.
   const hz = DECK_Z + STAKED_HEADER_DZ;
-  pipes.set("drop.delegators", [
-    [DROP_X.delegators, ioY, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, hz],
-  ]);
+  drop("delegators", DROP_X.delegators, [DROP_X.delegators, STAKED_HEADER_Y, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, hz]);
   const stubs: PlantLayout["stubs"] = [];
   const staked = (Object.keys(LIQ_X) as LiquidTank[]).sort((a, b) => LIQ_X[a] - LIQ_X[b]);
-  for (const t of staked) stubs.push({ pipe: "drop.delegators", serves: [`stk.${t}`], run: [[LIQ_X[t], STAKED_HEADER_Y, hz], [LIQ_X[t], STK_Y + h, hz]] });
+  for (const t of staked) {
+    stubs.push({ pipe: "drop.delegators", serves: [`stk.${t}`], run: [[LIQ_X[t], STAKED_HEADER_Y, hz], [LIQ_X[t], STK_Y + h, hz]] });
+    tees.push({ pipe: "drop.delegators", at: [LIQ_X[t], STAKED_HEADER_Y, hz], run: [1, 0, 0], branch: [0, -1, 0], serves: [`stk.${t}`] });
+  }
+  // The drop meets the staked row's header in a tee too.
+  tees.push({ pipe: "drop.delegators", at: [DROP_X.delegators, STAKED_HEADER_Y, hz], run: [1, 0, 0], branch: [0, 0, Math.sign(DECK_Z - hz) || 1] });
   // The header, cut at every stub and at the drop: a segment feeds the tanks at its far end and beyond.
   const cuts = [...new Set([...staked.map((t) => LIQ_X[t]), DROP_X.delegators])].sort((a, b) => a - b);
   for (let i = 1; i < cuts.length; i++) {
@@ -434,10 +494,15 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     const k = n > 1 ? 1 - (2 * fromMet.indexOf(net)) / (n - 1) : 0;
     const dx = lowAt >= 0 ? FEE_RISE * 0.3 : FEE_RISE * k;
     const run = (from: Vec3): Vec3[] => [[...from], [from[0] + dx, from[1] + FEE_LIFT, DECK_Z], [from[0] + dx, y, DECK_Z], [turnX, y, DECK_Z], [...neck]];
+    const out: Vec3 = [FLARE_X, ioY, DECK_Z];
     pipes.set(`fee.${net}`, run(start));
+    beadPaths.set(`fee.${net}`, [...run(start), out]);
     anchors.set(`fee.${net}`, start);
     // The same lane and end, rising from Community: the line a payer-less network's beads ride.
-    if (feeNets.includes(net)) pipes.set(communityLine(`fee.${net}`), run(com));
+    if (feeNets.includes(net)) {
+      pipes.set(communityLine(`fee.${net}`), run(com));
+      beadPaths.set(communityLine(`fee.${net}`), [...run(com), out]);
+    }
   });
   // The `burn.header` pipe is the collector's short neck into the Output terminal.
   pipes.set("burn.header", [[...neck], [FLARE_X, ioY, DECK_Z]]);
@@ -479,7 +544,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     return { id: g, min: [b.min[0] + WALL_GAP, shelves[1].min[1], wallZ] as Vec3, max: [b.max[0] - WALL_GAP, b.max[1], wallZ] as Vec3 };
   });
   return {
-    tanks, brackets, pipes, stubs, terminals, anchors, risers, busT, walls,
+    tanks, brackets, pipes, beadPaths, tees, stubs, terminals, anchors, risers, busT, walls,
     shelves,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },
