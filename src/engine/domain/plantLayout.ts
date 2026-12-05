@@ -112,25 +112,28 @@ const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators"
 // tank's top (5) and the liquid base (8) holds the valve and its readout.
 const LIQ_Y = 8, STK_Y = 0, PLANT_Z = 0, DECK_Y = 16, LANE_Y = 14.8, BUS_Z = -2.2;
 const DECK_Z = PLANT_Z;
-/** COMMUNITY STANDS LEFT OF METAGRAPHS (user, 2026-12-04: "switch the containers of community and
- *  metagraph … and their pipes"): the Metagraphs tank, where every network's fee line starts, is the
- *  one next to Output, so the fee stack rises beside its terminal and only the transfers' line and
- *  the validators' drop reach Community. */
-/** THE HOLDERS THE MINT PAYS STAND TOGETHER, NEXT TO INPUT (user, 2026-12-05: "Bridge & exchange don't
- *  get mints, can you move them to the right so they sit next to community"): Team, then Community,
- *  then Exchanges and Bridge, then Metagraphs — the mint header ends over Community and passes over no
- *  tank it does not pay. The transfers' fee line, from Community, runs over the two to Output. */
-const COL_X: Record<HolderGroup, number> = { team: -19, community: -7, exchanges: 0, bridge: 7, metagraphs: 14 };
+/** THE COLUMNS' ORDER: Team, Community, Metagraphs — then, past Output, Exchanges and Bridge.
+ *  COMMUNITY STANDS LEFT OF METAGRAPHS (user, 2026-12-04): the Metagraphs tank, where every network's
+ *  fee line starts, is the one next to Output, so the fee stack rises beside its terminal and only the
+ *  transfers' line and the validators' drop reach Community. THE HOLDERS THE MINT PAYS STAND NEXT TO
+ *  INPUT (user, 2026-12-05: "Bridge & exchange don't get mints"), so the mint header ends over
+ *  Community. EXCHANGES AND BRIDGE STAND PAST OUTPUT, BESIDE LOCKED (same day: should they "sit
+ *  somewhere else, so it does not visually imply that its affected by either mints or fees"): the deck
+ *  — Input, the mint header, the fee lanes, Output — spans only the holders the mint pays or whose
+ *  fees leave, and the two groups that take no mint and pay no network fee stand right of the Output
+ *  terminal with no pipe over them. They stay on the shelves (they hold liquid $DAG and may stake) and
+ *  on the transfer bus. */
+const COL_X: Record<HolderGroup, number> = { team: -19, community: -7, metagraphs: 0, exchanges: 13, bridge: 19 };
 /** The rightmost holder column: where the shelves and the bus end. */
-const RIGHT_X = COL_X.metagraphs;
+const RIGHT_X = COL_X.bridge;
 const LIQ_X: Record<LiquidTank, number> = {
   treasury: -24, stardust: -19, foundation: -14,
-  community: -7, exchanges: 0, bridge: 7, metagraphs: 14,
+  community: -7, metagraphs: 0, exchanges: 13, bridge: 19,
 };
-const LOCKED_X = 24;
+const LOCKED_X = 27;
 const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, validators: -7, delegators: -10.5 };
 const MINT_X0 = -25.3;
-const FLARE_X = 21.5;
+const FLARE_X = 7.5;
 /** The fee lines' lanes are STACKED OVER the burn header, one above the next (user, 2026-12-03: "don't
  *  put pipes behind each other but on top so that they can all be seen from our camera angle"): the
  *  first runs `FEE_DY_MIN` above the header and each next one `FEE_DY` higher, all in the header's own

@@ -20,7 +20,7 @@ describe("plantLayout", () => {
       expect(r.at(-1)![2]).toBe(bus[0][2]);
     }
     expect(L.busT.get("treasury")).toBe(0);
-    expect(L.busT.get("metagraphs")).toBe(1);
+    expect(L.busT.get("bridge")).toBe(1);
   });
   it("every tank is the one size", () => {
     const L = layoutPlant(["dor", "ded"]);
@@ -561,14 +561,20 @@ describe("the columns' order and the mint header's pieces", () => {
   const L = layoutPlant(["dor"]);
   const x = (id: string) => L.tanks.find((t: TankSlot) => t.id === id)!.x;
 
-  it("the holders the mint pays stand next to Input: Team, Community, then Exchanges and Bridge, then Metagraphs", () => {
+  it("the order: Team, Community, Metagraphs, then Exchanges and Bridge past Output with no pipe over them", () => {
     expect(x("liq.foundation")).toBeLessThan(x("liq.community"));
-    expect(x("liq.community")).toBeLessThan(x("liq.exchanges"));
+    expect(x("liq.community")).toBeLessThan(x("liq.metagraphs"));
+    expect(x("liq.metagraphs")).toBeLessThan(x("liq.exchanges"));
     expect(x("liq.exchanges")).toBeLessThan(x("liq.bridge"));
-    expect(x("liq.bridge")).toBeLessThan(x("liq.metagraphs"));
-    // The mint header passes over no tank it does not pay.
-    const end = L.pipes.get("mint.header")!.at(-1)![0];
-    expect(end).toBeLessThan(x("liq.exchanges") - TANK_SIZE.w / 2);
+    // Output's port ends left of the Exchanges tank, and no deck pipe reaches past it.
+    const out = L.terminals.find((t) => t.id === "io.out")!;
+    const edge = x("liq.exchanges") - TANK_SIZE.w / 2;
+    expect(out.at[0] + IO_PORT.r).toBeLessThan(edge);
+    for (const [id, path] of L.pipes) {
+      if (!/^(mint|burn|drop|fee)\./.test(id)) continue;
+      for (const pt of path) expect(pt[0]).toBeLessThan(edge);
+    }
+    expect(x("locked")).toBeGreaterThan(x("liq.bridge"));
   });
 
   it("the mint header is cut at every drop, and a piece serves only the drops beyond it", () => {

@@ -957,12 +957,14 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   and each stub wears its OWN glass and is lit with the tanks it `serves`, not with the whole drop.
   The transfer bus runs to every liquid tank, so it stays with a subject but takes the lift only as the
   subject itself. The beads ride their pipe's presence. Shelves, walls and signs do not answer.
-- **The columns' order: Team, Community, Exchanges, Bridge, Metagraphs** (user, 2026-12-05: "Bridge &
-  exchange don't get mints, can you move them to the right so they sit next to community"). The holders
-  the mint pays stand next to Mint, so the mint header ends over Community and passes over no tank it
-  does not pay; the delegators' drop comes down between Team and Community; Metagraphs stays beside
-  Fees, and the transfers' line from Community runs over Exchanges and Bridge on the highest lane. The
-  explorer keeps its own order. **The mint header is drawn in PIECES** (`layout.pieces`, cut at every
+- **The columns' order: Team, Community, Metagraphs — then, past Fees, Exchanges and Bridge** (user,
+  2026-12-05, two rounds: "Bridge & exchange don't get mints", then should they "sit somewhere else, so
+  it does not visually imply that its affected by either mints or fees"). The deck — Mint, the mint
+  header, the fee lanes, Fees — spans only the holders the mint pays or whose fees leave; the Fees
+  terminal stands right after Metagraphs, and Exchanges and Bridge stand right of it, a gap away, with
+  no pipe over them, beside Locked. They stay on the two shelves and on the transfer bus (they hold
+  liquid $DAG, can stake and take part in transfers). The delegators' drop comes down between Team and
+  Community. The explorer keeps its own order. **The mint header is drawn in PIECES** (`layout.pieces`, cut at every
   drop; same day: under a Team container "the top tube extends too long"): a piece serves the tanks of
   the drops beyond it and is lit with them, so under Treasury the header is lit from Mint to Treasury's
   drop and no further.
