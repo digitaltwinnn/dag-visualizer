@@ -621,6 +621,9 @@ describe("the tall arrangement (a phone)", () => {
     expect(T.terminals.map((t) => t.id)).toEqual(W.terminals.map((t) => t.id));
     expect([...T.labels.keys()].sort()).toEqual([...W.labels.keys()].sort());
   });
+  it("Team's containers stand well apart: more than a tank's height and a third again between rows", () => {
+    expect(slot(T, "liq.treasury").y - slot(T, "liq.stardust").y).toBeGreaterThan(TANK_SIZE.h * 1.4);
+  });
   it("one row per container: its liquid tank on the left, its staked tank beside it at the same height", () => {
     for (const t of T.tanks.filter((x) => x.plane === "liquid")) {
       const s = slot(T, t.id.replace("liq.", "stk."));
@@ -650,11 +653,18 @@ describe("the tall arrangement (a phone)", () => {
     const lanes = [...T.pipes].filter(([id]) => id.startsWith("fee.") && !isCommunityLine(id)).map(([, run]) => run.at(-2)![1]);
     expect(new Set(lanes).size).toBe(lanes.length);
   });
-  it("Fees stands in the Metagraphs row, clear of the staked column", () => {
-    const out = T.terminals.find((t) => t.id === "io.out")!, met = slot(T, "liq.metagraphs"), stk = slot(T, "stk.metagraphs");
-    expect(out.at[1]).toBe(met.y + met.h / 2);
-    expect(out.at[0] + IO_PORT.r).toBeLessThan(stk.x - stk.w / 2);
-    expect(T.pipes.get("burn.header")!.at(-1)![0]).toBe(out.at[0] - IO_PORT.r);
+  it("Fees stands top right, level with Mint, and one collector rises to it outside the staked column", () => {
+    const out = T.terminals.find((t) => t.id === "io.out")!, mint = T.terminals.find((t) => t.id === "io.in")!, stk = slot(T, "stk.treasury");
+    expect(out.at[1]).toBe(mint.at[1]);
+    expect(out.at[1] - IO_PORT.r).toBeGreaterThan(stk.y + stk.h);
+    expect(out.at[0]).toBeGreaterThan(stk.x + stk.w / 2);
+    const neck = T.pipes.get("burn.header")!;
+    expect(neck.at(-1)).toEqual([out.at[0], out.at[1] - IO_PORT.r, out.at[2]]);
+    expect(neck.at(-2)![0]).toBe(out.at[0]); // straight up
+    // The lanes cross Metagraphs' staked place: nothing is kept clear for a tank there.
+    expect(neck[0][0]).toBeGreaterThan(slot(T, "stk.metagraphs").x);
+    // A fee bead rides its lane and the collector, into the terminal.
+    expect(T.beadPaths.get("fee.dor")!.at(-1)).toEqual(neck.at(-1));
   });
   it("Community's lines leave its side and come down the channel onto their lane, nested: further right is higher", () => {
     const com = slot(T, "liq.community");
@@ -711,7 +721,8 @@ describe("the tall arrangement (a phone)", () => {
     for (const b of T.branches.get("drop.delegators")!) {
       const s = slot(T, b.to);
       expect(b.path.slice(0, drop.length)).toEqual(drop);
-      expect(b.path.at(-1)![0]).toBe(s.x + s.w / 2);
+      expect(b.path.at(-1)![0]).toBeLessThan(s.x);
+      expect(Math.hypot(b.path.at(-1)![0] - s.x, b.path.at(-1)![2] - s.z)).toBeCloseTo(s.w / 2, 9); // on the round wall
       expect(b.path.at(-1)![1]).toBeGreaterThan(s.y);
       expect(b.path.at(-1)![1]).toBeLessThan(s.y + s.h);
       // A stub and a tee serve each tank.
@@ -720,7 +731,10 @@ describe("the tall arrangement (a phone)", () => {
       // No ride doubles back on a point.
       for (let i = 1; i < b.path.length; i++) expect(b.path[i]).not.toEqual(b.path[i - 1]);
     }
-    expect(drop.at(-1)![0]).toBeGreaterThan(slot(T, "stk.treasury").x + TANK_SIZE.w / 2);
+    // Down the channel, between the columns and behind the valve runs.
+    expect(drop.at(-1)![0]).toBeGreaterThan(slot(T, "liq.treasury").x + TANK_SIZE.w / 2);
+    expect(drop.at(-1)![0]).toBeLessThan(slot(T, "stk.treasury").x - TANK_SIZE.w / 2);
+    expect(drop.at(-1)![2]).toBeLessThan(T.pipes.get("lock.treasury")![0][2]);
   });
   it("a pad stands under every tank but Metagraphs' staked place, and two uprights join Team's four liquid pads", () => {
     for (const t of T.tanks) {
@@ -734,7 +748,7 @@ describe("the tall arrangement (a phone)", () => {
     expect(T.signs.map((s) => s.name)).toEqual(["liquid", "staked"]);
     const top = slot(T, "liq.treasury").y + TANK_SIZE.h;
     for (const s of T.signs) expect(s.at[1]).toBeGreaterThan(top);
-    const headX = T.pipes.get("mint.header")![0][0], stakeX = T.pipes.get("drop.delegators")!.at(-1)![0];
+    const headX = T.pipes.get("mint.header")![0][0], stakeX = T.pipes.get("burn.header")!.at(-1)![0];
     for (const t of T.tanks) {
       const at = T.labels.get(t.id)!;
       expect(at[1]).toBe(t.y + t.h / 2);

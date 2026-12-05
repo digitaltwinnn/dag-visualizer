@@ -667,21 +667,22 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
  *  `lock` / `payout` the two valve runs'. Community's fee lines leave low on its right side, `feeBase`
  *  up and `feeStep` apart, and come down the channel `feeX0` off the tank and `feeDX` apart. */
 const TALL = {
-  S: 5.2, off: 2.2, pitch: 6.3, gap: 1.0, head: 1.3, inAt: 0.75, lock: 0.7, payout: 0.45,
-  feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, feeTurn: 0.3, fan: 1.3, neck: 0.7,
+  S: 5.2, off: 2.2, pitch: 7.1, gap: 0.4, head: 1.3, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.7, payout: 0.45,
+  feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, fan: 1.8, neck: 1.2,
   signUp: 1.2, portUp: 2.7, label: 0.5,
 } as const;
 /** The rows, top to bottom; Locked stands under them in the staked column. */
 const TALL_ROWS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "bridge", "community", "metagraphs", "exchanges"];
 
 /** THE TALL ARRANGEMENT (user, 2026-12-05, option B): one row per container, its liquid tank left and
- *  its staked tank right, joined by its two valve runs. MINT stands top left: its header runs DOWN
- *  outside the liquid column and each drop turns in to its tank's side; the delegators' drop leaves
- *  the terminal sideways, over both columns, and runs down outside the staked column with a stub into
- *  each staked tank. FEES stands in the Metagraphs row: "metagraph are not staking so you can use a
- *  straight horizontal line" — every network's line leaves the Metagraphs tank's side and runs
- *  straight across to it; Community's lines (the transfers', a payer-less network's) leave low on its
- *  side and come down the channel between the columns onto their own lane. */
+ *  its staked tank right, joined by its two valve runs. MINT stands top left and FEES top right, on one
+ *  line. The mint header runs DOWN outside the liquid column and each drop turns in to its tank's
+ *  side; the delegators' drop leaves the terminal sideways and runs down the channel, just left of the
+ *  staked column, with a stub into each staked tank. "metagraph are not staking so you can use a
+ *  straight horizontal line": every network's fee line leaves the Metagraphs tank's side and runs
+ *  straight across its row, through the staked place Metagraphs never fill, to one collector that
+ *  rises outside the staked column to Fees. Community's lines (the transfers', a payer-less
+ *  network's) leave low on its side and come down the channel onto their own lane. */
 function layoutTall(feeNets: readonly string[]): PlantLayout {
   const { w, h, d } = TANK_SIZE, r = IO_PORT.r, Z = PLANT_Z;
   // The columns stand `off` right of the middle: the liquid tanks' names are the long ones, on the left.
@@ -746,27 +747,33 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
     pieces.push({ pipe: "mint.header", serves, run: [[Lx, from, Z], [Lx, to, Z]] });
     from = to;
   });
-  // The delegators' drop: out of the terminal's side, over both columns, down outside the staked
-  // column. Its header is cut at every stub; a bead parts there, one into each staked tank that stands.
-  const stubY = (t: LiquidTank) => base[t] + h * TALL.inAt;
-  const delegators: Vec3[] = [[Lx + r, portY, Z], [Rx, portY, Z], [Rx, stubY(TALL_ROWS[0]), Z]];
+  // The delegators' drop: out of the terminal's side, over the liquid column, and down the channel
+  // just left of the staked column, BEHIND the plant's plane (clear of the valve runs it passes), with
+  // a stub into each staked tank's side. Cut at every stub; a bead parts there, one into each staked
+  // tank that stands. The right-hand side is the fees' (below).
+  const stubY = (t: LiquidTank) => base[t] + h * TALL.stubAt;
+  const hx = sl - TALL.stubOff, hz = Z + STAKED_HEADER_DZ;
+  const stubEnd = CR - Math.sqrt((w / 2) ** 2 - STAKED_HEADER_DZ ** 2); // the round wall, at the header's depth
+  const delegators: Vec3[] = [[Lx + r, portY, Z], [hx, portY, Z], [hx, portY, hz], [hx, stubY(TALL_ROWS[0]), hz]];
   pipes.set("drop.delegators", delegators);
   const stubs: PlantLayout["stubs"] = [];
   const branches: PlantLayout["branches"] = new Map();
   branches.set("drop.delegators", TALL_ROWS.map((t, i) => ({
     ride: `drop.delegators>stk.${t}` as RideId, to: `stk.${t}` as PartId,
-    path: [...delegators, ...(i > 0 ? [[Rx, stubY(t), Z] as Vec3] : []), [sr, stubY(t), Z]] as Vec3[],
+    path: [...delegators, ...(i > 0 ? [[hx, stubY(t), hz] as Vec3] : []), [stubEnd, stubY(t), hz]] as Vec3[],
   })));
   TALL_ROWS.forEach((t, i) => {
-    stubs.push({ pipe: "drop.delegators", serves: [`stk.${t}`], run: [[Rx, stubY(t), Z], [sr, stubY(t), Z]] });
-    tees.push({ pipe: "drop.delegators", at: [Rx, stubY(t), Z], run: [0, -1, 0], branch: [-1, 0, 0], serves: [`stk.${t}`] });
-    if (i > 0) stubs.push({ pipe: "drop.delegators", serves: TALL_ROWS.slice(i).map((x): PlantId => `stk.${x}`), run: [[Rx, stubY(TALL_ROWS[i - 1]), Z], [Rx, stubY(t), Z]] });
+    stubs.push({ pipe: "drop.delegators", serves: [`stk.${t}`], run: [[hx, stubY(t), hz], [stubEnd, stubY(t), hz]] });
+    tees.push({ pipe: "drop.delegators", at: [hx, stubY(t), hz], run: [0, -1, 0], branch: [1, 0, 0], serves: [`stk.${t}`] });
+    if (i > 0) stubs.push({ pipe: "drop.delegators", serves: TALL_ROWS.slice(i).map((x): PlantId => `stk.${x}`), run: [[hx, stubY(TALL_ROWS[i - 1]), hz], [hx, stubY(t), hz]] });
   });
   anchors.set("manifold", [xl, inY("community"), Z]);
   for (const c of MINT_CLASSES) anchors.set(`drop.${c}`, pipes.get(`drop.${c}`)!.at(-1)!);
 
-  // FEES: in the Metagraphs row, between the columns. The lanes stack about the row's middle; each
-  // network's runs straight from the Metagraphs tank's side, and the lanes fan in to the terminal.
+  // FEES: top right, level with Mint. The lanes stack about the Metagraphs row's middle; each
+  // network's runs straight from the Metagraphs tank's side across the row — Metagraphs do not stake,
+  // so their staked place is the lines' (user, 2026-12-05: "don't reserve room for future unexpected
+  // scenario") — and they fan in to ONE collector that runs up outside the staked column to the terminal.
   const fromMet = [UNLISTED_KEY, ...feeNets];
   const n = fromMet.length, lanes = n + 1;
   const feeY = base.metagraphs + h / 2;
@@ -774,9 +781,9 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // Community's lines nest: the one that comes down furthest right leaves highest and takes the
   // highest lane, so none of them crosses another. The transfers' line is the outermost.
   const downX = (i: number) => xr + TALL.feeX0 + TALL.feeDX * i;
-  const turnX = downX(n - 1) + TALL.feeTurn;
-  const neck: Vec3 = [turnX + TALL.fan, feeY, Z];
-  const out: Vec3 = [neck[0] + TALL.neck, feeY, Z];
+  const neck: Vec3 = [Rx - TALL.neck, feeY, Z];
+  const turnX = neck[0] - TALL.fan;
+  const collector: Vec3[] = [[Rx, feeY, Z], [Rx, portY - r, Z]];
   const fromCom = (i: number, rank: number): Vec3[] => {
     const py = base.community + TALL.feeBase + TALL.feeStep * i;
     return [[xr, py, Z], [downX(i), py, Z], [downX(i), laneY(rank), Z], [turnX, laneY(rank), Z], [...neck]];
@@ -785,22 +792,22 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
     const start: Vec3 = [xr, laneY(rank), Z];
     const run: Vec3[] = [start, [turnX, laneY(rank), Z], [...neck]];
     pipes.set(`fee.${net}`, run);
-    beadPaths.set(`fee.${net}`, [...run, out]);
+    beadPaths.set(`fee.${net}`, [...run, ...collector]);
     anchors.set(`fee.${net}`, start);
     if (feeNets.includes(net)) {
       const via = fromCom(rank - 1, rank);
       pipes.set(communityLine(`fee.${net}`), via);
-      beadPaths.set(communityLine(`fee.${net}`), [...via, out]);
+      beadPaths.set(communityLine(`fee.${net}`), [...via, ...collector]);
     }
   });
   const transfers = fromCom(n - 1, n);
   pipes.set("fee.transfers", transfers);
-  beadPaths.set("fee.transfers", [...transfers, out]);
+  beadPaths.set("fee.transfers", [...transfers, ...collector]);
   anchors.set("fee.transfers", transfers[0]);
-  pipes.set("burn.header", [[...neck], out]);
-  const terminals: Terminal[] = [{ id: "io.in", at: [Lx, portY, Z] }, { id: "io.out", at: [out[0] + r, feeY, Z] }];
+  pipes.set("burn.header", [[...neck], ...collector]);
+  const terminals: Terminal[] = [{ id: "io.in", at: [Lx, portY, Z] }, { id: "io.out", at: [Rx, portY, Z] }];
   brackets.push({ id: "deck", side: "in", min: [Lx - r, inY("community") - 0.5, Z - 1.5], max: [xl - 0.6, portY + r, Z + 1.5] });
-  brackets.push({ id: "deck", side: "out", min: [xr + 0.6, base.metagraphs, Z - 1.5], max: [out[0] + 2 * r, base.metagraphs + h, Z + 1.5] });
+  brackets.push({ id: "deck", side: "out", min: [xr + 0.6, base.metagraphs, Z - 1.5], max: [Rx + r, base.metagraphs + h, Z + 1.5] });
   anchors.set("deck", [TALL.off, portY, Z]);
 
   // Valves: lock runs right into the staked tank's side, the unstake run back left under it.
@@ -811,7 +818,7 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
     anchors.set(`valve.${t}`, [TALL.off, (ly + py) / 2, Z]);
   }
 
-  // A pad under every tank (none where Fees stands, in Metagraphs' staked place); two uprights join
+  // A pad under every tank (none in Metagraphs' staked place, which the fee lines cross); two uprights join
   // Team's four liquid pads (its staked pads mostly stand empty, and posts between empty pads drew boxes).
   const pad = (id: ShelfId, of: Shelf["of"], cx: number, by: number): Shelf => ({
     id, of,
@@ -839,7 +846,8 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   const labels: PlantLayout["labels"] = new Map();
   for (const t of tanks) labels.set(t.id, [t.plane === "liquid" ? Lx - TALL.label : Rx + TALL.label, t.y + h / 2, Z]);
   labels.set("io.in", [Lx - r - TALL.label, portY, Z]);
-  labels.set("io.out", [terminals[1].at[0] + r + TALL.label, feeY, Z]);
+  // The fees' clock stands left of the "Fees" sign, over the port.
+  labels.set("io.out", [Rx - r - TALL.label, portY + r + 0.9, Z]);
   return {
     arrangement: "tall", signs, labels,
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors, posts, shelves,

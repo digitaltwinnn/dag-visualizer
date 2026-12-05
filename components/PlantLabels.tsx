@@ -154,7 +154,7 @@ function PlantLabelLayer() {
       {TERMINALS.map((id) => (
         <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
           {/* Under the port: its clock (the name is a sign in the scene). */}
-          <div className={cn(phone ? (id === "io.in" ? BESIDE_LEFT : BESIDE_RIGHT) : "-translate-x-1/2 pt-1.5 text-center", "whitespace-nowrap leading-tight text-label")}>
+          <div className={cn(phone ? BESIDE_LEFT : "-translate-x-1/2 pt-1.5 text-center", "whitespace-nowrap leading-tight text-label")}>
             {id === "io.in" && clock && <div className="tabular-nums text-foreground">{`Epoch ${clock.epoch.toLocaleString()}`}</div>}
             {id === "io.out" && feeAt != null && <FeeAge at={feeAt} />}
           </div>

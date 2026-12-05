@@ -96,7 +96,7 @@ export const FOCI = {
   supply: { pos: new THREE.Vector3(0, 20.7, 51), target: new THREE.Vector3(0, 7, 0) },
   // The same view's ONE state-keyed variation (camera principle 2): the TALL plant a phone stands
   // (`plantLayout.plantArrangement`), seen nearly flat-on so its rows keep one scale top to bottom.
-  supplyTall: { pos: new THREE.Vector3(0, 29, 36), target: new THREE.Vector3(0, 27, 0) },
+  supplyTall: { pos: new THREE.Vector3(0, 30.5, 38), target: new THREE.Vector3(0, 28.5, 0) },
 } satisfies Record<string, CameraFraming>;
 /** A pose that exists. Every caller of `focus()` names one of these, checked. */
 export type FocusName = keyof typeof FOCI;

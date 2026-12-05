@@ -938,17 +938,20 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   TWO arrangements, both `plantLayout.layoutPlant(feeNets, arrangement)`: `wide` is the plant above,
   `tall` one ROW per container — liquid tank left, staked tank beside it, joined by its two level valve
   runs; Team's four rows, Community, Metagraphs, Exchanges, then Locked in the staked column. Pipes meet
-  a tank's SIDE there. Mint stands top left: its header runs down outside the liquid column, the
-  delegators' drop leaves the port sideways, over both columns, and down outside the staked column with
-  a stub into each staked tank. Fees stands IN THE METAGRAPHS ROW, between the columns: every network's
-  line runs straight and level from the Metagraphs tank's side; Community's lines leave low on its side
+  a tank's SIDE there. Mint stands top left and FEES TOP RIGHT, on one line (user, 2026-12-05: "Fees
+  was also supposed to be at the top (right side)"): the mint header runs down outside the liquid
+  column; the delegators' drop leaves the port sideways and runs down the CHANNEL, just left of the
+  staked column and behind the valve runs, with a stub into each staked tank. Every network's fee line
+  runs straight and level from the Metagraphs tank's side across its row — through the staked place
+  Metagraphs never fill (same day: "Metagraphs won't stake, so use the space wisely and don't reserve
+  room for future unexpected scenario") — and the lanes fan in to ONE collector that rises outside the
+  staked column to Fees. Team's rows stand well apart. Community's lines leave low on its side
   and come down the channel, nested. The view draws whatever the layout returns and knows no
   arrangement: sign places (`signs`) and label places (`labels`) are layout data too. The Engine picks
   by tier (`plantArrangement(breakpointOf(width))`), re-lays on a resize that crosses it
   (`_relayPlant`), and the tall plant has the view's one state-keyed pose (`FOCI.supplyTall`).
   `PlantLabels` hangs a phone's words BESIDE the tank (liquid left, staked right); the tall plant has no
-  group signs, so every liquid tank says its name. ⚠️ `stk.metagraphs` keeps its slot: if Metagraphs
-  ever stake, that tank stands right of the Fees port with no pad under it.
+  group signs, so every liquid tank says its name.
 - **THE BRIDGE IS TEAM'S FOURTH CONTAINER** (user, 2026-12-05: "The bridge is also owned by the team? I
   think we should add it to the right on their shelf" — "yes moveit"). It stands at the right end of
   Team's pads (Treasury, Stardust, Team Foundation, Bridge), under the mint header with no drop of its
