@@ -19,7 +19,7 @@
 
 import * as THREE from "three";
 import type { BeadFlow } from "../../domain/beads";
-import type { PipeId } from "../../domain/plantLayout";
+import type { RideId } from "../../domain/plantLayout";
 import { inkMix, type SceneColors } from "../../sceneColors";
 import { joinBloom } from "../SceneContext";
 
@@ -28,15 +28,15 @@ import { joinBloom } from "../SceneContext";
  *  `opacity`, and `frost`: how far the delegators' beads are lifted from the structural ink toward
  *  the paler end of the ground (white on dark, the page on paper). Phase 1's first values, tuned live. */
 export const BEAD_LOOK: Readonly<{
-  capacity: number; pitch: number; speed: number; radius: number; opacity: number; frost: number;
+  capacity: number; pitch: number; speed: number; radius: number; opacity: number;
 }> = {
-  capacity: 512, pitch: 0.6, speed: 6, radius: 0.1, opacity: 0.95, frost: 0.55,
+  capacity: 512, pitch: 0.6, speed: 6, radius: 0.1, opacity: 0.95,
 };
 
 /** A pipe's point at `t` (0..1 along its length) into `out`, in the plant's frame. */
-export type BeadPath = (pipe: PipeId, t: number, out: THREE.Vector3) => void;
+export type BeadPath = (pipe: RideId, t: number, out: THREE.Vector3) => void;
 /** A pipe's bead colour into `out`; returns the pipe's emphasis presence (1 = full). */
-export type BeadTint = (pipe: PipeId, out: THREE.Color) => number;
+export type BeadTint = (pipe: RideId, out: THREE.Color) => number;
 
 export class BeadPool {
   readonly mesh: THREE.InstancedMesh;
@@ -57,7 +57,7 @@ export class BeadPool {
   // The frame's inputs, read by the bound visitor.
   private _path: BeadPath | null = null;
   private _tint: BeadTint | null = null;
-  private readonly _visit: (slot: number, pipe: PipeId, t: number) => void;
+  private readonly _visit: (slot: number, pipe: RideId, t: number) => void;
 
   constructor(parent: THREE.Group, capacity: number) {
     this._cap = Math.max(1, Math.floor(capacity));

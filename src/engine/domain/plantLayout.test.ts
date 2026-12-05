@@ -263,6 +263,23 @@ describe("plantLayout", () => {
     }
     expect(L.posts).toHaveLength(10);
   });
+  it("the delegators' bead parts at the staked header: one ride per staked tank, the drop's path and on into that tank", () => {
+    const L = layoutPlant([]);
+    const main = L.beadPaths.get("drop.delegators")!;
+    const rides = L.branches.get("drop.delegators")!;
+    expect(rides.map((r) => r.to).sort()).toEqual(L.tanks.filter((t: TankSlot) => t.plane === "staked").map((t) => t.id).sort());
+    for (const r of rides) {
+      expect(r.ride).toBe(`drop.delegators>${r.to}`);
+      // Every ride shares the drop's whole path, so beads released together travel as one to the tee.
+      expect(r.path.slice(0, main.length)).toEqual(main);
+      const t = L.tanks.find((k: TankSlot) => k.id === r.to)!;
+      const end = r.path[r.path.length - 1];
+      expect(end[0]).toBe(t.x);
+      expect(end[1]).toBeCloseTo(t.y + t.h);
+      expect(r.path[r.path.length - 2][1]).toBe(STAKED_HEADER_Y);
+    }
+    expect([...L.branches.keys()]).toEqual(["drop.delegators"]);
+  });
   it("pipes exist for every id and stay in the frame", () => {
     const L = layoutPlant(["dor", "ded"]);
     const need: PipeId[] = ["mint.header", "burn.header", "drop.protocol", "drop.stardust", "drop.validators", "lock.treasury", "payout.community"];

@@ -82,7 +82,7 @@ import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
   FILM_MIN, IO_PORT, SCALE_MARKS_MAX, SHELF, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSubject, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
-  type BracketFrame, type BracketId, type LabelId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
+  type BracketFrame, type BracketId, type LabelId, type PartId, type PipeId, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
@@ -401,6 +401,9 @@ export class SupplyView implements SceneView {
   private _subject: PlantId | null = null;
   private _pipes: Pipe[] = [];
   private readonly _pipeBy = new Map<PipeId, Pipe>();
+  /** The branch rides of a pipe whose beads part at a tee (`layout.branches`): each one's polyline,
+   *  the tank it ends in and the pipe it belongs to (its colour and emphasis). */
+  private readonly _rides = new Map<RideId, { pts: Float32Array; cum: Float32Array; len: number; to: PartId; p: Pipe }>();
   private _machines: Machine[] = [];
   /** The identity scene map (network → hue), handed in by the Engine. */
   private _sceneMap: Readonly<Record<string, number>> = {};
@@ -414,8 +417,8 @@ export class SupplyView implements SceneView {
   private readonly _flow = new BeadFlow(BEAD_LOOK.capacity, BEAD_LOOK.pitch, BEAD_LOOK.speed);
   private readonly _beads: BeadPool;
   /** The beads' two per-frame lookups, bound once (rule 5). */
-  private readonly _beadPath: (pipe: PipeId, t: number, out: THREE.Vector3) => void;
-  private readonly _beadTint: (pipe: PipeId, out: THREE.Color) => number;
+  private readonly _beadPath: (pipe: RideId, t: number, out: THREE.Vector3) => void;
+  private readonly _beadTint: (pipe: RideId, out: THREE.Color) => number;
   /** Per holder group: seconds left of a delegation's pulse on the staked tank's outline, and of a
    *  withdrawal's on its unbonding compartment. Bounded, allocated once (rule 5). */
   private readonly _tankPulse = new Float32Array(STAKE_GROUPS.length);
@@ -423,7 +426,7 @@ export class SupplyView implements SceneView {
   /** The last unbonding shares handed in, re-applied after a re-layout. */
   private _unbonding: ReadonlyMap<PlantId, number | null> = new Map();
   /** The per-frame live-bead walk's callback, bound once (rule 5): marks the valves beads ride. */
-  private readonly _markLive: (slot: number, pipe: PipeId) => void;
+  private readonly _markLive: (slot: number, pipe: RideId) => void;
   /** The app's one stage light (claimed for the subject tank), the rig's key direction (the glass's
    *  glint reads it by reference) and the shared studio env the contents mirror. */
   private readonly _spot: StageLight;
@@ -475,7 +478,7 @@ export class SupplyView implements SceneView {
     this._beads = new BeadPool(this.group, BEAD_LOOK.capacity);
     this._beads.setColors(colors);
     this._beadPath = (pipe, t, out) => {
-      const p = this._pipeBy.get(pipe);
+      const p = this._rides.get(pipe) ?? this._pipeBy.get(pipe as PipeId);
       if (!p) { out.set(0, 0, 0); return; }
       const d = Math.min(1, Math.max(0, t)) * p.len;
       const cum = p.cum, pts = p.pts;
@@ -487,13 +490,13 @@ export class SupplyView implements SceneView {
       out.set(pts[a] + (pts[b] - pts[a]) * f, pts[a + 1] + (pts[b + 1] - pts[a + 1]) * f, pts[a + 2] + (pts[b + 2] - pts[a + 2]) * f);
     };
     this._beadTint = (pipe, out) => {
-      const p = this._pipeBy.get(pipe);
+      const p = this._rides.get(pipe)?.p ?? this._pipeBy.get(pipe as PipeId);
       if (!p) { out.setHex(structureInk(this._colors)); return 1; }
       out.setHex(p.hue);
       return Math.min(1, p.presence * p.filterMul + FOCUS_ROWS.supply.boost * p.focus);
     };
     this._markLive = (_slot, pipe) => {
-      const p = this._pipeBy.get(pipe);
+      const p = this._pipeBy.get(pipe as PipeId);
       if (p && p.valve) p.live = true;
     };
     this.setLayout([]);
@@ -791,6 +794,16 @@ export class SupplyView implements SceneView {
     for (const t of tubes) t.visible = unit.on;
     this._pipes.push(unit);
     this._pipeBy.set(pipe, unit);
+    // Its branch rides (a pipe whose beads part at a tee): the same rounding, one polyline per tank.
+    for (const br of this._layout?.branches.get(pipe) ?? []) {
+      const way = roundPath(br.path, TEE_BEND);
+      const pts = new Float32Array(way.length * 3), wc = new Float32Array(way.length); // event-time
+      way.forEach((q, i) => {
+        pts.set(q, i * 3);
+        if (i) wc[i] = wc[i - 1] + Math.hypot(q[0] - way[i - 1][0], q[1] - way[i - 1][1], q[2] - way[i - 1][2]);
+      });
+      this._rides.set(br.ride, { pts, cum: wc, len: pipeLength(way), to: br.to, p: unit });
+    }
   }
 
   /** WHICH OF EACH FEE LINE'S TWO PATHS A NETWORK USES (event-time: the wallets reading changed): a
@@ -897,7 +910,18 @@ export class SupplyView implements SceneView {
       // The headers run no bead of their own: a mint drop's bead and a fee line's ride through them
       // (`beadPaths`), so the element that leaves the Input is the one that turns down into its tank.
       if (e.pipe === "mint.header" || e.pipe === "burn.header") continue;
-      if (e.amount > 0) this._flow.release(e.pipe, 1, p.len);
+      if (!(e.amount > 0)) continue;
+      // WHERE THE TUBE BECOMES TWO THE BEAD PARTS (user, 2026-12-05): one bead per standing tank's
+      // ride, released together, so they travel as one until the tee where their ways part. A pipe
+      // with no standing branch runs its own path.
+      let parted = false;
+      for (const br of this._layout?.branches.get(e.pipe) ?? []) {
+        const r = this._rides.get(br.ride);
+        if (!r || !this._standing(br.to)) continue;
+        this._flow.release(br.ride, 1, r.len);
+        parted = true;
+      }
+      if (!parted) this._flow.release(e.pipe, 1, p.len);
     }
   }
 
@@ -1362,15 +1386,13 @@ export class SupplyView implements SceneView {
       }
       if (t.lidMat) t.lidMat.color.setHex(ink);
     }
-    // The pipes: structural ink, a fee line in its network's hue, the delegators' drop FROST (the
-    // ink lifted toward the paler end of the ground — white on dark, the page on paper).
-    const frost = _frostCol.setHex(ink).lerp(_frostTo.setHex(isLightGround(this._colors) ? this._colors.bg : this._colors.fg), BEAD_LOOK.frost).getHex();
+    // The pipes: structural ink, and a fee line in its network's hue. EVERY OTHER PIPE IS ONE COLOUR
+    // (user, 2026-12-05: the staking pipes "the same color as the rest" — they wore a paler frost).
     for (const p of this._pipes) {
       // The transfers' line is the DAG's, in the structural colour (the spec's: transfer fees join the
       // header in the structural colour).
       const net = p.pipe === "fee.transfers" ? null : feeNetOf(p.id);
-      // The delegators' drop and the staking valves (their locks and payouts) wear the frost.
-      p.hue = net != null ? (this._sceneMap[net] ?? ink) : p.pipe === "drop.delegators" || p.valve ? frost : ink;
+      p.hue = net != null ? (this._sceneMap[net] ?? ink) : ink;
       p.mat.color.setHex(p.hue);
       p.tubeMat.uniforms.uColor.value.setHex(p.hue);
       p.tubeMat.uniforms.uBody.value = light ? PLANT_LOOK.tubeBodyPaper : PLANT_LOOK.tubeBody;
@@ -1414,6 +1436,7 @@ export class SupplyView implements SceneView {
     this._flow.clear();
     this._pipes = [];
     this._pipeBy.clear();
+    this._rides.clear();
     this._machines = [];
     this._tanks = [];
     for (const st of this._stubs) { st.tube.removeFromParent(); st.mat.dispose(); }
@@ -1439,8 +1462,6 @@ export class SupplyView implements SceneView {
   }
 }
 
-const _frostCol = new THREE.Color();
-const _frostTo = new THREE.Color();
 const _pale = new THREE.Color();
 const _ground = new THREE.Color();
 const _tone = new THREE.Color();

@@ -16,7 +16,7 @@
 // Allocation happens in `release` (event time) only: the pipe table and the pending ring grow
 // there. `step` and `forEachLive` allocate nothing.
 
-import type { PipeId } from "./plantLayout";
+import type { RideId } from "./plantLayout";
 
 export class BeadFlow {
   private readonly capacity: number;
@@ -45,8 +45,8 @@ export class BeadFlow {
   private pCount = 0;
 
   // Pipe table; grows only inside `release`.
-  private readonly pipeIndex = new Map<PipeId, number>();
-  private readonly pipeIds: PipeId[] = [];
+  private readonly pipeIndex = new Map<RideId, number>();
+  private readonly pipeIds: RideId[] = [];
   /** Earliest entry time of the next bead, per LANE: a pipe and the segment a train runs on. Trains
    *  space only against trains on the same lane; whole-pipe callers share one lane per pipe. */
   private readonly laneIndex = new Map<string, number>();
@@ -84,7 +84,7 @@ export class BeadFlow {
   /** Release `count` beads on a pipe (one per event; a fraction or a non-number releases none). Event time: may grow the pipe table and the ring. A train
    *  may run on a SEGMENT of the pipe, from `t0` to `t1` (each 0..1, `t1 < t0` runs it backwards):
    *  `pathLength` is the whole pipe's, and the beads travel only the segment's share of it. */
-  release(pipe: PipeId, count: number, pathLength: number, t0 = 0, t1 = 1): void {
+  release(pipe: RideId, count: number, pathLength: number, t0 = 0, t1 = 1): void {
     if (!(pathLength > 0)) return;
     const travel = pathLength * Math.abs(t1 - t0);
     if (!(travel > 0)) return;
@@ -133,7 +133,7 @@ export class BeadFlow {
     this.fill();
   }
 
-  forEachLive(fn: (slot: number, pipe: PipeId, t: number) => void): void {
+  forEachLive(fn: (slot: number, pipe: RideId, t: number) => void): void {
     for (let s = 0; s < this.capacity; s++) {
       if (this.active[s] === 0 || this.dist[s] < 0) continue;
       fn(s, this.pipeIds[this.slotPipe[s]], this.slotT0[s] + this.slotDt[s] * (this.dist[s] / this.slotLen[s]));

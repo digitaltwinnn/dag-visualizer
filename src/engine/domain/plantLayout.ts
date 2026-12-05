@@ -33,6 +33,8 @@ export interface Shelf { id: ShelfId; of: HolderGroup | "locked"; min: Vec3; max
 /** How far a shelf runs past its outer tanks (x) and their depth (z), how far under a tank's base
  *  its top lies (the vessel's base stands on it) and how thick it is. */
 export const SHELF = { padX: 0.7, padZ: 0.9, drop: 0.28, thick: 0.16 } as const;
+/** What a bead rides: a pipe, or one branch of a pipe whose beads part at a tee (`PlantLayout.branches`). */
+export type RideId = PipeId | `${PipeId}>${PartId}`;
 export type PipeId =
   | "mint.header"
   | `drop.${MintClass}`
@@ -63,6 +65,12 @@ export type PlantLayout = {
    *  runs the header and turns down its own drop; a fee line's bead runs its lane and on through the
    *  neck into the Output terminal. A pipe absent here rides its own path. */
   beadPaths: Map<PipeId, Vec3[]>;
+  /** WHERE ONE TUBE BECOMES TWO, THE BEAD PARTS TOO (user, 2026-12-05: "the bead should go in two
+   *  directions when the tube goes from 1 to 2"): a pipe whose run ends on a header that feeds several
+   *  tanks names one ride per tank — the pipe's own bead path, on along the header and down that
+   *  tank's stub. Beads released together on every standing tank's ride travel as one until the tee
+   *  where their ways part. Today: the delegators' drop, one ride per staked tank. */
+  branches: Map<PipeId, { ride: RideId; to: PartId; path: Vec3[] }[]>;
   /** WHERE A PIPE SPLITS IT WEARS A TEE (user, 2026-12-05: "when tube splits, shouldn't you use a
    *  t-junction instead?"): a branch off a pipe that carries on is a fitting, a bend is for a pipe
    *  that turns. `at` the junction, `run` the through pipe's direction, `branch` the direction the
@@ -489,13 +497,20 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   drop("validators", comIn[0], comIn);
   // The delegators' drop runs down to the STAKED ROW'S HEADER: a pipe over the staked tanks with a
   // stub into each (user, 2026-12-03: the drop "goes down through the top layer into nowhere"). The
-  // beads end where the drop meets the header — the reward is the staked tanks', and how it splits
-  // between them is not read, so no bead picks a tank. The header runs just behind the plant's
-  // plane, clear of the valve runs.
+  // reward is the staked tanks', so its bead parts at the header and one runs into every staked tank
+  // that stands (`branches`; a bead is an event, and how the amount splits is the cards'). The header
+  // runs just behind the plant's plane, clear of the valve runs.
   const hz = DECK_Z + STAKED_HEADER_DZ;
   drop("delegators", DROP_X.delegators, [DROP_X.delegators, STAKED_HEADER_Y, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, hz]);
   const stubs: PlantLayout["stubs"] = [];
   const staked = (Object.keys(LIQ_X) as LiquidTank[]).sort((a, b) => LIQ_X[a] - LIQ_X[b]);
+  // A delegators' bead parts where the tube does: one ride per staked tank, the drop's own path and
+  // on along the header into that tank.
+  const branches: PlantLayout["branches"] = new Map();
+  branches.set("drop.delegators", staked.map((t) => ({
+    ride: `drop.delegators>stk.${t}` as RideId, to: `stk.${t}` as PartId,
+    path: [...beadPaths.get("drop.delegators")!, [LIQ_X[t], STAKED_HEADER_Y, hz], [LIQ_X[t], STK_Y + h, hz]] as Vec3[],
+  })));
   for (const t of staked) {
     stubs.push({ pipe: "drop.delegators", serves: [`stk.${t}`], run: [[LIQ_X[t], STAKED_HEADER_Y, hz], [LIQ_X[t], STK_Y + h, hz]] });
     tees.push({ pipe: "drop.delegators", at: [LIQ_X[t], STAKED_HEADER_Y, hz], run: [1, 0, 0], branch: [0, -1, 0], serves: [`stk.${t}`] });
@@ -597,7 +612,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   }
   shelves.push(pad("shelf.staked", "locked", STK_Y, LOCKED_X, LOCKED_X));
   return {
-    tanks, brackets, pipes, beadPaths, tees, stubs, pieces, terminals, anchors, posts,
+    tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors, posts,
     shelves,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },

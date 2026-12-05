@@ -933,6 +933,11 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   Furniture: never picked, never emphasised. Each group's sign is centred under its staked pad, and
   "Liquid" / "Staked" are named once, past the last pad of each row. A group with no stake keeps an
   empty staked pad: the place stands, the tank is not drawn.
+- **Where one tube becomes two, the bead parts too** (user, 2026-12-05). `plantLayout.branches` names
+  one ride per staked tank for the delegators' drop (`RideId`): the drop's own bead path, on along the
+  staked header and down that tank's stub. The view releases one bead on every STANDING tank's ride at
+  once, so they travel as one and part at each tee. Every pipe but a fee line is the structural ink —
+  the staking pipes wore a paler frost until the same day ("the same color as the rest").
 - **Fee lines have two paths.** A listed network's line runs from the deck to the burn header in its
   identity hue; while its owner wallet is unread, a second line (`communityLine`) rises from Community
   along the same lane for the beads of a payer-less network. The unlisted networks share one line
