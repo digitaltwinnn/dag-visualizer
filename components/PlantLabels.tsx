@@ -94,7 +94,7 @@ const TERMINALS: readonly IoId[] = ["io.in", "io.out"];
 /** How long ago the last fee was paid, under Fees: counts up (the port's rim lights when one lands). */
 function FeeAge({ at }: { at: number }) {
   const now = useNowTick(1000);
-  return <div className="tabular-nums text-foreground">{`last ${ageWords(Math.max(1000, now - at))} ago`}</div>;
+  return <div className="tabular-nums text-foreground">{`${ageWords(Math.max(1000, now - at))} ago`}</div>;
 }
 
 export default function PlantLabels() {
