@@ -379,7 +379,7 @@ The Supply view's reads, each a pure module with its colocated test (the server 
 - **The exact read's cache key** is `snapshot-exact-v16` (`app/api/snapshot/cachedExact.ts` carries the
   literal and the history): v13 added the mint, v14 the staking events and the global's epoch, v15 the
   validators rewarded by address, v16 an unstake's accrued rewards — paid through the same `rewards` list
-  when its waiting period ends, minted when they accrued — left out of the mint (`decodeRewards.ts`'s
+  when its waiting period ends, minted when they accrued — left out of the mint, named by the snapshot's own `TokenUnlock` artifact for that wallet (`decodeRewards.ts`'s
   header has the protocol reading and the rule). Each bump also moves `exactRow.test.ts`'s pin.
 
 ## Who submits the data

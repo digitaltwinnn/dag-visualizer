@@ -51,6 +51,13 @@ describe("decodeRewards", () => {
     expect(mint!.recipients).toBe(36);
     expect(mint!.validatorRewards!.some((r) => r.address === "DAG0HhyfGzAZhGcSSXQ1Zo9TB4auzv7ZTZ6BYSfG")).toBe(false);
   });
+  it("the snapshot's own unlock names the payout: a wallet it unlocks is not a validator, whatever its amount", () => {
+    const rewards = [{ destination: PROTOCOL_WALLET, amount: 3e8 }, { destination: "DAGa", amount: 1e8 }, { destination: "DAGb", amount: 1e8 }, { destination: "DAGc", amount: 1e8 }];
+    const artifacts = [{ TokenUnlock: { tokenLockRef: "x", amount: 5e8, currencyId: null, source: "DAGc" } }];
+    expect(decodeRewards({ rewards, artifacts }).mint!.byClass.validators).toBe(2);
+    expect(decodeRewards({ rewards }).mint!.byClass.validators).toBe(3);
+    expect(PAYOUT.value.artifacts[0].TokenUnlock.source).toBe("DAG0HhyfGzAZhGcSSXQ1Zo9TB4auzv7ZTZ6BYSfG");
+  });
   it("classes the same snapshot the same way without its signers (staked nodes and the static reward)", () => {
     expect(decodeRewards(PAYOUT.value).mint).toEqual(decodeRewards(PAYOUT.value, PAYOUT.proofs.map((p: { id: string }) => p.id)).mint);
   });
