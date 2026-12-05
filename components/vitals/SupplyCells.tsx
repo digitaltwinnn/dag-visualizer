@@ -7,16 +7,17 @@
 // the window cells say "reading…" (never a 0) until the window's reads have settled, then state it
 // whole (`settledWindow`); a read that failed is the note's to say; a share over no mint is no reading. The Supply cell is the stocks' own
 // reading and is the one stock among the flows, dated by the ledger's own read (`ledgerAt`): the
-// window's net beside it is COUNTED (minted − burned), never a difference of two stock readings.
+// window's net is the Input and output card's (it left the band with the donut, 2026-12-05).
 //
 // WHERE IT GOES (user, 2026-12-04, option A in the companion over a per-snapshot tick chart: the scene
 // already shows WHEN): Minted is split by who receives it, in the deck's order; Fees by who pays —
 // the busiest networks by ticker in their own hues, the rest as one row, then the transfers'
 // (`feesByLine`, the fee lines' own split); Supply draws the ledger's cut into Liquid, Staked and
-// Locked as one bar. The per-hour rates are the Input and output card's alone.
+// Locked as the other bands' share cards do — the ring beside the figure, a row per part (user, 2026-12-05).
+// Transfers' fee row stands only when the window holds one (user, same day). The per-hour rates are the Input and output card's alone.
 
 import { useMemo } from "react";
-import { BandCard, MicroBars, RatioBar, foldOther } from "@/components/vitals/bandParts";
+import { BandCard, Donut, MicroBars, RatioBar, foldOther } from "@/components/vitals/bandParts";
 import { StackedLead } from "@/components/vitals/viewCells";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
@@ -41,11 +42,11 @@ const MINT_ROWS: readonly { cls: MintClass; label: string }[] = [
 ];
 /** The fee cell's rows: the busiest networks, the rest folded into one, then the transfers'. */
 const FEE_NET_ROWS = 3;
-/** The stock cut's three parts, in the plant's order top to bottom, each in its tank's tone. */
+/** The stock cut's three parts, in the plant's order top to bottom. */
 const PLANES = [
-  { key: "liquid", label: "Liquid", cls: "bg-primary" },
-  { key: "staked", label: "Staked", cls: "bg-foreground/80" },
-  { key: "locked", label: "Locked", cls: "bg-muted-foreground/60" },
+  { key: "liquid", label: "Liquid" },
+  { key: "staked", label: "Staked" },
+  { key: "locked", label: "Locked" },
 ] as const;
 
 const READING = "reading…";
@@ -59,17 +60,20 @@ export default function SupplyCells({ accent }: { accent: string }) {
   const since = landed ? (() => { const { time, zone } = stampParts(w.since!); return `since ${time} ${zone}`; })() : undefined;
   const lines = useMemo(() => feesByLine(ticks, exact, { feeNets: PLANT_FEE_NETS }), [ticks, exact]);
   // WHO PAYS: the networks busiest first (the unlisted ones as one), folded past three, then the
-  // transfers' fees, which always stand.
+  // transfers' fees when the window holds one (user, 2026-12-05: hidden at zero).
   const feeRows = useMemo(() => {
     // A band row is short: a network by its ticker, the unlisted ones as one word.
     const row = (line: `fee.${string}`, label: string, hue?: string) => ({ key: line as string, label, count: lines.get(line) ?? 0, hue });
     const nets = [...PLANT_FEE_NETS.map((n) => row(`fee.${n}`, METAGRAPHS.find((m) => m.id === n)?.ticker ?? n, identityHudCss(n))), row(UNLISTED_FEE_LINE, "Unlisted", "var(--muted-foreground)")]
       .filter((r) => r.count > 0)
       .sort((x, y) => y.count - x.count);
-    return [...foldOther(nets, FEE_NET_ROWS), row("fee.transfers", "Transfers")];
+    const transfers = row("fee.transfers", "Transfers");
+    return transfers.count > 0 ? [...foldOther(nets, FEE_NET_ROWS), transfers] : foldOther(nets, FEE_NET_ROWS);
   }, [lines]);
   const mintRows = MINT_ROWS.map((m) => ({ key: m.cls, label: m.label, count: w.mintedByClass[m.cls] }));
   const planes = stocks ? stockPlanes(stocks) : null;
+  // Each part's share of the ledger supply, in the plant's order top to bottom.
+  const planeRows = planes && stocks ? PLANES.map((p) => ({ key: p.key, label: p.label, count: planes[p.key] / stocks.ledger })) : null;
 
   const share = landed ? burnShare(w) : null;
   const sharePct = landed ? burnSharePercent(w) : null;
@@ -108,32 +112,16 @@ export default function SupplyCells({ accent }: { accent: string }) {
       <BandCard
         label="Supply"
         aside={at ? `${at.time} ${at.zone}` : undefined}
-        lead={<StackedLead figure={stocks ? compactDag(stocks.ledger) : null} unit="$DAG" empty={!stocks} />}
+        lead={
+          <span className="flex items-center gap-2 flex-none">
+            {planeRows && <span className="contents min-[700px]:max-[1100px]:hidden"><Donut accent={accent} counts={Object.fromEntries(planeRows.map((r) => [r.key, r.count]))} /></span>}
+            <StackedLead figure={stocks ? compactDag(stocks.ledger) : null} unit="$DAG" empty={!stocks} />
+          </span>
+        }
       >
-        <span className="flex flex-col justify-center gap-1.5 flex-1 min-w-0">
-          {planes && stocks && (
-            <>
-              {/* The ledger cut once: one bar, each part its share of the ledger supply. */}
-              <span className="flex h-[5px] gap-px overflow-hidden rounded-full">
-                {PLANES.map((p) => <span key={p.key} className={p.cls} style={{ width: `${(planes[p.key] / stocks.ledger) * 100}%` }} />)}
-              </span>
-              <span className="flex gap-3 text-label leading-none text-muted-foreground whitespace-nowrap">
-                {PLANES.map((p) => (
-                  <span key={p.key}>{p.label} <span className="font-mono tabular-nums text-foreground">{sharePercent(planes[p.key] / stocks.ledger)}</span></span>
-                ))}
-              </span>
-            </>
-          )}
-          {landed ? (
-            <span className="text-label leading-none text-muted-foreground whitespace-nowrap">
-              minted − fees{" "}
-              <span className="font-mono tabular-nums text-foreground">{w.net < 0 ? "−" : ""}{compactDag(Math.abs(w.net))} $DAG</span>
-              {note && <span> ({note})</span>}
-            </span>
-          ) : (
-            <span className="text-label leading-none text-muted-foreground">{READING}</span>
-          )}
-        </span>
+        {/* The ledger cut once, as the other bands' share cards say it: the ring beside the figure,
+            a row per part (user, 2026-12-05: "a bar/donut chart to save horizontal space"). */}
+        {planeRows ? <MicroBars accent={accent} labelW={48} rows={planeRows} fmt={sharePercent} /> : state(READING)}
       </BandCard>
     </>
   );

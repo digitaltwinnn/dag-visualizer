@@ -327,7 +327,7 @@ export function RatioBar({ share, accent, markLabel }: { share: number | null; a
 /** The ring alone — the number that totals it is `DonutTotal`'s, standing outside at headline
  *  size. Segment opacities come from DONUT_STEPS in entry order, which is also the order the
  *  bar rows beside it are built in — order and label are what key a slice to its row. */
-function Donut({ counts, accent, hues }: { counts: Record<string, number>; accent: string; hues?: Record<string, string> }) {
+export function Donut({ counts, accent, hues }: { counts: Record<string, number>; accent: string; hues?: Record<string, string> }) {
   // ⚠️ ENTRY ORDER, NEVER SORTED BY SIZE — and the ring is only half the reason. Sorting was
   // tried on 2026-09-01 and withdrawn the same minute: "it does not make sense for structural
   // items like metagraph type and composition; it will look strange when they switch when swiping
