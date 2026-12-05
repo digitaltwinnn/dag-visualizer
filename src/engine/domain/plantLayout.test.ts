@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop,
+  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -218,48 +218,50 @@ describe("plantLayout", () => {
     expect(L.brackets.some((b) => b.id === "locked")).toBe(false);
     expect(L.scaleLines).toHaveLength(2);
   });
-  it("the shelves stand in two parts: the deck's holders, then Exchanges and Bridge with Locked on the staked one", () => {
+  it("a pad stands under each group in each row, apart from its neighbours, and Locked has a staked pad", () => {
     const L = layoutPlant([]);
-    expect(L.shelves.map((s) => s.id)).toEqual(["shelf.liquid", "shelf.staked", "shelf.liquid", "shelf.staked"]);
     const on = (s: (typeof L.shelves)[number], t: TankSlot) => s.min[0] < t.x - t.w / 2 && s.max[0] > t.x + t.w / 2;
-    // Every tank stands on exactly one shelf of its row, on the shelf's top.
+    // Every tank stands on exactly one pad of its row — its own group's — on the pad's top.
     for (const t of L.tanks) {
       const row = t.plane === "liquid" ? "shelf.liquid" : "shelf.staked";
       const under = L.shelves.filter((s) => s.id === row && on(s, t));
       expect(under).toHaveLength(1);
+      expect(under[0].of).toBe(t.id === "locked" ? "locked" : bracketOf(t.id as PartId));
       expect(under[0].max[1]).toBeCloseTo(t.y - SHELF.drop);
       expect(under[0].max[1] - under[0].min[1]).toBeCloseTo(SHELF.thick);
     }
+    // One liquid and one staked pad per holder group, and one staked pad for Locked.
+    for (const g of ["team", "exchanges", "bridge", "community", "metagraphs"]) {
+      expect(L.shelves.filter((s) => s.of === g).map((s) => s.id).sort()).toEqual(["shelf.liquid", "shelf.staked"]);
+    }
+    expect(L.shelves.filter((s) => s.of === "locked").map((s) => s.id)).toEqual(["shelf.staked"]);
+    // Pads of one row never touch.
+    for (const a of L.shelves) for (const o of L.shelves) {
+      if (a !== o && a.id === o.id) expect(a.min[0] > o.max[0] + 0.5 || a.max[0] < o.min[0] - 0.5).toBe(true);
+    }
     const tank = (id: string) => L.tanks.find((t: TankSlot) => t.id === id)!;
-    // The two parts are apart, and the split falls between Metagraphs and Exchanges.
-    expect(L.shelves[2].min[0]).toBeGreaterThan(L.shelves[0].max[0]);
-    expect(L.shelves[3].min[0]).toBeGreaterThan(L.shelves[1].max[0]);
-    expect(on(L.shelves[0], tank("liq.metagraphs"))).toBe(true);
-    expect(on(L.shelves[2], tank("liq.exchanges"))).toBe(true);
-    // Locked stands on the second staked shelf, past Bridge.
-    expect(on(L.shelves[3], tank("locked"))).toBe(true);
     expect(tank("locked").x).toBeGreaterThan(tank("stk.bridge").x + TANK_SIZE.w);
   });
-  it("a back wall stands behind each holder bracket: both of its rows, behind every tank, apart from its neighbours", () => {
+  it("two uprights join each group's staked pad to its liquid pad, at the pads' back corners", () => {
     const L = layoutPlant([]);
-    expect(L.walls.map((w) => w.id)).toEqual(["team", "exchanges", "bridge", "community", "metagraphs"]);
-    L.walls.forEach((w) => {
-      const mine = L.tanks.filter((t: TankSlot) => t.plane !== "locked" && bracketOf(t.id as PartId) === w.id);
-      expect(mine.length).toBeGreaterThan(1);
-      for (const t of mine) {
-        expect(w.min[0]).toBeLessThan(t.x - t.w / 2);
-        expect(w.max[0]).toBeGreaterThan(t.x + t.w / 2);
-        expect(w.max[1]).toBeGreaterThan(t.y + t.h);
-        expect(w.min[2]).toBeLessThan(t.z - t.d / 2);
+    for (const g of ["team", "exchanges", "bridge", "community", "metagraphs"]) {
+      const mine = L.posts.filter((p) => p.id === g);
+      const liquid = L.shelves.find((s) => s.of === g && s.id === "shelf.liquid")!;
+      const staked = L.shelves.find((s) => s.of === g && s.id === "shelf.staked")!;
+      expect(mine.map((p) => p.from[0]).sort((a, b) => a - b)).toEqual([staked.min[0], staked.max[0]]);
+      for (const p of mine) {
+        expect(p.to[0]).toBe(p.from[0]);
+        expect(p.from[1]).toBe(staked.max[1]);
+        expect(p.to[1]).toBe(liquid.min[1]);
+        expect(p.from[2]).toBe(staked.min[2]);
+        // Behind every tank of the group, and outside its footprint.
+        for (const t of L.tanks) if (t.id !== "locked" && bracketOf(t.id as PartId) === g) {
+          expect(p.from[2]).toBeLessThan(t.z - t.d / 2);
+          expect(Math.abs(p.from[0] - t.x)).toBeGreaterThan(t.w / 2);
+        }
       }
-      expect(w.min[1]).toBe(L.shelves[1].min[1]);
-      expect(w.min[2]).toBe(w.max[2]);
-      // Apart from its neighbours, whatever order the columns stand in.
-      for (const o of L.walls) if (o !== w) expect(w.min[0] > o.max[0] || w.max[0] < o.min[0]).toBe(true);
-      const b = L.brackets.find((f: BracketFrame) => f.id === w.id)!;
-      expect(w.min[0] - b.min[0]).toBeCloseTo(WALL_GAP);
-      expect(b.max[0] - w.max[0]).toBeCloseTo(WALL_GAP);
-    });
+    }
+    expect(L.posts).toHaveLength(10);
   });
   it("pipes exist for every id and stay in the frame", () => {
     const L = layoutPlant(["dor", "ded"]);

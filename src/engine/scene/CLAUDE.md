@@ -923,17 +923,16 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   and the rim, and reduced motion stands it level (`setStill`). The view's orbit is limited to match
   (`viewPolicy.maxPolarAngle` / `azimuthSpan`: never under the floor, never round the back), held by
   the Engine only while no flight or transition runs.
-- **Each row stands on its own SHELF, and the shelf says the row once** (user, 2026-12-03).
-  `plantLayout.shelves` is one slab under the liquid row and one under the staked row (Team to
-  Community; Locked outside both); the view draws them as furniture (never picked, never emphasised)
-  and anchors each one's name at the right end of its front edge (`shelf.liquid` / `shelf.staked`,
-  `LabelId`). `PlantLabels` names them "Liquid" and "Staked" — the Supply card's words — and a tank
-  that is its bracket's only one on its row is labelled with its readout alone: the bracket's name
-  stands once, at the foot. Team's three liquid tanks and Locked keep their names.
-- **A BACK WALL stands behind each holder bracket** (user, 2026-12-03: option C in the companion, over
-  uprights between the columns and over walls with no shelves). `plantLayout.walls` is one flat panel
-  per bracket at the shelves' back edge, spanning both of its rows; the view draws it as an unlit film
-  with a hairline. The wall says the group, the shelf says the row.
+- **A PAD stands under each group in each row, and two UPRIGHTS join a group's pair** (user,
+  2026-12-05: option D in the companion, over the long shelves and the back walls — "I'm not sure
+  about showing the actual shelves and backpanels"). `plantLayout.shelves` is one slab per group per
+  row (Team's runs under its three containers) plus a staked pad under Locked; pads of one row never
+  touch, so the gaps say the groups. `plantLayout.posts` is two hairlines per holder group at the
+  pads' back corners, staked pad to liquid pad — what ties the upper and lower tank of a column into
+  one subject (the alignment, the lock and unstake pipes and the shared highlight tie them too).
+  Furniture: never picked, never emphasised. Each group's sign is centred under its staked pad, and
+  "Liquid" / "Staked" are named once, past the last pad of each row. A group with no stake keeps an
+  empty staked pad: the place stands, the tank is not drawn.
 - **Fee lines have two paths.** A listed network's line runs from the deck to the burn header in its
   identity hue; while its owner wallet is unread, a second line (`communityLine`) rises from Community
   along the same lane for the beads of a payer-less network. The unlisted networks share one line
@@ -964,12 +963,8 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   header, the fee lanes, Fees — spans only the holders the mint pays or whose fees leave; the Fees
   terminal stands right after Metagraphs, and Exchanges and Bridge stand right of it, a gap away, with
   no pipe over them, beside Locked. They stay on shelves of their own (they hold
-  liquid $DAG, can stake and take part in transfers). **The shelves stand in TWO PARTS** (same day:
-  "separate shelves, place locked on it also (on the staked shelf)"): a liquid and a staked shelf under
-  Team, Community and Metagraphs, and past the gap a liquid shelf under Exchanges and Bridge and a
-  staked shelf under them that runs on under Locked (`layout.shelves`, four slabs, the deck's two
-  first); each row is named once, past its last shelf's right end; nothing crosses the gap. The
-  notes above that say "Locked outside both shelves" describe the plant before this. The delegators' drop comes down between Team and
+  liquid $DAG, can stake and take part in transfers). Locked stands past Bridge on the staked row, on a pad of its own (same day: "place locked on it
+  also (on the staked shelf)"); the pads are the note above's. The delegators' drop comes down between Team and
   Community. The explorer keeps its own order. **The mint header is drawn in PIECES** (`layout.pieces`, cut at every
   drop; same day: under a Team container "the top tube extends too long"): a piece serves the tanks of
   the drops beyond it and is lit with them, so under Treasury the header is lit from Mint to Treasury's

@@ -28,12 +28,11 @@ export type IoId = "io.in" | "io.out";
 export const IO_PORT = { r: 1.25 } as const;
 export type Terminal = { id: IoId; at: Vec3 };
 export type LabelId = PlantId | ShelfId | IoId;
-export interface Shelf { id: ShelfId; min: Vec3; max: Vec3 }
+/** One PAD: the slab under one group's tanks in one row (`of` is the group, or Locked). */
+export interface Shelf { id: ShelfId; of: HolderGroup | "locked"; min: Vec3; max: Vec3 }
 /** How far a shelf runs past its outer tanks (x) and their depth (z), how far under a tank's base
  *  its top lies (the vessel's base stands on it) and how thick it is. */
-/** How far a back wall stops short of its bracket's sides, so neighbouring walls never touch. */
-export const WALL_GAP = 0.15;
-export const SHELF = { padX: 1.1, padZ: 0.9, drop: 0.28, thick: 0.16 } as const;
+export const SHELF = { padX: 0.7, padZ: 0.9, drop: 0.28, thick: 0.16 } as const;
 export type PipeId =
   | "mint.header"
   | `drop.${MintClass}`
@@ -80,15 +79,15 @@ export type PlantLayout = {
   /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
    *  between is the readings' (`scaleMarks`). */
   scaleLines: { plane: "liquid" | "staked"; y: number; h: number }[];
-  /** THE SHELVES, IN TWO PARTS (user, 2026-12-05: "separate shelves, place locked on it also (on the
-   *  staked shelf)"): a liquid and a staked slab under the holders the deck serves (Team, Community,
-   *  Metagraphs), then, past the gap under Output, a liquid slab under Exchanges and Bridge and a
-   *  staked slab under them that runs on under Locked. In that order: the first two are the deck's. */
+  /** THE PADS (user, 2026-12-05, option D over the long shelves and the back walls): one slab per
+   *  group per row — a liquid pad and a staked pad under each holder group (Team's run under its three
+   *  containers), and a staked pad under Locked. Neighbouring pads never touch, so the gaps say the
+   *  groups and nothing has to be drawn behind them. */
   shelves: Shelf[];
-  /** THE BACK WALLS (user, 2026-12-03, option C over uprights): one flat panel behind each holder
-   *  bracket, at the shelves' back edge, from under the staked shelf to over the bracket's liquid
-   *  tanks — what says the upper and lower tank of a column are one subject. `min`/`max` share one z. */
-  walls: { id: HolderGroup; min: Vec3; max: Vec3 }[];
+  /** THE UPRIGHTS: two thin posts per holder group, at the back corners of its pads, from the staked
+   *  pad's top to the liquid pad's underside — what says the upper and lower tank of a column are one
+   *  subject, now that no wall stands behind them. Locked has one row and no posts. */
+  posts: { id: HolderGroup; from: Vec3; to: Vec3 }[];
 };
 
 /** A tank's box: a ROUND vessel stands in it, so `w` and `d` are both its diameter (design round 1,
@@ -120,8 +119,6 @@ const DECK_Z = PLANT_Z;
  *  fees leave, and the two groups that take no mint and pay no network fee stand right of the Output
  *  terminal with no pipe over them. They stay on shelves of their own (they hold liquid $DAG and may stake). */
 const COL_X: Record<HolderGroup, number> = { team: -19, community: -7, metagraphs: 0, exchanges: 13, bridge: 19 };
-/** The rightmost holder column: where the liquid shelf ends. */
-const RIGHT_X = COL_X.bridge;
 const LIQ_X: Record<LiquidTank, number> = {
   treasury: -24, stardust: -19, foundation: -14,
   community: -7, metagraphs: 0, exchanges: 13, bridge: 19,
@@ -584,22 +581,23 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     anchors.set(`valve.${g}`, [sx, valveY, PLANT_Z]);
   }
 
-  const shelf = (id: ShelfId, y: number, x0: number, x1: number): Shelf => ({
-    id,
+  const pad = (id: ShelfId, of: Shelf["of"], y: number, x0: number, x1: number): Shelf => ({
+    id, of,
     min: [x0 - w / 2 - SHELF.padX, y - SHELF.drop - SHELF.thick, PLANT_Z - d / 2 - SHELF.padZ],
     max: [x1 + w / 2 + SHELF.padX, y - SHELF.drop, PLANT_Z + d / 2 + SHELF.padZ],
   });
-  const shelves = [
-    shelf("shelf.liquid", LIQ_Y, LIQ_X.treasury, COL_X.metagraphs), shelf("shelf.staked", STK_Y, LIQ_X.treasury, COL_X.metagraphs),
-    shelf("shelf.liquid", LIQ_Y, COL_X.exchanges, RIGHT_X), shelf("shelf.staked", STK_Y, COL_X.exchanges, LOCKED_X),
-  ];
-  const wallZ = shelves[1].min[2];
-  const walls = GROUPS.map((g) => {
-    const b = brackets.find((f) => f.id === g)!;
-    return { id: g, min: [b.min[0] + WALL_GAP, shelves[1].min[1], wallZ] as Vec3, max: [b.max[0] - WALL_GAP, b.max[1], wallZ] as Vec3 };
-  });
+  const spanOf = (g: HolderGroup): [number, number] => (g === "team" ? [LIQ_X.treasury, LIQ_X.foundation] : [LIQ_X[g], LIQ_X[g]]);
+  const shelves: Shelf[] = [];
+  const posts: PlantLayout["posts"] = [];
+  for (const g of GROUPS) {
+    const [x0, x1] = spanOf(g);
+    const liquid = pad("shelf.liquid", g, LIQ_Y, x0, x1), staked = pad("shelf.staked", g, STK_Y, x0, x1);
+    shelves.push(liquid, staked);
+    for (const x of [staked.min[0], staked.max[0]]) posts.push({ id: g, from: [x, staked.max[1], staked.min[2]], to: [x, liquid.min[1], liquid.min[2]] });
+  }
+  shelves.push(pad("shelf.staked", "locked", STK_Y, LOCKED_X, LOCKED_X));
   return {
-    tanks, brackets, pipes, beadPaths, tees, stubs, pieces, terminals, anchors, walls,
+    tanks, brackets, pipes, beadPaths, tees, stubs, pieces, terminals, anchors, posts,
     shelves,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },
