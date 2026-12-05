@@ -9,7 +9,9 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 import { PLANT_BRACKETS, PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantName } from "@/src/data/plantNames";
+import { SUPPLY_MEASURE_OPTIONS, type SupplyMeasure } from "@/src/data/supplyMeasure";
 import { supplyBracketRows, supplyPartRows, type PlantRow } from "@/src/data/supplyRows";
+import { compactDag } from "@/src/util/format";
 import { sharePercent, tankReadings } from "@/src/data/supplyStocks";
 import { plantClearActions, plantSelectActions } from "@/src/engine/domain/pickActions";
 import type { PlantId } from "@/src/engine/domain/plantLayout";
@@ -43,6 +45,11 @@ export default function SupplyExplore() {
   const hoverPlant = useStore((s) => s.hoverPlant);
   const setHoverPlant = useStore((s) => s.setHoverPlant);
 
+  const supplyMeasure = useStore((s) => s.supplyMeasure);
+  const setSupplyMeasure = useStore((s) => s.setSupplyMeasure);
+  // A reading's share is its amount over the ledger supply, so the amount is the share times it.
+  const ledger = supply?.stocks.ledger ?? null;
+  const measure = { options: SUPPLY_MEASURE_OPTIONS, value: supplyMeasure, onPick: (id: string) => setSupplyMeasure(id as SupplyMeasure) };
   const readings = useMemo(() => tankReadings(supply?.stocks ?? null, supply?.holders ?? null), [supply]);
   const current = { bracket: plantBracket, part: plantPart };
   const dress = (r: PlantRow, rung: "bracket" | "part", on: boolean): ExplorerRowSpec => {
@@ -55,7 +62,7 @@ export default function SupplyExplore() {
       // No share, no figure and no bar: an absent reading is not a 0.
       // A floor or a ceiling says so in the row's TAG ("at least", "at most"), as the plant does in
       // words: the figure stays bare and short ("17.0%"), so it never truncates at the rail's width.
-      ...(r.share != null ? { share: r.share, figure: sharePercent(r.share), tag: r.floor ? "at least" : r.ceiling ? "at most" : undefined } : {}),
+      ...(r.share != null ? { share: r.share, figure: supplyMeasure === "dag" && ledger ? compactDag(r.share * ledger) : sharePercent(r.share), tag: r.floor ? "at least" : r.ceiling ? "at most" : undefined } : {}),
       on,
       rung,
       onClick: () => applyClickActions(plantSelectActions(r.id, current)),
@@ -70,8 +77,8 @@ export default function SupplyExplore() {
       key: "brackets",
       parent: "supply",
       crumb: { label: "Breakdown" },
-      // One measure, so no control: the heading names the unit and the figures are bare.
-      measure: { label: "Share" },
+      // The heading's control: the share of the supply, or the same holding in $DAG (user, 2026-12-05).
+      measure,
       hasFigure: true,
       figureW: FIGURE_W,
       nameW: NAME_W,
@@ -88,7 +95,7 @@ export default function SupplyExplore() {
         key: "parts",
         parent: "bracket",
         crumb: { label: plantName(plantBracket), onRelease: () => applyClickActions(plantClearActions("part", current)) },
-        measure: { label: "Share" },
+        measure,
         hasFigure: true,
         figureW: FIGURE_W,
         nameW: NAME_W,

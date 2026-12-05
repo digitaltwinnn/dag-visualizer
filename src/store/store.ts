@@ -34,6 +34,7 @@ import { exactEvictions, type HeldBlockRead } from "@/src/data/blockReads";
 import { heldOrdinals } from "@/src/data/pastWindow";
 import type { GeoMeasure } from "@/src/data/geoMeasure";
 import type { HyperMeasure } from "@/src/data/hyperMeasure";
+import type { SupplyMeasure } from "@/src/data/supplyMeasure";
 // WHY the scene is moving — the motion hint's cause (2026-09-26), stamped by the gesture's owner
 // and read by `components/MotionHint` through `domain/motionHint.ts`, which turns it into words.
 // DATA about the gesture, never copy. Defined here, beside its channel, because the domain module
@@ -465,6 +466,8 @@ interface AppState {
   // What the Hypergraph explorer's network rows count — nodes, countries or providers
   // (`src/data/hyperMeasure.ts`). A setting, like the two above.
   hyperMeasure: HyperMeasure;
+  // What the Supply explorer's rows state — a share of the supply or the amount (`src/data/supplyMeasure.ts`).
+  supplyMeasure: SupplyMeasure;
   /** How far the stack is scrolled through the roster, in planes. The catalog is longer than the
    *  visible window, so the stack pages rather than capping at a top-N. */
   trendScroll: number;
@@ -619,6 +622,7 @@ interface AppState {
   setDataMeasure: (measure: LedgerMeasure) => void;
   setGeoMeasure: (measure: GeoMeasure) => void;
   setHyperMeasure: (measure: HyperMeasure) => void;
+  setSupplyMeasure: (measure: SupplyMeasure) => void;
   setTrendScroll: (offset: number) => void;
   setTrendFocus: (id: string | null) => void;
   setTrendRotation: (r: number) => void;
@@ -755,6 +759,7 @@ export const useStore = create<AppState>((set) => ({
   blockReadMiss: {},
   geoMeasure: "nodes",
   hyperMeasure: "nodes",
+  supplyMeasure: "share",
   trendScroll: 0,
   trendFocus: null,
   trendRotation: 0,
@@ -1116,6 +1121,7 @@ export const useStore = create<AppState>((set) => ({
     }),
   setGeoMeasure: (measure) => set({ geoMeasure: measure }),
   setHyperMeasure: (measure) => set({ hyperMeasure: measure }),
+  setSupplyMeasure: (measure) => set({ supplyMeasure: measure }),
   setTrendScroll: (offset) => set({ trendScroll: offset, motionCause: { kind: "page" } }),
   // A plane focus OPENS THE RANGE CARD (user, 2026-10-25: a row click "focuses on the metagraph
   // card, makes sense but in this situation the range is more interesting"). The rule is the one

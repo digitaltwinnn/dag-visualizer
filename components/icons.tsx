@@ -17,6 +17,7 @@ import {
   Database,
   Blocks,
   Coins,
+  Percent,
   CircleHelp,
   Shapes,
   ChartSpline,
@@ -47,6 +48,7 @@ import type { PickDescriptor } from "@/src/data/types";
 import { isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 import type { TrendMetric } from "@/src/store/store";
 import type { HyperMeasure } from "@/src/data/hyperMeasure";
+import type { SupplyMeasure } from "@/src/data/supplyMeasure";
 import type { GeoMeasure } from "@/src/data/geoMeasure";
 import type { LedgerMeasure } from "@/src/data/ledgerMeasure";
 import type { BlockMeasure } from "@/src/data/blockMeasure";
@@ -238,7 +240,7 @@ export function iconForPick(
  *  snapshot's boxes. Data and size (bytes) are the drive, not the state lane's database; nodes
  *  the honeycomb's hexagon — the geo view stacks them as cells — never the provider's server (a
  *  node is not its host). Cadence (`continuity`) is a heartbeat: the chain's rhythm. */
-export type MeasureId = TrendMetric | HyperMeasure | GeoMeasure | LedgerMeasure | BlockMeasure;
+export type MeasureId = TrendMetric | HyperMeasure | GeoMeasure | LedgerMeasure | BlockMeasure | SupplyMeasure;
 /** Typed on the four measure vocabularies (review, 2026-10-24), so a new measure id without a glyph
  *  is a compile error here — the tune-schema idiom — while `measureIcon` keeps the lookup by the
  *  option's string id lenient for the tiles. */
@@ -272,6 +274,9 @@ export const MEASURE_ICONS: Readonly<Record<MeasureId, LucideIcon>> = {
   // The Blocks register (`BlockMeasure`): fees above, then the amount a block moved — a move from
   // one address to another, the transfers' own mark.
   amount: ArrowLeftRight,
+  // Supply (`SupplyMeasure`): a holder's share of the supply, or the same holding as an amount.
+  share: Percent,
+  dag: Coins,
 };
 
 /** A measure option's glyph by its id — undefined for an id no vocabulary declares. */
