@@ -408,7 +408,7 @@ describe("the Supply view: the rest card yields the box to a committed rung", ()
     expect(keyOf({ plantBracket: "community", plantPart: "stk.community" })).not.toBe(part);
   });
   it("entered with the Supply card pinned open, a part commit drops the pin and lands on one box (the live check)", () => {
-    // The view entry (no note in this lane) pins the present subject: the Supply card open.
+    // The view entry while no note stands (none written yet) pins the present subject: the Supply card open.
     const entered = apply({}, overridesOnViewEntry(rail(supply())));
     expect(entered).toEqual({ supply: false, deck: true });
     const held = supply({ plantBracket: "community", plantPart: "liq.community" });
@@ -429,9 +429,10 @@ describe("the Supply view: the rest card yields the box to a committed rung", ()
     const cards = detailsCards({ ...m, selNodesCount: 0, filterLabel: null });
     for (const id of ["node", "context"]) expect(cards.find((c) => c.id === id)!.present).toBe(false);
   });
-  it("only a view with no note rests on its top card: History (note, rest range) and the others are unchanged", () => {
-    expect(entryRestOf("supply")).toBe("supply");
-    for (const mode of ["hyper", "geo", "ledger", "trend"] as const) expect(entryRestOf(mode)).toBeNull();
+  it("a view with a note is entered on the note, never on a rest card — the Supply view too, since its note (2026-12-05)", () => {
+    for (const mode of ["hyper", "geo", "ledger", "trend", "supply"] as const) expect(entryRestOf(mode)).toBeNull();
+    // The one view with no note has no rest card either.
+    expect(entryRestOf("soon")).toBeNull();
     const trend = manifest({ mode: "trend" });
     const after = apply({}, overridesOnViewEntry(rail(trend)));
     expect(after.notes).toBe(false);

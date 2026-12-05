@@ -152,7 +152,8 @@ const DISPLAY_LANE: Partial<Record<Mode, readonly string[]>> = {
   // it stands in the last slot with the holders' ghost under it. NO METAGRAPH AND NO NODE CARD (user, 2026-12-04:
   // "not relevant in this view"): a fee line names its network on its own card, the Validators card
   // names its recipients, and a carried node or filter keeps its selection for the views that show it.
-  supply: ["supply", "deck", "bracket", "part"],
+  // THE GATE AI NOTE leads the lane like every noted view's (2026-12-05): one note for the whole plant.
+  supply: ["notes", "supply", "deck", "bracket", "part"],
 };
 
 export function ladderSlotIds(mode: Mode): string[] {

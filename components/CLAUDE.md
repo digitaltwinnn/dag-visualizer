@@ -1032,6 +1032,10 @@ the subject cards folded (R78, above — the one pin it ever gets), and where no
 nothing at all when it was the departing box (else every subject card arrived folded beside an
 unpinned note: no box); the step ghost's run skips it.
 
+**Supply's note is the plant's, whole** (2026-12-05): `noteScope: "whole"` asks `supply/all` whatever the
+filter or the tank chosen, its lane leads with `notes`, and the view is entered on it with the Supply card
+folded under it (R78's rule, unchanged).
+
 **SUBJECT NOTES** (user, 2026-10-29: "I like consistency"). One rule: **every subject card whose
 subject has a stored series over the note's span carries its own Gate AI note, scoped the way the
 card's own lead is scoped; the top card is the view's.** The finest rungs are live records with no

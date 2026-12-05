@@ -73,8 +73,10 @@ Five views drive the 3D scene:
   exact reads (`/api/snapshot`), the unbonding queue from `/api/supply/unstakes`, a team wallet's sent
   transfers from `/api/supply/sent/[address]`. The view's own areas: the plant in
   `src/engine/scene/CLAUDE.md`, its selection in `src/engine/domain/CLAUDE.md`, its lane and cards in
-  `components/CLAUDE.md`, its reads in `src/data/CLAUDE.md` and `app/api/CLAUDE.md`. **Not built yet**:
-  the Gate AI note (the lane has no notes card), the design rounds (materials, lighting, phone layout),
+  `components/CLAUDE.md`, its reads in `src/data/CLAUDE.md` and `app/api/CLAUDE.md`. **Its Gate AI note** (2026-12-05) is ONE note for the whole plant, whatever the filter
+  (`viewPolicy.noteScope: "whole"`): the live window's mint and fees, then the supply's cut and its largest
+  holder groups (`src/data/noteFactsSupply.ts`), leading the lane like every noted view's. **Not built yet**:
+  the design rounds (materials, lighting, phone layout),
   the team trace, and a Briefing stop (the tour keeps its four).
 - **History** (`trend`) — the measured past: one CHART PLANE per network, receding into depth over a
   ground that draws each plane's footprint, with a shared time cursor marking one instant on every

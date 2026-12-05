@@ -104,6 +104,7 @@ export const SUBMITTER_WORDS = "An organisation is named exactly as the facts na
  *  prompts are untouched, so no stored note changes meaning and `NOTES_VERSION` stands. */
 export const BLOCKS_WHOLE = "transaction blocks";
 export const DATA_WHOLE = "the data blocks";
+export const SUPPLY_WHOLE = "the $DAG supply";
 
 export const PROMPTS: Record<NoteView, { question: string; questions?: KindQuestions; questionNow?: string; questionOne?: string; system: (subjectLabel: string, lead?: NoteLead, kind?: SubjectKind) => string }> = {
   hyper: {
@@ -178,6 +179,13 @@ export const PROMPTS: Record<NoteView, { question: string; questions?: KindQuest
     questionOne: "What data did this network write over the window? Open with the window in the Span line's own words and its end as the Window end fact gives it, as \"Over the last N minutes to HH:MM UTC\", where HH:MM is that fact's own time. Never say \"now\", \"right now\" or \"currently\": the note is read up to an hour after the window. This note does not lead with what changed, whatever the rules above say: the facts hold no earlier figure, so never say anything rose or fell. Say how many data blocks the network carried over the window and how many updates they held, as \"<network> carried N data blocks with M updates\". Say nothing about other networks: the facts hold none. Only when the facts say how many of the window's global snapshots were read, add in one clause that the counts cover those; otherwise say nothing about reading. A data block carries updates, never transactions or transfers.",
     system: (subjectLabel) => `${VOICE}\n\nSubject: ${subjectLabel}.\nQuestion: ${subjectLabel === DATA_WHOLE ? PROMPTS.data.question : PROMPTS.data.questionOne}\n${SUBMITTER_WORDS}`,
   },
+  // THE SUPPLY (the Supply view, 2026-12-05): how much there is, how it is cut and who holds it, and
+  // what the live window minted and took in fees. Readings only: the facts hold no earlier figure.
+  // "Fees", never "burn" (the protocol has no burn operation: a fee is debited and credited to no one).
+  supply: {
+    question: "How much $DAG is there, where does it sit, and what came in and went out over the window? This note does not lead with what changed, whatever the rules above say: the facts hold no earlier figure, so never say anything rose or fell. First the window, opening with it in the Span line's own words and its end as the Window end fact gives it, as \"Over the last N minutes to HH:MM UTC, the network minted M $DAG and N $DAG was paid in fees\", where HH:MM is that fact's own time, with the fees' share of the mint when the facts give it. Never say \"now\", \"right now\" or \"currently\": the note is read up to an hour after the window. Then the supply and how it is cut, as \"The supply stands at N $DAG: X% liquid, Y% staked and Z% locked\". Then who holds it: the two groups with the largest shares, each with its share as the facts give it, as \"<group> holds X% of the supply\"; say nothing about holders when the facts give no group. Write every amount and every percentage exactly as its fact writes it, letter and decimals included. A fee is paid, never burned: never write burn or burned. Only when the facts say how many of the window's global snapshots were read, add in one clause that the window's figures cover those.",
+    system: (subjectLabel) => `${VOICE}\n\nSubject: ${subjectLabel}.\nQuestion: ${PROMPTS.supply.question}`,
+  },
   trend: {
     question: "Say what changed over the range: what rose, what fell and when, as the numbers show it.",
     questions: {
@@ -219,8 +227,9 @@ const utcDay = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month:
 export function spanWords(view: NoteView, span: NoteSpan, spanFrom: number, spanTo: number): string {
   if (view === "hyper" || view === "geo") return WEEK_WORDS.range;
   if (view === "ledger" || view === "blocks") return DAY_WORDS.range;
-  // The data note's window is the chamber's: a few minutes, measured when the note was written.
-  if (view === "data") { const min = Math.max(1, Math.round((spanTo - spanFrom) / 60_000)); return `the last ${min} ${min === 1 ? "minute" : "minutes"}`; }
+  // The data note's window is the chamber's: a few minutes, measured when the note was written. The
+  // Supply note reads the same window.
+  if (view === "data" || view === "supply") { const min = Math.max(1, Math.round((spanTo - spanFrom) / 60_000)); return `the last ${min} ${min === 1 ? "minute" : "minutes"}`; }
   if (span in PILL_WORDS) return PILL_WORDS[span]!;
   const a = utcDay(spanFrom);
   const b = utcDay(Math.max(spanFrom, spanTo - 1));

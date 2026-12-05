@@ -80,6 +80,18 @@ describe("the note a register carries", () => {
 
 // The span under the one title (user, 2026-10-29): the explorer's own span words for the three
 // fixed reads; History's is the span on screen, so none here.
+// THE SUPPLY VIEW'S NOTE IS ONE (2026-12-05): the plant's stocks are network-wide, so the note stands
+// on the whole plant whatever the filter or the network a card names.
+describe("the Supply view's note", () => {
+  it("is the whole plant's under every network, the unlisted set included", () => {
+    for (const metagraphNetwork of ["all", "dag", "dor", "unlisted"]) {
+      expect(noteSubjectOf("supply", s({ metagraphNetwork, unlisted: (id: string) => id === "unlisted" }))).toEqual({ view: "supply", subject: "all" });
+    }
+    expect(noteSpanWords("supply")).toBe("the live window");
+    expect(noteModeOf("supply")).toBe("supply");
+  });
+});
+
 describe("noteSpanWords", () => {
   it("names each fixed read in the span vocabulary, and leaves History to the store", () => {
     expect(noteSpanWords("hyper")).toBe("last 7 days");

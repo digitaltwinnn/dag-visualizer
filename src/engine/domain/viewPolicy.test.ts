@@ -17,7 +17,9 @@ describe("VIEW_POLICIES", () => {
     expect(p.pickSources).toEqual(["supply"]);
     expect(p.rawSurface).toBe("records");
     expect(p.bandContent).toBe("vitals");
-    expect(p.aiNotes).toBe(false);
+    // Its note is one for the whole plant, whatever the filter (2026-12-05).
+    expect(p.aiNotes).toBe(true);
+    expect(p.noteScope).toBe("whole");
     expect(p.metagraphCard).toBe("filter");
     expect(p.exactWindow).toBe(true);
   });
@@ -167,9 +169,9 @@ describe("the trends view is registered and inert", () => {
     expect(VIEW_POLICIES.ledger.rawSurface).toBe("records");
   });
 
-  // The AI note opts in per view (convention 7): the four 3D views carry one, the placeholder none.
-  it("opts the four 3D views into AI notes and the placeholder out", () => {
-    for (const m of ["hyper", "geo", "ledger", "trend"] as const) expect(VIEW_POLICIES[m].aiNotes).toBe(true);
+  // The AI note opts in per view (convention 7): the five 3D views carry one, the placeholder none.
+  it("opts the five 3D views into AI notes and the placeholder out", () => {
+    for (const m of ["hyper", "geo", "ledger", "trend", "supply"] as const) expect(VIEW_POLICIES[m].aiNotes).toBe(true);
     expect(VIEW_POLICIES.soon.aiNotes).toBe(false);
   });
 

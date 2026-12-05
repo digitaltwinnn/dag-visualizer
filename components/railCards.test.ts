@@ -824,7 +824,7 @@ describe("the Supply view's lane", () => {
   const plant = (over: Partial<RailManifestState> = {}) => detailsCards(details({ mode: "supply", ...over }));
   const card = (id: string, over: Partial<RailManifestState> = {}) => plant(over).find((c) => c.id === id)!;
   it("runs supply → Input and output → holders → part, and rests on the Supply card", () => {
-    expect(ladderSlotIds("supply")).toEqual(["supply", "deck", "bracket", "part"]);
+    expect(ladderSlotIds("supply")).toEqual(["notes", "supply", "deck", "bracket", "part"]);
     expect(LANE_REST.supply).toBe("supply");
   });
   it("the Supply card always stands, never a ghost, keyed on the view", () => {
@@ -890,6 +890,6 @@ describe("the Supply lane holds no Metagraph and no Node card", () => {
       const c = cards.find((x) => x.id === id)!;
       expect(c.present, id).toBe(false);
     }
-    expect(ladderSlotIds("supply")).toEqual(["supply", "deck", "bracket", "part"]);
+    expect(ladderSlotIds("supply")).toEqual(["notes", "supply", "deck", "bracket", "part"]);
   });
 });

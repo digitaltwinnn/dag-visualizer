@@ -175,8 +175,9 @@ export interface ViewPolicy {
   // subject on screen? The four 3D views do; the placeholder gallery shows no data, so no note.
   aiNotes: boolean;
   // How this view's note folds the rung's network: as it stands, with the DAG core read as the whole
-  // chamber ("chamber"), or with All read as the hypergraph's plane ("history").
-  noteScope: "network" | "chamber" | "history";
+  // chamber ("chamber"), with All read as the hypergraph's plane ("history"), or not at all: one
+  // note for the whole view, whatever the filter ("whole", the Supply plant).
+  noteScope: "network" | "chamber" | "history" | "whole";
   // Do this view's selections live inside a global snapshot? A network then commits inside the tick
   // and never writes the filter, and a node card stands only where it belongs to what is shown.
   tickScoped: boolean;
@@ -523,8 +524,8 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     fleet: "parked",
     rawSurface: "records",
     registers: ["snapshots"],
-    aiNotes: false,
-    noteScope: "network",
+    aiNotes: true, // the plant read whole (2026-12-05)
+    noteScope: "whole",
     tickScoped: false,
     railBrowses: false,
     explorerDepth: "follow",

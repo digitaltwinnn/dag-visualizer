@@ -365,6 +365,14 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   call, and `retried`, every note that needed its second attempt), and
   `npx tsx scripts/notes-stats.ts` prints the last 14 days on the read-only token: it is the
   instrument for how the model is holding up.
+  **The Supply note** (view `supply`, subject `all` only, span `hours`, 2026-12-05; a new kind, no
+  `NOTES_VERSION` bump) is warmed hourly on the ledger's clock (`KIND_TIMING.supply`) and is not a
+  Briefing note. Its facts (`src/data/noteFactsSupply.ts`) fold the Data blocks note's own window
+  (`DataWindowRead.exact`, so the two notes cost one set of exact reads) for the mint, the fees and
+  the fees' share of the mint, and read the stocks and holder groups by a SELF-FETCH of
+  `/api/live/supply` (`readSupply`, `selfOrigin`) — never the supply modules directly, so the note
+  adds no second spender on L0's rate-limited path. No stocks or no landed read is no note; a
+  group whose share is a floor or a ceiling is not stated; the note states readings, never a rise.
   **Submitter facts** (2026-11-27): a DED or Dor History/Data note also states who submitted — DED's
   organisations (named, with their start/end inside the span, `readSubmitters` through
   `NoteReads.submitters`) and Dor's active devices (counted, never named; over a History span an

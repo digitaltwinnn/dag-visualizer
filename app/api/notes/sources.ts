@@ -8,8 +8,12 @@ import { comboWords, hyperFacts } from "@/src/data/noteFactsHyper";
 import { ledgerFacts } from "@/src/data/noteFactsLedger";
 import { BLOCK_NOTE_HOURS, blocksFacts } from "@/src/data/noteFactsBlocks";
 import { dataFacts } from "@/src/data/noteFactsData";
+import { supplyNoteFacts } from "@/src/data/noteFactsSupply";
+import { isHolderPartition, type SupplyReading } from "@/src/data/holderGroups";
+import { isSupplyStocks } from "@/src/data/supplyStocks";
+import { SITE_ORIGIN } from "@/src/data/site";
 import { readDataWindow, type DataWindowRead } from "./dataWindow";
-import { BLOCKS_WHOLE, DATA_WHOLE } from "./prompts";
+import { BLOCKS_WHOLE, DATA_WHOLE, SUPPLY_WHOLE } from "./prompts";
 import { currentIdOf, isTracked } from "@/src/net/lineage";
 import { rangeNotableCap } from "@/src/data/notableDays";
 import { trendFacts, trendSilent, type TrendFactsInput } from "@/src/data/noteFactsTrend";
@@ -75,6 +79,33 @@ export interface NoteReads {
   /** WHO SUBMITTED A NETWORK'S DATA over [fromMs, toMs) (the `sub:` family, ruling R5), or null for
    *  a network with no submitter table. Absent, no note states who. */
   submitters?(net: string, fromMs: number, toMs: number): Promise<SubmittersWindow | null>;
+  /** The Supply view's stocks and holder groups, as the view itself reads them (`readSupply`), or
+   *  null when there is no reading. Absent, the Supply note is not written. */
+  supply?(): Promise<SupplyReading | null>;
+}
+
+/** THE SUPPLY READING, FOR THE SUPPLY NOTE: this deployment's own `/api/live/supply` answer, the one
+ *  every visitor's tab polls — asked over HTTP, through the CDN, and never rebuilt here.
+ *  ⚠️ On purpose: that route's ledger figure rides L0's rate-limited `/delegated-stakes/*` path, whose
+ *  budget, breaker and held reading live in the route's own instance (`supply/delegatedStakes.ts`).
+ *  A second in-process reader would be a second spender on that path; a request to the route spends
+ *  nothing a visitor's poll would not. Production asks the site's own origin, a local dev server
+ *  its own port. A failed or malformed answer is no reading: no note, never a guess. */
+export async function readSupply(origin: string = selfOrigin()): Promise<SupplyReading | null> {
+  try {
+    const r = await fetch(`${origin}/api/live/supply`, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
+    if (!r.ok) return null;
+    const body = (await r.json()) as { stocks?: unknown; holders?: unknown };
+    if (!isSupplyStocks(body.stocks)) return null;
+    return { stocks: body.stocks, holders: isHolderPartition(body.holders) ? body.holders : null };
+  } catch {
+    return null;
+  }
+}
+
+/** Where this server answers: the production site, else the local dev server's own port. */
+export function selfOrigin(env: Record<string, string | undefined> = process.env): string {
+  return env.VERCEL_ENV === "production" ? SITE_ORIGIN : `http://localhost:${env.PORT ?? "3000"}`;
 }
 
 /** ONE TIER over [fromMs, toMs): the tile route's body, at any span. */
@@ -182,6 +213,7 @@ export function storeReads(nowMs: number, store: HashReader & Partial<Pick<Trend
         (w) => { if (!w.ticks.length) dataWin = null; return w; },
         (e) => { dataWin = null; throw e; },
       )),
+    supply: () => readSupply(),
     // The store itself, never the HTTP route; no all-time palette (`years: false`), which no note reads.
     submitters: async (net, fromMs, toMs) =>
       Object.hasOwn(SUBMITTERS, net)
@@ -565,6 +597,27 @@ const VIEW_SOURCES: Record<NoteView, ViewSource> = {
         ticks: w.ticks, names, keyOf: (id) => (isTracked(id) ? currentIdOf(id) : null), endMs: w.toMs,
         ...(subject === "all" ? {} : { only: subject }),
         ...(sub ? { submitterNames: sub.names } : {}),
+      });
+      const spanFrom = w.fromMs ?? nowMs;
+      const spanTo = w.toMs ?? nowMs;
+      return { built, spanFrom, spanTo, windows: [["Span length", secondsOf(spanFrom, spanTo)]] };
+    },
+  },
+  // HOW MUCH, AND WHERE IT SITS (the Supply view, 2026-12-05): the stocks and holder groups as the
+  // view reads them, and the live window's mint and fees off the Data blocks note's own window — one
+  // window read per pass serves both. The plant is read whole: one subject, `all`.
+  supply: {
+    accepts: (subject, span) => span === "hours" && subject === "all",
+    label: () => SUPPLY_WHOLE,
+    whole: () => true,
+    async read({ nowMs, reads, names }) {
+      if (!reads.dataWindow || !reads.supply) return null;
+      const [w, s] = await Promise.all([reads.dataWindow(), reads.supply()]);
+      if (!s) return null;
+      const built = supplyNoteFacts({
+        stocks: s.stocks, holders: s.holders, names, endMs: w.toMs,
+        ticks: w.ticks.map((t) => ({ ordinal: t.ordinal, exact: w.exact?.[t.ordinal] ?? null })),
+        keyOf: (id) => (isTracked(id) ? currentIdOf(id) : null),
       });
       const spanFrom = w.fromMs ?? nowMs;
       const spanTo = w.toMs ?? nowMs;
