@@ -31,6 +31,8 @@ async function fetchExact(ordinal: number): Promise<SnapshotExact> {
   // `proofs` are its validator signatures (item 10, 2026-08-06). Count only; the ids are the
   // near-full validator set, so a list adds nothing a count doesn't.
   const signerCount = Array.isArray(j.proofs) ? j.proofs.length : 0;
+  // The ids themselves tell the validators' rewards from an unstake's payout (`decodeRewards`).
+  const signerIds = Array.isArray(j.proofs) ? (j.proofs as { id?: unknown }[]).flatMap((p) => (typeof p?.id === "string" ? [p.id] : [])) : [];
   const sc = v.stateChannelSnapshots;
   if (!sc) throw new Error("no stateChannelSnapshots");
 
@@ -100,7 +102,7 @@ async function fetchExact(ordinal: number): Promise<SnapshotExact> {
     perMeta,
     rows,
     ...decodeBlocks(v),
-    ...decodeRewards(v),
+    ...decodeRewards(v, signerIds),
     ...decodeStaking(v),
   };
 }
@@ -125,14 +127,14 @@ export const cachedBlockHashes = (ordinal: number) =>
   })();
 
 export const cachedExact = (ordinal: number) =>
-  // The cache key is versioned WITH the payload shape (v15: the validators rewarded by address; v14: the staking events, `epoch`; v13: the mint, decoded from rewards; v12: each data block's submitters; v11: an unreadable data block is `unread` and
+  // The cache key is versioned WITH the payload shape (v16: an unstake's reward payout is no longer counted as validators' mint; v15: the validators rewarded by address; v14: the staking events, `epoch`; v13: the mint, decoded from rewards; v12: each data block's submitters; v11: an unreadable data block is `unread` and
   // its snapshot's data updates unknown, review M3 2026-11-09; v10: one summary per data block; v9:
   // the state's shape and the dL1 signers; v8: an undecodable row's data updates unknown rather than
   // 0; v7: rows and perMeta carry the data updates,
   // D6 2026-11-07; v6: no tips, 2026-11-07; v5: each block's
   // transfers; v4: blocks + tips; v3: rows carry dataBytes, 2026-08-13; v2: signerCount) — entries
   // cached under an old key would otherwise carry a shape the client no longer reads for a day.
-  unstable_cache(() => fetchExact(ordinal), ["snapshot-exact-v15", String(ordinal)], {
+  unstable_cache(() => fetchExact(ordinal), ["snapshot-exact-v16", String(ordinal)], {
     revalidate: 86400, // ordinals are immutable; a day is plenty (success is cached, misses throw)
   })();
 
