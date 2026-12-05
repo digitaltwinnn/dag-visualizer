@@ -963,7 +963,12 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   header, the fee lanes, Fees — spans only the holders the mint pays or whose fees leave; the Fees
   terminal stands right after Metagraphs, and Exchanges and Bridge stand right of it, a gap away, with
   no pipe over them, beside Locked. They stay on the two shelves and on the transfer bus (they hold
-  liquid $DAG, can stake and take part in transfers). The delegators' drop comes down between Team and
+  liquid $DAG, can stake and take part in transfers). **The shelves stand in TWO PARTS** (same day:
+  "separate shelves, place locked on it also (on the staked shelf)"): a liquid and a staked shelf under
+  Team, Community and Metagraphs, and past the gap a liquid shelf under Exchanges and Bridge and a
+  staked shelf under them that runs on under Locked (`layout.shelves`, four slabs, the deck's two
+  first); each row is named once, past its last shelf's right end; the bus alone crosses the gap. The
+  notes above that say "Locked outside both shelves" describe the plant before this. The delegators' drop comes down between Team and
   Community. The explorer keeps its own order. **The mint header is drawn in PIECES** (`layout.pieces`, cut at every
   drop; same day: under a Team container "the top tube extends too long"): a piece serves the tanks of
   the drops beyond it and is lit with them, so under Treasury the header is lit from Mint to Treasury's

@@ -81,8 +81,10 @@ export type PlantLayout = {
   /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
    *  between is the readings' (`scaleMarks`). */
   scaleLines: { plane: "liquid" | "staked"; y: number; h: number }[];
-  /** The two shelves: one slab under the liquid row, one under the staked row, the same span (Team to
-   *  Community), so they stack. Locked stands outside both, as it stands outside the brackets. */
+  /** THE SHELVES, IN TWO PARTS (user, 2026-12-05: "separate shelves, place locked on it also (on the
+   *  staked shelf)"): a liquid and a staked slab under the holders the deck serves (Team, Community,
+   *  Metagraphs), then, past the gap under Output, a liquid slab under Exchanges and Bridge and a
+   *  staked slab under them that runs on under Locked. In that order: the first two are the deck's. */
   shelves: Shelf[];
   /** THE BACK WALLS (user, 2026-12-03, option C over uprights): one flat panel behind each holder
    *  bracket, at the shelves' back edge, from under the staked shelf to over the bracket's liquid
@@ -124,13 +126,13 @@ const DECK_Z = PLANT_Z;
  *  terminal with no pipe over them. They stay on the shelves (they hold liquid $DAG and may stake) and
  *  on the transfer bus. */
 const COL_X: Record<HolderGroup, number> = { team: -19, community: -7, metagraphs: 0, exchanges: 13, bridge: 19 };
-/** The rightmost holder column: where the shelves and the bus end. */
+/** The rightmost holder column: where the liquid shelf and the bus end. */
 const RIGHT_X = COL_X.bridge;
 const LIQ_X: Record<LiquidTank, number> = {
   treasury: -24, stardust: -19, foundation: -14,
   community: -7, metagraphs: 0, exchanges: 13, bridge: 19,
 };
-const LOCKED_X = 27;
+const LOCKED_X = 25;
 const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, validators: -7, delegators: -10.5 };
 const MINT_X0 = -25.3;
 const FLARE_X = 7.5;
@@ -603,12 +605,15 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     anchors.set(`valve.${g}`, [sx, valveY, PLANT_Z]);
   }
 
-  const shelf = (id: ShelfId, y: number): Shelf => ({
+  const shelf = (id: ShelfId, y: number, x0: number, x1: number): Shelf => ({
     id,
-    min: [LIQ_X.treasury - w / 2 - SHELF.padX, y - SHELF.drop - SHELF.thick, PLANT_Z - d / 2 - SHELF.padZ],
-    max: [RIGHT_X + w / 2 + SHELF.padX, y - SHELF.drop, PLANT_Z + d / 2 + SHELF.padZ],
+    min: [x0 - w / 2 - SHELF.padX, y - SHELF.drop - SHELF.thick, PLANT_Z - d / 2 - SHELF.padZ],
+    max: [x1 + w / 2 + SHELF.padX, y - SHELF.drop, PLANT_Z + d / 2 + SHELF.padZ],
   });
-  const shelves = [shelf("shelf.liquid", LIQ_Y), shelf("shelf.staked", STK_Y)];
+  const shelves = [
+    shelf("shelf.liquid", LIQ_Y, LIQ_X.treasury, COL_X.metagraphs), shelf("shelf.staked", STK_Y, LIQ_X.treasury, COL_X.metagraphs),
+    shelf("shelf.liquid", LIQ_Y, COL_X.exchanges, RIGHT_X), shelf("shelf.staked", STK_Y, COL_X.exchanges, LOCKED_X),
+  ];
   const wallZ = shelves[1].min[2];
   const walls = GROUPS.map((g) => {
     const b = brackets.find((f) => f.id === g)!;

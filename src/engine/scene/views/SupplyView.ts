@@ -621,7 +621,9 @@ export class SupplyView implements SceneView {
     for (const w of L.walls) {
       this._signs.push(makeSign(this._colors, plantName(w.id), (w.min[0] + w.max[0]) / 2, floor - SIGN.drop, front, SIGN.h, "center"));
     }
+    // Each row is named once, past the right end of its LAST shelf.
     for (const sh of L.shelves) {
+      if (L.shelves.some((o) => o.id === sh.id && o.max[0] > sh.max[0])) continue;
       this._signs.push(makeSign(this._colors, sh.id === "shelf.liquid" ? "Liquid" : "Staked", sh.max[0] + SIGN.gap, (sh.min[1] + sh.max[1]) / 2, front, SIGN.h, "left"));
     }
     for (const sg of this._signs) this.group.add(sg);

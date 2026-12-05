@@ -237,20 +237,27 @@ describe("plantLayout", () => {
     expect(L.brackets.some((b) => b.id === "locked" || b.id === "bus")).toBe(false);
     expect(L.scaleLines).toHaveLength(2);
   });
-  it("each row stands on its own shelf: under its tanks' bases, past its outer tanks, Locked outside", () => {
+  it("the shelves stand in two parts: the deck's holders, then Exchanges and Bridge with Locked on the staked one", () => {
     const L = layoutPlant([]);
-    expect(L.shelves.map((s) => s.id)).toEqual(["shelf.liquid", "shelf.staked"]);
-    for (const s of L.shelves) {
-      const plane = s.id === "shelf.liquid" ? "liquid" : "staked";
-      for (const t of L.tanks.filter((t: TankSlot) => t.plane === plane)) {
-        expect(s.max[1]).toBeCloseTo(t.y - SHELF.drop);
-        expect(s.min[0]).toBeLessThan(t.x - t.w / 2);
-        expect(s.max[0]).toBeGreaterThan(t.x + t.w / 2);
-      }
-      expect(s.max[1] - s.min[1]).toBeCloseTo(SHELF.thick);
-      const locked = L.tanks.find((t: TankSlot) => t.id === "locked")!;
-      expect(locked.x - locked.w / 2).toBeGreaterThan(s.max[0]);
+    expect(L.shelves.map((s) => s.id)).toEqual(["shelf.liquid", "shelf.staked", "shelf.liquid", "shelf.staked"]);
+    const on = (s: (typeof L.shelves)[number], t: TankSlot) => s.min[0] < t.x - t.w / 2 && s.max[0] > t.x + t.w / 2;
+    // Every tank stands on exactly one shelf of its row, on the shelf's top.
+    for (const t of L.tanks) {
+      const row = t.plane === "liquid" ? "shelf.liquid" : "shelf.staked";
+      const under = L.shelves.filter((s) => s.id === row && on(s, t));
+      expect(under).toHaveLength(1);
+      expect(under[0].max[1]).toBeCloseTo(t.y - SHELF.drop);
+      expect(under[0].max[1] - under[0].min[1]).toBeCloseTo(SHELF.thick);
     }
+    const tank = (id: string) => L.tanks.find((t: TankSlot) => t.id === id)!;
+    // The two parts are apart, and the split falls between Metagraphs and Exchanges.
+    expect(L.shelves[2].min[0]).toBeGreaterThan(L.shelves[0].max[0]);
+    expect(L.shelves[3].min[0]).toBeGreaterThan(L.shelves[1].max[0]);
+    expect(on(L.shelves[0], tank("liq.metagraphs"))).toBe(true);
+    expect(on(L.shelves[2], tank("liq.exchanges"))).toBe(true);
+    // Locked stands on the second staked shelf, past Bridge.
+    expect(on(L.shelves[3], tank("locked"))).toBe(true);
+    expect(tank("locked").x).toBeGreaterThan(tank("stk.bridge").x + TANK_SIZE.w);
   });
   it("a back wall stands behind each holder bracket: both of its rows, behind every tank, apart from its neighbours", () => {
     const L = layoutPlant([]);
