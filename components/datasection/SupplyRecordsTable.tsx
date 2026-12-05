@@ -73,7 +73,7 @@ const groupWord = (g: Exclude<RecordFromGroup | RecordToGroup, "mint" | "burn" |
  *  its group tag; an end with no address by the record's note. */
 function End({ address, group, label, phone }: { address: string | null; group: RecordFromGroup | RecordToGroup; label: string | null; phone: boolean }) {
   if (group === "mint") return <span className="text-foreground">Mint</span>;
-  if (group === "burn") return <span className="text-foreground">Output</span>;
+  if (group === "burn") return <span className="text-foreground">Fees</span>;
   if (group === "staked" && !address) return <span className="text-foreground">Staked</span>;
   const tag = group ? <span className="ml-1.5 text-label text-muted-foreground">{groupWord(group)}</span> : null;
   if (address) {
@@ -90,7 +90,7 @@ function End({ address, group, label, phone }: { address: string | null; group: 
 
 /** The groups a row's money ran between, as the phone's one cell: "Team → Exchanges". */
 const groupsLine = (r: SupplyRecord): string => {
-  const w = (g: RecordFromGroup | RecordToGroup) => (g === "mint" ? "Mint" : g === "burn" ? "Output" : g ? groupWord(g) : null);
+  const w = (g: RecordFromGroup | RecordToGroup) => (g === "mint" ? "Mint" : g === "burn" ? "Fees" : g ? groupWord(g) : null);
   return [w(r.fromGroup), w(r.toGroup)].filter(Boolean).join(" → ");
 };
 

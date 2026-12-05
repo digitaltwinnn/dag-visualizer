@@ -859,7 +859,7 @@ export class SupplyView implements SceneView {
       mesh.add(track, dot, arc);
       this.group.add(mesh);
       this._machines.push({ id: "deck", bracket: "deck", mesh, mat, rimMat, arc, arcMat, out, presence: 1, presenceT: 1, focus: 0, focusT: 0 });
-      const sign = makeSign(this._colors, out ? "Output" : "Input", t.at[0] - r, t.at[1] + r + PORT.signGap + PORT.signH / 2, t.at[2], PORT.signH, "left");
+      const sign = makeSign(this._colors, out ? "Fees" : "Mint", t.at[0] - r, t.at[1] + r + PORT.signGap + PORT.signH / 2, t.at[2], PORT.signH, "left");
       this._signs.push(sign);
       this.group.add(sign);
     }

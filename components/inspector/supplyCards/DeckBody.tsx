@@ -88,7 +88,7 @@ export default function DeckBody() {
           <Fact label="Read">{note}</Fact>
         </FactGroup>
       )}
-      <SectionLabel label="Input" className="mt-3" />
+      <SectionLabel label="Mint" className="mt-3" />
       <FactGroup className="mt-1.5">
         <Fact label="Minted">{dag(w.minted)}</Fact>
         <Fact label="Rate">{rate(rates?.minted)}</Fact>
@@ -107,12 +107,12 @@ export default function DeckBody() {
           </div>
         ))}
       </div>
-      <SectionLabel label="Output" className="mt-3" />
+      <SectionLabel label="Fees" className="mt-3" />
       <FactGroup className="mt-1.5">
-        <Fact label="Fees">{dag(burned)}</Fact>
+        <Fact label="Paid">{dag(burned)}</Fact>
         <Fact label="Rate">{rate(rates?.burned)}</Fact>
       </FactGroup>
-      {/* Why there is an Output at all, once: the protocol has no burn operation and no burn wallet
+      {/* Why fees leave the supply at all, once: the protocol has no burn operation and no burn wallet
           (Tessellation's source, `src/data/CLAUDE.md`). */}
       <p className="mt-1.5 text-label text-muted-foreground">A fee is deducted from the payer and credited to no one, so it leaves the supply.</p>
       {burnRows.length > 0 && (
@@ -120,7 +120,7 @@ export default function DeckBody() {
           <BreakdownRows rows={burnRows} denom={burned} focusId={null} head={{ name: "Network", figure: "$DAG" }} format={compactDag} />
         </div>
       )}
-      <SectionLabel label="Input against output" className="mt-3" />
+      <SectionLabel label="Mint against fees" className="mt-3" />
       <FactGroup className="mt-1.5">
         <Fact label="Minted − fees">{dag(w.net)}</Fact>
         <Fact label="Fees ÷ minted">{share ?? <Empty why="Nothing minted in the window yet" />}</Fact>

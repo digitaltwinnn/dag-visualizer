@@ -17,7 +17,7 @@ const GROUP_NAMES: Readonly<Record<HolderGroup, string>> = {
 /** Every id whose name is fixed — the brackets and the static parts. The families (`stk.`, `valve.`,
  *  `fee.`) are worded below from their group or network. */
 const NAMES: Readonly<Record<string, string>> = {
-  deck: "Input and output",
+  deck: "Mint and fees",
   ...GROUP_NAMES,
   locked: "Locked",
   bus: "Transfers between groups",
@@ -61,7 +61,8 @@ export function plantName(id: PlantId, netName: (netId: string) => string = cata
 /** WHAT KIND OF THING A SUBJECT IS, in a reader's words — its card's eyebrow (user, 2026-12-04: "use
  *  external words", for the plant's own "Bracket" and "Part"). A holder group is "Holders"; a
  *  container is named by the group it belongs to ("Team" over Treasury); a mint line and the
- *  validators belong to the Input, a fee line to the Output; the deck and the transfers are flows. */
+ *  validators belong to the Mint, a fee line to the Fees (user, 2026-12-05: "Mint and Fees", for
+ *  "Input" and "Output"); the deck and the transfers are flows. */
 export function plantKind(id: PlantId): string {
   if (id === "deck" || id === "bus") return "Flow";
   if (id === "locked") return "Protocol";
@@ -70,8 +71,8 @@ export function plantKind(id: PlantId): string {
   if (family === "liq") return GROUP_NAMES[bracketOf(id) as HolderGroup];
   if (family === "stk") return "Staked";
   if (family === "valve") return "Staking";
-  if (family === "fee") return "Output";
-  return "Input";
+  if (family === "fee") return "Fees";
+  return "Mint";
 }
 
 /** One run of a flow: its label on the card and its two ends. */
@@ -94,11 +95,11 @@ export function flowEnds(id: PlantId, opts: { community?: boolean } = {}): FlowE
   if (drop) return [{ label: "Flow", from: "Mint", to: drop }];
   // The transfers' line rises from Community (paid by the sender); the unlisted networks' from
   // Metagraphs, with the listed ones.
-  if (id === UNLISTED_FEE_LINE) return [{ label: "Flow", from: NAMES["liq.metagraphs"]!, to: "Output" }];
-  if (id === "fee.transfers") return [{ label: "Flow", from: NAMES["liq.community"]!, to: "Output" }];
+  if (id === UNLISTED_FEE_LINE) return [{ label: "Flow", from: NAMES["liq.metagraphs"]!, to: "Fees" }];
+  if (id === "fee.transfers") return [{ label: "Flow", from: NAMES["liq.community"]!, to: "Fees" }];
   const family = familyOf(id);
   // A listed network's line rises from Metagraphs, or from Community while its owner wallet is unread.
-  if (family === "fee") return [{ label: "Flow", from: NAMES[opts.community ? "liq.community" : "liq.metagraphs"]!, to: "Output" }];
+  if (family === "fee") return [{ label: "Flow", from: NAMES[opts.community ? "liq.community" : "liq.metagraphs"]!, to: "Fees" }];
   if (family === "valve") {
     const g = groupOf(id);
     return [

@@ -86,13 +86,12 @@ const isNamed = (id: PlantId): boolean =>
 const VALVES: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
 
 /** The deck's two terminals: where $DAG enters the plant and where it leaves. The mint is the only
- *  input; fees are the only output — debited from the payer and credited to no one. */
-const TERMINALS: readonly { id: IoId; what: string }[] = [
-  { id: "io.in", what: "Mint" },
-  { id: "io.out", what: "Fees" },
-];
+ *  way in; fees are the only way out — debited from the payer and credited to no one. Their names are
+ *  signs in the scene, "Mint" and "Fees" (user, 2026-12-05: "shouldn't we just say Mint and Fees?" —
+ *  they stood as "Input" and "Output" with those two words under them). */
+const TERMINALS: readonly IoId[] = ["io.in", "io.out"];
 
-/** How long ago the last fee was paid, under Output: counts up (the port's rim lights when one lands). */
+/** How long ago the last fee was paid, under Fees: counts up (the port's rim lights when one lands). */
 function FeeAge({ at }: { at: number }) {
   const now = useNowTick(1000);
   return <div className="tabular-nums text-foreground">{`last ${ageWords(Math.max(1000, now - at))} ago`}</div>;
@@ -151,11 +150,10 @@ function PlantLabelLayer() {
           </div>
         );
       })}
-      {TERMINALS.map(({ id, what }) => (
+      {TERMINALS.map((id) => (
         <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
-          {/* Under the port: what flows through it, and its clock (the name is a sign in the scene). */}
+          {/* Under the port: its clock (the name is a sign in the scene). */}
           <div className="-translate-x-1/2 pt-1.5 text-center whitespace-nowrap leading-tight text-label">
-            <div className="text-muted-foreground">{what}</div>
             {id === "io.in" && clock && <div className="tabular-nums text-foreground">{`Epoch ${clock.epoch.toLocaleString()}`}</div>}
             {id === "io.out" && feeAt != null && <FeeAge at={feeAt} />}
           </div>

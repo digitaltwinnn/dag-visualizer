@@ -15,7 +15,7 @@ describe("plantName — the plant's one home for its words", () => {
     }
   });
   it("uses the spec's words", () => {
-    expect(plantName("deck")).toBe("Input and output");
+    expect(plantName("deck")).toBe("Mint and fees");
     expect(plantName("bus")).toBe("Transfers between groups");
     expect(plantName("locked")).toBe("Locked");
     expect(plantName("liq.treasury")).toBe("Treasury");
@@ -44,8 +44,8 @@ describe("plantName — the plant's one home for its words", () => {
 
 describe("flowEnds — a fee line's source follows its payer", () => {
   it("a listed network's line is Metagraphs → Burn, or Community → Burn while its owner wallet is unread", () => {
-    expect(flowEnds("fee.dor")).toEqual([{ label: "Flow", from: "Metagraphs", to: "Output" }]);
-    expect(flowEnds("fee.dor", { community: true })).toEqual([{ label: "Flow", from: "Community", to: "Output" }]);
+    expect(flowEnds("fee.dor")).toEqual([{ label: "Flow", from: "Metagraphs", to: "Fees" }]);
+    expect(flowEnds("fee.dor", { community: true })).toEqual([{ label: "Flow", from: "Community", to: "Fees" }]);
   });
 });
 
@@ -64,9 +64,9 @@ describe("flowEnds — a flow's from → to, read off the layout", () => {
     expect(flowEnds("drop.delegators")).toEqual([{ label: "Flow", from: "Mint", to: "Staked tanks" }]);
   });
   it("a fee line rises from its tank to the burn: a network's from Metagraphs, the transfers' from Community", () => {
-    expect(flowEnds(`fee.${METAGRAPHS[0]!.id}`)).toEqual([{ label: "Flow", from: "Metagraphs", to: "Output" }]);
-    expect(flowEnds("fee.transfers")).toEqual([{ label: "Flow", from: "Community", to: "Output" }]);
-    expect(flowEnds("fee.unlisted")).toEqual([{ label: "Flow", from: "Metagraphs", to: "Output" }]);
+    expect(flowEnds(`fee.${METAGRAPHS[0]!.id}`)).toEqual([{ label: "Flow", from: "Metagraphs", to: "Fees" }]);
+    expect(flowEnds("fee.transfers")).toEqual([{ label: "Flow", from: "Community", to: "Fees" }]);
+    expect(flowEnds("fee.unlisted")).toEqual([{ label: "Flow", from: "Metagraphs", to: "Fees" }]);
   });
   it("a valve pair locks down into the staked tank and pays out back up", () => {
     expect(flowEnds("valve.foundation")).toEqual([
@@ -95,9 +95,9 @@ describe("plantSceneName — a part's short name on the scene", () => {
     expect(plantKind("liq.treasury")).toBe("Team");
     expect(plantKind("stk.community")).toBe("Staked");
     expect(plantKind("valve.treasury")).toBe("Staking");
-    expect(plantKind("drop.protocol")).toBe("Input");
-    expect(plantKind("manifold")).toBe("Input");
-    expect(plantKind("fee.dor")).toBe("Output");
+    expect(plantKind("drop.protocol")).toBe("Mint");
+    expect(plantKind("manifold")).toBe("Mint");
+    expect(plantKind("fee.dor")).toBe("Fees");
   });
 });
 
