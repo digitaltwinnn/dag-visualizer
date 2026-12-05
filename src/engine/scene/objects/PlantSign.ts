@@ -37,6 +37,44 @@ export function makeSign(colors: SceneColors, text: string, x: number, y: number
   return mesh;
 }
 
+/** A PADLOCK, printed flat on a lid (user, 2026-12-05: "show a lock printed on the lid"): the HUD's
+ *  own lock glyph (lucide's outline, drawn here as canvas strokes), `size` world units square, lying
+ *  face up at (`x`, `y`, `z`) with its shackle toward the back, so it reads upright from the front.
+ *  White ink tinted by the material, like every sign. */
+export function makeLockSign(colors: SceneColors, x: number, y: number, z: number, size: number): THREE.Mesh {
+  const N = 256;
+  const c = document.createElement("canvas");
+  c.width = N;
+  c.height = N;
+  const ctx = c.getContext("2d")!;
+  const u = N / 24;
+  ctx.strokeStyle = "rgba(255,255,255,1)";
+  ctx.lineWidth = 3 * u;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  // The shackle: up from the body, round the top, back down.
+  ctx.beginPath();
+  ctx.moveTo(7 * u, 11 * u);
+  ctx.lineTo(7 * u, 7 * u);
+  ctx.arc(12 * u, 7 * u, 5 * u, Math.PI, 0);
+  ctx.lineTo(17 * u, 11 * u);
+  ctx.stroke();
+  // The body.
+  ctx.beginPath();
+  ctx.roundRect(3 * u, 11 * u, 18 * u, 11 * u, 2 * u);
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(size, size),
+    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(labelInk(colors, "name")), transparent: true, depthWrite: false, toneMapped: false }),
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, y, z);
+  mesh.renderOrder = 4;
+  return mesh;
+}
+
 export function retintSign(mesh: THREE.Mesh, colors: SceneColors): void {
   (mesh.material as THREE.MeshBasicMaterial).color.setHex(labelInk(colors, "name"));
 }

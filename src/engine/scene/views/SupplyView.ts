@@ -90,7 +90,7 @@ import type { LiquidTank } from "@/src/data/supplyFacts";
 import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
-import { disposeSign, makeSign, retintSign } from "../objects/PlantSign";
+import { disposeSign, makeLockSign, makeSign, retintSign } from "../objects/PlantSign";
 import { plantName } from "@/src/data/plantNames";
 import { compactNumber } from "@/src/util/format";
 import { epochProgress, type EpochClock } from "@/src/data/supplyStaking";
@@ -618,6 +618,13 @@ export class SupplyView implements SceneView {
     const floor = Math.min(...L.shelves.map((sh) => sh.min[1]));
     for (const w of L.walls) {
       this._signs.push(makeSign(this._colors, plantName(w.id), (w.min[0] + w.max[0]) / 2, floor - SIGN.drop, front, SIGN.h, "center"));
+    }
+    // LOCKED IS NAMED LIKE THE GROUPS, AND ITS LID WEARS A PADLOCK (user, 2026-12-05: "show locked like
+    // all the other labels, also show a lock printed on the lid").
+    const locked = L.tanks.find((t) => t.id === "locked");
+    if (locked) {
+      this._signs.push(makeSign(this._colors, plantName("locked"), locked.x, floor - SIGN.drop, front, SIGN.h, "center"));
+      this._signs.push(makeLockSign(this._colors, locked.x, locked.y + locked.h + 0.21, locked.z, locked.w * 0.85));
     }
     // Each row is named once, past the right end of its LAST shelf.
     for (const sh of L.shelves) {

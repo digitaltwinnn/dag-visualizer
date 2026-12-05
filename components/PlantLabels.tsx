@@ -128,8 +128,8 @@ function PlantLabelLayer() {
     >
       {[...readings].map(([id, r]) => {
         // Off a phone a tank states only what the hover card and the callout cannot: that its reading
-        // is still coming or that its readings disagree — and Locked its name, since no group's foot
-        // says it. Its amount, share and name are the hover card's and the callout's.
+        // is still coming or that its readings disagree. Locked's name is a sign in the scene, like the
+        // groups'. Its amount, share and name are the hover card's and the callout's.
         let detail = false, line: string | null, name: string | null;
         if (phone) {
           // A container is its liquid tank and its stake: its own staked tank states its line with it.
@@ -138,7 +138,7 @@ function PlantLabelLayer() {
           name = detail ? plantName(id) : isNamed(id) ? plantSceneName(id) : null;
         } else {
           line = !r ? "reading…" : r.disagree ? "readings disagree" : null;
-          name = id === "locked" ? plantName(id) : null;
+          name = null;
         }
         return (
           <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">

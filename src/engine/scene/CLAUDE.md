@@ -974,6 +974,11 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   drop; same day: under a Team container "the top tube extends too long"): a piece serves the tanks of
   the drops beyond it and is lit with them, so under Treasury the header is lit from Mint to Treasury's
   drop and no further.
+- **Locked is named like the groups, and its lid wears a padlock** (user, 2026-12-05: "show locked like
+  all the other labels, also show a lock printed on the lid"): a `PlantSign` under the staked shelf's
+  front edge at its column (the DOM label keeps only its reading state), and `makeLockSign` — the HUD's
+  lock outline as canvas strokes — lying flat on the lid, shackle to the back, 0.85 of the tank wide
+  (at the near-level resting camera a flat print is foreshortened about 4:1, so it is drawn large).
 - **The filter lights its line.** `feeLineOfNet` maps the committed network to its line and
   `feeLineDimmed` (both `plantLayout`, tested) says which pipes step back by the row's `dim`: only the
   OTHER fee lines; tanks, mint pipes and valves never answer the filter.
