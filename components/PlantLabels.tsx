@@ -73,11 +73,14 @@ function readout(r: TankReading | null | undefined): string {
   return `${boundWords(r, compactDag(r.amount))} · ${sharePercent(r.share)}`;
 }
 
-/** WHETHER A TANK'S LABEL CARRIES A NAME AT REST. Its column is named once, at the bracket's foot, and
- *  its row once, on the shelf. A name stays where it says something the foot does not: Team's three
- *  liquid tanks, and Locked, which stands in no bracket. */
-const isNamed = (id: PlantId): boolean =>
-  isBracketId(id) || (id.slice(0, 4) !== "stk." && plantName(id) !== plantName(bracketOf(id)));
+/** WHERE A LABEL HANGS OFF ITS ANCHOR. The wide plant's stands under its pad's front edge, centred.
+ *  A PHONE STANDS THE PLANT TALL (`plantLayout.plantArrangement`), and there a tank's words stand
+ *  BESIDE it, outside the headers: a liquid tank's to its left, a staked tank's and Locked's to its
+ *  right, the name over the amount. */
+const UNDER = "-translate-x-1/2 pt-1 text-center";
+const BESIDE_LEFT = "-translate-x-full -translate-y-1/2 text-right";
+const BESIDE_RIGHT = "-translate-y-1/2 text-left";
+const besideOf = (id: PlantId): string => (id.slice(0, 4) === "liq." ? BESIDE_LEFT : BESIDE_RIGHT);
 
 /** The valves a next-unstake line can stand at: one fixed label per tank, so the layer's label count
  *  never changes with the queue (the Engine re-resolves the labels on a count change alone). */
@@ -131,7 +134,9 @@ function PlantLabelLayer() {
           // A container is its liquid tank and its stake: its own staked tank states its line with it.
           detail = subject != null && (subject === id || (!isBracketId(id) && bracketOf(id) === subject) || containerStakeOf(subject) === id);
           line = detail ? readout(r) : amountOf(r);
-          name = detail ? plantName(id) : isNamed(id) ? plantSceneName(id) : null;
+          // The tall plant has no group signs: every liquid tank and Locked says its own name.
+          // A staked tank stands beside its liquid tank, whose label names the row: it never repeats it.
+          name = id.slice(0, 4) === "stk." ? null : detail ? plantName(id) : plantSceneName(id);
         } else {
           line = !r ? "reading…" : r.disagree ? "readings disagree" : null;
           name = null;
@@ -139,8 +144,8 @@ function PlantLabelLayer() {
         return (
           <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
             {/* Under the shelf's front edge, one line: the name (where it has one) then the amount. */}
-            <div className={cn("-translate-x-1/2 pt-1 text-center whitespace-nowrap leading-tight text-label", detail && "relative z-[1] rounded-sm bg-background/80 px-1")}>
-              {name && <span className="text-muted-foreground">{name} </span>}
+            <div className={cn(phone ? besideOf(id) : UNDER, "whitespace-nowrap leading-tight text-label", detail && "relative z-[1] rounded-sm bg-background/80 px-1")}>
+              {name && <span className={cn("text-muted-foreground", phone && "block")}>{name} </span>}
               {line && <span className="text-foreground tabular-nums">{line}</span>}
             </div>
           </div>
@@ -149,7 +154,7 @@ function PlantLabelLayer() {
       {TERMINALS.map((id) => (
         <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
           {/* Under the port: its clock (the name is a sign in the scene). */}
-          <div className="-translate-x-1/2 pt-1.5 text-center whitespace-nowrap leading-tight text-label">
+          <div className={cn(phone ? (id === "io.in" ? BESIDE_LEFT : BESIDE_RIGHT) : "-translate-x-1/2 pt-1.5 text-center", "whitespace-nowrap leading-tight text-label")}>
             {id === "io.in" && clock && <div className="tabular-nums text-foreground">{`Epoch ${clock.epoch.toLocaleString()}`}</div>}
             {id === "io.out" && feeAt != null && <FeeAge at={feeAt} />}
           </div>

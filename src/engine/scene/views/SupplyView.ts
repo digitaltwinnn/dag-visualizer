@@ -81,8 +81,8 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, SHELF, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSubject, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
-  type BracketFrame, type BracketId, type LabelId, type PartId, type PipeId, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
+  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSubject, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  type BracketFrame, type BracketId, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
@@ -220,7 +220,7 @@ const groupIndex = (id: string): number => STAKE_GROUPS.indexOf(id.slice(id.inde
 const EASE_EPS = 0.002;
 /** The signs: the plane's height (the capitals stand about half of it), how far a group's name hangs
  *  under the staked shelf, how far a shelf's name stands off its right end, and their strength. */
-const SIGN: Readonly<{ h: number; drop: number; gap: number; op: number }> = { h: 1.5, drop: 1.0, gap: 0.5, op: 0.9 };
+const SIGN: Readonly<{ h: number; op: number }> = { h: 1.5, op: 0.9 };
 /** The pick slab under a bracket: how thick it stands off the frame's floor (world units). */
 const SLAB_H = 0.25;
 
@@ -503,10 +503,10 @@ export class SupplyView implements SceneView {
   }
 
   /** Build the plant from the layout (event-time: construction, a change of the fee networks). */
-  setLayout(feeNets: readonly string[]): void {
+  setLayout(feeNets: readonly string[], arrangement: PlantArrangement = "wide"): void {
     this._clear();
     this._feeNets = feeNets;
-    const L = layoutPlant(feeNets);
+    const L = layoutPlant(feeNets, arrangement);
     this._layout = L;
 
     // The one vessel's geometry: a round wall standing on its base (the layout's y is the base
@@ -611,19 +611,13 @@ export class SupplyView implements SceneView {
     // THE SIGNS (user, 2026-12-04): each group's name stands under its staked pad's front edge, centred
     // on it, and each row's name stands just past its last pad — text in the scene, not over it.
     // Locked is named like the groups (user, 2026-12-05). Furniture: never picked, never emphasised.
-    const front = L.shelves[0]?.max[2] ?? 0;
-    const floor = Math.min(...L.shelves.map((sh) => sh.min[1]));
-    for (const sh of L.shelves) {
-      if (sh.id === "shelf.staked") this._signs.push(makeSign(this._colors, plantName(sh.of), (sh.min[0] + sh.max[0]) / 2, floor - SIGN.drop, front, SIGN.h, "center"));
+    for (const sg of L.signs) {
+      const text = sg.name === "liquid" ? "Liquid" : sg.name === "staked" ? "Staked" : plantName(sg.name);
+      this._signs.push(makeSign(this._colors, text, sg.at[0], sg.at[1], sg.at[2], SIGN.h, sg.align));
     }
     // LOCKED'S LID WEARS A PADLOCK (user, 2026-12-05: "also show a lock printed on the lid").
     const locked = L.tanks.find((t) => t.id === "locked");
     if (locked) this._signs.push(makeLockSign(this._colors, locked.x, locked.y + locked.h + 0.21, locked.z, locked.w * 0.85));
-    // Each row is named once, past the right end of its LAST shelf.
-    for (const sh of L.shelves) {
-      if (L.shelves.some((o) => o.id === sh.id && o.max[0] > sh.max[0])) continue;
-      this._signs.push(makeSign(this._colors, sh.id === "shelf.liquid" ? "Liquid" : "Staked", sh.max[0] + SIGN.gap, (sh.min[1] + sh.max[1]) / 2, front, SIGN.h, "left"));
-    }
     for (const sg of this._signs) this.group.add(sg);
     for (const f of L.brackets) this._frames.push(this._buildFrame(f));
     for (const [id, path] of L.pipes) this._buildPipe(id, path);
@@ -1049,15 +1043,15 @@ export class SupplyView implements SceneView {
     const out = new Map<LabelId, Vec3>();
     const L = this._layout;
     if (!L) return out;
-    // A tank's label hangs under the FRONT EDGE of the shelf it stands on, below the tank: clear of the
-    // pipes over its top and of the deck's title (user, 2026-12-03). Locked stands on no shelf and
-    // takes the same height, so the staked row's amounts read on one line.
+    // Where a label stands is the layout's (`PlantLayout.labels`): a shown tank's, and the terminals'.
     for (const t of this._tanks) if (t.shown) {
-      const sl = t.slot;
-      out.set(t.id, [sl.x, sl.y - SHELF.drop - SHELF.thick, sl.z + sl.d / 2 + SHELF.padZ]);
+      const at = L.labels.get(t.id);
+      if (at) out.set(t.id, at);
     }
-    // The terminals' clocks hang under their ports.
-    for (const t of L.terminals) out.set(t.id, [t.at[0], t.at[1] - IO_PORT.r, t.at[2]]);
+    for (const t of L.terminals) {
+      const at = L.labels.get(t.id);
+      if (at) out.set(t.id, at);
+    }
     return out;
   }
 

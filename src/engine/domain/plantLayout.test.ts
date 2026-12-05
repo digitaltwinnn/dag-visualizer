@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop,
+  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -598,5 +598,154 @@ describe("the columns' order and the mint header's pieces", () => {
     expect(head[2].serves).not.toContain("liq.stardust");
     expect(head[2].serves).toContain("stk.foundation");
     expect(head.at(-1)!.serves).toEqual(["liq.community"]);
+  });
+});
+
+describe("the tall arrangement (a phone)", () => {
+  const nets = ["dor", "ded", "pacaswap"];
+  const W = layoutPlant(nets), T = layoutPlant(nets, "tall");
+  const slot = (L: PlantLayout, id: string) => L.tanks.find((t) => t.id === id)!;
+
+  it("a phone takes the tall plant, every other tier the wide one, and wide is the default", () => {
+    expect(plantArrangement("phone")).toBe("tall");
+    expect(plantArrangement("tablet")).toBe("wide");
+    expect(plantArrangement("desktop")).toBe("wide");
+    expect(W.arrangement).toBe("wide");
+    expect(T.arrangement).toBe("tall");
+  });
+  it("it is the same plant: the same tanks, pipes, anchors, branches and terminals by id", () => {
+    expect(T.tanks.map((t) => t.id)).toEqual(W.tanks.map((t) => t.id));
+    expect([...T.pipes.keys()].sort()).toEqual([...W.pipes.keys()].sort());
+    expect([...T.anchors.keys()].sort()).toEqual([...W.anchors.keys()].sort());
+    expect(T.branches.get("drop.delegators")!.map((b) => b.ride).sort()).toEqual(W.branches.get("drop.delegators")!.map((b) => b.ride).sort());
+    expect(T.terminals.map((t) => t.id)).toEqual(W.terminals.map((t) => t.id));
+    expect([...T.labels.keys()].sort()).toEqual([...W.labels.keys()].sort());
+  });
+  it("one row per container: its liquid tank on the left, its staked tank beside it at the same height", () => {
+    for (const t of T.tanks.filter((x) => x.plane === "liquid")) {
+      const s = slot(T, t.id.replace("liq.", "stk."));
+      expect(s.y).toBe(t.y);
+      expect(s.x - s.w / 2).toBeGreaterThan(t.x + t.w / 2);
+      expect(t.x).toBe(slot(T, "liq.treasury").x);
+    }
+    const rows = T.tanks.filter((x) => x.plane === "liquid").sort((a, b) => b.y - a.y).map((x) => x.id);
+    expect(rows).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "liq.community", "liq.metagraphs", "liq.exchanges"]);
+    // No row overlaps the next, and Locked stands under them all in the staked column.
+    const ys = [...new Set(T.tanks.map((t) => t.y))].sort((a, b) => a - b);
+    for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBeGreaterThan(TANK_SIZE.h + SHELF.drop + SHELF.thick);
+    expect(slot(T, "locked").y).toBe(ys[0]);
+    expect(slot(T, "locked").x).toBe(slot(T, "stk.treasury").x);
+  });
+  it("every network's fee line runs straight and level from the Metagraphs tank's side to the collector", () => {
+    const met = slot(T, "liq.metagraphs");
+    for (const id of [UNLISTED_FEE_LINE, ...nets.map((n) => `fee.${n}` as const)]) {
+      const run = T.pipes.get(id)!;
+      expect(run[0][0]).toBe(met.x + met.w / 2);
+      expect(run[0][1]).toBeGreaterThan(met.y);
+      expect(run[0][1]).toBeLessThan(met.y + met.h);
+      expect(run[1][1]).toBe(run[0][1]); // level until the fan-in
+      expect(run.at(-1)).toEqual(T.pipes.get("burn.header")![0]);
+    }
+    // Each on its own lane.
+    const lanes = [...T.pipes].filter(([id]) => id.startsWith("fee.") && !isCommunityLine(id)).map(([, run]) => run.at(-2)![1]);
+    expect(new Set(lanes).size).toBe(lanes.length);
+  });
+  it("Fees stands in the Metagraphs row, clear of the staked column", () => {
+    const out = T.terminals.find((t) => t.id === "io.out")!, met = slot(T, "liq.metagraphs"), stk = slot(T, "stk.metagraphs");
+    expect(out.at[1]).toBe(met.y + met.h / 2);
+    expect(out.at[0] + IO_PORT.r).toBeLessThan(stk.x - stk.w / 2);
+    expect(T.pipes.get("burn.header")!.at(-1)![0]).toBe(out.at[0] - IO_PORT.r);
+  });
+  it("Community's lines leave its side and come down the channel onto their lane, nested: further right is higher", () => {
+    const com = slot(T, "liq.community");
+    const via = ["fee.transfers" as const, ...nets.map((n) => communityLine(`fee.${n}`))].map((id) => T.pipes.get(id)!);
+    for (const run of via) {
+      expect(run[0][0]).toBe(com.x + com.w / 2);
+      expect(run[0][1]).toBeGreaterThan(com.y);
+      expect(run[1][1]).toBe(run[0][1]);
+      expect(run[2][0]).toBe(run[1][0]); // straight down
+      expect(run.at(-1)).toEqual(T.pipes.get("burn.header")![0]);
+    }
+    const byX = [...via].sort((a, b) => a[1][0] - b[1][0]);
+    for (let i = 1; i < byX.length; i++) {
+      expect(byX[i][0][1]).toBeGreaterThan(byX[i - 1][0][1]);
+      expect(byX[i][2][1]).toBeGreaterThan(byX[i - 1][2][1]);
+    }
+    // A network's Community variant joins that network's own lane.
+    for (const n of nets) expect(T.pipes.get(communityLine(`fee.${n}`))![2][1]).toBe(T.pipes.get(`fee.${n}`)![0][1]);
+    // Under Community's valve runs, so none is crossed.
+    expect(Math.max(...via.map((r) => r[0][1]))).toBeLessThan(T.pipes.get("payout.community")![0][1]);
+  });
+  it("a valve pair is two level runs between a row's tanks: the lock right, the unstake back left", () => {
+    for (const t of T.tanks.filter((x) => x.plane === "liquid")) {
+      const name = t.id.slice(4), s = slot(T, `stk.${name}`);
+      const lock = T.pipes.get(`lock.${name}` as PipeId)!, back = T.pipes.get(`payout.${name}` as PipeId)!;
+      expect(lock).toEqual([[t.x + t.w / 2, lock[0][1], t.z], [s.x - s.w / 2, lock[0][1], s.z]]);
+      expect(back).toEqual([[s.x - s.w / 2, back[0][1], s.z], [t.x + t.w / 2, back[0][1], t.z]]);
+      expect(lock[0][1]).not.toBe(back[0][1]);
+    }
+  });
+  it("the mint header runs down outside the liquid column and each drop turns in to its tank's side", () => {
+    const head = T.pipes.get("mint.header")!, mint = T.terminals.find((t) => t.id === "io.in")!;
+    expect(head[0]).toEqual([mint.at[0], mint.at[1] - IO_PORT.r, mint.at[2]]);
+    expect(head[1][0]).toBe(head[0][0]);
+    for (const [c, tank] of [["protocol", "liq.treasury"], ["stardust", "liq.stardust"], ["validators", "liq.community"]] as const) {
+      const t = slot(T, tank), end = T.pipes.get(`drop.${c}`)!.at(-1)!;
+      expect(end[0]).toBe(t.x - t.w / 2);
+      expect(end[1]).toBeGreaterThan(t.y);
+      expect(end[1]).toBeLessThan(t.y + t.h);
+      expect(T.beadPaths.get(`drop.${c}`)![0]).toEqual(head[0]);
+      expect(T.beadPaths.get(`drop.${c}`)!.at(-1)).toEqual(end);
+    }
+    expect(head[0][0]).toBeLessThan(slot(T, "liq.treasury").x - TANK_SIZE.w / 2);
+    // The header's pieces run end to end, and the first serves every tank a drop on it reaches.
+    const cut = T.pieces.filter((p) => p.pipe === "mint.header");
+    expect(cut[0].run[0]).toEqual(head[0]);
+    expect(cut.at(-1)!.run[1]).toEqual(head[1]);
+    for (let i = 1; i < cut.length; i++) expect(cut[i].run[0]).toEqual(cut[i - 1].run[1]);
+    expect([...cut[0].serves].sort()).toEqual(["liq.community", "liq.stardust", "liq.treasury"]);
+    expect(cut.at(-1)!.serves).toEqual(["liq.community"]);
+  });
+  it("the delegators' bead parts down the staked column: one ride per staked tank, ending in that tank's side", () => {
+    const drop = T.pipes.get("drop.delegators")!;
+    for (const b of T.branches.get("drop.delegators")!) {
+      const s = slot(T, b.to);
+      expect(b.path.slice(0, drop.length)).toEqual(drop);
+      expect(b.path.at(-1)![0]).toBe(s.x + s.w / 2);
+      expect(b.path.at(-1)![1]).toBeGreaterThan(s.y);
+      expect(b.path.at(-1)![1]).toBeLessThan(s.y + s.h);
+      // A stub and a tee serve each tank.
+      expect(T.stubs.some((st) => st.serves.length === 1 && st.serves[0] === b.to)).toBe(true);
+      expect(T.tees.some((te) => te.pipe === "drop.delegators" && te.serves?.[0] === b.to)).toBe(true);
+      // No ride doubles back on a point.
+      for (let i = 1; i < b.path.length; i++) expect(b.path[i]).not.toEqual(b.path[i - 1]);
+    }
+    expect(drop.at(-1)![0]).toBeGreaterThan(slot(T, "stk.treasury").x + TANK_SIZE.w / 2);
+  });
+  it("a pad stands under every tank but Metagraphs' staked place, and two uprights join Team's four liquid pads", () => {
+    for (const t of T.tanks) {
+      const on = T.shelves.some((sh) => sh.min[0] < t.x - t.w / 2 && sh.max[0] > t.x + t.w / 2 && Math.abs(sh.max[1] - (t.y - SHELF.drop)) < 1e-9);
+      expect(on).toBe(t.id !== "stk.metagraphs");
+    }
+    expect(T.posts).toHaveLength(2);
+    expect(T.posts.every((p) => p.id === "team" && p.from[0] === p.to[0] && p.to[1] > p.from[1])).toBe(true);
+  });
+  it("the columns are named at their head, and a tank's words stand beside it, outside the headers", () => {
+    expect(T.signs.map((s) => s.name)).toEqual(["liquid", "staked"]);
+    const top = slot(T, "liq.treasury").y + TANK_SIZE.h;
+    for (const s of T.signs) expect(s.at[1]).toBeGreaterThan(top);
+    const headX = T.pipes.get("mint.header")![0][0], stakeX = T.pipes.get("drop.delegators")!.at(-1)![0];
+    for (const t of T.tanks) {
+      const at = T.labels.get(t.id)!;
+      expect(at[1]).toBe(t.y + t.h / 2);
+      if (t.plane === "liquid") expect(at[0]).toBeLessThan(headX);
+      else expect(at[0]).toBeGreaterThan(stakeX);
+    }
+  });
+  it("the wide plant's signs: a name under each group's staked pad and Locked's, each row named once", () => {
+    expect(W.signs.map((s) => s.name)).toEqual(["team", "exchanges", "community", "metagraphs", "locked", "liquid", "staked"]);
+    const floor = Math.min(...W.shelves.map((sh) => sh.min[1]));
+    for (const s of W.signs.slice(0, 5)) expect(s.at[1]).toBe(floor - SIGN_PLACE.drop);
+    for (const t of W.tanks) expect(W.labels.get(t.id)![1]).toBe(t.y - SHELF.drop - SHELF.thick);
   });
 });

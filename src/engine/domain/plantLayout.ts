@@ -96,7 +96,26 @@ export type PlantLayout = {
    *  pad's top to the liquid pad's underside — what says the upper and lower tank of a column are one
    *  subject, now that no wall stands behind them. Locked has one row and no posts. */
   posts: { id: HolderGroup; from: Vec3; to: Vec3 }[];
+  /** Which arrangement this is (`PlantArrangement`). */
+  arrangement: PlantArrangement;
+  /** THE SIGNS' PLACES: a group's or Locked's name, and each row's ("liquid" / "staked"), where the
+   *  arrangement stands it. The view draws the text; it never works a place out for itself. */
+  signs: { name: HolderGroup | "locked" | "liquid" | "staked"; at: Vec3; align: "center" | "left" }[];
+  /** WHERE EACH TANK'S AND TERMINAL'S LABEL STANDS (the DOM words, `PlantLabels`): under the pad's
+   *  front edge in the wide plant, beside the tank in the tall one. */
+  labels: Map<LabelId, Vec3>;
 };
+
+/** THE PLANT HAS TWO ARRANGEMENTS OF ONE PLANT (user, 2026-12-05: "a more vertical option, would look
+ *  better on phone" — "can you re-use a lot of code so that only the positions essentially are
+ *  separated"): `wide` is the three stacked levels, `tall` one ROW per container — its liquid tank on
+ *  the left, its staked tank beside it — for a phone's portrait screen. Same ids, same pipes, same
+ *  rules; only the places and the pipes' routes differ, and both are this module's. */
+export type PlantArrangement = "wide" | "tall";
+/** The arrangement a screen tier takes: the tall plant on a phone, the wide one everywhere else. */
+export const plantArrangement = (tier: "phone" | "tablet" | "desktop"): PlantArrangement => (tier === "phone" ? "tall" : "wide");
+/** How far under the lowest pad a foot sign's middle stands, and how far past a row's last pad its name starts. */
+export const SIGN_PLACE = { drop: 1.0, gap: 0.5 } as const;
 
 /** A tank's box: a ROUND vessel stands in it, so `w` and `d` are both its diameter (design round 1,
  *  user 2026-12-03). */
@@ -428,7 +447,11 @@ export function pipeLength(path: readonly Vec3[]): number {
   return len;
 }
 
-export function layoutPlant(feeNets: readonly string[]): PlantLayout {
+export function layoutPlant(feeNets: readonly string[], arrangement: PlantArrangement = "wide"): PlantLayout {
+  return arrangement === "tall" ? layoutTall(feeNets) : layoutWide(feeNets);
+}
+
+function layoutWide(feeNets: readonly string[]): PlantLayout {
   const { w, h, d } = TANK_SIZE;
   const tanks: TankSlot[] = [];
   const anchors = new Map<PlantId, Vec3>();
@@ -614,12 +637,215 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     for (const x of [staked.min[0], staked.max[0]]) posts.push({ id: g, from: [x, staked.max[1], staked.min[2]], to: [x, liquid.min[1], liquid.min[2]] });
   }
   shelves.push(pad("shelf.staked", "locked", STK_Y, LOCKED_X, LOCKED_X));
+  // The signs: each group's name under its staked pad's front edge, each row's past its last pad.
+  const front = shelves[0].max[2];
+  const floor = Math.min(...shelves.map((sh) => sh.min[1]));
+  const signs: PlantLayout["signs"] = [];
+  for (const sh of shelves) if (sh.id === "shelf.staked") signs.push({ name: sh.of, at: [(sh.min[0] + sh.max[0]) / 2, floor - SIGN_PLACE.drop, front], align: "center" });
+  for (const sh of shelves) {
+    if (shelves.some((o) => o.id === sh.id && o.max[0] > sh.max[0])) continue;
+    signs.push({ name: sh.id === "shelf.liquid" ? "liquid" : "staked", at: [sh.max[0] + SIGN_PLACE.gap, (sh.min[1] + sh.max[1]) / 2, front], align: "left" });
+  }
+  // A tank's label hangs under the FRONT EDGE of its pad (user, 2026-12-03); a terminal's clock under its port.
+  const labels: PlantLayout["labels"] = new Map();
+  for (const t of tanks) labels.set(t.id, [t.x, t.y - SHELF.drop - SHELF.thick, t.z + t.d / 2 + SHELF.padZ]);
+  for (const t of terminals) labels.set(t.id, [t.at[0], t.at[1] - IO_PORT.r, t.at[2]]);
   return {
+    arrangement: "wide", signs, labels,
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors, posts,
     shelves,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },
       { plane: "staked", y: STK_Y, h },
+    ],
+  };
+}
+
+/** THE TALL PLANT'S MEASURES. `S` how far each column stands off the columns' middle, itself `off` right of the plant's axis, `pitch` one row to the
+ *  next, `gap` the extra between two groups, `head` how far outside its column a header runs. A pipe
+ *  meets a tank's SIDE here: `inAt` the height (× tank height) a mint drop or a stub enters at,
+ *  `lock` / `payout` the two valve runs'. Community's fee lines leave low on its right side, `feeBase`
+ *  up and `feeStep` apart, and come down the channel `feeX0` off the tank and `feeDX` apart. */
+const TALL = {
+  S: 5.2, off: 2.2, pitch: 6.3, gap: 1.0, head: 1.3, inAt: 0.75, lock: 0.7, payout: 0.45,
+  feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, feeTurn: 0.3, fan: 1.3, neck: 0.7,
+  signUp: 1.2, portUp: 2.7, label: 0.5,
+} as const;
+/** The rows, top to bottom; Locked stands under them in the staked column. */
+const TALL_ROWS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "bridge", "community", "metagraphs", "exchanges"];
+
+/** THE TALL ARRANGEMENT (user, 2026-12-05, option B): one row per container, its liquid tank left and
+ *  its staked tank right, joined by its two valve runs. MINT stands top left: its header runs DOWN
+ *  outside the liquid column and each drop turns in to its tank's side; the delegators' drop leaves
+ *  the terminal sideways, over both columns, and runs down outside the staked column with a stub into
+ *  each staked tank. FEES stands in the Metagraphs row: "metagraph are not staking so you can use a
+ *  straight horizontal line" — every network's line leaves the Metagraphs tank's side and runs
+ *  straight across to it; Community's lines (the transfers', a payer-less network's) leave low on its
+ *  side and come down the channel between the columns onto their own lane. */
+function layoutTall(feeNets: readonly string[]): PlantLayout {
+  const { w, h, d } = TANK_SIZE, r = IO_PORT.r, Z = PLANT_Z;
+  // The columns stand `off` right of the middle: the liquid tanks' names are the long ones, on the left.
+  const CL = TALL.off - TALL.S, CR = TALL.off + TALL.S, xl = CL - w / 2, xr = CL + w / 2, sl = CR - w / 2, sr = CR + w / 2;
+  const Lx = xl - TALL.head, Rx = sr + TALL.head;
+  const all = Object.keys(LIQ_X) as LiquidTank[];
+  // Row bases, from Locked's floor up: a pitch per row, and a gap more where the group changes.
+  const base = {} as Record<LiquidTank, number>;
+  let y = 0, below: BracketId = "locked";
+  for (const t of [...TALL_ROWS].reverse()) {
+    const g = bracketOf(`liq.${t}`);
+    y += TALL.pitch + (g !== below ? TALL.gap : 0);
+    base[t] = y;
+    below = g;
+  }
+  const tanks: TankSlot[] = [];
+  const anchors = new Map<PlantId, Vec3>();
+  const pipes = new Map<PipeId, Vec3[]>();
+  for (const t of all) {
+    tanks.push({ id: `liq.${t}`, x: CL, y: base[t], z: Z, w, h, d, plane: "liquid" });
+    anchors.set(`liq.${t}`, [CL, base[t] + h, Z]);
+  }
+  for (const t of all) {
+    tanks.push({ id: `stk.${t}`, x: CR, y: base[t], z: Z, w, h, d, plane: "staked" });
+    anchors.set(`stk.${t}`, [CR, base[t] + h, Z]);
+  }
+  tanks.push({ id: "locked", x: CR, y: 0, z: Z, w, h, d, plane: "locked" });
+  anchors.set("locked", [CR, h, Z]);
+
+  // A group's frame spans its rows; Metagraphs' stops at its liquid tank, where the fee lines start.
+  const brackets: BracketFrame[] = [];
+  for (const g of GROUPS) {
+    const rows = TALL_ROWS.filter((t) => bracketOf(`liq.${t}`) === g);
+    const lo = base[rows[rows.length - 1]], hi = base[rows[0]] + h;
+    brackets.push({ id: g, min: [xl - 0.5, lo - 0.5, Z - d / 2 - 0.5], max: [(g === "metagraphs" ? xr : sr) + 0.5, hi + 0.5, Z + d / 2 + 0.5] });
+    anchors.set(g, [TALL.off, lo, Z]);
+  }
+
+  // MINT: top left, over the liquid column's header.
+  const topY = base.treasury + h;
+  const portY = topY + TALL.portUp;
+  const inY = (t: LiquidTank) => base[t] + h * TALL.inAt;
+  const lead = 2 * PIPE_BEND;
+  const beadPaths = new Map<PipeId, Vec3[]>();
+  const tees: PlantLayout["tees"] = [];
+  const headTop: Vec3 = [Lx, portY - r, Z];
+  const drops: [MintClass, LiquidTank][] = [["protocol", "treasury"], ["stardust", "stardust"], ["validators", "community"]];
+  drops.forEach(([c, t], i) => {
+    const yIn = inY(t), last = i === drops.length - 1;
+    const into: Vec3 = [xl, yIn, Z];
+    pipes.set(`drop.${c}`, last ? [[Lx, yIn + lead, Z], [Lx, yIn, Z], into] : [[Lx, yIn, Z], into]);
+    beadPaths.set(`drop.${c}`, [headTop, [Lx, yIn, Z], into]);
+    if (!last) tees.push({ pipe: `drop.${c}`, at: [Lx, yIn, Z], run: [0, -1, 0], branch: [1, 0, 0] });
+  });
+  const headEnd = inY("community") + lead;
+  pipes.set("mint.header", [headTop, [Lx, headEnd, Z]]);
+  const pieces: PlantLayout["pieces"] = [];
+  let from = headTop[1];
+  drops.forEach(([, t], i) => {
+    const to = i === drops.length - 1 ? headEnd : inY(t);
+    const serves = [...new Set(drops.slice(i).flatMap(([c]) => pipeTanks(`drop.${c}`)))];
+    pieces.push({ pipe: "mint.header", serves, run: [[Lx, from, Z], [Lx, to, Z]] });
+    from = to;
+  });
+  // The delegators' drop: out of the terminal's side, over both columns, down outside the staked
+  // column. Its header is cut at every stub; a bead parts there, one into each staked tank that stands.
+  const stubY = (t: LiquidTank) => base[t] + h * TALL.inAt;
+  const delegators: Vec3[] = [[Lx + r, portY, Z], [Rx, portY, Z], [Rx, stubY(TALL_ROWS[0]), Z]];
+  pipes.set("drop.delegators", delegators);
+  const stubs: PlantLayout["stubs"] = [];
+  const branches: PlantLayout["branches"] = new Map();
+  branches.set("drop.delegators", TALL_ROWS.map((t, i) => ({
+    ride: `drop.delegators>stk.${t}` as RideId, to: `stk.${t}` as PartId,
+    path: [...delegators, ...(i > 0 ? [[Rx, stubY(t), Z] as Vec3] : []), [sr, stubY(t), Z]] as Vec3[],
+  })));
+  TALL_ROWS.forEach((t, i) => {
+    stubs.push({ pipe: "drop.delegators", serves: [`stk.${t}`], run: [[Rx, stubY(t), Z], [sr, stubY(t), Z]] });
+    tees.push({ pipe: "drop.delegators", at: [Rx, stubY(t), Z], run: [0, -1, 0], branch: [-1, 0, 0], serves: [`stk.${t}`] });
+    if (i > 0) stubs.push({ pipe: "drop.delegators", serves: TALL_ROWS.slice(i).map((x): PlantId => `stk.${x}`), run: [[Rx, stubY(TALL_ROWS[i - 1]), Z], [Rx, stubY(t), Z]] });
+  });
+  anchors.set("manifold", [xl, inY("community"), Z]);
+  for (const c of MINT_CLASSES) anchors.set(`drop.${c}`, pipes.get(`drop.${c}`)!.at(-1)!);
+
+  // FEES: in the Metagraphs row, between the columns. The lanes stack about the row's middle; each
+  // network's runs straight from the Metagraphs tank's side, and the lanes fan in to the terminal.
+  const fromMet = [UNLISTED_KEY, ...feeNets];
+  const n = fromMet.length, lanes = n + 1;
+  const feeY = base.metagraphs + h / 2;
+  const laneY = (rank: number) => feeY + FEE_DY * (rank - (lanes - 1) / 2);
+  // Community's lines nest: the one that comes down furthest right leaves highest and takes the
+  // highest lane, so none of them crosses another. The transfers' line is the outermost.
+  const downX = (i: number) => xr + TALL.feeX0 + TALL.feeDX * i;
+  const turnX = downX(n - 1) + TALL.feeTurn;
+  const neck: Vec3 = [turnX + TALL.fan, feeY, Z];
+  const out: Vec3 = [neck[0] + TALL.neck, feeY, Z];
+  const fromCom = (i: number, rank: number): Vec3[] => {
+    const py = base.community + TALL.feeBase + TALL.feeStep * i;
+    return [[xr, py, Z], [downX(i), py, Z], [downX(i), laneY(rank), Z], [turnX, laneY(rank), Z], [...neck]];
+  };
+  fromMet.forEach((net, rank) => {
+    const start: Vec3 = [xr, laneY(rank), Z];
+    const run: Vec3[] = [start, [turnX, laneY(rank), Z], [...neck]];
+    pipes.set(`fee.${net}`, run);
+    beadPaths.set(`fee.${net}`, [...run, out]);
+    anchors.set(`fee.${net}`, start);
+    if (feeNets.includes(net)) {
+      const via = fromCom(rank - 1, rank);
+      pipes.set(communityLine(`fee.${net}`), via);
+      beadPaths.set(communityLine(`fee.${net}`), [...via, out]);
+    }
+  });
+  const transfers = fromCom(n - 1, n);
+  pipes.set("fee.transfers", transfers);
+  beadPaths.set("fee.transfers", [...transfers, out]);
+  anchors.set("fee.transfers", transfers[0]);
+  pipes.set("burn.header", [[...neck], out]);
+  const terminals: Terminal[] = [{ id: "io.in", at: [Lx, portY, Z] }, { id: "io.out", at: [out[0] + r, feeY, Z] }];
+  brackets.push({ id: "deck", side: "in", min: [Lx - r, inY("community") - 0.5, Z - 1.5], max: [xl - 0.6, portY + r, Z + 1.5] });
+  brackets.push({ id: "deck", side: "out", min: [xr + 0.6, base.metagraphs, Z - 1.5], max: [out[0] + 2 * r, base.metagraphs + h, Z + 1.5] });
+  anchors.set("deck", [TALL.off, portY, Z]);
+
+  // Valves: lock runs right into the staked tank's side, the unstake run back left under it.
+  for (const t of all) {
+    const ly = base[t] + h * TALL.lock, py = base[t] + h * TALL.payout;
+    pipes.set(`lock.${t}`, [[xr, ly, Z], [sl, ly, Z]]);
+    pipes.set(`payout.${t}`, [[sl, py, Z], [xr, py, Z]]);
+    anchors.set(`valve.${t}`, [TALL.off, (ly + py) / 2, Z]);
+  }
+
+  // A pad under every tank (none where Fees stands, in Metagraphs' staked place); two uprights join
+  // Team's four liquid pads (its staked pads mostly stand empty, and posts between empty pads drew boxes).
+  const pad = (id: ShelfId, of: Shelf["of"], cx: number, by: number): Shelf => ({
+    id, of,
+    min: [cx - w / 2 - SHELF.padX, by - SHELF.drop - SHELF.thick, Z - d / 2 - SHELF.padZ],
+    max: [cx + w / 2 + SHELF.padX, by - SHELF.drop, Z + d / 2 + SHELF.padZ],
+  });
+  const shelves: Shelf[] = [];
+  for (const t of TALL_ROWS) {
+    const g = bracketOf(`liq.${t}`) as HolderGroup;
+    shelves.push(pad("shelf.liquid", g, CL, base[t]));
+    if (g !== "metagraphs") shelves.push(pad("shelf.staked", g, CR, base[t]));
+  }
+  shelves.push(pad("shelf.staked", "locked", CR, 0));
+  const posts: PlantLayout["posts"] = [];
+  const back = Z - d / 2 - SHELF.padZ;
+  for (const x of [CL - w / 2 - SHELF.padX, CL + w / 2 + SHELF.padX]) {
+    posts.push({ id: "team", from: [x, base.bridge - SHELF.drop, back], to: [x, base.treasury - SHELF.drop - SHELF.thick, back] });
+  }
+  // The columns are named once, at their head; a tank's words stand beside it, outside the headers.
+  const front = Z + d / 2 + SHELF.padZ;
+  const signs: PlantLayout["signs"] = [
+    { name: "liquid", at: [CL, topY + TALL.signUp, front], align: "center" },
+    { name: "staked", at: [CR, topY + TALL.signUp, front], align: "center" },
+  ];
+  const labels: PlantLayout["labels"] = new Map();
+  for (const t of tanks) labels.set(t.id, [t.plane === "liquid" ? Lx - TALL.label : Rx + TALL.label, t.y + h / 2, Z]);
+  labels.set("io.in", [Lx - r - TALL.label, portY, Z]);
+  labels.set("io.out", [terminals[1].at[0] + r + TALL.label, feeY, Z]);
+  return {
+    arrangement: "tall", signs, labels,
+    tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors, posts, shelves,
+    scaleLines: [
+      { plane: "liquid", y: base.treasury, h },
+      { plane: "staked", y: base.treasury, h },
     ],
   };
 }

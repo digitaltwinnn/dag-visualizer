@@ -59,7 +59,7 @@ import { CalloutSync, type CalloutState } from "./CalloutSync";
 import { Picking } from "./Picking";
 import { TrendStackSync, type TrendStackState } from "./TrendStackSync";
 import { PlantLabelSync, type PlantLabelRect } from "./PlantLabelSync";
-import { feeLineOfNet, type LabelId, type PlantId } from "./domain/plantLayout";
+import { feeLineOfNet, plantArrangement, type LabelId, type PlantArrangement, type PlantId } from "./domain/plantLayout";
 import { tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
 import { payerlessNets, supplyEvents } from "@/src/data/supplyEvents";
@@ -501,8 +501,10 @@ export class Engine {
     if (this._lpLinger !== undefined) clearTimeout(this._lpLinger);
     this._resizeReframeT = setTimeout(() => {
       this._resizeReframeT = undefined;
+      const relaid = this._relayPlant();
       const aspect = this.ctx.camera.aspect;
-      if (Math.abs(aspect - this._framedAspect) / this._framedAspect < 0.04) return;
+      // A plant that changed arrangement takes its other pose, whatever the aspect did.
+      if (!relaid && Math.abs(aspect - this._framedAspect) / this._framedAspect < 0.04) return;
       this._framedAspect = aspect;
       if (VIEW_POLICIES[this.mode].canvas && !this.transition.active()) {
         this._resolveFocus();
@@ -511,6 +513,21 @@ export class Engine {
     }, 250);
   };
   private _resizeReframeT: ReturnType<typeof setTimeout> | undefined;
+  /** The plant's arrangement on screen: tall on a phone, wide everywhere else. */
+  private _plantArrangement: PlantArrangement = "wide";
+  /** RE-LAY THE PLANT WHEN THE SCREEN CHANGES TIER (event-time: a resize settled). The view keeps its
+   *  levels, its unbonding and its subject across a re-layout; what the Engine feeds it is fed again.
+   *  True when the arrangement changed. */
+  private _relayPlant(): boolean {
+    const next = plantArrangement(breakpointOf(window.innerWidth));
+    if (next === this._plantArrangement) return false;
+    this._plantArrangement = next;
+    this.plant.setLayout(PLANT_FEE_NETS, next);
+    this.plant.setSceneColors(this._sceneColorMap);
+    this.plant.setPayerless(payerlessNets(PLANT_FEE_NETS, this._metaWallets));
+    this._syncPlantClock();
+    return true;
+  }
   /** THE PHONE SHEET'S SHIFT (`domain/sheetShift.ts`): the eased offset, in px, and what the camera
    *  was last given — so the projection is rewritten only when the shift, or the canvas, moved. */
   private _sheetShift = 0;
@@ -677,7 +694,9 @@ export class Engine {
     // until the first reading lands its read tanks stand empty, acquiring (rule 10).
     this.plant = new SupplyView(this.ctx.scene, colors, this._stageLight, this._rig.keyDir, this.ctx.nodeEnv(), this.ctx.camera);
     // The fee lines are the catalog's networks, from the one list the rail's levels read too.
-    this.plant.setLayout(PLANT_FEE_NETS);
+    // A phone stands the plant TALL (`plantArrangement`); `onResize` re-lays it when the tier changes.
+    this._plantArrangement = plantArrangement(breakpointOf(window.innerWidth));
+    this.plant.setLayout(PLANT_FEE_NETS, this._plantArrangement);
     this.plant.setSceneColors(this._sceneColorMap);
     this.plant.setLevels(Engine._plantShares(null));
 
@@ -2100,7 +2119,7 @@ export class Engine {
     },
     // The supply plant has ONE pose; `focus` takes the same-pose nudge, as the other views do.
     supplyOverview: () => {
-      this.cam.focus("supply");
+      this.cam.focus(this._plantArrangement === "tall" ? "supplyTall" : "supply");
       return true;
     },
   };
