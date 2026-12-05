@@ -9,7 +9,7 @@ const TABLE: Record<string, ReturnType<PlaceOf>> = {
   [TREASURY_A]: { group: "team", tank: "treasury" },
   [STARDUST]: { group: "team", tank: "stardust" },
   [KUCOIN_1]: { group: "exchanges", tank: "exchanges" },
-  [BRIDGE]: { group: "bridge", tank: "bridge" },
+  [BRIDGE]: { group: "team", tank: "bridge" },
 };
 const placeOf: PlaceOf = (a) => TABLE[a] ?? null;
 const BLOCK = (from: string, to: string, amount: number) => ({ transfers: [{ from, to, amount, fee: 0 }] });
@@ -90,6 +90,6 @@ describe("foldTransfers", () => {
     expect(team.in).toEqual({});
     expect(flowTotal(team.out)).toBe(110);
     expect(groupOfTank("foundation")).toBe("team");
-    expect(groupOfTank("bridge")).toBe("bridge");
+    expect(groupOfTank("bridge")).toBe("team");
   });
 });

@@ -115,13 +115,13 @@ describe("foldStaking", () => {
   it("stakingIdle: nothing locked, delegated, withdrawn or paid out", () => {
     const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);
     expect(stakingIdle(w.byGroup.team)).toBe(false);
-    expect(stakingIdle(w.byGroup.bridge)).toBe(true);
+    expect(stakingIdle(w.byGroup.exchanges)).toBe(true);
   });
   it("usesQueue: a withdrawal amount came from the queue (its card credits it)", () => {
     const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);
     expect(usesQueue(w.byGroup.community)).toBe(true); // a withdrawal the queue names
     expect(usesQueue(w.byGroup.team)).toBe(false); // locks and delegations are the snapshots' own
-    expect(usesQueue(w.byGroup.bridge)).toBe(false);
+    expect(usesQueue(w.byGroup.exchanges)).toBe(false);
     const unnamed = foldStaking(TICKS, EXACT, placeOf, null);
     expect(usesQueue(unnamed.byGroup.community)).toBe(false); // amount not known: nothing from the queue
   });

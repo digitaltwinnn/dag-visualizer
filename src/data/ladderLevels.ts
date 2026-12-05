@@ -293,12 +293,12 @@ export function registerNetworks(
 
 // ── Supply ──────────────────────────────────────────────────────────────────────────────────
 
-/** THE PLANT'S HOLDERS in plant order: the five holder brackets left to right, then Locked. HOLDERS
+/** THE PLANT'S HOLDERS in plant order: the four holder brackets left to right, then Locked. HOLDERS
  *  ONLY (user, 2026-12-04: "Input and output should not be in the subject of the explorer, focus on
  *  the holders only") — the deck has its own card above them and the transfers' bus is a flow, both
  *  reached from the scene. The explorer's first level lists these, the rail's ghost under the Input
  *  and output card opens the first, the holders card's pager steps them. */
-export const PLANT_BRACKETS: readonly BracketId[] = ["team", "exchanges", "bridge", "community", "metagraphs", "locked"];
+export const PLANT_BRACKETS: readonly BracketId[] = ["team", "exchanges", "community", "metagraphs", "locked"];
 
 /** THE DECK'S FEE-LINE NETWORKS: the listed metagraphs, in catalog order — the one list the rail's
  *  levels and the scene's layout (the Engine's `setLayout`) both take, so a fee line is laid where

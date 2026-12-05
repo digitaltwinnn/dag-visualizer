@@ -26,7 +26,7 @@ describe("the supply explorer's rows", () => {
     const rows = new Map(supplyBracketRows(read).map((r) => [r.id, r.share]));
     expect(rows.get("community")).toBeCloseTo(0.9, 9);
     expect(rows.get("locked")).toBeCloseTo(0.1, 9);
-    for (const id of ["team", "exchanges", "bridge", "metagraphs"] as const) expect(rows.get(id)).toBeNull();
+    for (const id of ["team", "exchanges", "metagraphs"] as const) expect(rows.get(id)).toBeNull();
     for (const r of supplyBracketRows(none)) expect(r.share).toBeNull();
   });
   it("the deck is a flow and never carries a share", () => {
@@ -38,9 +38,9 @@ describe("the supply explorer's rows", () => {
     const zero = tankReadings({ ...stocks, locked: 0 });
     expect(bracketShare("locked", zero)).toEqual({ share: 0 });
   });
-  it("a group that is one container lists no parts; Team lists its three containers", () => {
+  it("a group that is one container lists no parts; Team lists its four containers", () => {
     expect(supplyPartRows("community", [], read)).toEqual([]);
-    expect(supplyPartRows("team", [], read).map((r) => r.id)).toEqual(["liq.treasury", "liq.stardust", "liq.foundation"]);
+    expect(supplyPartRows("team", [], read).map((r) => r.id)).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge"]);
   });
   it("with the holder groups, each bracket's share is the sum of its tanks on both planes", () => {
     const big: SupplyStocks = { ledger: 1000, delegated: 200, locked: 100, ledgerAt: 1, total: 900, circulated: 600, at: 1 };
@@ -52,7 +52,6 @@ describe("the supply explorer's rows", () => {
     const r = tankReadings(big, partitionHolders(big, wallets, true));
     expect(bracketShare("team", r)!.share).toBeCloseTo(0.04, 9); // 10 + 5 liquid, 25 staked
     expect(bracketShare("exchanges", r)!.share).toBeCloseTo(0.1, 9); // a staked plate adds 0
-    expect(bracketShare("bridge", r)).toEqual({ share: 0 });
     expect(bracketShare("community", r)!.share).toBeCloseTo((600 - 115 + 300 - 25) / 1000, 9);
     const all = supplyBracketRows(r).reduce((a, x) => a + (x.share ?? 0), 0);
     expect(all).toBeCloseTo(1, 9); // every $DAG once

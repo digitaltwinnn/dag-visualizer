@@ -53,7 +53,7 @@ export type StakingWindow = {
   secondsPerEpoch: number | null;
 };
 
-const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
+const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "metagraphs", "community"];
 const TANKS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
 
 const emptyGroup = (): GroupStaking => ({

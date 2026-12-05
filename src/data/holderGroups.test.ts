@@ -61,8 +61,8 @@ describe("groupOf — one wallet, one group", () => {
   });
   it("DAGScan's labels place exchanges, the bridge and Team Foundation through the one table", () => {
     expect(groupOf("DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2", "Kucoin Exchange")).toEqual({ group: "exchanges", tank: "exchanges" });
-    expect(groupOf("DAG471pakWWz3ZAFvX5uhA7uyufSkv7E41Lh77Ge", "Bridge Cold Wallet")).toEqual({ group: "bridge", tank: "bridge" });
-    expect(groupOf("DAG7R9cHuBgWS7w2tybcJHrTHFxtMdNB6523JAMQ", "Bridge Hot Wallet")).toEqual({ group: "bridge", tank: "bridge" });
+    expect(groupOf("DAG471pakWWz3ZAFvX5uhA7uyufSkv7E41Lh77Ge", "Bridge Cold Wallet")).toEqual({ group: "team", tank: "bridge" });
+    expect(groupOf("DAG7R9cHuBgWS7w2tybcJHrTHFxtMdNB6523JAMQ", "Bridge Hot Wallet")).toEqual({ group: "team", tank: "bridge" });
     expect(groupOf("DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U", "Team Foundation")).toEqual({ group: "team", tank: "foundation" });
     expect(LABEL_GROUPS.map((g) => g.group)).toEqual(["exchanges", "bridge", "foundation"]);
   });

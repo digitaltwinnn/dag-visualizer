@@ -11,7 +11,7 @@ import { StakedTankStaking } from "@/components/inspector/supplyCards/StakingPar
 import { useSupplyTransfers } from "@/components/useSupplyTransfers";
 import { MintShare, TeamSentList, TeamSpending } from "@/components/inspector/supplyCards/TeamSent";
 import { LABEL_CREDITED, LabelTable, LabelsCredit, MetagraphTable, Note, WalletTable, figureWords, walletsWord } from "@/components/inspector/supplyCards/holderParts";
-import { bracketHoldings, bracketTanks, bridgeRows, groupStakeAt, groupStaked, exchangeRows, metagraphRows, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type Holdings, type Unread } from "@/src/data/holderCards";
+import { bracketHoldings, bracketTanks, groupStakeAt, groupStaked, exchangeRows, metagraphRows, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type Holdings, type Unread } from "@/src/data/holderCards";
 import type { HolderPartition } from "@/src/data/holderGroups";
 import { LOCKED_ADDRESSES, STRANDED_STARDUST, type HolderGroup, type LiquidTank } from "@/src/data/supplyFacts";
 import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
@@ -34,13 +34,13 @@ import { compactDag, midHash } from "@/src/util/format";
 //     remainder sentence, its labelled-not-grouped wallets and any disagreement; then its STAKE —
 //     principal, accruing, unbonding (a measured zero says "None staked"), the live window's staking
 //     (`StakingParts`) and, on Community, the unbonding queue, credited "Queue: DAGScan";
-//   · a container (Treasury, Stardust Collective, Team Foundation): Owns, Liquid, Staked — its own
+//   · a container (Treasury, Stardust Collective, Team Foundation, Bridge): Owns, Liquid, Staked — its own
 //     wallets' stake (`tankStakeFacts`) — and Share of supply, then its wallets by name and what it sent;
 //   · Locked: its two kinds, and why neither can move.
 // The manifold holds no balance of its own (the spec: "the manifold: none"): `ManifoldBody` states what passed through it.
 
 const NOT_READ = "Not read yet";
-const HOLDER_BRACKETS: ReadonlySet<string> = new Set<HolderGroup>(["team", "exchanges", "bridge", "metagraphs", "community"]);
+const HOLDER_BRACKETS: ReadonlySet<string> = new Set<HolderGroup>(["team", "exchanges", "metagraphs", "community"]);
 /** A key-derived address: "DAG", a check digit and 36 characters of the key's hash (`address.scala`). */
 const KEY_ADDRESS_LEN = 40;
 const FROZEN = LOCKED_ADDRESSES.length - 1;
@@ -49,7 +49,7 @@ const dag = (v: number) => `${compactDag(v)} $DAG`;
 
 /** The parts that rest on DAGScan's labels alone: with the labels unavailable they are off the stage,
  *  and their cards say why. */
-const LABEL_BORNE: ReadonlySet<string> = new Set(["exchanges", "bridge", "liq.foundation", "liq.exchanges", "liq.bridge", "stk.exchanges", "stk.bridge", "stk.foundation"]);
+const LABEL_BORNE: ReadonlySet<string> = new Set(["exchanges", "liq.foundation", "liq.exchanges", "liq.bridge", "stk.exchanges", "stk.bridge", "stk.foundation"]);
 /** A wallet pass older than the stocks by more than this is dated on the card. */
 const HOLDERS_STALE_MS = 90_000;
 
@@ -169,7 +169,6 @@ function BracketFacts({ group, readings, holders, absent }: { group: HolderGroup
 /** A group's own section. */
 function GroupSection({ group, holders }: { group: HolderGroup; holders: HolderPartition }) {
   if (group === "exchanges" && holders.labelsOk) return <LabelTable rows={exchangeRows(holders)} label="By exchange" name="Exchange" />;
-  if (group === "bridge" && holders.labelsOk) return <LabelTable rows={bridgeRows(holders)} label="Wallets" name="Wallet" />;
   if (group === "metagraphs") return <MetagraphTable rows={metagraphRows(holders)} />;
   if (group === "community") return <CommunitySection holders={holders} />;
   if (group === "team") {
@@ -265,6 +264,8 @@ function TankFacts({ id, readings, holders, absent }: { id: PlantId; readings: R
 }
 
 function LiquidSection({ tank, holders }: { tank: LiquidTank; holders: HolderPartition }) {
+  // The Bridge is Team's container: its wallets by DAGScan's label, no mint share and no sent list.
+  if (tank === "bridge") return <WalletTable rows={tankWallets(holders, tank)} />;
   if (tank !== "treasury" && tank !== "stardust" && tank !== "foundation") return null;
   return (
     <>

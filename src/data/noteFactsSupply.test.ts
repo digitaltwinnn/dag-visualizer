@@ -69,16 +69,15 @@ describe("supplyNoteFacts", () => {
       "Liquid share of the supply: 72.5%",
       "Staked share of the supply: 25.5%",
       "Locked share of the supply: 2.0%",
-      "Team share of the supply: 1.5%",
+      "Team share of the supply: 11.5%",
       "Exchanges share of the supply: 17.0%",
-      "Bridge share of the supply: 10.0%",
       "Community share of the supply: 69.5%",
     ]);
     expect(out.lead).toEqual({ kind: "now" });
     expect(out.names).toEqual(expect.arrayContaining(["Dor Technologies", "Exchanges", "Community"]));
     expect(out.facts.filter((f) => f.label.endsWith("paid in fees in the window") && f.label !== "$DAG paid in fees in the window")).toHaveLength(NOTE_FEE_NETS);
     // Metagraphs holds nothing here: an empty group is not listed.
-    expect(NOTE_GROUPS).toEqual(["team", "exchanges", "bridge", "community", "metagraphs"]);
+    expect(NOTE_GROUPS).toEqual(["team", "exchanges", "community", "metagraphs"]);
   });
   it("a share is held to the gate as a share: its value is the fraction, its text the screen's", () => {
     const f = supplyNoteFacts(input())!.facts.find((x) => x.label === "Exchanges share of the supply")!;
@@ -92,7 +91,7 @@ describe("supplyNoteFacts", () => {
     expect(labels).not.toContain("Exchanges share of the supply");
     // Community is the remainder: a ceiling while a named wallet it subtracts was not read.
     expect(labels).not.toContain("Community share of the supply");
-    expect(labels).toContain("Bridge share of the supply");
+    expect(labels).toContain("Team share of the supply");
   });
   it("states the cut alone when the holder groups were not read", () => {
     const labels = supplyNoteFacts(input({ holders: null }))!.facts.map((f) => f.label);

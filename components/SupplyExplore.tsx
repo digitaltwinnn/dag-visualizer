@@ -21,7 +21,7 @@ import { useStore } from "@/src/store/store";
 // THE SUPPLY VIEW'S EXPLORER — a DESCRIPTION for the one `Explorer` component (read
 // `components/explorer/Explorer.tsx`). HOLDERS ONLY (user, 2026-12-04: "Input and output should not be
 // in the subject of the explorer, focus on the holders only"): the first level lists each group of
-// holders and Locked; under Team, its three containers. A group that is one container opens no second
+// holders and Locked; under Team, its four containers. A group that is one container opens no second
 // level. Input and output, its lines and the transfers are the scene's and the rail's, never a row.
 // Membership and order are `ladderLevels`' (the same lists the rail's ghost and pager step, via
 // `src/data/supplyRows.ts`); this file only dresses a row. The open level is READ FROM THE STORE

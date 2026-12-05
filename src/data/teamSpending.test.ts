@@ -11,7 +11,7 @@ const ROWS: SentRow[] = [
   row(5, 500_000, "exchanges"),
   row(9, 400_000, "community"),
   row(12, 3_000_000, "team", true), // inside the team: never spending
-  row(40, 9_000_000, "bridge"), // older than the window: not counted, and proof the pages reached back
+  row(40, 9_000_000, "metagraphs"), // older than the window: not counted, and proof the pages reached back
 ];
 
 describe("spendingBy", () => {
@@ -20,7 +20,7 @@ describe("spendingBy", () => {
     expect(s.byGroup.exchanges).toBe(1_200_000);
     expect(s.byGroup.community).toBe(400_000);
     expect(s.byGroup.team).toBeUndefined();
-    expect(s.byGroup.bridge).toBeUndefined();
+    expect(s.byGroup.metagraphs).toBeUndefined();
     expect(s.total).toBe(1_600_000);
   });
   it("is a floor until a page reached back past the window", () => {

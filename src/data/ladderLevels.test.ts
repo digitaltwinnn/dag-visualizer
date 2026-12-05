@@ -270,11 +270,11 @@ describe("latestTickOf", () => {
 // transfers' line. Locked and the bus hold no parts.
 describe("the plant's levels", () => {
   it("lists the holders in plant order: no deck and no bus", () => {
-    expect(PLANT_BRACKETS).toEqual(["team", "exchanges", "bridge", "community", "metagraphs", "locked"]);
+    expect(PLANT_BRACKETS).toEqual(["team", "exchanges", "community", "metagraphs", "locked"]);
   });
   it("lists a bracket's parts as the layout orders them", () => {
-    // Only what has a card of its own: Team's three containers; a group that is one container lists none.
-    expect(plantPartsLevel("team", ["a"])).toEqual(["liq.treasury", "liq.stardust", "liq.foundation"]);
+    // Only what has a card of its own: Team's four containers; a group that is one container lists none.
+    expect(plantPartsLevel("team", ["a"])).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge"]);
     expect(plantPartsLevel("exchanges", ["a"])).toEqual([]);
     expect(plantPartsLevel("deck", ["a", "b"])).toEqual(["drop.protocol", "drop.stardust", "drop.validators", "drop.delegators", "manifold", "fee.a", "fee.b", "fee.unlisted", "fee.transfers"]);
     expect(plantPartsLevel("locked", ["a"])).toEqual([]);

@@ -29,7 +29,7 @@ import type { SnapshotExact } from "./types";
 // Pure: no store values, react or I/O (the colocated test is the specification — rule 4).
 
 /** The holder groups a note may state, in the plant's order left to right. */
-export const NOTE_GROUPS: readonly BracketId[] = ["team", "exchanges", "bridge", "community", "metagraphs"];
+export const NOTE_GROUPS: readonly BracketId[] = ["team", "exchanges", "community", "metagraphs"];
 /** How many fee-paying networks the note is shown, busiest first. */
 export const NOTE_FEE_NETS = 2;
 

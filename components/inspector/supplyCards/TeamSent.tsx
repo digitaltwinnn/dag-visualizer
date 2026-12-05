@@ -33,11 +33,12 @@ const FAILED = "Couldn't read the transfers";
 /** The destination groups "Is spending" names, in the spec's order (the team's own is never spending). */
 const SPENT_TO: readonly { group: HolderGroup; name: string }[] = [
   { group: "exchanges", name: "Exchanges" },
-  { group: "bridge", name: "Bridge" },
   { group: "metagraphs", name: "Metagraphs" },
   { group: "community", name: "Community" },
 ];
 
+// The Bridge is Team's container too (user, 2026-12-05), but what leaves it is its users' withdrawals,
+// not the team's spending, and its sent transfers are not read: "Is spending" stays these three.
 const TEAM_TANKS: readonly TeamTank[] = ["treasury", "stardust", "foundation"];
 const addressesOf = (h: HolderPartition, tanks: readonly TeamTank[]): string[] => tanks.flatMap((t) => tankWallets(h, t).map((w) => w.address));
 const placement = (h: HolderPartition) => sentPlacement(h, (id) => networkMark(id).label);

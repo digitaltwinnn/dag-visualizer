@@ -104,11 +104,6 @@ export function exchangeRows(h: HolderPartition): LabelRow[] {
   return byName(tankWallets(h, "exchanges"), (r) => exchangeName(r.name ?? "Exchange"));
 }
 
-/** The Bridge card's table: its wallets by DAGScan's label ("Bridge Cold Wallet"), largest first. */
-export function bridgeRows(h: HolderPartition): LabelRow[] {
-  return byName(tankWallets(h, "bridge"), (r) => r.name ?? "Bridge");
-}
-
 /** One wallet on the Metagraphs card: its network, its roles there (the owner pays the network's
  *  snapshot fees; the staking wallet's balance earns the fee rule's discount, `feeDiscount`, 0..1) and
  *  its balance (null: not read). */
@@ -177,7 +172,7 @@ function stakeOver(h: HolderPartition, mine: (at: ReturnType<ReturnType<typeof p
   return out;
 }
 
-const NAMED_GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs"];
+const NAMED_GROUPS: readonly HolderGroup[] = ["team", "exchanges", "metagraphs"];
 
 /** A group's unbonding as the card states it: the amount (null when it is not read, or when the readings
  *  disagree), "at least" (`floor`: some of a named group's wallets' stake was not read), "at most"
@@ -273,7 +268,7 @@ export type Unread = { wallets: number; networks: number };
 
 export function unreadOf(h: HolderPartition, id: PlantId): Unread {
   const networks = (name: string) => (name === "metagraphs" ? h.unreadNets.length : 0);
-  if (id === "team" || id === "exchanges" || id === "bridge" || id === "metagraphs") {
+  if (id === "team" || id === "exchanges" || id === "metagraphs") {
     const place = placeOf(h);
     const wallets = h.wallets.filter((w) => place(w)?.group === id && (w.liquid == null || w.staked == null)).length;
     return { wallets, networks: networks(id) };

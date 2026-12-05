@@ -24,7 +24,7 @@ export type Classified = {
 
 const LOCKED: ReadonlySet<string> = new Set(LOCKED_ADDRESSES);
 const COMMUNITY: Place = { group: "community", tank: "community" };
-const TEAM_TANKS: ReadonlySet<LiquidTank> = new Set<LiquidTank>(["treasury", "stardust", "foundation"]);
+const TEAM_TANKS: ReadonlySet<LiquidTank> = new Set<LiquidTank>(["treasury", "stardust", "foundation", "bridge"]);
 
 /** The bracket a liquid tank belongs to. */
 export const groupOfTank = (t: LiquidTank): HolderGroup => (TEAM_TANKS.has(t) ? "team" : (t as HolderGroup));

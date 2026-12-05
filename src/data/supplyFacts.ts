@@ -15,7 +15,7 @@ export const EPOCHS_PER_YEAR = 485_502;
 export type MintClass = "protocol" | "stardust" | "validators" | "delegators";
 
 /** The holder groups the supply view reads. */
-export type HolderGroup = "team" | "exchanges" | "bridge" | "metagraphs" | "community";
+export type HolderGroup = "team" | "exchanges" | "metagraphs" | "community";
 
 /** The liquid tanks the plant draws. */
 export type LiquidTank =
@@ -27,8 +27,10 @@ export type LiquidTank =
   | "metagraphs"
   | "community";
 
-/** The team's three tanks. */
-export type TeamTank = "treasury" | "stardust" | "foundation";
+/** The team's four containers. THE BRIDGE IS THE TEAM'S (user, 2026-12-05: "The bridge is also owned by
+ *  the team … add it to the right on their shelf" — his statement; the wallets themselves are DAGScan's
+ *  "Bridge" labels, which name what they are and not who runs them). */
+export type TeamTank = "treasury" | "stardust" | "foundation" | "bridge";
 
 /** Share of each epoch's mint by class: protocol 0.30, Stardust 0.25, validators 0.135 (0.10 + 0.035 commission), delegators 0.315. */
 export const MINT_SPLIT: Readonly<Record<MintClass, number>> = {

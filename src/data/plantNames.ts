@@ -9,7 +9,6 @@ import { UNLISTED_FEE_LINE, bracketOf, isBracketId, type PlantId } from "@/src/e
 const GROUP_NAMES: Readonly<Record<HolderGroup, string>> = {
   team: "Team",
   exchanges: "Exchanges",
-  bridge: "Bridge",
   metagraphs: "Metagraphs",
   community: "Community",
 };

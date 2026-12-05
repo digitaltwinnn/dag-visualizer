@@ -64,7 +64,9 @@ export function groupOf(
   if (team) return { group: "team", tank: team };
   if (metaWallets.has(address)) return { group: "metagraphs", tank: "metagraphs" };
   const row = label ? LABEL_GROUPS.find((g) => g.match.test(label)) : undefined;
-  if (row?.group === "foundation") return { group: "team", tank: "foundation" };
+  // Team Foundation and the Bridge are Team's containers (the bridge by the user's statement,
+  // 2026-12-05: "The bridge is also owned by the team").
+  if (row?.group === "foundation" || row?.group === "bridge") return { group: "team", tank: row.group };
   if (row) return { group: row.group, tank: row.group };
   return { group: "community", tank: "community" };
 }

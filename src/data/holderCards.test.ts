@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { partitionHolders, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { groupStakeAt, groupStaked, bracketHoldings, bracketTanks, bridgeRows, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
+import { groupStakeAt, groupStaked, bracketHoldings, bracketTanks, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 
 const S: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, locked: 0.084e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
@@ -32,10 +32,10 @@ const R = tankReadings(S, H);
 describe("the holder cards' facts", () => {
   it("a bracket owns its tanks on both planes and can spend its liquid ones", () => {
     const team = bracketHoldings("team", R)!;
-    expect(team.canSpend).toEqual({ amount: 39e6, floor: false, ceiling: false });
-    expect(team.owns).toEqual({ amount: 58e6, floor: false, ceiling: false });
-    expect(team.share).toBeCloseTo(58e6 / S.ledger, 12);
-    expect(bracketHoldings("bridge", R)!.canSpend).toEqual({ amount: 430e6, floor: true, ceiling: false }); // one hot wallet unread
+    // The Bridge is Team's fourth container: its 430M counts in, and its one unread hot wallet makes Team a floor.
+    expect(team.canSpend).toEqual({ amount: 469e6, floor: true, ceiling: false });
+    expect(team.owns).toEqual({ amount: 488e6, floor: true, ceiling: false });
+    expect(team.share).toBeCloseTo(488e6 / S.ledger, 12);
     expect(bracketHoldings("team", tankReadings(null, H))).toBeNull();
     expect(bracketHoldings("exchanges", tankReadings(S, partitionHolders(S, WALLETS, false)))).toBeNull(); // folded: off the stage
     expect(bracketHoldings("locked", R)!.owns.amount).toBeCloseTo(84e6, 0);
@@ -45,9 +45,9 @@ describe("the holder cards' facts", () => {
     const cold = WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null }));
     const r = tankReadings(S, partitionHolders(S, cold, true, { metagraphs: METAS }));
     const team = bracketHoldings("team", r)!;
-    expect(team.canSpend).toEqual({ amount: 39e6, floor: false, ceiling: false });
-    expect(team.owns).toEqual({ amount: 39e6, floor: true, ceiling: false });
-    expect(team.share).toBeCloseTo(39e6 / S.ledger, 12);
+    expect(team.canSpend).toEqual({ amount: 469e6, floor: true, ceiling: false }); // a floor by the bridge's unread hot wallet
+    expect(team.owns).toEqual({ amount: 469e6, floor: true, ceiling: false });
+    expect(team.share).toBeCloseTo(469e6 / S.ledger, 12);
     // Community's remainder still holds every named stake: a ceiling.
     expect(bracketHoldings("community", r)!.owns.ceiling).toBe(true);
   });
@@ -68,7 +68,7 @@ describe("the holder cards' facts", () => {
     expect(groupStakeAt(H, "team")).toBeNull();
   });
   it("a bracket's tanks are its vessel parts on both planes", () => {
-    expect(bracketTanks("team")).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "stk.treasury", "stk.stardust", "stk.foundation"]);
+    expect(bracketTanks("team")).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "stk.treasury", "stk.stardust", "stk.foundation", "stk.bridge"]);
     expect(bracketTanks("deck")).toEqual([]);
   });
   it("a tank lists its wallets, a team wallet by the protocol's name", () => {
@@ -78,15 +78,12 @@ describe("the holder cards' facts", () => {
     ]);
     expect(tankWallets(H, "foundation").map((r) => r.name)).toEqual(["Team Foundation"]);
   });
-  it("exchanges by exchange and the bridge by label, largest first, a wallet not read counted", () => {
+  it("exchanges by exchange, largest first; the bridge's wallets stand in Team's Bridge container", () => {
     expect(exchangeRows(H)).toEqual([
       { name: "Kucoin", balance: 512e6, wallets: 2, unread: 0 },
       { name: "Gate", balance: 83e6, wallets: 1, unread: 0 },
     ]);
-    expect(bridgeRows(H)).toEqual([
-      { name: "Bridge Cold Wallet", balance: 420e6, wallets: 1, unread: 0 },
-      { name: "Bridge Hot Wallet", balance: 10e6, wallets: 2, unread: 1 },
-    ]);
+    expect(tankWallets(H, "bridge").map((r) => r.name)).toEqual(["Bridge Cold Wallet", "Bridge Hot Wallet", "Bridge Hot Wallet"]);
   });
   it("the Metagraphs rows are the wallets the tank sums, each once with every role it holds", () => {
     const BOTH = "DAG5DATZApWhWE1QaCfuf5JDABwubh8xzLNRbGmC";
@@ -112,19 +109,19 @@ describe("the holder cards' facts", () => {
     expect(rows.reduce((a, r) => a + (r.balance ?? 0), 0)).toBeCloseTo(h.liquid.metagraphs, 6); // the rows are the tank
   });
   it("a group's stake is summed over its wallets, with how many were read", () => {
-    expect(stakeFacts(H, "team")).toEqual({ principal: 16e6, accruing: 2e6, unbonding: 1e6, read: 3, unread: 0 });
+    expect(stakeFacts(H, "team")).toEqual({ principal: 16e6, accruing: 2e6, unbonding: 1e6, read: 6, unread: 0 });
     expect(stakeFacts(H, "exchanges")).toEqual({ principal: 0, accruing: 0, unbonding: 0, read: 3, unread: 0 });
     expect(stakeFacts(H, "community").read).toBe(0);
   });
   it("a container's stake is its own wallets', and the containers of a group sum to the group's", () => {
-    const tanks = (["treasury", "stardust", "foundation"] as const).map((t) => tankStakeFacts(H, t));
+    const tanks = (["treasury", "stardust", "foundation", "bridge"] as const).map((t) => tankStakeFacts(H, t));
     const team = stakeFacts(H, "team");
     for (const k of ["principal", "accruing", "unbonding", "read", "unread"] as const) expect(tanks.reduce((a, t) => a + t[k], 0)).toBeCloseTo(team[k], 6);
     expect(tankStakeFacts(H, "treasury").read).toBeGreaterThan(0);
   });
   it("counts what a tank or a bracket could not read, each in its own noun", () => {
     expect(unreadOf(H, "liq.bridge")).toEqual({ wallets: 1, networks: 0 });
-    expect(unreadOf(H, "bridge")).toEqual({ wallets: 1, networks: 0 });
+    expect(unreadOf(H, "team")).toEqual({ wallets: 1, networks: 0 });
     expect(unreadOf(H, "liq.community")).toEqual({ wallets: 0, networks: 0 });
     expect(unreadOf(H, "locked")).toEqual({ wallets: 0, networks: 0 });
     const nets = partitionHolders(S, WALLETS, true, { unreadNets: [SWAP] });
@@ -142,7 +139,7 @@ describe("sentPlacement", () => {
     expect(at("DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX")).toEqual({ group: "team", label: "Protocol wallet" });
     expect(at("DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U")).toEqual({ group: "team", label: "Team Foundation" });
     expect(at("DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2")).toEqual({ group: "exchanges", label: "Kucoin Exchange" });
-    expect(at("DAG471pakWWz3ZAFvX5uhA7uyufSkv7E41Lh77Ge")).toEqual({ group: "bridge", label: "Bridge Cold Wallet" });
+    expect(at("DAG471pakWWz3ZAFvX5uhA7uyufSkv7E41Lh77Ge")).toEqual({ group: "team", label: "Bridge Cold Wallet" });
     expect(at(DOR_OWNER)).toEqual({ group: "metagraphs", label: "Dor owner" });
   });
   it("leaves an address the partition does not hold unplaced", () => {

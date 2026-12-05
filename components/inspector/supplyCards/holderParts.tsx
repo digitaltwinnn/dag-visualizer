@@ -101,7 +101,7 @@ export function MetagraphTable({ rows }: { rows: readonly MetagraphRow[] }) {
 /** The parts whose group rests on DAGScan's labels: their cards credit DAGScan. A staking valve pair is
  *  its group's as its staked tank is (the valve's figures are placed by the same labels). */
 export const LABEL_CREDITED: ReadonlySet<string> = new Set([
-  "team", "exchanges", "bridge", "community",
+  "team", "exchanges", "community",
   "liq.foundation", "liq.exchanges", "liq.bridge", "liq.community",
   "stk.foundation", "stk.exchanges", "stk.bridge", "stk.community",
   "valve.foundation", "valve.exchanges", "valve.bridge", "valve.community",

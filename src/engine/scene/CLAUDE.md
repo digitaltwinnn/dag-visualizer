@@ -933,6 +933,12 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   Furniture: never picked, never emphasised. Each group's sign is centred under its staked pad, and
   "Liquid" / "Staked" are named once, past the last pad of each row. A group with no stake keeps an
   empty staked pad: the place stands, the tank is not drawn.
+- **THE BRIDGE IS TEAM'S FOURTH CONTAINER** (user, 2026-12-05: "The bridge is also owned by the team? I
+  think we should add it to the right on their shelf" — "yes moveit"). It stands at the right end of
+  Team's pads (Treasury, Stardust, Team Foundation, Bridge), under the mint header with no drop of its
+  own; there is no Bridge group, bracket or sign, and its balance counts in Team's total. The columns
+  now read Team · Community · Metagraphs, then past Fees Exchanges and Locked. Passages in this file
+  that place Bridge beside Exchanges, or name five holder groups, describe the plant before this.
 - **Where one tube becomes two, the bead parts too** (user, 2026-12-05). `plantLayout.branches` names
   one ride per staked tank for the delegators' drop (`RideId`): the drop's own bead path, on along the
   staked header and down that tank's stub. The view releases one bead on every STANDING tank's ride at

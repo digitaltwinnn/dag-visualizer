@@ -106,8 +106,8 @@ export const FILM_MIN = 0.01;
 /** Height of the header just above the staked tanks, where the delegators' drop ends. */
 export const STAKED_HEADER_Y = 5.45;
 
-const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "community", "metagraphs"];
-const TEAM_TANKS = ["treasury", "stardust", "foundation"] as const;
+const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "community", "metagraphs"];
+const TEAM_TANKS = ["treasury", "stardust", "foundation", "bridge"] as const;
 const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
 // One z for every plane. THE PLANT DRAWS NO TRANSFERS BETWEEN GROUPS (user, 2026-12-05: "remove the
@@ -116,7 +116,11 @@ const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators"
 // tank's top (5) and the liquid base (8) holds the valve and its readout.
 const LIQ_Y = 8, STK_Y = 0, PLANT_Z = 0, DECK_Y = 16, LANE_Y = 14.8;
 const DECK_Z = PLANT_Z;
-/** THE COLUMNS' ORDER: Team, Community, Metagraphs — then, past Output, Exchanges and Bridge.
+/** THE COLUMNS' ORDER: Team (Treasury, Stardust, Team Foundation, Bridge), Community, Metagraphs —
+ *  then, past Output, Exchanges. THE BRIDGE IS TEAM'S FOURTH CONTAINER (user, 2026-12-05: "The bridge
+ *  is also owned by the team? I think we should add it to the right on their shelf" — "yes moveit"):
+ *  it stands at the right end of Team's pads, under the mint header with no drop of its own. The
+ *  passage below on Exchanges and Bridge past Output describes the plant before that, for Exchanges.
  *  COMMUNITY STANDS LEFT OF METAGRAPHS (user, 2026-12-04): the Metagraphs tank, where every network's
  *  fee line starts, is the one next to Output, so the fee stack rises beside its terminal and only the
  *  transfers' line and the validators' drop reach Community. THE HOLDERS THE MINT PAYS STAND NEXT TO
@@ -126,15 +130,15 @@ const DECK_Z = PLANT_Z;
  *  — Input, the mint header, the fee lanes, Output — spans only the holders the mint pays or whose
  *  fees leave, and the two groups that take no mint and pay no network fee stand right of the Output
  *  terminal with no pipe over them. They stay on shelves of their own (they hold liquid $DAG and may stake). */
-const COL_X: Record<HolderGroup, number> = { team: -19, community: -7, metagraphs: 0, exchanges: 13, bridge: 19 };
+const COL_X: Record<HolderGroup, number> = { team: -16.5, community: -2, metagraphs: 5, exchanges: 18 };
 const LIQ_X: Record<LiquidTank, number> = {
-  treasury: -24, stardust: -19, foundation: -14,
-  community: -7, metagraphs: 0, exchanges: 13, bridge: 19,
+  treasury: -24, stardust: -19, foundation: -14, bridge: -9,
+  community: -2, metagraphs: 5, exchanges: 18,
 };
-const LOCKED_X = 25;
-const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, validators: -7, delegators: -10.5 };
+const LOCKED_X = 24;
+const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, validators: -2, delegators: -5.5 };
 const MINT_X0 = -25.3;
-const FLARE_X = 7.5;
+const FLARE_X = 12.5;
 /** The fee lines' lanes are STACKED OVER the burn header, one above the next (user, 2026-12-03: "don't
  *  put pipes behind each other but on top so that they can all be seen from our camera angle"): the
  *  first runs `FEE_DY_MIN` above the header and each next one `FEE_DY` higher, all in the header's own
@@ -157,12 +161,11 @@ export const PARTS_OF: Record<BracketId, readonly PartId[]> = {
   // EACH CONTAINER HAS ITS OWN STAKED TANK AND VALVE PAIR (user, 2026-12-04: "split it into three
   // staked tanks" — one shared Team tank lit Treasury with a stake that is Team Foundation's).
   team: [
-    "liq.treasury", "liq.stardust", "liq.foundation",
-    "stk.treasury", "stk.stardust", "stk.foundation",
-    "valve.treasury", "valve.stardust", "valve.foundation",
+    "liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge",
+    "stk.treasury", "stk.stardust", "stk.foundation", "stk.bridge",
+    "valve.treasury", "valve.stardust", "valve.foundation", "valve.bridge",
   ],
   exchanges: ["liq.exchanges", "stk.exchanges", "valve.exchanges"],
-  bridge: ["liq.bridge", "stk.bridge", "valve.bridge"],
   metagraphs: ["liq.metagraphs", "stk.metagraphs", "valve.metagraphs"],
   community: ["liq.community", "stk.community", "valve.community"],
   locked: [],
@@ -252,7 +255,7 @@ export function cardKindOf(id: PlantId): "vessel" | "flow" | "deck" {
 
 /** THE PART WHOSE CARD AN ID OPENS (user, 2026-12-04: a card for Input and output, a card for each
  *  group of holders, a card for each container, "combine/highlight both liquid + staked"). A CONTAINER
- *  is one of Team's three wallets' tanks (Treasury, Stardust Collective, Team Foundation): its card
+ *  is one of Team's four containers (Treasury, Stardust Collective, Team Foundation, Bridge): its card
  *  states its liquid balance and its stake together, and its own staked tank and valve pair open that
  *  same card. Every other group is ONE container, so its tanks and its valve open the group's own card. A mint drop,
  *  the validators' stop and a fee line stay parts of the deck. Null: the id's bracket is its card. */
@@ -271,7 +274,7 @@ export function cardSubjectOf(id: PlantId): PlantId {
   return isBracketId(id) ? id : cardPartOf(id) ?? bracketOf(id);
 }
 
-/** A bracket's parts that have a card of their own, in the layout's order: Team's three containers,
+/** A bracket's parts that have a card of their own, in the layout's order: Team's four containers,
  *  the deck's lines; none for a group that is one container, or Locked. */
 export function cardPartsOf(bracket: BracketId, feeNets: readonly string[]): readonly PartId[] {
   return partsOf(bracket, feeNets).filter((p) => cardPartOf(p) === p);
@@ -436,7 +439,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     tanks.push({ id: `liq.${t}`, x: LIQ_X[t], y: LIQ_Y, z: PLANT_Z, w, h, d, plane: "liquid" });
     anchors.set(`liq.${t}`, top(LIQ_X[t], LIQ_Y, PLANT_Z));
   }
-  // One staked tank directly under every liquid tank: Team's three containers each have their own.
+  // One staked tank directly under every liquid tank: Team's four containers each have their own.
   for (const t of Object.keys(LIQ_X) as LiquidTank[]) {
     tanks.push({ id: `stk.${t}`, x: LIQ_X[t], y: STK_Y, z: PLANT_Z, w, h, d, plane: "staked" });
     anchors.set(`stk.${t}`, top(LIQ_X[t], STK_Y, PLANT_Z));
@@ -447,7 +450,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
   // Brackets: each holder column spans both of its levels.
   const brackets: BracketFrame[] = [];
   for (const g of GROUPS) {
-    const xs = g === "team" ? [LIQ_X.treasury, LIQ_X.foundation] : [COL_X[g], COL_X[g]];
+    const xs = g === "team" ? [LIQ_X.treasury, LIQ_X.bridge] : [COL_X[g], COL_X[g]];
     brackets.push({
       id: g,
       min: [xs[0] - w / 2 - 0.5, STK_Y - 0.5, PLANT_Z - d / 2 - 0.5],
@@ -601,7 +604,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     min: [x0 - w / 2 - SHELF.padX, y - SHELF.drop - SHELF.thick, PLANT_Z - d / 2 - SHELF.padZ],
     max: [x1 + w / 2 + SHELF.padX, y - SHELF.drop, PLANT_Z + d / 2 + SHELF.padZ],
   });
-  const spanOf = (g: HolderGroup): [number, number] => (g === "team" ? [LIQ_X.treasury, LIQ_X.foundation] : [LIQ_X[g], LIQ_X[g]]);
+  const spanOf = (g: HolderGroup): [number, number] => (g === "team" ? [LIQ_X.treasury, LIQ_X.bridge] : [LIQ_X[g], LIQ_X[g]]);
   const shelves: Shelf[] = [];
   const posts: PlantLayout["posts"] = [];
   for (const g of GROUPS) {
