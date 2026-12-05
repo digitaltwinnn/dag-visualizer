@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, IO_PORT, SCALE_STEP, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, scaleMarks, scaleTop,
+  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, WALL_GAP, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, scaleMarks, scaleTop,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -43,14 +43,21 @@ describe("plantLayout", () => {
     expect(scaleTop([null, 0])).toBe(1); // no reading above zero: a tank is the whole supply
     expect(scaleTop([])).toBe(1);
   });
-  it("the scale lines stand at each 10% of the ledger supply under the tank's top", () => {
-    const top = scaleTop([0.433]); // a full tank holds 48.1%
-    const marks = scaleMarks(top);
-    expect(SCALE_STEP).toBe(0.1);
-    expect(marks.length).toBe(4);
-    marks.forEach((m, i) => expect(m).toBeCloseTo(((i + 1) * 0.1) / top));
-    expect(scaleMarks(1).length).toBe(9);
-    expect(scaleMarks(0.3).length).toBe(2); // a line AT the top is not drawn
+  it("the scale marks stand at round amounts of $DAG under the tank's top", () => {
+    const top = scaleTop([0.433]); // a full tank holds 48.1% of the ledger
+    const marks = scaleMarks(top, 4e9); // 1.924B $DAG to the top
+    expect(marks.map((m) => m.amount)).toEqual([200e6, 400e6, 600e6, 800e6, 1e9, 1.2e9, 1.4e9, 1.6e9, 1.8e9]);
+    marks.forEach((m) => expect(m.at).toBeCloseTo(m.amount / (top * 4e9)));
+    expect(scaleMarks(1, 1000).map((m) => m.amount)).toEqual([100, 200, 300, 400, 500, 600, 700, 800, 900]); // a mark AT the top is not drawn
+    for (const full of [3.7e9, 1.2e6, 999, 12345678]) {
+      const n = scaleMarks(1, full).length;
+      expect(n).toBeGreaterThanOrEqual(4);
+      expect(n).toBeLessThanOrEqual(SCALE_MARKS_MAX);
+    }
+  });
+  it("no ledger reading, no marks: an amount is never drawn off a supply nobody read", () => {
+    expect(scaleMarks(0.5, null)).toEqual([]);
+    expect(scaleMarks(0.5, 0)).toEqual([]);
   });
   it("the bus runs along the liquid tanks' floor, off every scale line", () => {
     const L = layoutPlant([]);

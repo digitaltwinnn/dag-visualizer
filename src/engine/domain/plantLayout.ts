@@ -280,8 +280,8 @@ export function valveTankOf(id: PlantId): PlantId | null {
 /** How full the LARGEST tank stands (user, 2026-12-03: "makes sense to have the biggest tank be 90%
  *  full, so that they don't all look almost empty"). */
 export const FULL_AT = 0.9;
-/** The step between two scale lines, as a share of the ledger supply. */
-export const SCALE_STEP = 0.1;
+/** The most scale marks a tank carries. */
+export const SCALE_MARKS_MAX = 9;
 
 /** The share of the ledger supply a FULL tank would hold: the largest reading stands at `FULL_AT`,
  *  and every tank on both planes shares the one scale. 1 (a tank is the whole supply) while no
@@ -299,11 +299,24 @@ export function levelOf(share: number, top: number = 1): number {
   return Math.min(1, Math.max(FILM_MIN, share / top));
 }
 
-/** Where the scale lines stand, as fractions of tank height: one per `SCALE_STEP` of the ledger
- *  supply (10%, 20%, …) that fits under the tank's top. */
-export function scaleMarks(top: number): number[] {
-  const out: number[] = [];
-  for (let k = 1; k * SCALE_STEP < top - 1e-9; k++) out.push((k * SCALE_STEP) / top);
+/** THE SCALE MARKS STATE AMOUNTS (user, 2026-12-05: "instead of % on the container scales use the
+ *  actual values"): a full tank holds `top × ledger` $DAG, and a mark stands at each whole STEP of
+ *  $DAG under that — the smallest round step (1, 2 or 5 times a power of ten: a 2.5 step would
+ *  print 1.25B as "1.3B", a figure that is not the mark's) that fits at most `SCALE_MARKS_MAX`
+ *  marks, so the figures read "200M", "400M", … "1.8B" exactly. `at` is the mark's
+ *  fraction of tank height, `amount` its $DAG. No ledger reading, no marks: an amount is never
+ *  drawn off a supply nobody read. A mark AT the top is not drawn. */
+export function scaleMarks(top: number, ledger: number | null | undefined): { at: number; amount: number }[] {
+  if (ledger == null || !(ledger > 0) || !(top > 0)) return [];
+  const full = top * ledger;
+  let step = 0;
+  for (let p = Math.pow(10, Math.floor(Math.log10(full)) - 2); step === 0; p *= 10) {
+    for (const m of [1, 2, 5]) {
+      if (Math.ceil(full / (m * p) - 1e-9) - 1 <= SCALE_MARKS_MAX) { step = m * p; break; }
+    }
+  }
+  const out: { at: number; amount: number }[] = [];
+  for (let k = 1; k * step < full * (1 - 1e-9); k++) out.push({ at: (k * step) / full, amount: k * step });
   return out;
 }
 

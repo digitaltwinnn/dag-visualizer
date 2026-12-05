@@ -5,7 +5,7 @@
 //
 // EVERY TANK IS THE SAME SIZE AND THE LEVEL IS ITS SHARE of the ledger supply, one scale on both
 // planes — the LARGEST tank standing 90% full (`scaleTop`, user 2026-12-03), every other in
-// proportion, and a measuring mark on each vessel's glass at each 10% of the supply (`scaleMarks`). `levelOf`: a share under
+// proportion, and a measuring mark on each vessel's glass at each round step of $DAG, its amount beside it (`scaleMarks`). `levelOf`: a share under
 // the film's minimum is drawn at the film, and the readout states the real figure.
 //
 // GLASS AND LIQUID (design round 1, user 2026-12-03: "glass and liquid", then option C, then the round
@@ -81,7 +81,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, IO_PORT, SHELF, UNLISTED_FEE_LINE, bracketOf, containerStakeOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, SHELF, UNLISTED_FEE_LINE, bracketOf, containerStakeOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeSubject, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type LabelId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
@@ -92,6 +92,7 @@ import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
 import { disposeSign, makeSign, retintSign } from "../objects/PlantSign";
 import { plantName } from "@/src/data/plantNames";
+import { compactNumber } from "@/src/util/format";
 import { epochProgress, type EpochClock } from "@/src/data/supplyStaking";
 import type { StageLight } from "../objects/StageLight";
 import type { SceneView } from "./SceneView";
@@ -106,7 +107,7 @@ import type { SceneView } from "./SceneView";
  *  disc, `capLift` how far the disc is lifted toward the pale end, `frozen` how far the stake is (`frozenPaper` on the light ground, where the rind darkens its edges instead of whitening them) and
  *  `thaw` how far its unbonding band comes back toward liquid, `trim` the base and the rim band,
  *  `edge` the rim hairlines, `lid` Locked's lid, `shelf`/`shelfEdge` a shelf's slab and its outline, `wall`/`wallEdge` a bracket's back wall (an unlit film and its hairline), `scale` the
- *  scale lines (one per 10% of the supply), and `inset` how much of the vessel's radius the contents fill. `plate` is the gain a MEASURED ZERO's film takes
+ *  scale marks (one per round step of $DAG), and `inset` how much of the vessel's radius the contents fill. `plate` is the gain a MEASURED ZERO's film takes
  *  on its fill: a plate is drawn, at the film's thickness and muted, so it never reads as the empty
  *  shell of a tank still being read (rule 10).
  *  THE FROZEN STAKE: `glint`/`gloss` the strength and tightness
@@ -312,15 +313,16 @@ interface Machine extends Unit {
 const PORT: Readonly<{ t: number; seg: number; track: number; arc: number; hub: number; flashS: number; signH: number; signGap: number }> =
   { t: 0.2, seg: 64, track: 0.3, arc: 0.95, hub: 0.24, flashS: 1.4, signH: 2.1, signGap: -0.35 };
 
-/** The most scale lines a plane can hold: one per 10% of the supply under a full tank. */
-const SCALE_LINES_MAX = 9;
 /** A measuring mark: the half-angle of its arc across the vessel's front (rad), and its segments. */
 const MARK_ARC = 0.275;
 const MARK_SEG = 12;
-/** A MARK'S FIGURE (user, 2026-12-04: "put percentage on the container itself for the scale items"):
- *  the share of the ledger supply the mark stands for, written on the glass just right of its arc.
- *  `h` its plane's height (world; twice as wide), `gap` its distance from the arc's end, `op` its opacity. */
-const MARK_TEXT: Readonly<{ h: number; gap: number; op: number }> = { h: 0.62, gap: 0.06, op: 0.85 };
+/** A MARK'S FIGURE (user, 2026-12-04: "put percentage on the container itself for the scale items";
+ *  2026-12-05: "instead of % on the container scales use the actual values"): the $DAG the mark
+ *  stands for ("400M"), written ON the glass just right of its arc — a patch of the vessel's own
+ *  curved surface, like the mark (user, 2026-12-05: "smaller and in the scene on the curved surface").
+ *  `h` its patch's height (world; twice as long along the surface), `gap` its distance from the arc's
+ *  end, `seg` the patch's segments around the curve, `op` its opacity. */
+const MARK_TEXT: Readonly<{ h: number; gap: number; seg: number; op: number }> = { h: 0.4, gap: 0.05, seg: 10, op: 0.85 };
 
 export class SupplyView implements SceneView {
   /** The view root. ⚠️ Its `visible` is the ENGINE's (rule 6) — never written here. */
@@ -340,6 +342,11 @@ export class SupplyView implements SceneView {
   private _scaleRows: { y: number; h: number; lines: THREE.Line[] }[] = [];
   /** The share of the ledger supply a full tank holds (`scaleTop` of the last readings). */
   private _top = 1;
+  /** The ledger supply in $DAG the marks' amounts are taken of; null while it is not read. */
+  private _ledger: number | null = null;
+  /** The marks' figures as last drawn, so a reading that moves nothing redraws nothing. */
+  private _markWords = "";
+  private readonly _scaleCanvases: HTMLCanvasElement[] = [];
   private readonly _scaleMat: THREE.LineBasicMaterial;
   private readonly _scaleTextMats: THREE.MeshBasicMaterial[] = [];
   /** Geometry every tank shares (one size, `TANK_SIZE`), built per layout. */
@@ -417,14 +424,12 @@ export class SupplyView implements SceneView {
     scene.add(this.group);
     this._scaleMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
     this._fades.register(this._scaleMat, PLANT_LOOK.scale);
-    // The marks' figures: mark i is always (i + 1) × 10% of the supply, so nine textures serve every tank.
-    for (let i = 0; i < SCALE_LINES_MAX; i++) {
+    // The marks' figures: mark i reads the same amount on every tank (one scale), so one texture per
+    // mark serves them all; `_placeScale` writes the words when a reading lands.
+    for (let i = 0; i < SCALE_MARKS_MAX; i++) {
       const c = document.createElement("canvas"); // event-time
       c.width = 128; c.height = 64;
-      const g = c.getContext("2d")!;
-      g.font = "500 40px system-ui, -apple-system, sans-serif";
-      g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "#fff";
-      g.fillText(`${(i + 1) * 10}%`, 0, 34);
+      this._scaleCanvases.push(c);
       const map = new THREE.CanvasTexture(c); // event-time
       map.colorSpace = THREE.SRGBColorSpace;
       const m = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }); // event-time
@@ -592,10 +597,10 @@ export class SupplyView implements SceneView {
     this._buildRisers(L);
     this._buildMachines(L);
 
-    // The MEASURING MARKS: one per 10% of the ledger supply, drawn ON each vessel's glass as a short
+    // The MEASURING MARKS: one per round step of $DAG (`scaleMarks`), drawn ON each vessel's glass as a short
     // arc across its front (user, 2026-12-03: the lines behind the planes distracted; "subtle
     // measurement lines on the glass containers itself make more sense"). A fixed pool per tank (at
-    // most 9 fit), placed when a reading lands (`_placeScale`): the scale follows the largest tank.
+    // most `SCALE_MARKS_MAX`), placed when a reading lands (`_placeScale`): the scale follows the largest tank.
     this._scaleRows = [];
     const arc: number[] = [];
     for (let k = 0; k <= MARK_SEG; k++) {
@@ -603,16 +608,26 @@ export class SupplyView implements SceneView {
       arc.push(r * 1.003 * Math.sin(a), 0, r * 1.003 * Math.cos(a));
     }
     const markGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(arc, 3)); // event-time
-    const textGeo = new THREE.PlaneGeometry(MARK_TEXT.h * 2, MARK_TEXT.h); // event-time
+    // The figure's patch: a strip of the same cylinder, from the arc's end round to the right.
+    const rr = r * 1.004, a0 = MARK_ARC + MARK_TEXT.gap / r, span = (MARK_TEXT.h * 2) / r;
+    const tp: number[] = [], tuv: number[] = [], ti: number[] = [];
+    for (let k = 0; k <= MARK_TEXT.seg; k++) {
+      const u = k / MARK_TEXT.seg, a = a0 + span * u;
+      tp.push(rr * Math.sin(a), -MARK_TEXT.h / 2, rr * Math.cos(a), rr * Math.sin(a), MARK_TEXT.h / 2, rr * Math.cos(a));
+      tuv.push(u, 0, u, 1);
+      if (k < MARK_TEXT.seg) ti.push(2 * k, 2 * k + 2, 2 * k + 1, 2 * k + 1, 2 * k + 2, 2 * k + 3);
+    }
+    const textGeo = new THREE.BufferGeometry() // event-time
+      .setAttribute("position", new THREE.Float32BufferAttribute(tp, 3))
+      .setAttribute("uv", new THREE.Float32BufferAttribute(tuv, 2));
+    textGeo.setIndex(ti);
     this._geo.push(markGeo, textGeo);
-    const tx = r * Math.sin(MARK_ARC) + MARK_TEXT.gap + MARK_TEXT.h, tz = r * Math.cos(MARK_ARC) + 0.02;
     for (const t of this._tanks) {
       const lines: THREE.Line[] = [];
-      for (let i = 0; i < SCALE_LINES_MAX; i++) {
+      for (let i = 0; i < SCALE_MARKS_MAX; i++) {
         const line = new THREE.Line(markGeo, this._scaleMat); // event-time
         line.renderOrder = 3;
         const text = new THREE.Mesh(textGeo, this._scaleTextMats[i]); // event-time
-        text.position.set(tx, 0, tz);
         text.renderOrder = 3;
         line.add(text);
         lines.push(line);
@@ -858,8 +873,9 @@ export class SupplyView implements SceneView {
   /** The tanks' readings as shares of the ledger supply (event-time: a reading landed). A tank
    *  absent from the map is not on the stage; `null` is a tank whose reading has not landed — its
    *  shell stands empty. */
-  setLevels(shares: ReadonlyMap<PlantId, number | null>): void {
+  setLevels(shares: ReadonlyMap<PlantId, number | null>, ledger: number | null = this._ledger): void {
     this._levels = shares;
+    this._ledger = ledger;
     // One scale for every tank: the largest reading stands 90% full. It moves only here, when a
     // reading lands, and the scale lines and the unbonding bands move with it.
     this._top = scaleTop(shares.values());
@@ -919,15 +935,30 @@ export class SupplyView implements SceneView {
     return share == null ? 0 : t.plate ? FILM_MIN : levelOf(share, this._top);
   }
 
-  /** The scale lines at each 10% of the ledger supply on the current scale; the pool's rest hidden. */
+  /** The scale marks at each round step of $DAG on the current scale, their figures written when
+   *  they change (event-time); the pool's rest hidden, and all of it while the ledger is not read. */
   private _placeScale(): void {
-    const marks = scaleMarks(this._top);
+    const marks = scaleMarks(this._top, this._ledger);
     for (const row of this._scaleRows) {
       row.lines.forEach((line, i) => {
         line.visible = i < marks.length;
-        if (i < marks.length) line.position.y = row.y + marks[i]! * row.h;
+        if (i < marks.length) line.position.y = row.y + marks[i]!.at * row.h;
       });
     }
+    const words = marks.map((m) => compactNumber(m.amount));
+    const key = words.join("|");
+    if (key === this._markWords) return;
+    this._markWords = key;
+    words.forEach((w, i) => {
+      const c = this._scaleCanvases[i]!;
+      const g = c.getContext("2d")!;
+      g.clearRect(0, 0, c.width, c.height);
+      g.font = "500 40px system-ui, -apple-system, sans-serif";
+      g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "#fff";
+      g.fillText(w, 0, 34);
+      this._scaleTextMats[i]!.map!.needsUpdate = true;
+    });
+    this._dirty = true;
   }
 
   /** A tank's fill at `level` (a fraction of its height): a staked tank's unbonding share stands as a
