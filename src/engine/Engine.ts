@@ -1184,9 +1184,11 @@ export class Engine {
         // (convention 9), so the filter keeps its line lit and a network row's hover previews it.
         if (
           st.plantBracket !== prev.plantBracket || st.plantPart !== prev.plantPart || st.hoverPlant !== prev.hoverPlant ||
+          st.plantSide !== prev.plantSide || st.hoverPlantSide !== prev.hoverPlantSide ||
           st.hoverFilter !== prev.hoverFilter || viewNetwork(st) !== viewNetwork(prev)
         ) {
-          this.plant.setEmphasis(st.plantPart ?? st.plantBracket, st.hoverPlant ?? Engine._feeLineHover(st.hoverFilter), viewNetwork(st));
+          // The deck's side is the hover's while the plant is hovered, else the commit's.
+          this.plant.setEmphasis(st.plantPart ?? st.plantBracket, st.hoverPlant ?? Engine._feeLineHover(st.hoverFilter), viewNetwork(st), st.hoverPlant != null ? st.hoverPlantSide : st.plantSide);
           if ((st.plantBracket !== prev.plantBracket || st.plantPart !== prev.plantPart) && VIEW_POLICIES[st.mode].show.supplyPlant) {
             this._resolveFocus();
           }

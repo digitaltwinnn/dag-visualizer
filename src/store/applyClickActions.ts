@@ -125,7 +125,7 @@ export function applyClickActions(actions: ClickAction[], opts?: { quiet?: boole
       case "plant":
         // THE SUPPLY VIEW'S PLANT — the one writer of `plantBracket`/`plantPart` (rule 2): both in
         // one write, the finest committed rung ranked so its card is the box.
-        st.setPlant(a.bracket, a.part);
+        st.setPlant(a.bracket, a.part, a.side ?? null);
         break;
     }
   }

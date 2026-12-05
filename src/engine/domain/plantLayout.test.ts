@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE,
+  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, pipeSide, sideTanks,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -761,5 +761,34 @@ describe("the tall arrangement (a phone)", () => {
     const floor = Math.min(...W.shelves.map((sh) => sh.min[1]));
     for (const s of W.signs.slice(0, 5)) expect(s.at[1]).toBe(floor - SIGN_PLACE.drop);
     for (const t of W.tanks) expect(W.labels.get(t.id)![1]).toBe(t.y - SHELF.drop - SHELF.thick);
+  });
+});
+
+describe("the deck's two sides", () => {
+  const L = layoutPlant(["dor"]);
+  it("the mint header and its drops are the Mint's, the fee lines and their collector the Fees', a valve run neither", () => {
+    for (const pipe of L.pipes.keys()) {
+      const want = pipe === "mint.header" || pipe.startsWith("drop.") ? "in" : pipe === "burn.header" || pipe.startsWith("fee.") ? "out" : null;
+      expect(pipeSide(pipe), pipe).toBe(want);
+    }
+  });
+  it("under one side only that side's pipes are lit; with no side the whole deck is", () => {
+    for (const pipe of L.pipes.keys()) {
+      const side = pipeSide(pipe);
+      expect(pipeLit(pipe, "deck", () => true, "in"), pipe).toBe(side === "in");
+      expect(pipeLit(pipe, "deck", () => true, "out"), pipe).toBe(side === "out");
+      if (side != null) expect(pipeLit(pipe, "deck")).toBe(true);
+    }
+  });
+  it("the Mint lights the tanks the mint pays into, the Fees the tanks the fees are paid from; the whole deck lights no tank", () => {
+    expect(sideTanks("out")).toEqual(["liq.community", "liq.metagraphs"]);
+    for (const t of ["liq.treasury", "liq.stardust", "liq.community", "stk.community", "stk.foundation"] as const) expect(tankOfSubject(t, "deck", "in")).toBe(true);
+    for (const t of ["liq.foundation", "liq.bridge", "liq.metagraphs", "liq.exchanges"] as const) expect(tankOfSubject(t, "deck", "in")).toBe(false);
+    expect(tankOfSubject("liq.metagraphs", "deck", "out")).toBe(true);
+    expect(tankOfSubject("liq.treasury", "deck", "out")).toBe(false);
+    expect(tankOfSubject("liq.treasury", "deck")).toBe(false);
+    // A side means nothing under any other subject.
+    expect(tankOfSubject("liq.treasury", "team", "out")).toBe(true);
+    expect(pipeLit("lock.treasury", "team", () => true, "out")).toBe(true);
   });
 });

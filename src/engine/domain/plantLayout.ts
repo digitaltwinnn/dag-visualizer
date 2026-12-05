@@ -324,10 +324,28 @@ export function pipeTanks(pipe: PipeId): readonly PartId[] {
   return (Object.keys(LIQ_X) as LiquidTank[]).map((t): PartId => `stk.${t}`);
 }
 
+/** THE DECK HAS TWO SIDES, AND EACH LIGHTS ALONE (user, 2026-12-05: "when hover/select mint, only
+ *  highlight those pipes/containers, likewise for fees section tubes"). The deck stays ONE subject
+ *  with one card; the side says which terminal the hover or the commit was taken on — `in` the Mint,
+ *  `out` the Fees — and none means the whole deck (a card's hover, a row). */
+export type DeckSide = "in" | "out";
+/** The side a pipe belongs to: the mint header and its drops `in`, the fee lines and their collector
+ *  `out`; null for a valve run. */
+export function pipeSide(pipe: PipeId): DeckSide | null {
+  if (pipe === "mint.header") return "in";
+  if (pipe === "burn.header") return "out";
+  const family = familyOf(pipe);
+  return family === "drop" ? "in" : family === "fee" ? "out" : null;
+}
+/** The tanks a side reaches: every tank the mint pays into, or the tanks the fees are paid from. */
+export const sideTanks = (side: DeckSide): readonly PartId[] => pipeTanks(side === "in" ? "mint.header" : "burn.header");
+
 /** IS THIS TANK ONE OF THE SUBJECT'S: every tank of a group, a container's liquid tank and its stake,
  *  a tank that is the subject itself. Never with no subject or under a deck line. */
-export function tankOfSubject(tank: PartId, subject: PlantId | null): boolean {
+export function tankOfSubject(tank: PartId, subject: PlantId | null, side: DeckSide | null = null): boolean {
   if (subject == null) return false;
+  // One side of the deck lights the tanks that side reaches.
+  if (subject === "deck" && side != null) return sideTanks(side).includes(tank);
   if (isBracketId(subject)) return bracketOf(tank) === subject;
   return tank === subject || tank === containerStakeOf(subject);
 }
@@ -336,8 +354,10 @@ export function tankOfSubject(tank: PartId, subject: PlantId | null): boolean {
  *  the subject (a deck line) or of the subject group's own (a valve run, the deck's lines); and a pipe
  *  on one of the subject's tanks (`tankOfSubject`) that STANDS — `standing` says which do (a staked
  *  tank at a measured zero is off the stage, so the delegators' drop is not that group's pipe). */
-export function pipeLit(pipe: PipeId, subject: PlantId | null, standing: (tank: PartId) => boolean = () => true): boolean {
+export function pipeLit(pipe: PipeId, subject: PlantId | null, standing: (tank: PartId) => boolean = () => true, side: DeckSide | null = null): boolean {
   if (subject == null) return true;
+  // One side of the deck: that side's pipes and no others.
+  if (subject === "deck" && side != null) return pipeSide(pipe) === side;
   const own = pipeSubject(pipe);
   if (own === subject) return true;
   if (isBracketId(subject) && !isBracketId(own) && familyOf(own) !== "valve" && bracketOf(own) === subject) return true;

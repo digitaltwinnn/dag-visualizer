@@ -952,6 +952,11 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   (`_relayPlant`), and the tall plant has the view's one state-keyed pose (`FOCI.supplyTall`).
   `PlantLabels` hangs a phone's words BESIDE the tank (liquid left, staked right); the tall plant has no
   group signs, so every liquid tank says its name.
+- **Mint and Fees each light their own side** (user, 2026-12-05). The deck is one subject with one card,
+  and a SIDE rides its hover and its commit (`plantLayout.DeckSide`; `store.hoverPlantSide` /
+  `plantSide`, the `plant` action's `side`): taken on the Mint port, the mint header or the deck's `in`
+  frame it lights the mint's pipes and the tanks the mint pays into; on the Fees side the fee lines,
+  the collector and the tanks the fees are paid from. No side is the whole deck, as a card's hover is.
 - **The plant's pitch is locked, and a finger slides it** (user, 2026-12-05). `viewPolicy.pitchLocked`:
   the Engine pins both polar limits to the pitch the pose rests at, so a drag turns the plant sideways
   only (inside `azimuthSpan`); a solo touch drag's vertical travel moves the camera and its look-at up

@@ -1230,3 +1230,16 @@ describe("plantClearActions (the bracket and part cards' ×)", () => {
     expect(plantClearActions("part", { bracket: "locked", part: null })).toEqual([{ kind: "plant", bracket: "locked", part: null }]);
   });
 });
+
+describe("the deck's side rides its commit", () => {
+  it("a terminal commits the deck on its side; the same terminal again releases; the other moves the side and keeps the deck", () => {
+    expect(plantSelectActions("deck", { bracket: null, part: null }, "in")).toEqual([{ kind: "plant", bracket: "deck", part: null, side: "in" }]);
+    expect(plantSelectActions("deck", { bracket: "deck", part: null, side: "in" }, "in")).toEqual([{ kind: "plant", bracket: null, part: null }]);
+    expect(plantSelectActions("deck", { bracket: "deck", part: null, side: "in" }, "out")).toEqual([{ kind: "plant", bracket: "deck", part: null, side: "out" }]);
+  });
+  it("a side means nothing off the deck, and a scene click on a terminal carries its side through the table", () => {
+    expect(plantSelectActions("community", { bracket: null, part: null }, "in")).toEqual([{ kind: "plant", bracket: "community", part: null }]);
+    const acts = clickActions({ mode: "supply", pick: { kind: "plant", id: "deck", side: "out" }, countryCc: null, current: { filter: "all", country: null, hasInspect: false, cohort: null, plantBracket: null, plantPart: null, plantSide: null } });
+    expect(acts).toEqual([{ kind: "plant", bracket: "deck", part: null, side: "out" }]);
+  });
+});

@@ -81,8 +81,8 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSubject, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
-  type BracketFrame, type BracketId, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
+  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  type BracketFrame, type BracketId, type DeckSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
@@ -681,7 +681,7 @@ export class SupplyView implements SceneView {
     const slab = new THREE.Mesh(slabGeo, this._slabMat); // event-time
     slab.position.set(cx, f.min[1] + SLAB_H / 2, cz);
     slab.visible = false;
-    slab.userData.pick = { kind: "plant", id: f.id } satisfies PickDescriptor;
+    slab.userData.pick = { kind: "plant", id: f.id, side: f.side } satisfies PickDescriptor;
     this.group.add(slab);
     this._pickables.push(slab);
     return { id: f.id, bracket: f.id, slab, presence: 1, presenceT: 1, focus: 0, focusT: 0 };
@@ -755,7 +755,7 @@ export class SupplyView implements SceneView {
       proxy.position.copy(a).add(b).multiplyScalar(0.5);
       proxy.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.clone().sub(a).normalize()); // event-time
       proxy.visible = false;
-      proxy.userData.pick = { kind: "plant", id } satisfies PickDescriptor;
+      proxy.userData.pick = { kind: "plant", id, ...(id === "deck" ? { side: pipeSide(pipe) ?? undefined } : {}) } satisfies PickDescriptor;
       this.group.add(proxy);
       proxies.push(proxy);
     }
@@ -851,7 +851,7 @@ export class SupplyView implements SceneView {
       const mesh = new THREE.Mesh(disc, mat); // event-time
       mesh.position.set(t.at[0], t.at[1], t.at[2]);
       mesh.renderOrder = 3;
-      mesh.userData.pick = { kind: "plant", id: "deck" } satisfies PickDescriptor;
+      mesh.userData.pick = { kind: "plant", id: "deck", side: out ? "out" : "in" } satisfies PickDescriptor;
       const track = new THREE.Mesh(ring, rimMat), dot = new THREE.Mesh(hub, rimMat); // event-time
       // The lit rim has its own geometry (its draw range is the epoch's fill), turned to start at
       // the top and run clockwise.
@@ -1039,6 +1039,8 @@ export class SupplyView implements SceneView {
     return this._span;
   }
   private _span: [number, number] = [0, 0];
+  /** Which side of the deck the subject was taken on (`DeckSide`); null: the whole deck. */
+  private _side: DeckSide | null = null;
 
   /** Where each label stands: a shown tank's readout over its top, a bracket's name at its foot
    *  (front edge, floor). The deck's two frames are one subject with one name, centred between
@@ -1097,11 +1099,12 @@ export class SupplyView implements SceneView {
   /** The committed part (else bracket), the hovered one, and the network in view (the filter, or
    *  null/"all" for every network). Event-time. A network's own part of the plant is its fee line:
    *  under a filter it keeps full strength and the other fee lines step back. */
-  setEmphasis(sel: PlantId | null, hover: PlantId | null, filterNet: string | null): void {
+  setEmphasis(sel: PlantId | null, hover: PlantId | null, filterNet: string | null, side: DeckSide | null = null): void {
     const subject = hover ?? sel;
     const line = feeLineOfNet(filterNet, this._feeNets);
-    if (subject === this._subject && line === this._filterLine) return;
+    if (subject === this._subject && line === this._filterLine && side === this._side) return;
     this._subject = subject;
+    this._side = side;
     this._filterLine = line;
     this._applySubject();
   }
@@ -1110,13 +1113,13 @@ export class SupplyView implements SceneView {
    *  a bracket subject lights its whole column; a part lights itself and its bracket's frame, and a
    *  container its group's staked tank with it. */
   private _applySubject(): void {
-    const s = this._subject;
+    const s = this._subject, side = s === "deck" ? this._side : null;
     // What survives of a unit that is not the subject's: the row's `back` is how far it steps back.
     const back = 1 - FOCUS_ROWS.supply.back;
     const sBracket = s == null ? null : isBracketId(s) ? s : bracketOf(s);
     // A container is its liquid tank AND its stake: its group's staked tank is lit with it.
     for (const t of this._tanks) {
-      const lit = s == null || tankOfSubject(t.id as PartId, s);
+      const lit = s == null || tankOfSubject(t.id as PartId, s, side);
       t.presenceT = lit ? 1 : back;
       // Every tank of the subject is lifted: a group's tanks, a container's liquid tank and its stake.
       t.focusT = s != null && lit ? 1 : 0;
@@ -1134,16 +1137,20 @@ export class SupplyView implements SceneView {
     // A pipe is lit with the tanks it runs to (`pipeLit`): a container's or a group's own pipes stay
     // with it while every other pipe steps back.
     for (const p of this._pipes) {
-      const lit = pipeLit(p.pipe, s, this._standing);
+      const lit = pipeLit(p.pipe, s, this._standing, side);
       p.presenceT = lit ? 1 : back;
       p.focusT = s != null && lit ? 1 : 0;
     }
-    for (const m of this._machines) aim(m);
+    for (const m of this._machines) {
+      aim(m);
+      // Under one side of the deck only that side's terminal stays lit.
+      if (side != null && m.out !== (side === "out")) { m.presenceT = back; m.focusT = 0; }
+    }
     // A piece of the staked row's header is lit with the tanks it serves, not with the whole drop.
     for (const st of this._stubs) {
       // With its pipe when the subject is that pipe or its group's own; else with its tanks.
-      st.lit = s == null || pipeLit(st.of, s, NO_TANK);
-      for (const id of st.serves) if (tankOfSubject(id as PartId, s) && this._standing(id as PartId)) st.lit = true;
+      st.lit = s == null || pipeLit(st.of, s, NO_TANK, side);
+      for (const id of st.serves) if (side == null && tankOfSubject(id as PartId, s) && this._standing(id as PartId)) st.lit = true;
     }
     this._spotTank = (s != null && this._tanks.find((t) => t.id === s)) || null;
     const off = 1 - FOCUS_ROWS.supply.dim;
