@@ -15,7 +15,9 @@ const base = (ordinal: number, o: Partial<SnapshotExact> = {}) => ({ ordinal, to
 // REAL staking globals: 7465851 locks 17,805 $DAG from DAG8natv…, 7465860 delegates it, 7457171 starts
 // DAG0bNEy…'s withdrawal.
 const MINT_GLOBAL = fixture("timetrigger-global");
-const mintExact = base(MINT_GLOBAL.ordinal, { ...decodeRewards(MINT_GLOBAL), epoch: MINT_GLOBAL.epochProgress });
+/** The signers of the global before it: the validators its mint rewards. */
+const MINT_SIGNERS: string[] = JSON.parse(readFileSync(new URL("../../app/api/snapshot/fixtures/timetrigger-global.json", import.meta.url), "utf8")).facilitators;
+const mintExact = base(MINT_GLOBAL.ordinal, { ...decodeRewards(MINT_GLOBAL, MINT_SIGNERS), epoch: MINT_GLOBAL.epochProgress });
 const stakingExact = (n: string) => {
   const v = fixture(`staking-${n}-global`);
   return base(v.ordinal, { epoch: v.epochProgress, ...decodeStaking(v) });
@@ -124,11 +126,11 @@ describe("supplyRecords: staking, from the real staking globals", () => {
     const c = base(30, { staking: { locks: [], delegations: [], withdrawals: [], collateral: { locks: [{ source: STAKER, amount: 250000 }], withdrawals: [] } } });
     expect(records(ex(c), [30]).records).toEqual([expect.objectContaining({ kind: "collateral", amount: 250000, from: STAKER, toGroup: "staked" })]);
   });
-  it("a payout is detected between consecutive read globals' epochs, once, and only with the queue read", () => {
-    const queue: Unbonding[] = [{ source: WITHDRAWER, principal: 1_000, rewards: 50, endEpoch: lock.epoch! + 1 }];
-    const pay = records(all, [lock.ordinal, delegation.ordinal], { ...CTX, queue }).records.filter((r) => r.kind === "payout");
-    expect(pay).toEqual([expect.objectContaining({ ordinal: delegation.ordinal, to: WITHDRAWER, amount: 1_050, fromGroup: "unbonding" })]);
-    expect(records(all, [lock.ordinal, delegation.ordinal], { ...CTX, queue: null }).records.some((r) => r.kind === "payout")).toBe(false);
+  it("an unlock and an unstake's reward payout are rows from stake to their wallet, in the global that carries them", () => {
+    const g = base(31, { payouts: [{ address: WITHDRAWER, amount: 50 }], staking: { locks: [], unlocks: [{ source: WITHDRAWER, amount: 1_000 }], delegations: [], withdrawals: [], collateral: { locks: [], withdrawals: [] } } });
+    const rows = records(ex(g), [31], { ...CTX, queue: null }).records;
+    expect(rows).toContainEqual(expect.objectContaining({ ordinal: 31, kind: "unlock", to: WITHDRAWER, amount: 1_000, fromGroup: "staked" }));
+    expect(rows).toContainEqual(expect.objectContaining({ ordinal: 31, kind: "payout", to: WITHDRAWER, amount: 50, fromGroup: "staked" }));
   });
 });
 

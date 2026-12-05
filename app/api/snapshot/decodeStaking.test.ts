@@ -38,7 +38,7 @@ describe("decodeStaking (tolerance)", () => {
       activeDelegatedStakes: { DAGa: [{ value: { source: "DAGa", amount: 1e8 } }, "x"], DAGb: "nope" },
       delegatedStakesWithdrawals: [],
     };
-    expect(decodeStaking(bad).staking).toEqual({ locks: [{ source: "DAGa", amount: 2 }], delegations: [], withdrawals: [], collateral: { locks: [], withdrawals: [] } });
+    expect(decodeStaking(bad).staking).toEqual({ locks: [{ source: "DAGa", amount: 2 }], unlocks: [], delegations: [], withdrawals: [], collateral: { locks: [], withdrawals: [] } });
   });
   it("decodes node collateral (SYNTHETIC sample: no live example exists, shape follows the delegation schema)", () => {
     const s = decodeStaking({
@@ -47,5 +47,18 @@ describe("decodeStaking (tolerance)", () => {
     }).staking!;
     expect(s.collateral.locks).toEqual([{ source: "DAGn", amount: 250000 }]);
     expect(s.collateral.withdrawals).toEqual([{ source: "DAGn", ref: "ref1", amount: null }]);
+  });
+  it("reads the $DAG a snapshot unlocks from its TokenUnlock artifacts, and no other token's", () => {
+    const artifacts = [
+      { TokenUnlock: { tokenLockRef: "a", amount: 5e13, currencyId: null, source: "DAGw" } },
+      { TokenUnlock: { tokenLockRef: "b", amount: 7e8, currencyId: "DAGmeta", source: "DAGw" } },
+      { SomethingElse: {} },
+    ];
+    expect(decodeStaking({ artifacts }).staking!.unlocks).toEqual([{ source: "DAGw", amount: 500000 }]);
+  });
+  it("a lock of a metagraph's token is not a $DAG lock", () => {
+    const lock = (currencyId: string | null) => ({ value: { tokenLocks: [{ value: { source: "DAGa", amount: 2e8, currencyId } }] } });
+    expect(decodeStaking({ tokenLockBlocks: [lock("DAGmeta")] }).staking).toBeUndefined();
+    expect(decodeStaking({ tokenLockBlocks: [lock(null)] }).staking!.locks).toHaveLength(1);
   });
 });

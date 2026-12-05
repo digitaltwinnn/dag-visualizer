@@ -5,7 +5,6 @@ import { classifyTransfers, type PlaceOf } from "@/src/data/supplyTransfers";
 import type { MetagraphWallet } from "@/src/data/holderGroups";
 import type { SnapshotExact } from "@/src/data/types";
 import { metagraphById } from "@/src/data/network";
-import { payoutsBetween, type Unbonding } from "@/src/data/unbonding";
 
 // THE SUPPLY VIEW'S EVENTS (2026-12-02): what one global snapshot's exact read releases on the plant's
 // pipes, in $DAG. Pure. The beads are the spec's "direct comparison" — one unit on every pipe — so an
@@ -28,9 +27,11 @@ import { payoutsBetween, type Unbonding } from "@/src/data/unbonding";
 //    scene flashes on the staked tank; a WITHDRAWAL is a move inside the staked tank (principal into
 //    its unbonding compartment), an event of amount 0 on the staked tank's part. Its amount is the
 //    queue's, never the snapshot's (the snapshot carries none, `app/api/snapshot/decodeStaking.ts`);
+//    an UNLOCK (the snapshot's `TokenUnlock`: a lock released to its wallet) and an unstake's reward
+//    PAYOUT (`exact.payouts`) each run up the wallet's payout valve (`payout.<tank>`) — both the
+//    snapshot's own records, in the snapshot that pays them (2026-12-05; they were once detected
+//    from DAGScan's queue as the epoch passed, which missed any entry already gone from it);
 //  - the global's whole burn on the burn header, the train the flare receives.
-// A PAYOUT has no event of its own in any snapshot: it is DETECTED when the epoch passes a queue
-// entry's end epoch (`payoutEvents`, which the Engine calls across each new global's epoch).
 // WHO PAYS A SNAPSHOT FEE (Tessellation v3.6.2, read 2026-12-02). EVIDENCE: the owner-as-payer rule is
 // taken from a CODE COMMENT in `currency-l0/.../snapshot/CurrencySnapshotConsensusStateCreator.scala`
 // ("the global L0 charges snapshot fees to the owner address"; the owner is `currencyMessage.fetchOwnerAddress`).
@@ -48,9 +49,9 @@ const DATUM = 1e8;
 /** The mint's classes in the deck's order: Treasury, Stardust, validators, delegators. */
 const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
-/** What a staking event is: a token lock, a delegation, a withdrawal started, a payout, a node
- *  collateral lock. */
-export type StakingKind = "lock" | "delegation" | "withdrawal" | "payout" | "collateral";
+/** What a staking event is: a token lock, a delegation, a withdrawal started, a lock released
+ *  (`unlock`), an unstake's rewards paid (`payout`), a node collateral lock. */
+export type StakingKind = "lock" | "delegation" | "withdrawal" | "unlock" | "payout" | "collateral";
 
 /** One release. A fee line's event also says where it rose from: `fromGroup`, and the owner wallet that
  *  pays (`payer`) when one is known. A staking event says its `kind`; a delegation its validator
@@ -115,6 +116,10 @@ export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyE
       if (c.amount > 0) out.push({ pipe: "bus", amount: c.amount, part: "bus", from: c.from, to: c.to });
     }
     if (exact.staking) out.push(...stakingEvents(exact.staking, ctx.placeOf));
+    for (const p of exact.payouts ?? []) {
+      const g = stakeGroup(ctx.placeOf, p.address);
+      if (p.amount > 0) out.push({ pipe: `payout.${g}`, amount: p.amount, part: `valve.${g}`, kind: "payout", source: p.address });
+    }
   }
   push("burn.header", exact.totalFee / DATUM + transfers, "deck");
   return out;
@@ -135,6 +140,10 @@ function stakingEvents(s: NonNullable<SnapshotExact["staking"]>, placeOf: PlaceO
     const g = stakeGroup(placeOf, l.source);
     if (amountOk(l.amount)) out.push({ pipe: `lock.${g}`, amount: l.amount, part: `valve.${g}`, kind: "collateral", source: l.source });
   }
+  for (const u of s.unlocks ?? []) {
+    const g = stakeGroup(placeOf, u.source);
+    if (amountOk(u.amount)) out.push({ pipe: `payout.${g}`, amount: u.amount, part: `valve.${g}`, kind: "unlock", source: u.source });
+  }
   for (const d of s.delegations) {
     const g = stakeGroup(placeOf, d.source);
     out.push({ pipe: `lock.${g}`, amount: 0, part: `valve.${g}`, kind: "delegation", node: d.node, source: d.source });
@@ -144,43 +153,6 @@ function stakingEvents(s: NonNullable<SnapshotExact["staking"]>, placeOf: PlaceO
     out.push({ pipe: `lock.${g}`, amount: 0, part: `stk.${g}`, kind: "withdrawal", source: w.source, stakeRef: w.stakeRef });
   }
   return out;
-}
-
-/** THE PAYOUTS AN EPOCH STEP RELEASES: every queue entry whose end epoch falls in (fromEpoch, toEpoch]
- *  (`payoutsBetween`, so an entry is detected once as the epoch moves on), principal and rewards
- *  together up its bracket's payout valve. The queue is the caller's reading: with none there is no
- *  payout to say (NO SIGNAL), and the caller passes none. */
-export function payoutEvents(queue: readonly Unbonding[], fromEpoch: number, toEpoch: number, placeOf: PlaceOf): SupplyEvent[] {
-  const out: SupplyEvent[] = [];
-  for (const u of payoutsBetween(queue, fromEpoch, toEpoch)) {
-    const g = stakeGroup(placeOf, u.source);
-    const amount = u.principal + u.rewards;
-    if (Number.isFinite(amount) && amount > 0) out.push({ pipe: `payout.${g}`, amount, part: `valve.${g}`, kind: "payout", source: u.source });
-  }
-  return out;
-}
-
-/** THE PAYOUT CURSOR'S STEP (event-time: a new global's exact read arrived for the plant). `cursor` is
- *  the epoch payouts were last detected up to (null before the first epoch is known); the step answers
- *  the next cursor and the payout events to release. The rules, each one a reason a payout is never
- *  said twice, late or guessed:
- *    · a read stating no epoch is no step: the cursor stays;
- *    · an epoch at or below the cursor (an out-of-order or repeated global) is no step;
- *    · the first epoch only seats the cursor — there is no "before" to compare it with;
- *    · with no queue reading (null — NO SIGNAL) or no placement the cursor ADVANCES and nothing is
- *      released, so a queue that lands later never replays the epochs it missed;
- *    · `release` false (reduced motion) advances the same way and releases nothing. */
-export function payoutStep(
-  cursor: number | null,
-  epoch: number | null | undefined,
-  queue: readonly Unbonding[] | null,
-  placeOf: PlaceOf | undefined,
-  release: boolean,
-): { cursor: number | null; events: SupplyEvent[] } {
-  if (epoch == null || !Number.isFinite(epoch)) return { cursor, events: [] };
-  if (cursor != null && epoch <= cursor) return { cursor, events: [] };
-  if (cursor == null || !queue || !placeOf || !release) return { cursor: epoch, events: [] };
-  return { cursor: epoch, events: payoutEvents(queue, cursor, epoch, placeOf) };
 }
 
 /** THE WINDOW'S BURN BY FEE LINE, for the Inflow and outflow card: each line's $DAG over the window's

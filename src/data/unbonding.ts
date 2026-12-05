@@ -1,8 +1,9 @@
 import type { StakingRead } from "./types";
 
 // THE UNBONDING QUEUE (Supply view, 2026-12-03): every pending delegated-stake withdrawal, from
-// DAGScan through `/api/supply/unstakes`. A withdrawal pays out with no event of its own, when the
-// epoch passes its end epoch, so payouts are DETECTED here by comparing two epochs. Amounts are $DAG.
+// DAGScan through `/api/supply/unstakes`: what is WAITING, and when it ends. What was PAID is not
+// read from here (2026-12-05): an entry leaves the queue once paid, so the unlock and the rewards
+// come from the snapshot that pays them (`StakingRead.unlocks`, `SnapshotExact.payouts`). Amounts are $DAG.
 // The queue exposes no stake reference: a decoded withdrawal (`StakingRead.withdrawals`, amount null
 // by the controller ruling in `app/api/snapshot/decodeStaking.ts`) is matched on its source, and on
 // the global that carried it when a source holds several entries (`acceptedOrdinal` is the global
@@ -18,12 +19,6 @@ export type Unbonding = {
   /** The global before the one whose `delegatedStakesWithdrawals` carries it, when DAGScan says. */
   acceptedOrdinal?: number;
 };
-
-/** The entries whose end epoch falls in (fromEpoch, toEpoch]: each is detected exactly once as the
- *  epoch moves on, in end-epoch order. */
-export function payoutsBetween(queue: readonly Unbonding[], fromEpoch: number, toEpoch: number): Unbonding[] {
-  return queue.filter((u) => u.endEpoch > fromEpoch && u.endEpoch <= toEpoch).sort((a, b) => a.endEpoch - b.endEpoch);
-}
 
 /** The amount a decoded withdrawal releases, from the queue; null when the queue has no entry for it
  *  (the card says "amount not known") or several and `ordinal` (the global that carried the

@@ -20,14 +20,13 @@ import { compactDag, midHash } from "@/src/util/format";
 // tank's, the "none staked" plate's and the valve pair's cards state it — one window
 // (`useSupplyStaking`, over `useSupplyWindow`), one placement (`holderCards.tankPlacement`). Rule 10:
 // no holders reading is "wallets not read yet", DAGScan's labels unavailable is "Labels unavailable",
-// no landed read is the stars; while the window is incomplete every count AND sum is a floor ("at least
-// 3 locks, at least 17.8K $DAG", one helper) with the window note; a payout is always a floor (the queue
-// lists pending withdrawals only, `supplyStaking.ts`), and with the queue unread the payouts say "Queue
-// not read" (NO SIGNAL) while every other line keeps running. A line at zero is omitted; all zero is
-// one sentence with the window's start.
+// no landed read is the stars; an incomplete window carries the window note. Every line is the
+// snapshots' own record, an unlock and an unstake's rewards included (`supplyStaking.ts`); only a
+// withdrawal's amount is the queue's. A line at zero is omitted; all zero is one sentence with the
+// window's start.
 //
 // THE CREDITS RIDE THE SECTION, so a card cannot state a DAGScan-derived figure without them: "Queue:
-// DAGScan" wherever a figure came from the unbonding queue (a withdrawal's amount, a payout, the queue
+// DAGScan" wherever a figure came from the unbonding queue (a withdrawal's amount, the queue
 // section — `usesQueue`), "Labels: DAGScan" where the card's group rests on DAGScan's labels (the
 // caller's `labels`, from `holderParts.LABEL_CREDITED`). One foot, last in the card.
 
@@ -36,11 +35,11 @@ const TOP_VALIDATORS = 5;
 /** The next payouts the queue section lists. */
 const NEXT_PAYOUTS = 3;
 
-const dag = (v: number, floor = false) => `${floor ? "at least " : ""}${compactDag(v)} $DAG`;
-/** A count as a staking line states it ("3 locks"); a payout's is a floor (below). */
-const count = (n: number, one: string, many: string, floor = false) => `${floor ? "at least " : ""}${n.toLocaleString()} ${n === 1 ? one : many}`;
+const dag = (v: number) => `${compactDag(v)} $DAG`;
+/** A count as a staking line states it ("3 locks"). */
+const count = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 /** One staking line: its count and its amount. */
-const line = (n: number, one: string, many: string, amount: number, floor = false) => `${count(n, one, many, floor)}, ${dag(amount, floor)}`;
+const line = (n: number, one: string, many: string, amount: number) => `${count(n, one, many)}, ${dag(amount)}`;
 const UNAVAILABLE = <span className="text-muted-foreground">Labels unavailable</span>;
 const NO_QUEUE = (
   <span className="inline-flex items-center gap-1.5 text-muted-foreground">
@@ -58,7 +57,7 @@ function withdrawalWords(g: GroupStaking["withdrawals"]): string {
 }
 
 /** One group's window lines, each omitted at zero. */
-function StakingLines({ g, queueRead }: { g: GroupStaking; queueRead: boolean }) {
+function StakingLines({ g }: { g: GroupStaking }) {
   const names = useNodeNames().names;
   const nodes = g.delegations.byNode;
   const more = nodes.length - TOP_VALIDATORS;
@@ -75,9 +74,8 @@ function StakingLines({ g, queueRead }: { g: GroupStaking; queueRead: boolean })
       ))}
       {more > 0 && <Fact label={<span className="pl-3">{`and ${more.toLocaleString()} more`}</span>}>{" "}</Fact>}
       {g.withdrawals.count > 0 && <Fact label="Withdrawals">{withdrawalWords(g.withdrawals)}</Fact>}
-      {/* A payout is a floor whatever the window: a paid entry may have left the queue. */}
-      {g.payouts && g.payouts.count > 0 && <Fact label="Unstaked">{line(g.payouts.count, "withdrawal", "withdrawals", g.payouts.amount, true)}</Fact>}
-      {!queueRead && <Fact label="Unstaked">{NO_QUEUE}</Fact>}
+      {g.unlocks.count > 0 && <Fact label="Unlocked">{line(g.unlocks.count, "unlock", "unlocks", g.unlocks.amount)}</Fact>}
+      {g.rewardsPaid.count > 0 && <Fact label="Unstake rewards paid">{line(g.rewardsPaid.count, "payment", "payments", g.rewardsPaid.amount)}</Fact>}
     </FactGroup>
   );
 }
@@ -99,9 +97,9 @@ function StakingCredits({ queue, labels }: { queue: boolean; labels: boolean }) 
  *  `quiet` leaves the window unsaid unless it holds something (the plate's card keeps its own words);
  *  `queueShown` says `after` states the queue's figures; `labels` that the group rests on DAGScan's labels. */
 export function StakingWindowSection({
-  w, group, tank, queueRead, idle = "No staking activity since", quiet = false, after, queueShown = false, labels = false,
+  w, group, tank, idle = "No staking activity since", quiet = false, after, queueShown = false, labels = false,
 }: {
-  w: StakingWindow | "labels" | null; group: HolderGroup; tank?: LiquidTank; queueRead: boolean; idle?: string; quiet?: boolean;
+  w: StakingWindow | "labels" | null; group: HolderGroup; tank?: LiquidTank; idle?: string; quiet?: boolean;
   after?: ReactNode; queueShown?: boolean; labels?: boolean;
 }) {
   const label = "Staking over the live window";
@@ -120,12 +118,9 @@ export function StakingWindowSection({
         <>
           <SectionLabel label={label} className="mt-3" />
           {still ? (
-            <>
-              <Note>{idle} <Stamp ms={w.since} /></Note>
-              {!queueRead && <FactGroup className="mt-1.5"><Fact label="Unstaked">{NO_QUEUE}</Fact></FactGroup>}
-            </>
+            <Note>{idle} <Stamp ms={w.since} /></Note>
           ) : (
-            <StakingLines g={g} queueRead={queueRead} />
+            <StakingLines g={g} />
           )}
           {note && <Note>{note}</Note>}
         </>
@@ -171,8 +166,8 @@ export function UnbondingQueue({ queue, epochNow, secondsPerEpoch, community }: 
       <SectionLabel label="Unstake queue" className="mt-3" />
       <FactGroup className="mt-1.5">
         <Fact label="Withdrawals">{t.count.toLocaleString()}</Fact>
-        <Fact label="Principal">{dag(t.principal, false)}</Fact>
-        <Fact label="Rewards">{dag(t.rewards, false)}</Fact>
+        <Fact label="Principal">{dag(t.principal)}</Fact>
+        <Fact label="Rewards">{dag(t.rewards)}</Fact>
         {mine != null && <Fact label="Community's">{mine}</Fact>}
       </FactGroup>
       {next.length > 0 && (
@@ -180,7 +175,7 @@ export function UnbondingQueue({ queue, epochNow, secondsPerEpoch, community }: 
           <SectionLabel label="Next to unstake" className="mt-3" />
           <FactGroup className="mt-1.5">
             {next.map((p, i) => (
-              <Fact key={`${p.endEpoch}-${i}`} label={p.inMs != null ? etaWords(p.inMs) : `at epoch ${p.endEpoch.toLocaleString()}`}>{dag(p.amount, false)}</Fact>
+              <Fact key={`${p.endEpoch}-${i}`} label={p.inMs != null ? etaWords(p.inMs) : `at epoch ${p.endEpoch.toLocaleString()}`}>{dag(p.amount)}</Fact>
             ))}
           </FactGroup>
         </>
@@ -198,5 +193,5 @@ export function StakedTankStaking({ group, tank, holders, plate, labels }: { gro
   const queueSection = community ? (
     <UnbondingQueue queue={queue} epochNow={epochs.now} secondsPerEpoch={epochs.secondsPerEpoch} community={holders ? unbondingByGroup(holders, queue).community : null} />
   ) : undefined;
-  return <StakingWindowSection w={w} group={group} tank={tank} queueRead={queue != null} quiet={plate} after={queueSection} queueShown={community && queue != null} labels={labels} />;
+  return <StakingWindowSection w={w} group={group} tank={tank} quiet={plate} after={queueSection} queueShown={community && queue != null} labels={labels} />;
 }

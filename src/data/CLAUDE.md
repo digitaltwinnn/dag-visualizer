@@ -187,7 +187,7 @@ reads deep for a data block. **A data block the decoder cannot read is UNREAD** 
 review M3, 2026-11-09; `snapshot-exact-v11`): its snapshot's `dataTxCount` is absent (unknown), so
 every sum of data updates and the register switch's data-block count read that tick as unread, never
 a 0. **Each data block also carries who submitted it** (`DataBlockSummary.submitters`,
-`snapshot-exact-v12`; v13 added the mint, decoded from rewards; v14 the staking events and the epoch; v15 the validators rewarded by address (`mint.validatorRewards`); v16 leaves an unstake's reward payout out of the mint; see "Who submits the data" below).
+`snapshot-exact-v12`; v13 added the mint, decoded from rewards; v14 the staking events and the epoch; v15 the validators rewarded by address (`mint.validatorRewards`); v16 leaves an unstake's reward payout out of the mint; v17 classes the validators by the previous snapshot's signers and lists the payouts and the unlocks; see "Who submits the data" below).
 
 **A block's parents come only from a FULL READ** of the snapshot that accepted it
 (`blockReads.ts`, `components/BlockReadsBridge.tsx`): one read per block-bearing snapshot in the
@@ -353,8 +353,8 @@ The Supply view's reads, each a pure module with its colocated test (the server 
 - **Events** (`supplyEvents.ts`): what a global's exact read releases on the plant's pipes — the mint on
   the header and its drops, each network's snapshot fees on its fee line (`feesByLine`, unlisted summed on
   one line), the transfers' fees, each crossing on the bus (`transferSource`), the staking events
-  (locks, collateral, delegations, withdrawals), the burn on the burn header. A payout has no event of its
-  own: `payoutStep` detects it when the epoch passes a queue entry's end epoch. Fees are paid by the
+  (locks, collateral, delegations, withdrawals, and up the payout valve each UNLOCK — the snapshot's
+  `TokenUnlock` — and each unstake's reward payment, `exact.payouts`), the burn on the burn header. Fees are paid by the
   network's owner wallet and credited to NO address (read in Tessellation v3.6.2, 2026-12-03:
   `GlobalSnapshotStateChannelEventsProcessor.process` subtracts `head.fee` from the Owner message's
   address and nothing adds it anywhere; `BlockAcceptanceLogic.processBalances` debits a transfer's
@@ -365,22 +365,26 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   event); inside one group it is "moved within" and draws nothing; into a locked wallet it is `toLocked`;
   with no placement nothing is classified, never a Community guess.
 - **Staking** (`supplyStaking.ts`, `foldStaking`; `unbonding.ts`): per bracket locks, delegations,
-  withdrawals and payouts over the window. A withdrawal's amount is never in the snapshot — it is the
+  withdrawals, unlocks and unstake rewards paid over the window. A withdrawal's amount is never in the snapshot — it is the
   unbonding queue's, matched by `withdrawalAmount` on source AND a STRICT ordinal (the queue entry's
   `acceptedOrdinal` is the carrying global − 1, verified from ONE real sample), else "amount not known";
-  an entry with no ordinal beside a sibling that carries a different one matches nothing. A payout
-  figure is a floor by construction (a paid entry leaves the queue).
+  an entry with no ordinal beside a sibling that carries a different one matches nothing. What was PAID is the
+  snapshots' own record, never the queue's (user, 2026-12-05: "always go for exact and correct figures,
+  never infer"): an unlock is stated as an unlock — the protocol emits one for an ended unstake and for a
+  plain lock reaching its unlock epoch alike, and nothing joins it to a reward payment by guess.
 - **Team spending** (`teamSpending.ts`): a team wallet's sent transfers, de-duplicated by hash, summed over
   30 days; the sum is a floor until a page reached back past the window.
 - **A node's wallet** (`nodeAddress.ts`, SERVER-ONLY, it hashes with `node:crypto`): the address derived from
   a peer id by the protocol's key → address rule. The gate it passed: 32 of the mint fixture's 35 validator
   recipients are derived addresses of registry nodes (in the review report, not a repo test). The route
   ships the result (`wallets`); the client matches recipients through `manifoldRows.ts`.
-- **The exact read's cache key** is `snapshot-exact-v16` (`app/api/snapshot/cachedExact.ts` carries the
+- **The exact read's cache key** is `snapshot-exact-v17` (`app/api/snapshot/cachedExact.ts` carries the
   literal and the history): v13 added the mint, v14 the staking events and the global's epoch, v15 the
   validators rewarded by address, v16 an unstake's accrued rewards — paid through the same `rewards` list
-  when its waiting period ends, minted when they accrued — left out of the mint, named by the snapshot's own `TokenUnlock` artifact for that wallet (`decodeRewards.ts`'s
-  header has the protocol reading and the rule). Each bump also moves `exactRow.test.ts`'s pin.
+  when its waiting period ends, minted when they accrued — left out of the mint, v17 the protocol's own rule: the validators an epoch's mint rewards are the signers of the
+  PREVIOUS snapshot (one more read, for a snapshot that carries a mint), every other non-reserved entry is an
+  unstake's reward payment (`payouts`), and the $DAG unlocks are listed (`staking.unlocks`) (`decodeRewards.ts`'s
+  header has the protocol reading and the two stated limits). Each bump also moves `exactRow.test.ts`'s pin.
 
 ## Who submits the data
 

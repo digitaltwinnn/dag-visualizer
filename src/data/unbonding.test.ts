@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { payoutsBetween, unbondingTotals, withdrawalAmount, type Unbonding } from "./unbonding";
+import { unbondingTotals, withdrawalAmount, type Unbonding } from "./unbonding";
 
 const Q: Unbonding[] = [
   { source: "DAGa", principal: 10, rewards: 1, endEpoch: 110 },
@@ -8,15 +8,6 @@ const Q: Unbonding[] = [
   { source: "DAGd", principal: 40, rewards: 4, endEpoch: 121 },
 ];
 const W = (source: string) => ({ source, stakeRef: "r", amount: null, rewards: null });
-
-describe("payoutsBetween", () => {
-  it("a payout is detected once, when its end epoch passes (from, to]", () => {
-    expect(payoutsBetween(Q, 100, 110).map((u) => u.endEpoch)).toEqual([105, 110]);
-    expect(payoutsBetween(Q, 110, 120).map((u) => u.endEpoch)).not.toContain(110);
-    expect(payoutsBetween(Q, 110, 121).map((u) => u.endEpoch)).toEqual([121]);
-    expect(payoutsBetween(Q, 110, 110)).toEqual([]);
-  });
-});
 
 describe("withdrawalAmount", () => {
   it("finds a withdrawal's amount by its source", () => {

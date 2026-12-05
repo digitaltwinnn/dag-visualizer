@@ -48,7 +48,6 @@ describe("foldStaking", () => {
     expect(w.byTank.foundation.delegations.byNode).toEqual([{ node: NODE, count: 1, amount: 17805 }]);
     expect(w.byTank.treasury.locks).toEqual({ count: 0, amount: 0 });
     expect(w.byTank.community.withdrawals.count).toBe(1);
-    expect(w.byTank.foundation.payouts).toEqual({ count: 1, amount: 1_050 });
   });
   it("a withdrawal's amount is the queue's; one the queue does not name is unknown, never a guess", () => {
     const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);
@@ -57,13 +56,19 @@ describe("foldStaking", () => {
     expect(other.byGroup.community.withdrawals).toEqual({ count: 1, amount: 0, unknown: 1 });
     expect(foldStaking(TICKS, EXACT, placeOf, null).byGroup.community.withdrawals.unknown).toBe(1);
   });
-  it("payouts are the queue entries whose end epoch passed inside the window's epochs; no queue, no payouts (null)", () => {
-    const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);
-    expect(w.byGroup.team.payouts).toEqual({ count: 1, amount: 1_050 });
-    expect(w.byGroup.community.payouts).toEqual({ count: 0, amount: 0 });
-    expect(foldStaking(TICKS, EXACT, placeOf, null).byGroup.team.payouts).toBeNull();
-    const noEpochs = { 1: read(1, undefined, { locks: [{ source: STAKER, amount: 5000 }] }) };
-    expect(foldStaking([{ ordinal: 1, ts: T0 }], noEpochs, placeOf, QUEUE).byGroup.team.payouts).toBeNull();
+  it("unlocks and unstake rewards paid are the snapshots' own records, by the wallet's place, with or without the queue", () => {
+    const exact = {
+      ...EXACT,
+      7465851: { ...read(7465851, 2981105, { unlocks: [{ source: STAKER, amount: 500_000 }] }), payouts: [{ address: STAKER, amount: 23_313.8 }, { address: "DAGother", amount: 7 }] } as SnapshotExact,
+    };
+    for (const queue of [QUEUE, null]) {
+      const w = foldStaking(TICKS, exact, placeOf, queue);
+      expect(w.byGroup.team.unlocks).toEqual({ count: 1, amount: 500_000 });
+      expect(w.byTank.foundation.rewardsPaid).toEqual({ count: 1, amount: 23_313.8 });
+      expect(w.byGroup.community.rewardsPaid).toEqual({ count: 1, amount: 7 });
+      expect(stakingIdle(w.byGroup.team)).toBe(false);
+    }
+    expect(foldStaking(TICKS, EXACT, placeOf, QUEUE).byGroup.team.unlocks).toEqual({ count: 0, amount: 0 });
   });
   it("reads the window's epochs, and states no length across too few epoch starts", () => {
     const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);
@@ -112,10 +117,10 @@ describe("foldStaking", () => {
     expect(stakingIdle(w.byGroup.team)).toBe(false);
     expect(stakingIdle(w.byGroup.bridge)).toBe(true);
   });
-  it("usesQueue: a withdrawal amount or a payout came from the queue (its card credits it)", () => {
+  it("usesQueue: a withdrawal amount came from the queue (its card credits it)", () => {
     const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);
     expect(usesQueue(w.byGroup.community)).toBe(true); // a withdrawal the queue names
-    expect(usesQueue(w.byGroup.team)).toBe(true); // a payout
+    expect(usesQueue(w.byGroup.team)).toBe(false); // locks and delegations are the snapshots' own
     expect(usesQueue(w.byGroup.bridge)).toBe(false);
     const unnamed = foldStaking(TICKS, EXACT, placeOf, null);
     expect(usesQueue(unnamed.byGroup.community)).toBe(false); // amount not known: nothing from the queue

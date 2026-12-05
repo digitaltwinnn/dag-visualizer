@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { feesByLine, payerOf, payerlessNets, payoutEvents, payoutStep, supplyEvents, transferSource } from "./supplyEvents";
-import type { Unbonding } from "./unbonding";
+import { feesByLine, payerOf, payerlessNets, supplyEvents, transferSource } from "./supplyEvents";
 import { decodeStaking } from "@/app/api/snapshot/decodeStaking";
 import type { SnapshotExact } from "./types";
 import type { MetagraphWallet } from "./holderGroups";
@@ -202,59 +201,20 @@ describe("supplyEvents: the staking valves", () => {
   });
 });
 
-describe("payoutEvents", () => {
-  const Q: Unbonding[] = [
-    { source: "DAGteam", principal: 100, rewards: 5, endEpoch: 2981106 },
-    { source: "DAGnobody", principal: 40, rewards: 2, endEpoch: 2981107 },
-    { source: "DAGlater", principal: 9, rewards: 1, endEpoch: 2981200 },
-  ];
+describe("unlocks and unstake reward payouts (the snapshot's own records)", () => {
   const placeOf = (a: string) => (a === "DAGteam" ? { group: "team" as const, tank: "treasury" as const } : null);
-  it("an entry whose end epoch passes runs principal + rewards up its bracket's payout valve", () => {
-    expect(payoutEvents(Q, 2981105, 2981107, placeOf)).toEqual([
-      { pipe: "payout.treasury", amount: 105, part: "valve.treasury", kind: "payout", source: "DAGteam" },
-      { pipe: "payout.community", amount: 42, part: "valve.community", kind: "payout", source: "DAGnobody" },
-    ]);
+  const e = {
+    ...ex({}),
+    payouts: [{ address: "DAGnobody", amount: 42 }],
+    staking: { locks: [], unlocks: [{ source: "DAGteam", amount: 500000 }], delegations: [], withdrawals: [], collateral: { locks: [], withdrawals: [] } },
+  } as SnapshotExact;
+  it("an unlock and a reward payout each run up their wallet's payout valve", () => {
+    const events = supplyEvents(e, { feeNets: [], placeOf });
+    expect(events).toContainEqual({ pipe: "payout.treasury", amount: 500000, part: "valve.treasury", kind: "unlock", source: "DAGteam" });
+    expect(events).toContainEqual({ pipe: "payout.community", amount: 42, part: "valve.community", kind: "payout", source: "DAGnobody" });
   });
-  it("a payout is detected ONCE across consecutive globals (each from the previous global's epoch)", () => {
-    const epochs = [2981105, 2981106, 2981106, 2981107, 2981110];
-    const seen: string[] = [];
-    for (let i = 1; i < epochs.length; i++) for (const e of payoutEvents(Q, epochs[i - 1]!, epochs[i]!, placeOf)) seen.push(e.source!);
-    expect(seen).toEqual(["DAGteam", "DAGnobody"]);
-  });
-  it("an empty queue (read, nothing pending) releases nothing", () => {
-    expect(payoutEvents([], 2981105, 2981200, placeOf)).toEqual([]);
-  });
-});
-
-describe("payoutStep (the Engine's epoch cursor)", () => {
-  const Q: Unbonding[] = [{ source: "DAGteam", principal: 100, rewards: 5, endEpoch: 11 }];
-  const placeOf = (a: string) => (a === "DAGteam" ? { group: "team" as const, tank: "treasury" as const } : null);
-  it("releases the entries the epoch passed since the cursor, and advances it", () => {
-    const r = payoutStep(10, 12, Q, placeOf, true);
-    expect(r.cursor).toBe(12);
-    expect(r.events.map((e) => e.pipe)).toEqual(["payout.treasury"]);
-  });
-  it("a read with no epoch does not advance the cursor", () => {
-    expect(payoutStep(10, undefined, Q, placeOf, true)).toEqual({ cursor: 10, events: [] });
-    expect(payoutStep(10, null, Q, placeOf, true)).toEqual({ cursor: 10, events: [] });
-  });
-  it("an out-of-order or repeated epoch is no step", () => {
-    expect(payoutStep(12, 11, Q, placeOf, true)).toEqual({ cursor: 12, events: [] });
-    expect(payoutStep(12, 12, Q, placeOf, true)).toEqual({ cursor: 12, events: [] });
-  });
-  it("the first epoch only seats the cursor", () => {
-    expect(payoutStep(null, 12, Q, placeOf, true)).toEqual({ cursor: 12, events: [] });
-  });
-  it("reduced motion advances without releasing, so nothing replays later", () => {
-    const r = payoutStep(10, 12, Q, placeOf, false);
-    expect(r).toEqual({ cursor: 12, events: [] });
-    expect(payoutStep(r.cursor, 13, Q, placeOf, true).events).toEqual([]);
-  });
-  it("a payout with no queue reading (null) releases nothing (NO SIGNAL), and the cursor still advances", () => {
-    expect(payoutStep(10, 12, null, placeOf, true)).toEqual({ cursor: 12, events: [] });
-  });
-  it("no placement: nothing is classifiable, nothing released", () => {
-    expect(payoutStep(10, 12, Q, undefined, true)).toEqual({ cursor: 12, events: [] });
+  it("without a placement neither is said", () => {
+    expect(supplyEvents(e, { feeNets: [] }).some((x) => x.kind === "unlock" || x.kind === "payout")).toBe(false);
   });
 });
 

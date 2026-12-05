@@ -62,7 +62,7 @@ import { PlantLabelSync, type PlantLabelRect } from "./PlantLabelSync";
 import { feeLineOfNet, type LabelId, type PlantId } from "./domain/plantLayout";
 import { tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
-import { payerlessNets, payoutStep, supplyEvents } from "@/src/data/supplyEvents";
+import { payerlessNets, supplyEvents } from "@/src/data/supplyEvents";
 import { epochClock } from "@/src/data/supplyStaking";
 import { settledWindow } from "@/src/data/supplyWindow";
 import { sentPlacement, tankPlacement, unbondingFractions } from "@/src/data/holderCards";
@@ -248,9 +248,6 @@ export class Engine {
   private _placeOf: PlaceOf | undefined;
   private _supplyEntryOrd: number | null = null;
   private readonly _supplyReleased = new Set<number>();
-  /** The epoch the payouts were last detected up to: the entry global's, else the first arriving
-   *  read's (no payout is said for that first step — there is no "before" to compare with). */
-  private _supplyEpoch: number | null = null;
   // The focused metagraph's hub record, cached on filter/mode change — kills the per-frame
   // `metas.find` the DoF read used to do every frame (Task 15 allocation fix).
   private _dofMeta: MetaHubRec | null = null;
@@ -1352,14 +1349,11 @@ export class Engine {
     net?.on("supply", onSupply);
     this.unsub.push(() => net?.off("supply", onSupply));
     // THE UNBONDING QUEUE → each staked tank's unbonding compartment (event-time: the queue landed).
-    // …and the payout valves' no-signal look while it is not read (NO SIGNAL, never an idle valve).
     const onUnstakes = (queue: Unbonding[]) => {
       this.plant.setUnbonding(Engine._plantUnbonding(net?.supply() ?? null, queue));
-      this.plant.setQueueRead(true);
     };
     net?.on("unstakes", onUnstakes);
     this.unsub.push(() => net?.off("unstakes", onUnstakes));
-    this.plant.setQueueRead(net?.unstakes() != null);
     const held = net?.supply() ?? null;
     if (held) onSupply(held);
     else this._feePayers(null);
@@ -2920,7 +2914,6 @@ export class Engine {
     if (on === this._supplyIn) return;
     this._supplyIn = on;
     this._supplyReleased.clear();
-    this._supplyEpoch = null;
     if (!on) {
       this._supplyEntryOrd = null;
       this.plant.clearBeads();
@@ -2930,7 +2923,6 @@ export class Engine {
     let newest = getNetwork()?.latest?.ordinal ?? null;
     if (newest != null) for (const k of Object.keys(exact)) newest = Math.max(newest, Number(k));
     this._supplyEntryOrd = newest;
-    this._supplyEpoch = newest != null ? exact[newest]?.epoch ?? null : null;
     this._syncPlantClock();
   }
 
@@ -2956,16 +2948,9 @@ export class Engine {
       if (ord <= entry || before[ord] !== undefined || this._supplyReleased.has(ord)) continue;
       this._supplyReleased.add(ord);
       const e = now[ord]!;
-      // The payout cursor (`payoutStep`, its rules and tests): it advances under reduced motion too,
-      // so a payout is never said twice or late.
-      const still = this._reduceMotion.matches;
-      const step = payoutStep(this._supplyEpoch, e.epoch, getNetwork()?.unstakes() ?? null, this._placeOf, !still);
-      this._supplyEpoch = step.cursor;
-      const payouts = step.events;
       if (e.totalFee > 0 || (e.blocks ?? []).some((b) => b.fee > 0)) this.plant.feeLanded();
-      if (still) continue;
-      const events = supplyEvents(e, { feeNets: PLANT_FEE_NETS, metaWallets: this._metaWallets, groupOf: this._groupOf, placeOf: this._placeOf });
-      this.plant.release(payouts.length ? [...events, ...payouts] : events);
+      if (this._reduceMotion.matches) continue;
+      this.plant.release(supplyEvents(e, { feeNets: PLANT_FEE_NETS, metaWallets: this._metaWallets, groupOf: this._groupOf, placeOf: this._placeOf }));
     }
   }
 

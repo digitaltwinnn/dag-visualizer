@@ -880,8 +880,8 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   unlabelled, `null` stands EMPTY (its shell only, acquiring), a measured zero is a PLATE (the film drawn
   muted) — except a STAKED tank, which at a measured zero leaves the stage with its valve pair
   (`plantLayout.tankOnStage`, user 2026-12-04; its slot on the shelf stays); `setEmphasis(sel, hover, filterNet)` resolves the subject and the filter's line;
-  `release(events)` hands a global's events to the beads; `setUnbonding` / `setQueueRead` feed the staked
-  tanks' unbonding band and the payout valves' no-signal look.
+  `release(events)` hands a global's events to the beads; `setUnbonding` feeds the staked
+  tanks' unbonding band.
 - **A level moves only when a reading lands** (rule 10): it is set, never eased toward a value nobody
   measured, and an event (a lock, a delegation) wakes a valve or pulses an outline but never moves a
   level. A share under the film's minimum is drawn at `FILM_MIN` and the readout states the real figure.
@@ -948,13 +948,13 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   `feeLineDimmed` (both `plantLayout`, tested) says which pipes step back by the row's `dim`: only the
   OTHER fee lines; tanks, mint pipes, valves and the bus never answer the filter.
 - **Valves.** Every lock/payout run stands DIM (`PLANT_LOOK.idle`) while idle, wakes while beads ride it
-  or within `wakeS` of a release, and eases at the shared rate. With the unbonding queue unread the
-  payout runs draw DOTTED — a different look from idle. Reduced motion releases nothing.
+  or within `wakeS` of a release, and eases at the shared rate. A payout run carries the snapshot's own unlocks and unstake
+  reward payments (2026-12-05), so it needs no queue and has no no-signal look. Reduced motion releases nothing.
 - **Pipes are GLASS TUBES, and a bead is one EVENT** (user, 2026-12-03). Each pipe draws the vessels'
   own glass (`vesselGlass`, no glint) as a cylinder per segment, overrunning each bend by the radius
   (`PLANT_LOOK.tubeBody` / `tubeRim` and their paper pair, `tubeR`; one material per pipe on the
   pipe's opacity and hue). A lit translucent tube with joint balls was built first and read "fuzzy".
-  The axis line draws only on a payout run, where its dash is the NO SIGNAL state. `release` puts ONE
+  The axis line is never drawn. `release` puts ONE
   uniform bead on a pipe per event with an amount — beads sized by power of ten were built and
   removed (a log scale nobody reads as one); amounts are the cards'.
 - **The fee lanes STACK over the burn header and NEST** (user, same day: "don't put pipes behind each

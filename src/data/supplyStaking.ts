@@ -1,7 +1,7 @@
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import type { PlaceOf } from "@/src/data/supplyTransfers";
 import type { SnapshotExact } from "@/src/data/types";
-import { payoutsBetween, withdrawalAmount, type Unbonding } from "@/src/data/unbonding";
+import { withdrawalAmount, type Unbonding } from "@/src/data/unbonding";
 
 // THE STAKING VALVES' WINDOW (Supply view, Task 18, 2026-12-03): what the live window's exact reads
 // say about staking, per holder bracket — the staked tank's and the valve pair's cards read it. Pure;
@@ -14,11 +14,11 @@ import { payoutsBetween, withdrawalAmount, type Unbonding } from "@/src/data/unb
 //  - WITHDRAWALS started: count; the amount is the unbonding queue's (`withdrawalAmount` — the snapshot
 //    carries none), summed over the ones the queue names, the rest counted as `unknown` (rule 10:
 //    "amount not known", never a guess). With no queue reading every one is unknown.
-//  - PAYOUTS: the queue entries whose end epoch passed inside the window's epochs (first landed read
-//    → newest), principal and rewards. Null when the queue is not read or no landed read states its
-//    epoch: a payout has no event of its own, so with either missing there is nothing to detect from.
-//    ⚠️ The queue lists PENDING withdrawals: an entry DAGScan already dropped once paid is not seen,
-//    so a payout figure is a floor by construction, and the cards say "at least".
+//  - UNLOCKS and unstake REWARDS PAID: the snapshots' own records (`StakingRead.unlocks`, the
+//    `TokenUnlock` artifacts; `SnapshotExact.payouts`, the reward entries paid to unstaking wallets),
+//    count and amount, exact like a lock. An unlock is a lock released to its wallet — an unstake's
+//    waiting period ended, or a plain lock reached its unlock epoch; the snapshot does not say which,
+//    so it is stated as an unlock and never joined to a payout by guess (user, 2026-12-05).
 // Without a placement (no holders reading, or DAGScan's labels unavailable) nothing is classifiable
 // and the caller says so; this fold is not called.
 
@@ -31,7 +31,10 @@ export type GroupStaking = {
   collateralWithdrawals: number;
   delegations: StakeLine & { byNode: NodeStake[] };
   withdrawals: { count: number; amount: number; unknown: number };
-  payouts: StakeLine | null;
+  /** The $DAG the window's snapshots unlocked to this group's wallets. */
+  unlocks: StakeLine;
+  /** The unstake rewards the window's snapshots paid to this group's wallets. */
+  rewardsPaid: StakeLine;
 };
 export type StakingWindow = {
   byGroup: Record<HolderGroup, GroupStaking>;
@@ -53,13 +56,14 @@ export type StakingWindow = {
 const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "bridge", "metagraphs", "community"];
 const TANKS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
 
-const emptyGroup = (payouts: boolean): GroupStaking => ({
+const emptyGroup = (): GroupStaking => ({
   locks: { count: 0, amount: 0 },
   collateral: { count: 0, amount: 0 },
   collateralWithdrawals: 0,
   delegations: { count: 0, amount: 0, byNode: [] },
   withdrawals: { count: 0, amount: 0, unknown: 0 },
-  payouts: payouts ? { count: 0, amount: 0 } : null,
+  unlocks: { count: 0, amount: 0 },
+  rewardsPaid: { count: 0, amount: 0 },
 });
 
 /** The fewest epochs between two SEEN epoch starts before an epoch's length is stated. The live window
@@ -152,9 +156,8 @@ export function foldStaking(
     landed.push({ ordinal: t.ordinal, e });
   }
   const epochs = windowEpochs(ticks, exact);
-  const payoutsKnown = queue != null && epochs.first != null && epochs.now != null;
-  const byGroup = Object.fromEntries(GROUPS.map((g) => [g, emptyGroup(payoutsKnown)])) as Record<HolderGroup, GroupStaking>;
-  const byTank = Object.fromEntries(TANKS.map((t) => [t, emptyGroup(payoutsKnown)])) as Record<LiquidTank, GroupStaking>;
+  const byGroup = Object.fromEntries(GROUPS.map((g) => [g, emptyGroup()])) as Record<HolderGroup, GroupStaking>;
+  const byTank = Object.fromEntries(TANKS.map((t) => [t, emptyGroup()])) as Record<LiquidTank, GroupStaking>;
   // Every event lands twice: on its wallet's group and on its wallet's tank.
   const at = (a: string): [GroupStaking, GroupStaking] => {
     const p = placeOf(a);
@@ -162,8 +165,10 @@ export function foldStaking(
   };
   const nodes = new Map<GroupStaking, Map<string, NodeStake>>();
   for (const { ordinal, e } of landed) {
+    for (const p of e.payouts ?? []) for (const g of at(p.address)) { g.rewardsPaid.count++; g.rewardsPaid.amount += p.amount; }
     const s = e.staking;
     if (!s) continue;
+    for (const u of s.unlocks ?? []) for (const g of at(u.source)) { g.unlocks.count++; g.unlocks.amount += u.amount; }
     for (const l of s.locks) for (const g of at(l.source)) { g.locks.count++; g.locks.amount += l.amount; }
     for (const l of s.collateral.locks) for (const g of at(l.source)) { g.collateral.count++; g.collateral.amount += l.amount; }
     for (const w of s.collateral.withdrawals) for (const g of at(w.source)) g.collateralWithdrawals++;
@@ -186,11 +191,6 @@ export function foldStaking(
     }
   }
   for (const [g, m] of nodes) g.delegations.byNode = [...m.values()].sort((x, y) => y.amount - x.amount);
-  if (payoutsKnown) {
-    for (const u of payoutsBetween(queue, epochs.first!, epochs.now!)) {
-      for (const g of at(u.source)) { g.payouts!.count++; g.payouts!.amount += u.principal + u.rewards; }
-    }
-  }
   return {
     byGroup,
     byTank,
@@ -203,15 +203,15 @@ export function foldStaking(
   };
 }
 
-/** Nothing staked, delegated, withdrawn or paid out in the window (a payout not knowable counts as none). */
+/** Nothing staked, delegated, withdrawn, unlocked or paid out in the window. */
 export function stakingIdle(g: GroupStaking): boolean {
-  return g.locks.count === 0 && g.collateral.count === 0 && g.collateralWithdrawals === 0 && g.delegations.count === 0 && g.withdrawals.count === 0 && (g.payouts?.count ?? 0) === 0;
+  return g.locks.count === 0 && g.collateral.count === 0 && g.collateralWithdrawals === 0 && g.delegations.count === 0 && g.withdrawals.count === 0 && g.unlocks.count === 0 && g.rewardsPaid.count === 0;
 }
 
 /** Does a group's window state a figure that came from DAGScan's unbonding queue — a withdrawal's
- *  amount, or a payout? Then its card credits the queue ("Queue: DAGScan"). */
+ *  amount? Then its card credits the queue ("Queue: DAGScan"). */
 export function usesQueue(g: GroupStaking): boolean {
-  return g.withdrawals.count > g.withdrawals.unknown || (g.payouts?.count ?? 0) > 0;
+  return g.withdrawals.count > g.withdrawals.unknown;
 }
 
 /** One coming payout: its end epoch, what it releases, and how long until then in ms (null when the

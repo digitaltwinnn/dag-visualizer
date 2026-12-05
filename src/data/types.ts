@@ -139,6 +139,10 @@ export interface MintRead {
  *  `rewards` are null from the decoder and resolved from the unbonding queue, `src/data/unbonding.ts`). */
 export interface StakingRead {
   locks: { source: string; amount: number }[];
+  /** The $DAG this global UNLOCKS (its `TokenUnlock` artifacts): a lock released back to its wallet,
+   *  whether an unstake's waiting period ended or a plain lock reached its unlock epoch — the
+   *  snapshot does not say which, and nothing here guesses. Absent on entries cached before v17. */
+  unlocks?: { source: string; amount: number }[];
   delegations: { source: string; node: string; amount: number }[];
   withdrawals: { source: string; stakeRef: string; amount: number | null; rewards: number | null }[];
   collateral: {
@@ -159,6 +163,9 @@ export interface SnapshotExact {
   totalSizeKB: number; // measured serialized size (Σ content byte-array length), NOT derived from fee
   /** The mint this global carries, absent when it carries no rewards (not a TimeTrigger). */
   mint?: MintRead;
+  /** The rewards this global PAYS OUT to unstaking wallets (minted when they accrued, so no mint):
+   *  the `rewards` entries that are neither reserved nor a validator's. Absent when it pays none. */
+  payouts?: { address: string; amount: number }[];
   rewardsDatum: number; // total rewards distributed by this snapshot, in datum (0 if absent/unverified)
   listedFee: number; // datum from metagraphs we track
   unlistedFee: number; // datum from metagraphs outside the public catalog

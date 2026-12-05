@@ -476,7 +476,7 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   same pace; never faster.
 - **`/api/supply/unstakes`** (2026-12-03) is the unbonding queue, DAGScan's `/unstakes` (100 a page, paged by
   offset until `total`) mapped to `{ queue: Unbonding[] }` (`supply/unstakes.ts`): `s-maxage=300`, no
-  identifying headers, a failed, malformed or short read a 502 `no-store` (the payout valve says NO SIGNAL).
+  identifying headers, a failed, malformed or short read a 502 `no-store`.
   It stands in for L0's `/delegated-stakes/{source}/info` on the exact read: a decoded withdrawal carries
   no amount (`snapshot/decodeStaking.ts`), and the client matches it to the queue (`src/data/unbonding.ts`).
 - **`/api/supply/sent/[address]?next=<cursor>`** (2026-12-02) is a TEAM wallet's sent transfers, one page

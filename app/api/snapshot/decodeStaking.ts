@@ -14,6 +14,12 @@ import type { StakingRead } from "@/src/data/types";
 //                          No DAG moves at a delegation; the lock is assigned to node `nodeId`.
 //   value.delegatedStakesWithdrawals  { "<source>": [{ value: { source, stakeRef }, proofs }] }
 //                          — CARRIES NO AMOUNT. The principal and rewards are the unbonding queue's.
+//   value.artifacts        [{ TokenUnlock: { tokenLockRef, amount, currencyId, source } }, …]
+//                          — the locks this global RELEASES (seen on 7489284: one, 500,000 $DAG).
+//                          The protocol emits one both when an unstake's waiting period ends
+//                          (`generateTokenUnlocks`) and when a plain lock reaches its unlock epoch
+//                          (`emitTokenUnlocks`), and the artifact does not say which, so it is read
+//                          as what it is: an unlock.
 //   value.epochProgress    the epoch number (read by cachedExact, not here).
 // NODE COLLATERAL (`activeNodeCollaterals`, `nodeCollateralWithdrawals`): NO real example was found in
 // the globals searched (none is created these days), so it is decoded DEFENSIVELY from the same
@@ -59,8 +65,22 @@ function locksOf(blocks: unknown): { source: string; amount: number }[] {
       const v = rec(rec(l)?.value);
       const source = str(v?.source);
       const amount = dag(v?.amount);
-      if (source && amount != null) out.push({ source, amount });
+      // A lock of a metagraph's token names its `currencyId`; only $DAG is counted.
+      if (source && amount != null && v?.currencyId == null) out.push({ source, amount });
     }
+  }
+  return out;
+}
+
+/** The $DAG the snapshot unlocks: its `TokenUnlock` artifacts with no `currencyId`. */
+function unlocksOf(artifacts: unknown): { source: string; amount: number }[] {
+  const out: { source: string; amount: number }[] = [];
+  if (!Array.isArray(artifacts)) return out;
+  for (const a of artifacts) {
+    const u = rec(rec(a)?.TokenUnlock);
+    const source = str(u?.source);
+    const amount = dag(u?.amount);
+    if (u && source && amount != null && u.currencyId == null) out.push({ source, amount });
   }
   return out;
 }
@@ -80,6 +100,7 @@ export function decodeStaking(value: unknown): { staking?: StakingRead } {
   const v = rec(value);
   if (!v) return {};
   const locks = locksOf(v.tokenLockBlocks);
+  const unlocks = unlocksOf(v.artifacts);
   const delegations = delegationsOf(v.activeDelegatedStakes);
   const withdrawals: StakingRead["withdrawals"] = [];
   for (const w of mapValues(v.delegatedStakesWithdrawals)) {
@@ -94,6 +115,6 @@ export function decodeStaking(value: unknown): { staking?: StakingRead } {
     const ref = str(w.collateralRef) ?? str(w.stakeRef);
     if (source && ref) collateralWithdrawals.push({ source, ref, amount: null });
   }
-  if (!locks.length && !delegations.length && !withdrawals.length && !collateralLocks.length && !collateralWithdrawals.length) return {};
-  return { staking: { locks, delegations, withdrawals, collateral: { locks: collateralLocks, withdrawals: collateralWithdrawals } } };
+  if (!locks.length && !unlocks.length && !delegations.length && !withdrawals.length && !collateralLocks.length && !collateralWithdrawals.length) return {};
+  return { staking: { locks, unlocks, delegations, withdrawals, collateral: { locks: collateralLocks, withdrawals: collateralWithdrawals } } };
 }

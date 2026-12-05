@@ -60,8 +60,8 @@
 // unaffected (its pipes are no network's).
 //
 // THE STAKING VALVES (Task 18). A lock runs FROST beads down its bracket's `lock.<tank>` valve, a
-// payout runs them up `payout.<group>` (principal and rewards, when the queue's end epoch passes —
-// `supplyEvents.payoutEvents`). Every valve line stands DIM (`PLANT_LOOK.idle`) while idle and wakes to
+// snapshot's unlock, and the rewards it pays an unstaking wallet, each run one up `payout.<tank>` (the
+// snapshot's own records, `supplyEvents.stakingEvents`). Every valve line stands DIM (`PLANT_LOOK.idle`) while idle and wakes to
 // full strength while beads ride it or within `PLANT_LOOK.wakeS` of a release, eased in `update`. A
 // DELEGATION moves no $DAG: its event pulses its bracket's staked tank OUTLINE for `pulseS`; a
 // WITHDRAWAL pulses the tank's UNBONDING COMPARTMENT — the thin band at the top of a staked tank's fill
@@ -70,8 +70,7 @@
 // Community's has none — NO SIGNAL), or the outline when no compartment stands. The pulses are one
 // bounded timer per group in typed arrays. A level never moves on an event: a lock wakes its valve,
 // and the tank's level moves when the next holders reading lands (rule 10). Reduced motion: the Engine
-// releases nothing, so nothing wakes or pulses. While the unbonding queue is not read the PAYOUT runs
-// draw dotted (`setQueueRead`), the no-signal look — distinct from an idle valve.
+// releases nothing, so nothing wakes or pulses.
 //
 // ⚠️ IT NEVER WRITES ITS ROOT'S `visible` (rule 6): the Engine owns it, from
 // `viewPolicy.show.supplyPlant`. A tank's own group, a fill or a pick slab is this module's to show
@@ -208,9 +207,6 @@ const _spotPos = new THREE.Vector3();
 /** A round part's segments: enough that the rim is a circle at the resting pose. */
 const ROUND_SEG = 64;
 
-/** A payout run's dash (world units): solid while the unbonding queue is read (a huge dash, no gap),
- *  dotted while it is not — the no-signal look, the hoops' own device. */
-const PAYOUT_DASH = { on: { dashSize: 1e3, gapSize: 0 }, off: { dashSize: 0.18, gapSize: 0.22 } } as const;
 
 /** The staked tanks (one under each liquid tank) in the order the per-tank timers index them. */
 const STAKE_GROUPS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
@@ -387,9 +383,6 @@ export class SupplyView implements SceneView {
    *  withdrawal's on its unbonding compartment. Bounded, allocated once (rule 5). */
   private readonly _tankPulse = new Float32Array(STAKE_GROUPS.length);
   private readonly _unbPulse = new Float32Array(STAKE_GROUPS.length);
-  /** The payout runs' dashed materials, and whether the unbonding queue is read (event-time). */
-  private readonly _payoutMats: THREE.LineDashedMaterial[] = [];
-  private _queueRead = false;
   /** The last unbonding shares handed in, re-applied after a re-layout. */
   private _unbonding: ReadonlyMap<PlantId, number | null> = new Map();
   /** The per-frame live-bead walk's callback, bound once (rule 5): marks the valves beads ride. */
@@ -633,7 +626,6 @@ export class SupplyView implements SceneView {
     this._restyle();
     this.setLevels(this._levels);
     this.setUnbonding(this._unbonding);
-    this.setQueueRead(this._queueRead);
     this._applySubject();
   }
 
@@ -690,21 +682,16 @@ export class SupplyView implements SceneView {
     for (const p of path) flat.push(p[0], p[1], p[2]);
     const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(flat, 3)); // event-time
     this._geo.push(geo);
-    // A payout run is dash-capable: it draws DOTTED while the unbonding queue is not read (NO SIGNAL —
-    // HyperView's empty-layer hoop device: the part exists, its reading does not), solid otherwise.
-    const payout = pipe.slice(0, 7) === "payout.";
-    const mat = payout
-      ? new THREE.LineDashedMaterial({ transparent: true, depthWrite: false, ...PAYOUT_DASH.off }) // event-time
-      : new THREE.LineBasicMaterial({ transparent: true, depthWrite: false }); // event-time
+    // The axis line is never drawn (the tube is the pipe); it carries the pipe's colour material.
+    const mat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false }); // event-time
     const line = new THREE.Line(geo, mat); // event-time
-    if (payout) line.computeLineDistances();
+    line.visible = false;
     line.renderOrder = 3;
     this.group.add(line);
     // THE PIPE IS A GLASS TUBE (user, 2026-12-03: the pipes were "tiny and simple lines", then "make
     // them look like glass also, now they are fuzzy"): the vessels' own glass along each segment — a
     // clear body that firms to a crisp edge where the wall turns away — wide enough that the beads
     // run INSIDE it. Segments overrun each bend by the radius, so a corner closes without a fitting.
-    // The axis line is drawn only on a payout run, where its dash is the NO SIGNAL state.
     const tubeMat = vesselGlass(this._keyDir);
     const tubes: THREE.Mesh[] = [];
     const proxies: THREE.Mesh[] = [];
@@ -741,9 +728,7 @@ export class SupplyView implements SceneView {
       valve: valveTankOf(id) != null, wake: 0, wakeT: 0, hold: 0, live: false,
       presence: 1, presenceT: 1, focus: 0, focusT: 0,
     };
-    line.visible = unit.on && payout;
     for (const t of tubes) t.visible = unit.on;
-    if (payout) this._payoutMats.push(mat as THREE.LineDashedMaterial);
     this._pipes.push(unit);
     this._pipeBy.set(pipe, unit);
   }
@@ -763,7 +748,7 @@ export class SupplyView implements SceneView {
       if (net == null || !this._feeNets.includes(net) || p.id === UNLISTED_FEE_LINE) continue;
       const community = isCommunityLine(p.pipe);
       const on = community === this._payerless.has(net);
-      if (on !== p.on) { p.on = on; p.line.visible = on && p.pipe.slice(0, 7) === "payout."; for (const t of p.tubes) t.visible = on; changed = true; }
+      if (on !== p.on) { p.on = on; for (const t of p.tubes) t.visible = on; changed = true; }
     }
     if (!changed) return;
     this._syncPickables();
@@ -840,7 +825,7 @@ export class SupplyView implements SceneView {
       if (!p || !p.on) continue;
       // A staking event: a delegation pulses its staked tank's outline (nothing moves, so no beads
       // and no valve wakes — the pulse is its acknowledgement); a withdrawal pulses the tank's
-      // unbonding compartment (a move inside the tank, no pipe). Locks, collateral and payouts run
+      // unbonding compartment (a move inside the tank, no pipe). Locks, collateral, unlocks and payouts run
       // beads below and wake their valve.
       if (e.kind === "delegation" || e.kind === "withdrawal") {
         const gi = groupIndex(e.pipe);
@@ -903,7 +888,7 @@ export class SupplyView implements SceneView {
       const tank = p.valve ? valveTankOf(p.id) : null;
       if (tank == null) continue;
       const on = tankOnStage(tank, shares.get(tank));
-      if (on !== p.on) { p.on = on; p.line.visible = on && p.pipe.slice(0, 7) === "payout."; for (const t of p.tubes) t.visible = on; changed = true; }
+      if (on !== p.on) { p.on = on; for (const t of p.tubes) t.visible = on; changed = true; }
     }
     // A tank newly shown has never had its materials written: the next `update` writes them.
     if (changed) this._dirty = true;
@@ -943,15 +928,6 @@ export class SupplyView implements SceneView {
         if (i < marks.length) line.position.y = row.y + marks[i]! * row.h;
       });
     }
-  }
-
-  /** WHETHER THE UNBONDING QUEUE IS READ (event-time: the queue landed, or the view entered without
-   *  one). Unread, the payout valves draw DOTTED — no signal, distinct from an idle valve; the lock
-   *  valves are not the queue's and are unaffected. */
-  setQueueRead(read: boolean): void {
-    this._queueRead = read;
-    const dash = read ? PAYOUT_DASH.on : PAYOUT_DASH.off;
-    for (const m of this._payoutMats) { m.dashSize = dash.dashSize; m.gapSize = dash.gapSize; }
   }
 
   /** A tank's fill at `level` (a fraction of its height): a staked tank's unbonding share stands as a
@@ -1329,7 +1305,6 @@ export class SupplyView implements SceneView {
       for (const x of p.proxies) x.removeFromParent();
     }
     for (const l of this._risers) l.removeFromParent();
-    this._payoutMats.length = 0;
     this._risers = [];
     for (const m of this._machines) { m.mat.dispose(); m.rimMat.dispose(); m.arcMat.dispose(); m.mesh.removeFromParent(); }
     for (const g of this._geo) g.dispose();

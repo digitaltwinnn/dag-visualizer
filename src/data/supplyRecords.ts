@@ -3,7 +3,7 @@ import type { MetagraphWallet } from "@/src/data/holderGroups";
 import { feesByLine, payerOf, transferSource } from "@/src/data/supplyEvents";
 import { classifyTransfers, type PlaceOf } from "@/src/data/supplyTransfers";
 import type { SnapshotExact } from "@/src/data/types";
-import { payoutsBetween, withdrawalAmount, type Unbonding } from "@/src/data/unbonding";
+import { withdrawalAmount, type Unbonding } from "@/src/data/unbonding";
 import { UNLISTED_FEE_LINE } from "@/src/engine/domain/plantLayout";
 import { plantRowName } from "@/src/data/plantNames";
 
@@ -22,12 +22,13 @@ import { plantRowName } from "@/src/data/plantNames";
 //    (labels unavailable, holders not read) nothing can be classified: NO transfer rows, and the
 //    caller says why.
 //  - STAKING: each lock, node collateral lock, delegation (amount = what it delegates), withdrawal
-//    (its amount is the unbonding queue's, null when it names none: "amount not known"), and each
-//    PAYOUT, detected between consecutive read globals' epochs when the queue is read.
+//    (its amount is the unbonding queue's, null when it names none: "amount not known"), each
+//    UNLOCK (the snapshot's `TokenUnlock`: a lock released to its wallet) and each unstake's reward
+//    PAYOUT (`exact.payouts`) — the snapshot's own records, in the global that carries them.
 // A tick whose exact read has not landed lists no record and is reported in `unread`.
 
-export type RecordKind = "reward" | "fee" | "transfer" | "lock" | "collateral" | "delegation" | "withdrawal" | "payout";
-export type RecordFromGroup = HolderGroup | "mint" | "unbonding" | null;
+export type RecordKind = "reward" | "fee" | "transfer" | "lock" | "collateral" | "delegation" | "withdrawal" | "unlock" | "payout";
+export type RecordFromGroup = HolderGroup | "mint" | "staked" | null;
 export type RecordToGroup = HolderGroup | "burn" | "locked" | "staked" | null;
 
 export type SupplyRecord = {
@@ -49,7 +50,7 @@ export type SupplyRecordsCtx = {
   metaWallets?: readonly MetagraphWallet[];
   /** Null when transfers cannot be classified: no transfer row is then listed. */
   placeOf: PlaceOf | null;
-  /** The unbonding queue; null while not read (a withdrawal's amount is then unknown, no payout is said). */
+  /** The unbonding queue; null while not read (a withdrawal's amount is then unknown). */
   queue: readonly Unbonding[] | null;
   netName: (netId: string) => string;
 };
@@ -78,7 +79,6 @@ export function supplyRecords(
     if (TEAM_BY_ADDRESS.has(address)) return "team";
     return ctx.placeOf ? (ctx.placeOf(address)?.group ?? "community") : null;
   };
-  const payouts = payoutRows(ordinals, exact, ctx.queue, groupOf);
   const records: SupplyRecord[] = [];
   const unread: number[] = [];
   for (const ordinal of ordinals) {
@@ -92,7 +92,6 @@ export function supplyRecords(
     feeRows(ordinal, e, ctx, groupOf, row);
     transferRows(e, ctx.placeOf, groupOf, row);
     stakingRows(ordinal, e, ctx.queue, groupOf, row);
-    for (const p of payouts.get(ordinal) ?? []) row(p);
   }
   return { records, unread };
 }
@@ -160,8 +159,10 @@ function stakingRows(
   groupOf: (a: string) => HolderGroup | null,
   push: Push,
 ) {
+  for (const p of e.payouts ?? []) push({ kind: "payout", from: null, to: p.address, fromGroup: "staked", toGroup: groupOf(p.address), amount: p.amount });
   const s = e.staking;
   if (!s) return;
+  for (const u of s.unlocks ?? []) push({ kind: "unlock", from: null, to: u.source, fromGroup: "staked", toGroup: groupOf(u.source), amount: u.amount });
   for (const l of s.locks) push({ kind: "lock", from: l.source, to: null, fromGroup: groupOf(l.source), toGroup: "staked", amount: l.amount });
   for (const l of s.collateral.locks) push({ kind: "collateral", from: l.source, to: null, fromGroup: groupOf(l.source), toGroup: "staked", amount: l.amount, note: "node collateral" });
   // A delegation moves no $DAG: it points an existing lock at a node, so its amount is what it delegates.
@@ -171,32 +172,6 @@ function stakingRows(
     push({ kind: "withdrawal", from: w.source, to: null, fromGroup: groupOf(w.source), toGroup: null, amount: hit ? hit.principal : null, note: "unstaking" });
   }
   for (const w of s.collateral.withdrawals) push({ kind: "withdrawal", from: w.source, to: null, fromGroup: groupOf(w.source), toGroup: null, amount: w.amount, note: "node collateral" });
-}
-
-/** The payouts the epoch step INTO each read global released: queue entries whose end epoch falls in
- *  (the previous read global's epoch, this one's]. Only with the queue read, and only between globals
- *  that state their epoch (a gap of unread globals puts the payout on the next read one). */
-function payoutRows(
-  ordinals: readonly number[],
-  exact: Readonly<Record<number, SnapshotExact>>,
-  queue: readonly Unbonding[] | null,
-  groupOf: (a: string) => HolderGroup | null,
-): Map<number, Omit<SupplyRecord, "ordinal">[]> {
-  const out = new Map<number, Omit<SupplyRecord, "ordinal">[]>();
-  if (!queue) return out;
-  let prev: number | null = null;
-  for (const ordinal of [...ordinals].reverse()) {
-    const epoch = exact[ordinal]?.epoch;
-    if (epoch == null || !Number.isFinite(epoch)) continue;
-    if (prev != null && epoch > prev) {
-      const rows = payoutsBetween(queue, prev, epoch)
-        .map((u) => ({ kind: "payout" as const, from: null, to: u.source, fromGroup: "unbonding" as const, toGroup: groupOf(u.source), amount: u.principal + u.rewards, note: "unstake queue" }))
-        .filter((r) => positive(r.amount));
-      if (rows.length) out.set(ordinal, rows);
-    }
-    prev = Math.max(prev ?? epoch, epoch);
-  }
-  return out;
 }
 
 /** What names one end of a record, in the order the row's KIND decides. */
