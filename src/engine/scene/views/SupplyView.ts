@@ -1056,15 +1056,6 @@ export class SupplyView implements SceneView {
       const sl = t.slot;
       out.set(t.id, [sl.x, sl.y - SHELF.drop - SHELF.thick, sl.z + sl.d / 2 + SHELF.padZ]);
     }
-    // The next unstake's words stand just right of a payout run, where the run leaves the staked
-    // tank (the valve's own height runs through the phone tier's liquid amounts) — only where the
-    // staked tank, and so the valve pair, stands.
-    for (const t of this._tanks) {
-      if (!t.shown || t.id.slice(0, 4) !== "stk.") continue;
-      const name = t.id.slice(4);
-      const run = L.pipes.get(`payout.${name}` as PipeId);
-      if (run?.[0]) out.set(`valve.${name}` as PlantId, run[0]);
-    }
     // The terminals' clocks hang under their ports.
     for (const t of L.terminals) out.set(t.id, [t.at[0], t.at[1] - IO_PORT.r, t.at[2]]);
     return out;

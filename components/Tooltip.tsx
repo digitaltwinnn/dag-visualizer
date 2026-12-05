@@ -14,7 +14,6 @@ import { metagraphById } from "@/src/data/network";
 import type { HoverSubject } from "@/src/data/hoverSubject";
 import { useFeedRead } from "@/components/useFeedRead";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { nextUnstakeWords, useNextUnstake } from "@/components/useNextUnstake";
 import { plantFigure } from "@/src/data/plantFigures";
 import { tankReadings } from "@/src/data/supplyStocks";
 
@@ -48,12 +47,10 @@ export default function Tooltip() {
   const nodeNames = useNodeNames().names;
   const ref = useRef<HTMLDivElement>(null);
   // A PLANT SUBJECT STATES ITS FIGURES HERE (user, 2026-12-04: the plant's amounts left the scene at
-  // rest — "only show text for focused sections"): a tank its amount and share, a group what it owns,
-  // a staking valve the next unstake it will carry. The callout's own figures (`plantFigure`).
+  // rest — "only show text for focused sections"): a tank its amount and share, a group what it owns.
+  // The callout's own figures (`plantFigure`).
   const plant = hover?.kind === "plant" ? hover.plant ?? null : null;
   const supply = useSupplyStocks("Tooltip", plant != null);
-  const valveTank = plant && plant.slice(0, 6) === "valve." ? plant.slice(6) : null;
-  const unstake = useNextUnstake("Tooltip", valveTank != null, supply?.holders ?? null);
 
   useEffect(() => {
     const mm = (e: PointerEvent) => {
@@ -103,9 +100,6 @@ export default function Tooltip() {
       {figure && <span className="text-body tabular-nums text-foreground">{figure.text}</span>}
       {figure?.chip && <span className="text-body tabular-nums text-muted-foreground">{figure.chip}</span>}
       {figure === null && <span className="text-body text-muted-foreground">reading…</span>}
-      {unstake && unstake.tank === valveTank && (
-        <span className="text-body text-muted-foreground">{`Next unstake ${nextUnstakeWords(unstake)}`}</span>
-      )}
     </div>
   );
 }

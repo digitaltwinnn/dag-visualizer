@@ -1044,11 +1044,10 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   epoch runs out is the port's own rim (above; the mint is paid once per epoch; the fill uses the
   epoch's length timed start to start over the window's own reads, `supplyStaking.epochClock`). Under
   OUTPUT "last N seconds ago" counting up from the last fee read — fees have no schedule, so Output
-  never counts down (`supplyWindow.lastFeeAt`); the port's rim lights when one lands. The next
-  unstake ("in about 9 hours"; never "payout" on screen — the owner already owns it, the word
-  survives in identifiers) stands beside the staked tank it returns from (`valve.<tank>` in
-  `labelAnchors`, where the payout run leaves the tank; user, 2026-12-04: "put the next unstake back
-  on the scene") and on the staking valve's hover card. No snapshot
+  never counts down (`supplyWindow.lastFeeAt`); the port's rim lights when one lands. No "Next unstake" line
+  stands in the scene or on a valve's hover card (user, 2026-12-05: unrelated to the mint and the
+  fees and too rare to draw; the unbonding queue is the cards' — never "payout" on screen, the word
+  survives in identifiers). No snapshot
   tick: a snapshot is the whole network's event, not the plant's.
 - **The amounts are the hover card's and the callout's, not the scene's** (user, 2026-12-04: "lots
   of texts hovering around … callouts … only show text for focused sections"). Off a phone a tank's

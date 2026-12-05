@@ -9,11 +9,9 @@ import { cn } from "@/lib/utils";
 import { VIEW_POLICIES } from "@/src/engine/domain/viewPolicy";
 import { compactDag } from "@/src/util/format";
 import { useBreakpoint } from "@/components/useBreakpoint";
-import { nextUnstakeWords, useNextUnstake } from "@/components/useNextUnstake";
 import { useNowTick } from "@/components/useNowTick";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
-import type { LiquidTank } from "@/src/data/supplyFacts";
 import { epochClock } from "@/src/data/supplyStaking";
 import { lastFeeAt } from "@/src/data/supplyWindow";
 import { ageWords } from "@/src/util/relativeAge";
@@ -45,9 +43,9 @@ import { ageWords } from "@/src/util/relativeAge";
 //    per epoch. The ring fills by the epoch's length measured from the window's own reads; while that
 //    or the epoch's start is not measured the number stands with an empty ring;
 //  - OUTPUT: how long ago the last fee was paid, counting up, with a dot that lights when one lands.
-//    Fees have no schedule, so Output never counts down; no fee read yet is no line;
-//  - THE NEXT UNSTAKE: "Next unstake in about 9 hours" beside the staked tank the queue's next
-//    withdrawal returns from (`useNextUnstake`; the valve's hover card says the same).
+//    Fees have no schedule, so Output never counts down; no fee read yet is no line.
+//    (A "Next unstake" line stood beside a staked tank until 2026-12-05 — user: unrelated to the mint
+//    and the fees, and too rare to draw.)
 //
 // THE AMOUNTS LEFT THE SCENE AT REST (user, same day: "lots of texts hovering around … callouts …
 // only show text for focused sections"): off a phone a tank's amount, share and name are the hover
@@ -83,7 +81,6 @@ const isNamed = (id: PlantId): boolean =>
 
 /** The valves a next-unstake line can stand at: one fixed label per tank, so the layer's label count
  *  never changes with the queue (the Engine re-resolves the labels on a count change alone). */
-const VALVES: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
 
 /** The deck's two terminals: where $DAG enters the plant and where it leaves. The mint is the only
  *  way in; fees are the only way out — debited from the payer and credited to no one. Their names are
@@ -114,7 +111,6 @@ function PlantLabelLayer() {
   const holders = supply?.holders ?? null;
   // A PHONE HAS NO HOVER CARD AND NO CALLOUT PANEL, so there the tanks keep their amounts and names.
   const phone = useBreakpoint() === "phone";
-  const unstake = useNextUnstake("PlantLabels", true, holders);
   const readings = tankReadings(supply?.stocks ?? null, holders);
 
   return (
@@ -157,17 +153,6 @@ function PlantLabelLayer() {
             {id === "io.in" && clock && <div className="tabular-nums text-foreground">{`Epoch ${clock.epoch.toLocaleString()}`}</div>}
             {id === "io.out" && feeAt != null && <FeeAge at={feeAt} />}
           </div>
-        </div>
-      ))}
-      {VALVES.map((t) => (
-        <div key={t} data-plant-anchor={`valve.${t}`} className="fixed left-0 top-0 invisible">
-          {/* Right of the staked tank's top, where the payout run leaves it: the queue's next unstake. */}
-          {unstake?.tank === t && (
-            <div className="pl-7 pt-1 whitespace-nowrap leading-tight text-label">
-              <div className="text-muted-foreground">Next unstake</div>
-              <div className="tabular-nums text-foreground">{nextUnstakeWords(unstake)}</div>
-            </div>
-          )}
         </div>
       ))}
     </div>
