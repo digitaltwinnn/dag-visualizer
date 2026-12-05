@@ -71,6 +71,11 @@ export type PlantLayout = {
    *  branch leaves in (unit vectors); drawn as part of `pipe`, and only while a tank it `serves`
    *  stands when it names any. */
   tees: { pipe: PipeId; at: Vec3; run: Vec3; branch: Vec3; serves?: PlantId[] }[];
+  /** A pipe DRAWN IN PIECES instead of one tube, each piece lit with the tanks it `serves` (user,
+   *  2026-12-05: under Treasury "the top tube extends too long"): the mint header, cut at every drop —
+   *  a piece carries the mint of every drop beyond it, so under a container the header is lit from
+   *  Input to that container's drop and no further. The pieces always stand. */
+  pieces: { pipe: PipeId; serves: PlantId[]; run: Vec3[] }[];
   /** The Input and Output terminals' centres: one height, the mint header's and the fee lanes' middle. */
   terminals: Terminal[];
   /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
@@ -111,17 +116,21 @@ const DECK_Z = PLANT_Z;
  *  metagraph … and their pipes"): the Metagraphs tank, where every network's fee line starts, is the
  *  one next to Output, so the fee stack rises beside its terminal and only the transfers' line and
  *  the validators' drop reach Community. */
-const COL_X: Record<HolderGroup, number> = { team: -19, exchanges: -7, bridge: 0, community: 7, metagraphs: 14 };
+/** THE HOLDERS THE MINT PAYS STAND TOGETHER, NEXT TO INPUT (user, 2026-12-05: "Bridge & exchange don't
+ *  get mints, can you move them to the right so they sit next to community"): Team, then Community,
+ *  then Exchanges and Bridge, then Metagraphs — the mint header ends over Community and passes over no
+ *  tank it does not pay. The transfers' fee line, from Community, runs over the two to Output. */
+const COL_X: Record<HolderGroup, number> = { team: -19, community: -7, exchanges: 0, bridge: 7, metagraphs: 14 };
 /** The rightmost holder column: where the shelves and the bus end. */
 const RIGHT_X = COL_X.metagraphs;
 const LIQ_X: Record<LiquidTank, number> = {
   treasury: -24, stardust: -19, foundation: -14,
-  exchanges: -7, bridge: 0, community: 7, metagraphs: 14,
+  community: -7, exchanges: 0, bridge: 7, metagraphs: 14,
 };
 const LOCKED_X = 24;
-const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, validators: -10, delegators: -3 };
+const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, validators: -7, delegators: -10.5 };
 const MINT_X0 = -25.3;
-const BURN_X0 = 9, FLARE_X = 21.5;
+const FLARE_X = 21.5;
 /** The fee lines' lanes are STACKED OVER the burn header, one above the next (user, 2026-12-03: "don't
  *  put pipes behind each other but on top so that they can all be seen from our camera angle"): the
  *  first runs `FEE_DY_MIN` above the header and each next one `FEE_DY` higher, all in the header's own
@@ -454,7 +463,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     { id: "io.out", at: [FLARE_X + IO_PORT.r, ioY, DECK_Z] },
   ];
   brackets.push({ id: "deck", side: "in", min: [MINT_X0 - IO_PORT.r * 2, ioY - 1, DECK_Z - 1.5], max: [LIQ_X.community - w * PORT_SIDE + 0.5, ioY + 1, DECK_Z + 1.5] });
-  brackets.push({ id: "deck", side: "out", min: [BURN_X0 - 2, DECK_Y - 1, DECK_Z - 1.5], max: [FLARE_X + IO_PORT.r * 2, DECK_Y + FEE_DY_MIN + FEE_DY * lanes, DECK_Z + 1.5] });
+  brackets.push({ id: "deck", side: "out", min: [LIQ_X.community, DECK_Y - 1, DECK_Z - 1.5], max: [FLARE_X + IO_PORT.r * 2, DECK_Y + FEE_DY_MIN + FEE_DY * lanes, DECK_Z + 1.5] });
   anchors.set("deck", [0, ioY, DECK_Z]);
 
   // The deck: inflow.
@@ -506,6 +515,18 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     const left = x1 <= DROP_X.delegators;
     const serves = staked.filter((t) => (left ? LIQ_X[t] <= x0 : LIQ_X[t] >= x1)).map((t): PlantId => `stk.${t}`);
     stubs.push({ pipe: "drop.delegators", serves, run: [[x0, STAKED_HEADER_Y, hz], [x1, STAKED_HEADER_Y, hz]] });
+  }
+  // The mint header in pieces, cut at every drop that leaves it: a piece serves the tanks of every
+  // drop at its far end and beyond (the validators' drop is the header's own end).
+  const pieces: PlantLayout["pieces"] = [];
+  const headEnd = comIn[0] - lead;
+  const dropAt: [number, MintClass][] = [[DROP_X.protocol, "protocol"], [DROP_X.stardust, "stardust"], [DROP_X.delegators, "delegators"], [headEnd, "validators"]];
+  dropAt.sort((a, b) => a[0] - b[0]);
+  let from = MINT_X0;
+  for (const [x] of dropAt) {
+    const serves = [...new Set(dropAt.filter(([dx]) => dx >= x).flatMap(([, c]) => pipeTanks(`drop.${c}`)))];
+    pieces.push({ pipe: "mint.header", serves, run: [[from, ioY, DECK_Z], [x, ioY, DECK_Z]] });
+    from = x;
   }
   anchors.set("manifold", [comIn[0], LANE_Y, DECK_Z]);
   for (const c of MINT_CLASSES) anchors.set(`drop.${c}`, pipes.get(`drop.${c}`)!.at(-1)!);
@@ -591,7 +612,7 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     return { id: g, min: [b.min[0] + WALL_GAP, shelves[1].min[1], wallZ] as Vec3, max: [b.max[0] - WALL_GAP, b.max[1], wallZ] as Vec3 };
   });
   return {
-    tanks, brackets, pipes, beadPaths, tees, stubs, terminals, anchors, risers, busT, walls,
+    tanks, brackets, pipes, beadPaths, tees, stubs, pieces, terminals, anchors, risers, busT, walls,
     shelves,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },

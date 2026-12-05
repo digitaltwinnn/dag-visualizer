@@ -266,7 +266,8 @@ describe("plantLayout", () => {
       }
       expect(w.min[1]).toBe(L.shelves[1].min[1]);
       expect(w.min[2]).toBe(w.max[2]);
-      if (i > 0) expect(w.min[0]).toBeGreaterThan(L.walls[i - 1].max[0]);
+      // Apart from its neighbours, whatever order the columns stand in.
+      for (const o of L.walls) if (o !== w) expect(w.min[0] > o.max[0] || w.max[0] < o.min[0]).toBe(true);
       const b = L.brackets.find((f: BracketFrame) => f.id === w.id)!;
       expect(w.min[0] - b.min[0]).toBeCloseTo(WALL_GAP);
       expect(b.max[0] - w.max[0]).toBeCloseTo(WALL_GAP);
@@ -553,5 +554,34 @@ describe("a container's pipes", () => {
     expect(pipeLit("drop.delegators", "exchanges", noStake)).toBe(false);
     expect(pipeLit("lock.exchanges", "exchanges", noStake)).toBe(true);
     expect(pipeLit("drop.validators", "community", noStake)).toBe(true);
+  });
+});
+
+describe("the columns' order and the mint header's pieces", () => {
+  const L = layoutPlant(["dor"]);
+  const x = (id: string) => L.tanks.find((t: TankSlot) => t.id === id)!.x;
+
+  it("the holders the mint pays stand next to Input: Team, Community, then Exchanges and Bridge, then Metagraphs", () => {
+    expect(x("liq.foundation")).toBeLessThan(x("liq.community"));
+    expect(x("liq.community")).toBeLessThan(x("liq.exchanges"));
+    expect(x("liq.exchanges")).toBeLessThan(x("liq.bridge"));
+    expect(x("liq.bridge")).toBeLessThan(x("liq.metagraphs"));
+    // The mint header passes over no tank it does not pay.
+    const end = L.pipes.get("mint.header")!.at(-1)![0];
+    expect(end).toBeLessThan(x("liq.exchanges") - TANK_SIZE.w / 2);
+  });
+
+  it("the mint header is cut at every drop, and a piece serves only the drops beyond it", () => {
+    const head = L.pieces.filter((p) => p.pipe === "mint.header");
+    expect(head).toHaveLength(4);
+    for (let i = 1; i < head.length; i++) expect(head[i].run[0]).toEqual(head[i - 1].run[1]);
+    expect(head[0].run[0]).toEqual(L.pipes.get("mint.header")![0]);
+    expect(head.at(-1)!.run[1]).toEqual(L.pipes.get("mint.header")!.at(-1));
+    expect(head[0].serves).toContain("liq.treasury");
+    expect(head[1].serves).not.toContain("liq.treasury");
+    expect(head[1].serves).toContain("liq.stardust");
+    expect(head[2].serves).not.toContain("liq.stardust");
+    expect(head[2].serves).toContain("stk.foundation");
+    expect(head.at(-1)!.serves).toEqual(["liq.community"]);
   });
 });

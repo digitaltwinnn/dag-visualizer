@@ -269,6 +269,9 @@ interface Frame extends Unit {
   slab: THREE.Mesh;
 }
 
+/** `pipeLit`'s `standing` that counts no tank: asks whether a pipe is lit as ITSELF. */
+const NO_TANK = (): boolean => false;
+
 /** One pipe: its line, its pick proxies, and the polyline the beads ride (precomputed at layout
  *  time, so a bead's place is arithmetic per frame). `id` is what it picks and emphasises as. */
 interface Pipe extends Unit {
@@ -363,7 +366,7 @@ export class SupplyView implements SceneView {
   /** The staked row's header pieces and stubs, each with the staked tanks it serves. */
   /** Does this tank stand on the stage (shown)? The pipes' lit rule asks it. A stable closure. */
   private _standing = (id: PartId): boolean => this._tanks.some((t) => t.id === id && t.shown);
-  private _stubs: { serves: readonly PlantId[]; tube: THREE.Mesh; mat: GlassMaterial; of: PipeId; lit: boolean }[] = [];
+  private _stubs: { serves: readonly PlantId[]; tube: THREE.Mesh; mat: GlassMaterial; of: PipeId; lit: boolean; always?: boolean }[] = [];
   private _frames: Frame[] = [];
   /** The scale lines: their materials ride the FadeSet, built once per layout. */
   private _scale: THREE.Line[] = [];
@@ -753,8 +756,16 @@ export class SupplyView implements SceneView {
     this._geo.push(tg);
     const sweep = new THREE.Mesh(tg, tubeMat); // event-time
     sweep.renderOrder = 2;
-    this.group.add(sweep);
-    const tubes: THREE.Mesh[] = [sweep];
+    // A pipe the layout cuts into PIECES (the mint header) is drawn as those, each in its own glass
+    // and lit with the tanks it serves; its one sweep is not drawn.
+    const cut = (this._layout?.pieces ?? []).filter((c) => c.pipe === pipe);
+    const tubes: THREE.Mesh[] = [];
+    if (cut.length === 0) { this.group.add(sweep); tubes.push(sweep); }
+    for (const c of cut) {
+      const cm = vesselGlass(this._keyDir);
+      const tube = this._tube(new THREE.Vector3(...c.run[0]), new THREE.Vector3(...c.run[1]), cm); // event-time
+      this._stubs.push({ serves: c.serves, tube, mat: cm, of: pipe, lit: true, always: true });
+    }
     const proxies: THREE.Mesh[] = [];
     for (let i = 1; i < path.length; i++) {
       const a = new THREE.Vector3(...path[i - 1]), b = new THREE.Vector3(...path[i]); // event-time
@@ -953,6 +964,7 @@ export class SupplyView implements SceneView {
     }
     // The staked row's header and stubs reach only the tanks that stand.
     for (const st of this._stubs) {
+      if (st.always) continue;
       let on = false;
       for (const id of st.serves) if (tankOnStage(id, shares.get(id))) { on = true; break; }
       if (on !== st.tube.visible) { st.tube.visible = on; changed = true; }
@@ -1143,7 +1155,8 @@ export class SupplyView implements SceneView {
     for (const m of this._machines) aim(m);
     // A piece of the staked row's header is lit with the tanks it serves, not with the whole drop.
     for (const st of this._stubs) {
-      st.lit = s == null;
+      // With its pipe when the subject is that pipe or its group's own; else with its tanks.
+      st.lit = s == null || pipeLit(st.of, s, NO_TANK);
       for (const id of st.serves) if (tankOfSubject(id as PartId, s) && this._standing(id as PartId)) st.lit = true;
     }
     this._spotTank = (s != null && this._tanks.find((t) => t.id === s)) || null;

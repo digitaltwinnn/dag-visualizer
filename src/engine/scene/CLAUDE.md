@@ -957,6 +957,15 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   and each stub wears its OWN glass and is lit with the tanks it `serves`, not with the whole drop.
   The transfer bus runs to every liquid tank, so it stays with a subject but takes the lift only as the
   subject itself. The beads ride their pipe's presence. Shelves, walls and signs do not answer.
+- **The columns' order: Team, Community, Exchanges, Bridge, Metagraphs** (user, 2026-12-05: "Bridge &
+  exchange don't get mints, can you move them to the right so they sit next to community"). The holders
+  the mint pays stand next to Mint, so the mint header ends over Community and passes over no tank it
+  does not pay; the delegators' drop comes down between Team and Community; Metagraphs stays beside
+  Fees, and the transfers' line from Community runs over Exchanges and Bridge on the highest lane. The
+  explorer keeps its own order. **The mint header is drawn in PIECES** (`layout.pieces`, cut at every
+  drop; same day: under a Team container "the top tube extends too long"): a piece serves the tanks of
+  the drops beyond it and is lit with them, so under Treasury the header is lit from Mint to Treasury's
+  drop and no further.
 - **The filter lights its line.** `feeLineOfNet` maps the committed network to its line and
   `feeLineDimmed` (both `plantLayout`, tested) says which pipes step back by the row's `dim`: only the
   OTHER fee lines; tanks, mint pipes, valves and the bus never answer the filter.
