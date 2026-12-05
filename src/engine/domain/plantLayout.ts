@@ -129,7 +129,10 @@ const BURN_X0 = 9, FLARE_X = 21.5;
  *  tank's centre a line's riser may stand. */
 /** How far off its centre a tank's top takes an inflow (left) or gives an outflow (right), × its width. */
 const PORT_SIDE = 0.25;
-const FEE_DY_MIN = 0.45, FEE_DY = 0.32, FEE_LIFT = 0.5, FEE_RISE = 1.2;
+const FEE_DY_MIN = 0.45, FEE_DY = 0.32, FEE_RISE = 1.2;
+/** A payer-less network's port on Community: how far right of the out port their middle stands, and
+ *  how far either side of it they spread (inside the tank's top). */
+const FEE_COM_OFF = 0.42, FEE_COM_SPREAD = 0.32;
 /** The output's collector: the fee lanes fan IN to one point this far before the Output terminal (as they fan
  *  OUT of their tank), starting `FEE_FAN` before it, and one short header carries the fees on. */
 const BURN_NECK = 1.2, FEE_FAN = 2.6;
@@ -489,19 +492,24 @@ export function layoutPlant(feeNets: readonly string[]): PlantLayout {
     const lowAt = low.indexOf(net);
     const rank = lowAt >= 0 ? n + lowAt : fromMet.indexOf(net);
     const y = DECK_Y + FEE_DY_MIN + FEE_DY * rank;
-    const start = lowAt >= 0 ? com : met;
-    // Risers: left to right is top to bottom.
+    // EVERY LINE LEAVES ITS TANK FROM ITS OWN PORT (user, 2026-12-05: "the fee pipes be separate
+    // from the tank, and only converge into the output/fees"): a port per line across the tank's
+    // top, the riser straight up from it. Risers: left to right is top to bottom.
     const k = n > 1 ? 1 - (2 * fromMet.indexOf(net)) / (n - 1) : 0;
-    const dx = lowAt >= 0 ? FEE_RISE * 0.3 : FEE_RISE * k;
-    const run = (from: Vec3): Vec3[] => [[...from], [from[0] + dx, from[1] + FEE_LIFT, DECK_Z], [from[0] + dx, y, DECK_Z], [turnX, y, DECK_Z], [...neck]];
+    const metPort: Vec3 = [met[0] + FEE_RISE * k, met[1], met[2]];
+    // Community's ports stand on its out side: the transfers' line on the out port itself, leftmost
+    // (it takes the highest lane), a payer-less network's right of it in Metagraphs' own order.
+    const comPort: Vec3 = [com[0] + (lowAt >= 0 ? 0 : FEE_COM_OFF + FEE_COM_SPREAD * k), com[1], com[2]];
+    const start = lowAt >= 0 ? comPort : metPort;
+    const run = (from: Vec3): Vec3[] => [[...from], [from[0], y, DECK_Z], [turnX, y, DECK_Z], [...neck]];
     const out: Vec3 = [FLARE_X, ioY, DECK_Z];
     pipes.set(`fee.${net}`, run(start));
     beadPaths.set(`fee.${net}`, [...run(start), out]);
     anchors.set(`fee.${net}`, start);
     // The same lane and end, rising from Community: the line a payer-less network's beads ride.
     if (feeNets.includes(net)) {
-      pipes.set(communityLine(`fee.${net}`), run(com));
-      beadPaths.set(communityLine(`fee.${net}`), [...run(com), out]);
+      pipes.set(communityLine(`fee.${net}`), run(comPort));
+      beadPaths.set(communityLine(`fee.${net}`), [...run(comPort), out]);
     }
   });
   // The `burn.header` pipe is the collector's short neck into the Output terminal.

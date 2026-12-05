@@ -96,7 +96,17 @@ describe("plantLayout", () => {
   });
   it("every metagraph's fee line rises from the Metagraphs tank", () => {
     const L = layoutPlant(["dor", "ded"]);
-    for (const net of ["dor", "ded"]) expect(L.pipes.get(`fee.${net}`)![0]).toEqual(L.anchors.get("liq.metagraphs"));
+    // Each from its OWN port on the tank's top: the lines stand apart at the tank and meet only at the Output.
+    const top = L.anchors.get("liq.metagraphs")!;
+    const ports = ["dor", "ded", "unlisted"].map((net) => L.pipes.get(`fee.${net}`)![0]);
+    for (const p of ports) {
+      expect([p[1], p[2]]).toEqual([top[1], top[2]]);
+      expect(Math.abs(p[0] - top[0])).toBeLessThan(TANK_SIZE.w / 2);
+    }
+    expect(new Set(ports.map((p) => p[0])).size).toBe(3);
+    // The riser stands straight up from the port.
+    for (const net of ["dor", "ded", "unlisted", "transfers"]) { const p = L.pipes.get(`fee.${net}`)!; expect(p[1][0]).toBe(p[0][0]); }
+    expect(L.anchors.get("fee.dor")).toEqual(L.pipes.get("fee.dor")![0]);
     // Community's in and out stand apart: the mint lands left of its top's centre, the transfers' fee
     // leaves from the right, at the same height.
     const com = L.anchors.get("liq.community")!, out = L.pipes.get("fee.transfers")![0], inn = L.pipes.get("drop.validators")!.at(-1)!;
@@ -111,7 +121,7 @@ describe("plantLayout", () => {
     for (const net of ["dor", "ded", "unlisted"]) expect(laneY("transfers")).toBeGreaterThan(laneY(net));
     // The unlisted networks' line is always laid, and rises from Metagraphs with the listed ones.
     expect(UNLISTED_FEE_LINE).toBe("fee.unlisted");
-    expect(L.pipes.get(UNLISTED_FEE_LINE)![0]).toEqual(L.anchors.get("liq.metagraphs"));
+    expect(L.pipes.get(UNLISTED_FEE_LINE)![0][1]).toBe(L.anchors.get("liq.metagraphs")![1]);
     expect(L.pipes.has(communityLine(UNLISTED_FEE_LINE))).toBe(false);
     expect(layoutPlant([]).pipes.has(UNLISTED_FEE_LINE)).toBe(true);
   });
@@ -455,8 +465,11 @@ describe("a fee line's Community variant", () => {
     const L = layoutPlant(["dor", "ded"]);
     for (const n of ["dor", "ded"]) {
       const base = L.pipes.get(`fee.${n}`)!, alt = L.pipes.get(communityLine(`fee.${n}`))!;
-      expect(alt[0]).toEqual(L.pipes.get("fee.transfers")![0]);
-      expect(base[0]).toEqual(L.anchors.get("liq.metagraphs"));
+      // Its own port on Community's top, right of the transfers' line, inside the tank.
+      const com = L.anchors.get("liq.community")!;
+      expect(alt[0][0]).toBeGreaterThan(L.pipes.get("fee.transfers")![0][0]);
+      expect(alt[0][0] - com[0]).toBeLessThan(TANK_SIZE.w / 2);
+      expect(alt[0][1]).toBe(com[1]);
       expect(alt.at(-1)).toEqual(base.at(-1));
       expect(alt.at(-2)).toEqual(base.at(-2));
       expect(isCommunityLine(communityLine(`fee.${n}`))).toBe(true);
