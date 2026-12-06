@@ -901,7 +901,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   LIQUID is the accent colour, translucent, under a paler surface disc; a STAKED tank holds the same
   amount FROZEN — the tone taken most of the way to pale (`frozen`), denser, no lid — so the two rows
   differ by substance. Its UNBONDING BAND at the top of the fill is the frozen tone halfway back to
-  liquid (`thaw`; not drawn while that reading is absent or zero). Locked is a frozen tank like a staked one (below).
+  liquid (`thaw`; not drawn while that reading is absent or zero).
   A bracket DRAWS NOTHING of its own (its footprint went once the shelves stood, user 2026-12-03):
   its column, its name at the foot and an invisible pick slab are the bracket.
 - **Plain light, frozen material** (user, 2026-12-03: "simple lights and it's the material (not all,
@@ -926,7 +926,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **A PAD stands under each group in each row, and two UPRIGHTS join a group's pair** (user,
   2026-12-05: option D in the companion, over the long shelves and the back walls — "I'm not sure
   about showing the actual shelves and backpanels"). `plantLayout.shelves` is one slab per group per
-  row (Team's runs under its three containers) plus a staked pad under Locked; pads of one row never
+  row (Team's runs under its three containers); pads of one row never
   touch, so the gaps say the groups. `plantLayout.posts` is two hairlines per holder group at the
   pads' back corners, staked pad to liquid pad — what ties the upper and lower tank of a column into
   one subject (the alignment, the lock and unstake pipes and the shared highlight tie them too).
@@ -937,7 +937,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   phone" — then "B, metagraph are not staking so you can use a straight horizontal line"). ONE plant,
   TWO arrangements, both `plantLayout.layoutPlant(feeNets, arrangement)`: `wide` is the plant above,
   `tall` one ROW per container — liquid tank left, staked tank beside it, joined by its two level valve
-  runs; Team's four rows, Community, Metagraphs, Exchanges, then Locked in the staked column. Pipes meet
+  runs; Team's four rows, Community, Metagraphs, Exchanges. Pipes meet
   a tank's SIDE there. Mint stands top left and FEES TOP RIGHT, on one line (user, 2026-12-05: "Fees
   was also supposed to be at the top (right side)"): the mint header runs down outside the liquid
   column; the delegators' drop leaves the port sideways and runs down the CHANNEL, just left of the
@@ -975,7 +975,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   think we should add it to the right on their shelf" — "yes moveit"). It stands at the right end of
   Team's pads (Treasury, Stardust, Team Foundation, Bridge), under the mint header with no drop of its
   own; there is no Bridge group, bracket or sign, and its balance counts in Team's total. The columns
-  now read Team · Community · Metagraphs, then past Fees Exchanges and Locked. Passages in this file
+  now read Team · Community · Metagraphs, then past Fees Exchanges. Passages in this file
   that place Bridge beside Exchanges, or name five holder groups, describe the plant before this.
 - **Where one tube becomes two, the bead parts too** (user, 2026-12-05). `plantLayout.branches` names
   one ride per staked tank for the delegators' drop (`RideId`): the drop's own bead path, on along the
@@ -1011,19 +1011,20 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   it does not visually imply that its affected by either mints or fees"). The deck — Mint, the mint
   header, the fee lanes, Fees — spans only the holders the mint pays or whose fees leave; the Fees
   terminal stands right after Metagraphs, and Exchanges and Bridge stand right of it, a gap away, with
-  no pipe over them, beside Locked. They stay on shelves of their own (they hold
-  liquid $DAG, can stake and take part in transfers). Locked stands past Bridge on the staked row, on a pad of its own (same day: "place locked on it
-  also (on the staked shelf)"); the pads are the note above's. The delegators' drop comes down between Team and
+  no pipe over them. They stay on shelves of their own (they hold
+  liquid $DAG, can stake and take part in transfers). The delegators' drop comes down between Team and
   Community. The explorer keeps its own order. **The mint header is drawn in PIECES** (`layout.pieces`, cut at every
   drop; same day: under a Team container "the top tube extends too long"): a piece serves the tanks of
   the drops beyond it and is lit with them, so under Treasury the header is lit from Mint to Treasury's
   drop and no further.
-- **Locked is named like the groups, and wears a padlock** (user, 2026-12-05: "show locked like
-  all the other labels, also show a lock printed on the lid"): a `PlantSign` under the staked shelf's
-  front edge at its column (the DOM label keeps only its reading state), and `makeLockSign` — the HUD's
-  lock outline as canvas strokes. **Locked is a tank like a staked one** (user, 2026-12-06: "Locked as a
-  tank like staked", after "a large 'locked' container looks strange"): frozen contents, no lid, no
-  unbonding band; the padlock stands upright on the glass's front near the top (`LOCK_MARK`).
+- **Locked is NOT in the scene** (user, 2026-12-06, option C of three, after "it looks disconnected and
+  off in the scene as a container": "leave the scene, its still shows in the supply vitals and we'll
+  mention it in the cards as well once we do a design pass there"). It stood past Exchanges as a frozen
+  tank with a padlock (`makeLockSign`, deleted); no pipe ever reached it, since the protocol moves
+  nothing in or out. It keeps its bracket, explorer row, card, reading and the vitals' Supply cell; in
+  the scene it has no tank, pad, sign or callout anchor (`calloutAnchor` finds no tank for it), so its
+  explorer row lights nothing. The wide plant is re-centred on its axis without it
+  (`plantLayout.WIDE_SHIFT`, one shift on the x tables — the camera keeps looking at x = 0).
 - **The filter lights its line.** `feeLineOfNet` maps the committed network to its line and
   `feeLineDimmed` (both `plantLayout`, tested) says which pipes step back by the row's `dim`: only the
   OTHER fee lines; tanks, mint pipes and valves never answer the filter.
@@ -1109,7 +1110,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   tick: a snapshot is the whole network's event, not the plant's.
 - **The amounts are the hover card's and the callout's, not the scene's** (user, 2026-12-04: "lots
   of texts hovering around … callouts … only show text for focused sections"). Off a phone a tank's
-  label states only "reading…" or "readings disagree" (and Locked its name); the scene at rest keeps
+  label states only "reading…" or "readings disagree"; the scene at rest keeps
   the groups' and the shelves' names and the two terminals. **The groups' and shelves' names are
   SIGNS in the scene** (`objects/PlantSign.ts`, user 2026-12-04: as DOM they "look too detached and
   attract too much attention"): upright canvas-texture planes in the plant's own plane, a group's
@@ -1149,8 +1150,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   outline and grazing glass lift by `PLANT_LOOK.arrive` (the focus's own size) and fade over
   `PORT.flashS`. The vessel, never its contents — the focus rule.
 - **The two clocks are scene signs** (user, 2026-12-06: "we use css/html for the popovers, anchors
-  etc"): "Epoch N" under Mint and "N seconds ago" under Fees are `makeLiveSign`s, redrawn only when
-  their words change. DOM stays for hover cards, callouts and the phone's tank labels.
+  etc"): "Epoch N" at Issued and "N seconds ago" at Removed are `makeLiveSign`s, redrawn only when
+  their words change. DOM stays for hover cards, callouts and the phone's tank labels. Where they stand
+  is the next bullets'.
 - **The focus lights the vessel, never its contents** (user, 2026-12-06: the contents "gets too
   bright"): a tank's rims, base, band and lid rise by `PLANT_LOOK.ring`, its glass rim by `shine`; the
   fill keeps its resting glow.
@@ -1429,16 +1431,29 @@ blocks stay unlit, and a per-vertex multiplier by face direction is baked into t
 material sets `vertexColors`). It multiplies the instance colour, so every emphasis tier keeps its
 order and the top face keeps its level.
 
-- **Issued and Removed, the mechanism under each** (user, 2026-12-06, option A: "the thing we show is how
+- **Issued and Removed, and one clock each** (user, 2026-12-06, option A: "the thing we show is how
   much DAG enters and leaves the supply … use mint and fees more as the thing doing it"): the ports' signs
-  say "Issued" / "Removed", CENTRED over their circles (same day), and under each, centred, two lines —
-  the mechanism ("by the mint" / "as fees") over its clock ("epoch N" / "N seconds ago"); one line ran
-  under the explorer rail at Issued, over the manifold at Removed, and off a phone's screen. Beside Mint
-  on a phone the pair stands right-aligned, centred on the port. The deck's card is "Issued and removed".
+  say "Issued" / "Removed", CENTRED over their circles (same day). The mechanism's words ("by the mint"
+  / "as fees") stood on a line under each and LEFT THE SCENE the same day ("we'll mention those details
+  elsewhere"), so each clock is one line ("epoch N" / "N seconds ago"). On the wide plant it stands OVER
+  its name, centred (`PORT.clockOver`): under Issued the delegators' drop leaves the circle on a slant and
+  crossed it, and the explorer stands to its left. On a phone Issued's stands beside it, right-aligned,
+  and Removed's under it, both a size down (`PORT.clockHTall`) — one line runs wider than its circle and
+  both circles stand near the screen's edges. The deck's card is "Issued and removed".
 - **A phone hangs the plates too** (user, 2026-12-06: "add the % cards on the phone as well instead of the
   css/html text next to it (keep only the team, community etc label)"): the tall plant's tags carry the
   share with figures `TAG.typeTall` × larger on a `TAG.hTall` tag hung `TAG.gapTall` under the pad — the
   phone camera is level, so on a row above it the far edge of the tank's base shows below the pad's front
   edge and crossed a flush tag (the base glows, so drawing the plate last did not help). The rows stand
-  further apart for it (`TALL.pitch` 7.8) and the phone pose re-centres on the taller plant
-  (`FOCI.supplyTall`, 0–61.2). `PlantLabels` keeps only the names beside the tanks.
+  further apart for it (`TALL.pitch` 7.8), and two groups a little more (`TALL.gap` 1.2: on the low
+  rows the level camera looks down, so a tank's back rim rises into the plate over it). The phone pose
+  sits on the plant's middle (`FOCI.supplyTall`, 0–55.4 since Locked left), back far enough for the
+  clocks to stay inside the screen. `PlantLabels` keeps only the names beside the tanks.
+- **A hovered line lights its whole way** (user, 2026-12-06: "hover a pipe from metagraph to fees should
+  also highlight the container", then "t-junctions part of the highlighted pipes should highlight too").
+  A FEE LINE lights the tank it leaves (`tankOfSubject`) and the fees' header it runs on into Removed —
+  the manifold, its tee and the neck — and no other fee line (`pipeLit`). A piece lit through its tanks
+  wears the look of the subject's line (`Stub.via`), so a hovered mint line lights the header it rides
+  from Issued, not a stepped-back copy of it. A TEE that serves no tank is a piece of its own: it lights
+  with its own pipe or with any lit piece whose run meets it (`Stub.meets`), so a lit line has no dark
+  joint where another pipe branches off it.

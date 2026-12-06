@@ -91,16 +91,17 @@ export const FOCI = {
   // wheel or a pinch dollies toward the target, and the target is the card being read.
   trend: { pos: new THREE.Vector3(0, 2.5, 54), target: new THREE.Vector3(0, -0.5, 0) },
   // The supply plant's resting pose, tuned with both rails shown (2026-12-04): the whole plant, its
-  // Input and Output terminals and Locked included, stands between the rails at 1700px wide, and the
-  // target sits at the plant's middle height so it is centred over the vitals band.
+  // Issued and Removed terminals and their clocks included, stands between the rails at 1700px wide,
+  // and the target sits at the plant's middle height so it is centred over the vitals band.
   supply: { pos: new THREE.Vector3(0, 21.1, 52.5), target: new THREE.Vector3(0, 7, 0) },
   // The same view's ONE state-keyed variation (camera principle 2): the TALL plant a phone stands
   // (`plantLayout.plantArrangement`), seen nearly flat-on so its rows keep one scale top to bottom.
   // LEVEL (user, 2026-12-06: "are the vertical lines 100% vertical?"): any pitch makes the plant's
   // verticals lean toward a vanishing point at the screen's edges, so the phone looks straight on.
-  // At the middle of the plant's height (`SupplyView.heightSpan`, 0–61.2 since the rows stood apart
-  // for their plates, 2026-12-06) and back far enough that Issued and Removed stand under the top bar.
-  supplyTall: { pos: new THREE.Vector3(0, 30.6, 40.8), target: new THREE.Vector3(0, 30.6, 0) },
+  // At the middle of the plant's height (`SupplyView.heightSpan`, 0–55.4 since Locked left the scene
+  // and the groups stood further apart, 2026-12-06) and back far enough that Issued and Removed stand
+  // under the top bar and their one-line clocks inside the screen's edges.
+  supplyTall: { pos: new THREE.Vector3(0, 27.7, 37.4), target: new THREE.Vector3(0, 27.7, 0) },
 } satisfies Record<string, CameraFraming>;
 /** A pose that exists. Every caller of `focus()` names one of these, checked. */
 export type FocusName = keyof typeof FOCI;

@@ -231,7 +231,7 @@ describe("plantLayout", () => {
     expect(L.brackets.some((b) => b.id === "locked")).toBe(false);
     expect(L.scaleLines).toHaveLength(2);
   });
-  it("a pad stands under each group in each row, apart from its neighbours, and Locked has a staked pad", () => {
+  it("a pad stands under each group in each row, apart from its neighbours; Locked has no tank or pad in the scene", () => {
     const L = layoutPlant([]);
     const on = (s: (typeof L.shelves)[number], t: TankSlot) => s.min[0] < t.x - t.w / 2 && s.max[0] > t.x + t.w / 2;
     // Every tank stands on exactly one pad of its row — its own group's — on the pad's top.
@@ -239,21 +239,21 @@ describe("plantLayout", () => {
       const row = t.plane === "liquid" ? "shelf.liquid" : "shelf.staked";
       const under = L.shelves.filter((s) => s.id === row && on(s, t));
       expect(under).toHaveLength(1);
-      expect(under[0].of).toBe(t.id === "locked" ? "locked" : bracketOf(t.id as PartId));
+      expect(under[0].of).toBe(bracketOf(t.id as PartId));
       expect(under[0].max[1]).toBeCloseTo(t.y - SHELF.drop);
       expect(under[0].max[1] - under[0].min[1]).toBeCloseTo(SHELF.thick);
     }
-    // One liquid and one staked pad per holder group, and one staked pad for Locked.
+    // One liquid and one staked pad per holder group, and nothing for Locked (it left the scene, 2026-12-06).
     for (const g of ["team", "exchanges", "community", "metagraphs"]) {
       expect(L.shelves.filter((s) => s.of === g).map((s) => s.id).sort()).toEqual(["shelf.liquid", "shelf.staked"]);
     }
-    expect(L.shelves.filter((s) => s.of === "locked").map((s) => s.id)).toEqual(["shelf.staked"]);
+    expect(L.shelves).toHaveLength(8);
+    expect(L.tanks.some((t) => t.id === "locked")).toBe(false);
+    expect(layoutPlant([], "tall").tanks.some((t) => t.id === "locked")).toBe(false);
     // Pads of one row never touch.
     for (const a of L.shelves) for (const o of L.shelves) {
       if (a !== o && a.id === o.id) expect(a.min[0] > o.max[0] + 0.5 || a.max[0] < o.min[0] - 0.5).toBe(true);
     }
-    const tank = (id: string) => L.tanks.find((t: TankSlot) => t.id === id)!;
-    expect(tank("locked").x).toBeGreaterThan(tank("stk.exchanges").x + TANK_SIZE.w);
   });
   it("two uprights join each group's staked pad to its liquid pad, at the pads' back corners", () => {
     const L = layoutPlant([]);
@@ -268,7 +268,7 @@ describe("plantLayout", () => {
         expect(p.to[1]).toBe(liquid.min[1]);
         expect(p.from[2]).toBe(staked.min[2]);
         // Behind every tank of the group, and outside its footprint.
-        for (const t of L.tanks) if (t.id !== "locked" && bracketOf(t.id as PartId) === g) {
+        for (const t of L.tanks) if (bracketOf(t.id as PartId) === g) {
           expect(p.from[2]).toBeLessThan(t.z - t.d / 2);
           expect(Math.abs(p.from[0] - t.x)).toBeGreaterThan(t.w / 2);
         }
@@ -603,7 +603,20 @@ describe("a container's pipes", () => {
     expect(tankOfSubject("stk.treasury", "liq.treasury")).toBe(true);
     expect(tankOfSubject("liq.stardust", "liq.treasury")).toBe(false);
     expect(tankOfSubject("liq.treasury", null)).toBe(false);
-    expect(tankOfSubject("liq.metagraphs", "fee.dor")).toBe(false);
+  });
+
+  it("a fee line lights the tank it leaves, its own runs and the fees' header into Removed, and no other fee line", () => {
+    expect(tankOfSubject("liq.metagraphs", "fee.dor")).toBe(true);
+    expect(tankOfSubject("liq.community", "fee.dor")).toBe(false);
+    expect(tankOfSubject("liq.community", "fee.transfers")).toBe(true);
+    expect(tankOfSubject("liq.metagraphs", "fee.transfers")).toBe(false);
+    expect(pipeLit("fee.dor", "fee.dor")).toBe(true);
+    expect(pipeLit(communityLine("fee.dor"), "fee.dor")).toBe(true);
+    expect(pipeLit("burn.header", "fee.dor")).toBe(true);
+    expect(pipeLit("fee.ded", "fee.dor")).toBe(false);
+    expect(pipeLit("fee.transfers", "fee.dor")).toBe(false);
+    expect(pipeLit("lock.metagraphs", "fee.dor")).toBe(false);
+    expect(pipeLit("mint.header", "fee.dor")).toBe(false);
   });
 
   it("a pipe on a tank that does not stand is not that subject's", () => {
@@ -633,7 +646,6 @@ describe("the columns' order and the mint header's pieces", () => {
       if (!/^(mint|burn|drop|fee)\./.test(id)) continue;
       for (const pt of path) expect(pt[0]).toBeLessThan(edge);
     }
-    expect(x("locked")).toBeGreaterThan(x("liq.exchanges"));
   });
 
   it("the mint header is cut at every drop, and a piece serves only the drops beyond it", () => {
@@ -684,11 +696,10 @@ describe("the tall arrangement (a phone)", () => {
     }
     const rows = T.tanks.filter((x) => x.plane === "liquid").sort((a, b) => b.y - a.y).map((x) => x.id);
     expect(rows).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "liq.community", "liq.metagraphs", "liq.exchanges"]);
-    // No row overlaps the next, and Locked stands under them all in the staked column.
+    // No row overlaps the next, and the lowest row stands on the floor.
     const ys = [...new Set(T.tanks.map((t) => t.y))].sort((a, b) => a - b);
     for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBeGreaterThan(TANK_SIZE.h + SHELF.drop + SHELF.thick);
-    expect(slot(T, "locked").y).toBe(ys[0]);
-    expect(slot(T, "locked").x).toBe(slot(T, "stk.treasury").x);
+    expect(ys[0]).toBe(0);
   });
   it("every network's fee line runs straight and level from the Metagraphs tank's side to the collector", () => {
     const met = slot(T, "liq.metagraphs");
@@ -821,10 +832,10 @@ describe("the tall arrangement (a phone)", () => {
       else expect(at[0]).toBeGreaterThan(stakeX);
     }
   });
-  it("the wide plant's signs: a name under each group's staked pad and Locked's, under the tags, each row named once", () => {
-    expect(W.signs.map((s) => s.name)).toEqual(["team", "exchanges", "community", "metagraphs", "locked", "liquid", "staked"]);
+  it("the wide plant's signs: a name under each group's staked pad, under the tags, each row named once", () => {
+    expect(W.signs.map((s) => s.name)).toEqual(["team", "exchanges", "community", "metagraphs", "liquid", "staked"]);
     const floor = Math.min(...W.shelves.map((sh) => sh.min[1]));
-    for (const s of W.signs.slice(0, 5)) expect(s.at[1]).toBe(floor - TAG.h - SIGN_PLACE.drop);
+    for (const s of W.signs.slice(0, 4)) expect(s.at[1]).toBe(floor - TAG.h - SIGN_PLACE.drop);
     for (const t of W.tanks) expect(W.labels.get(t.id)![1]).toBe(t.y - SHELF.drop - SHELF.thick);
   });
   it("each tank's panel hangs from its pad's front edge in the wide plant, clear of the staked header; the tall plant hangs none", () => {

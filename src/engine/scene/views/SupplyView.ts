@@ -92,7 +92,7 @@ import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
 import { joinBloom } from "../SceneContext";
-import { disposeSign, makeLockSign, makeLiveSign, makePanel, makeSign, setPanelText, setSignText, retintSign } from "../objects/PlantSign";
+import { disposeSign, makeLiveSign, makePanel, makeSign, setPanelText, setSignText, retintSign } from "../objects/PlantSign";
 import { panelWords, type TankReading } from "@/src/data/supplyStocks";
 import { plantName } from "@/src/data/plantNames";
 import { compactNumber } from "@/src/util/format";
@@ -341,8 +341,18 @@ interface Machine extends Unit {
 // Fees answers the same way (user, same day: "same outer ring width and color … good contrast like
 // you fixed for the mint"): a landing fee lights the same wide rim whole in its network's colour,
 // over the same faint face.
-const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number; signH: number; signGap: number; clockH: number; clockGap: number; clockLead: number }> =
-  { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97, clockH: 1.6, clockGap: 0.25, clockLead: 0.62, signH: 2.1, signGap: -0.35 };
+/** A piece of pipe lit on its own rule: a header piece or stub with the tanks it serves, a fitting, a
+ *  filler. `via` is the pipe whose look it wears while lit — its own, or the subject line that lights
+ *  it through it. A TEE that serves no tank (`at`, its point) lights with its own pipe or with any lit
+ *  piece whose run meets it (`meets`, found once), so a lit line has no dark joint (user, 2026-12-06:
+ *  "t-junctions part of the highlighted pipes should highlight too"). */
+type Stub = {
+  serves: readonly PlantId[]; tube: THREE.Mesh; mat: GlassMaterial; of: PipeId; lit: boolean; via?: PipeId; always?: boolean; proxy?: THREE.Mesh;
+  unless?: readonly PlantId[]; litBy?: readonly PlantId[]; needs?: readonly PlantId[]; run?: readonly Vec3[]; at?: Vec3; meets?: Stub[];
+};
+
+const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number; signH: number; signGap: number; clockH: number; clockHTall: number; clockGap: number; clockOver: number }> =
+  { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97, clockH: 1.6, clockHTall: 1.3, clockGap: 0.25, clockOver: 0.35, signH: 2.1, signGap: -0.35 };
 
 /** A measuring mark: the half-angle of its arc across the vessel's front (rad), and its segments. */
 const MARK_ARC = 0.275;
@@ -355,9 +365,6 @@ const MARK_SEG = 12;
  *  end, `seg` the patch's segments around the curve, `op` its opacity. */
 const MARK_TEXT: Readonly<{ h: number; gap: number; seg: number; op: number }> = { h: 0.4, gap: 0.05, seg: 10, op: 0.85 };
 
-/** Locked's padlock on its glass: its height up the tank (`y`, of the tank's height) and its size
- *  (`w`, of the tank's width). */
-const LOCK_MARK: Readonly<{ y: number; w: number }> = { y: 0.8, w: 0.3 };
 /** A TEE FITTING: its sleeves' radius — EVERY fitting's, the elbows' too (one fitting size, user
  *  2026-12-06; 0.16 lets neighbouring fee risers clear an elbow) — how far the through sleeve reaches
  *  either side of the junction, and how far the branch sleeve reaches down the branch (world units);
@@ -400,7 +407,7 @@ export class SupplyView implements SceneView {
   /** The staked row's header pieces and stubs, each with the staked tanks it serves. */
   /** Does this tank stand on the stage (shown)? The pipes' lit rule asks it. A stable closure. */
   private _standing = (id: PartId): boolean => this._tanks.some((t) => t.id === id && t.shown);
-  private _stubs: { serves: readonly PlantId[]; tube: THREE.Mesh; mat: GlassMaterial; of: PipeId; lit: boolean; always?: boolean; proxy?: THREE.Mesh; unless?: readonly PlantId[]; litBy?: readonly PlantId[]; needs?: readonly PlantId[] }[] = [];
+  private _stubs: Stub[] = [];
   private _frames: Frame[] = [];
   /** The scale lines: their materials ride the FadeSet, built once per layout. */
   private _scale: THREE.Line[] = [];
@@ -696,14 +703,6 @@ export class SupplyView implements SceneView {
       const text = sg.name === "liquid" ? "Liquid" : sg.name === "staked" ? "Staked" : plantName(sg.name);
       this._signs.push(makeSign(this._colors, text, sg.at[0], sg.at[1], sg.at[2], SIGN.h, sg.align));
     }
-    // LOCKED WEARS A PADLOCK on its glass, upright near the top of its front (user, 2026-12-06: "Locked
-    // as a tank like staked" — the lid it was printed on is gone).
-    const locked = L.tanks.find((t) => t.id === "locked");
-    if (locked) {
-      const lock = makeLockSign(this._colors, locked.x, locked.y + locked.h * LOCK_MARK.y, locked.z + locked.d / 2 + 0.03, locked.w * LOCK_MARK.w);
-      lock.rotation.x = 0;
-      this._signs.push(lock);
-    }
     // EACH TANK'S PANEL hangs from its pad's front edge (`PlantLayout.tags`): its share.
     for (const t of L.tanks) {
       const at = L.tags.get(t.id);
@@ -898,7 +897,7 @@ export class SupplyView implements SceneView {
       const tube = this._pieceTube(c.run, cm, c.wide ? TEE.r : PLANT_LOOK.tubeR, c.capped);
       // A pipe drawn in pieces picks by them (the manifold is not on the pipe's own path).
       const proxy = this._proxy(c.run[0], c.run[c.run.length - 1], id, id === "deck" ? pipeSide(pipe) ?? undefined : undefined) ?? undefined;
-      this._stubs.push({ serves: c.serves, tube, mat: cm, of: pipe, lit: true, always: true, proxy });
+      this._stubs.push({ serves: c.serves, tube, mat: cm, of: pipe, lit: true, always: true, proxy, run: c.run });
     }
     const proxies: THREE.Mesh[] = [];
     // A header carries its deck side, a valve pipe its own (`valve`: the run and its two tanks).
@@ -961,7 +960,14 @@ export class SupplyView implements SceneView {
           this._stubs.push({ serves: beyond, unless: f.serves, tube: fill, mat: gm, of: pipe, lit: true });
         }
       }
-      else tubes.push(through, branch);
+      else {
+        // Its own glass, so it can light with a line it is not the pipe of (`Stub.meets`).
+        for (const sleeve of [through, branch]) {
+          const om = vesselGlass(this._keyDir);
+          sleeve.material = om;
+          this._stubs.push({ serves: [], tube: sleeve, mat: om, of: pipe, lit: true, always: true, at: f.at });
+        }
+      }
     }
     // The staked row's header and stubs, in the pipe's own material, that no bead rides: each piece
     // stands only while a tank it serves does.
@@ -973,7 +979,7 @@ export class SupplyView implements SceneView {
       // The whole line picks as its pipe (user, 2026-12-06: the mint-to-staking line "has no hover
       // effect" along the staked row's header): a piece's proxy is in the pick list while it stands.
       const proxy = this._proxy(st.run[0], st.run[1], id) ?? undefined;
-      this._stubs.push({ serves: st.serves, tube, mat: sm, of: pipe, lit: true, proxy });
+      this._stubs.push({ serves: st.serves, tube, mat: sm, of: pipe, lit: true, proxy, run: st.run });
     }
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: Pipe = {
@@ -1113,29 +1119,29 @@ export class SupplyView implements SceneView {
       this.group.add(mesh);
       this._machines.push({ id: "deck", bracket: "deck", mesh, mat, rimMat, arc, arcMat, pie, pieMat, head, out, presence: 1, presenceT: 1, focus: 0, focusT: 0 });
       // What the deck SHOWS is $DAG entering and leaving the supply; the mint and the fees are what move it
-      // (user, 2026-12-06, option A: "Issued" / "Removed", the mechanism on the clock line under each).
+      // (user, 2026-12-06, option A: "Issued" / "Removed"; the mechanism's words left the scene later that day).
       // Centred over its circle (user, 2026-12-06: "should be centered above the circle").
-      const sign = makeSign(this._colors, out ? "Removed" : "Issued", t.at[0], t.at[1] + r + PORT.signGap + PORT.signH / 2, t.at[2], PORT.signH, "center");
+      const nameY = t.at[1] + r + PORT.signGap + PORT.signH / 2;
+      const sign = makeSign(this._colors, out ? "Removed" : "Issued", t.at[0], nameY, t.at[2], PORT.signH, "center");
       this._signs.push(sign);
       this.group.add(sign);
       // Its clock, where the layout stands its label.
       const at = L.labels.get(t.id);
       if (at) {
-        // Beside Mint on a phone (its header runs down under it); centred under the port everywhere
-        // else, like its name over it. ON TWO LINES, the mechanism over the clock ("by the mint" /
-        // "epoch N", "as fees" / "N seconds ago"): one line ran under the explorer rail at Issued and
-        // over the fees' manifold at Removed, and off a phone's screen.
-        const beside = L.arrangement === "tall" && !out;
+        // The clock alone ("epoch N", "N seconds ago"): the mechanism's words ("by the mint" / "as
+        // fees") left the scene (user, 2026-12-06: "we'll mention those details elsewhere"). On a phone
+        // beside Issued (its header runs down under it) and under Removed, a size down
+        // (`clockHTall`) — one line runs wider than its circle and both circles stand near the
+        // screen's edges. On the wide plant OVER its name: under Issued the delegators' drop leaves
+        // the circle on a slant and crossed the line, and the explorer stands to its left.
+        const tall = L.arrangement === "tall", beside = tall && !out;
         const x = beside ? at[0] : t.at[0], align = beside ? "right" : "center";
-        // On two lines the mechanism stands over the clock: beside Mint the pair is centred on the
-        // port, under Fees it hangs from where the one line did.
-        const line = PORT.clockH * PORT.clockLead;
-        const y0 = beside ? at[1] + line / 2 : at[1] - PORT.clockGap - PORT.clockH / 2;
-        const live = makeLiveSign(this._colors, x, y0 - line, at[2], PORT.clockH, align);
-        const how = makeLiveSign(this._colors, x, y0, at[2], PORT.clockH, align);
-        setSignText(how, out ? "as fees" : "by the mint");
-        this._signs.push(live, how);
-        this.group.add(live, how);
+        const ch = tall ? PORT.clockHTall : PORT.clockH;
+        // A sign's letters stand about half its plane, so a quarter of each height is half a line.
+        const y = beside ? at[1] : tall ? at[1] - PORT.clockGap - ch / 2 : nameY + PORT.signH / 4 + PORT.clockOver + ch / 4;
+        const live = makeLiveSign(this._colors, x, y, at[2], ch, align);
+        this._signs.push(live);
+        this.group.add(live);
         if (out) this._ageSign = live; else this._epochSign = live;
       }
     }
@@ -1389,7 +1395,8 @@ export class SupplyView implements SceneView {
   calloutAnchor(id: PlantId, v: THREE.Vector3): boolean {
     const L = this._layout;
     if (!L) return false;
-    if (isBracketId(id) && id !== "deck" && id !== "locked") {
+    // Locked is a bracket with no tank in the scene: it finds none and the label stays down.
+    if (isBracketId(id) && id !== "deck") {
       let n = 0, x = 0, y = 0, z = 0;
       for (const t of this._tanks) {
         if (!t.shown || t.bracket !== id || t.id.slice(0, 4) !== "liq.") continue;
@@ -1466,10 +1473,25 @@ export class SupplyView implements SceneView {
       if (side != null && m.out !== (side === "out")) { m.presenceT = back; m.focusT = 0; }
     }
     // A piece of the staked row's header is lit with the tanks it serves, not with the whole drop.
+    // Lit through its tanks rather than its own pipe, a piece wears the look of the subject's line when
+    // the subject is one (a mint line lights the header it rides), else its own pipe's.
+    const subjectPipe = s != null && this._pipeBy.has(s as PipeId) ? (s as PipeId) : null;
     for (const st of this._stubs) {
+      if (st.at) continue;
       // With its pipe when the subject is that pipe or its group's own; else with its tanks.
-      st.lit = s == null || pipeLit(st.of, s, NO_TANK, side);
+      const own = s == null || pipeLit(st.of, s, NO_TANK, side);
+      st.lit = own;
       for (const id of st.litBy ?? st.serves) if ((side == null || side === "staked") && tankOfSubject(id as PartId, s, side) && this._standing(id as PartId)) st.lit = true;
+      st.via = own ? st.of : subjectPipe ?? st.of;
+    }
+    // A tee lights with its own pipe, else with a lit piece that runs through it.
+    for (const st of this._stubs) {
+      if (!st.at) continue;
+      st.meets ??= this._stubs.filter((o) => o.run != null && o.run.some((q) => Math.hypot(q[0] - st.at![0], q[1] - st.at![1], q[2] - st.at![2]) < 1e-6));
+      const own = s == null || pipeLit(st.of, s, this._standing, side);
+      const through = own ? null : st.meets.find((o) => o.lit) ?? null;
+      st.lit = own || through != null;
+      st.via = through ? through.via : st.of;
     }
     this._spotTank = (s != null && this._tanks.find((t) => t.id === s)) || null;
     const off = 1 - FOCUS_ROWS.supply.dim;
@@ -1592,7 +1614,7 @@ export class SupplyView implements SceneView {
     // A header piece follows its pipe while it is lit with the subject, else it stands back.
     const stepBack = 1 - FOCUS_ROWS.supply.back;
     for (const st of this._stubs) {
-      const p = this._pipeBy.get(st.of);
+      const p = this._pipeBy.get(st.lit ? st.via ?? st.of : st.of);
       if (!p) continue;
       st.mat.uniforms.uOp.value = st.lit ? p.mat.opacity : PLANT_LOOK.pipe * stepBack * a;
       st.mat.uniforms.uBody.value = st.lit ? p.tubeMat.uniforms.uBody.value : tubeBody;
