@@ -3083,6 +3083,32 @@ export class Engine {
     const rect = this._plantRect;
     rect.left = r.left; rect.top = r.top; rect.width = r.width; rect.height = r.height;
     this.plantLabels.write(this.ctx.camera, rect, this.plant.labelAnchors(), this._plantEls);
+    this._anchorHoverCard(r);
+  }
+
+  /** THE HOVER CARD STANDS OVER ITS SUBJECT, NEVER ON IT (user, 2026-12-06: "the hover popup actually
+   *  covers the subject very often"): following the pointer, the card sat on the tank under it. Over
+   *  a tank or a holder group that stands on the stage it is pinned just above that subject's top
+   *  (`SupplyView.calloutAnchor`, layout data); a pipe and the ports keep the pointer's place. The
+   *  Tooltip skips its own placement while `data-anchored` is "1". */
+  private _hoverCardEl: HTMLElement | null = null;
+  private readonly _hoverAt = new THREE.Vector3();
+  private _anchorHoverCard(r: DOMRect): void {
+    const hov = useStore.getState().hover;
+    const id = hov?.kind === "plant" ? hov.plant ?? null : null;
+    let el = this._hoverCardEl;
+    if (id == null && (!el || !el.isConnected)) return;
+    if (!el || !el.isConnected) el = this._hoverCardEl = document.getElementById("tooltip"); // event-time: a cache miss only
+    if (!el) return;
+    const v = this._hoverAt;
+    const on = id != null && id !== "deck" && this.plant.calloutAnchor(id, v);
+    if (on) {
+      v.project(this.ctx.camera);
+      el.style.left = r.left + (v.x * 0.5 + 0.5) * r.width + "px";
+      el.style.top = r.top + (-v.y * 0.5 + 0.5) * r.height + "px";
+    }
+    const flag = on ? "1" : "0";
+    if (el.dataset.anchored !== flag) el.dataset.anchored = flag;
   }
 
   // The `[data-plane]` anchors, cached per network id. React mounts a plane a COMMIT after the store

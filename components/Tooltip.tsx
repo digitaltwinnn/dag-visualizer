@@ -31,7 +31,8 @@ const countryName = (cc: string, known: string | undefined): string => {
 // Lean hover tooltip — a LABEL, not a mini-card: `‹mark› ‹name› ‹ticker›`. Facts
 // live in the card that opens on click. Content comes from the store (engine raycast, set only
 // when the target changes); position is written straight to the DOM from the pointer so following
-// the cursor never triggers a React render.
+// the cursor never triggers a React render. Over a Supply tank or holder group the Engine pins it above
+// the subject instead, so it never covers what it names (`Engine._anchorHoverCard`).
 //
 // ONE FAMILY with the subject callout (user, 2026-08-15 — "align the hover and the click card"):
 // both are scene-anchored HUD glass, so this wears the shared SCENE_GLASS container and the same
@@ -55,7 +56,8 @@ export default function Tooltip() {
   useEffect(() => {
     const mm = (e: PointerEvent) => {
       const el = ref.current;
-      if (el) {
+      // Over a plant subject the Engine pins the card above the subject (`data-anchored`).
+      if (el && el.dataset.anchored !== "1") {
         el.style.left = e.clientX + "px";
         el.style.top = e.clientY + "px";
       }
