@@ -81,7 +81,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, IO_PORT, isHolderSide, SCALE_MARKS_MAX, TAG, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, IO_PORT, isHolderSide, rideEnd, SCALE_MARKS_MAX, TAG, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
@@ -128,7 +128,7 @@ export const PLANT_LOOK: Readonly<{
   edge: number; lid: number; shelf: number; shelfEdge: number; post: number; wall: number; scale: number; inset: number; plate: number;
   pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
-  ring: number; shine: number;
+  ring: number; shine: number; arrive: number;
 }> = {
   glassBody: 0.01, glassRim: 0.18, glassBodyPaper: 0.03, glassRimPaper: 0.5, glassPow: 3,
   glint: 0.6, glintPaper: 0.8, gloss: 260,
@@ -142,6 +142,10 @@ export const PLANT_LOOK: Readonly<{
   // `ring` what the rim hairlines, the base and the rim band gain at full focus (× their own level),
   // `shine` what the glass's grazing rim gains. The contents keep their resting glow.
   ring: 2.2, shine: 1.4,
+  // `arrive` what a bead ENTERING a tank lends its rim, outline and grazing glass at its start (user,
+  // 2026-12-06: "When a bead enters the container highlight/flash the container (same principle as
+  // when it hits the fees circle)"), fading over `PORT.flashS` like the Fees port's light.
+  arrive: 2.2,
   // `tubeLit` what a lit pipe's glass BODY gains at full focus (the tube fills with its colour: its
   // opacity is already near 1 at rest, so opacity alone cannot highlight it),
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
@@ -272,6 +276,8 @@ interface Tank extends Unit {
   unb: THREE.Mesh | null;
   unbMat: THREE.MeshStandardMaterial | null;
   unbFrac: number;
+  /** Seconds left of an entering bead's light (`rideEnd`), counted down from `PORT.flashS`. */
+  arrive: number;
 }
 
 interface Frame extends Unit {
@@ -383,6 +389,8 @@ export class SupplyView implements SceneView {
   private _colors: SceneColors;
   private _layout: PlantLayout | null = null;
   private _tanks: Tank[] = [];
+  /** Each tank by its id, for the bead that enters it. */
+  private readonly _tankBy = new Map<PlantId, Tank>();
   /** The staked row's header pieces and stubs, each with the staked tanks it serves. */
   /** Does this tank stand on the stage (shown)? The pipes' lit rule asks it. A stable closure. */
   private _standing = (id: PartId): boolean => this._tanks.some((t) => t.id === id && t.shown);
@@ -550,6 +558,10 @@ export class SupplyView implements SceneView {
       if (t >= PORT.arriveT) {
         const q = this._rides.get(pipe)?.p ?? p;
         if (q && q.fee) { this._feeFlash = PORT.flashS; this._flashCol.setHex(q.hue); this._feeArrives(); }
+        // A bead entering a tank lights it, and the light fades as the Fees port's does.
+        const end = rideEnd(pipe);
+        const tank = end != null ? this._tankBy.get(end) : undefined;
+        if (tank) tank.arrive = PORT.flashS;
       }
     };
     this.setLayout([]);
@@ -633,8 +645,9 @@ export class SupplyView implements SceneView {
         id: slot.id, bracket, slot, group: g, shell, shellMat, edgeMat, fill, fillMat, capMat, trimMat, rindMat, lidMat, frosted, shown: false, plate: false,
         gi: frosted ? groupIndex(slot.id) : -1, unb, unbMat, unbFrac: 0,
         slosh, tx: 0, tz: 0, vx: 0, vz: 0, omega: SLOSH.omega * (1 + SLOSH.spread * Math.sin(this._tanks.length * 2.4)),
-        presence: 1, presenceT: 1, focus: 0, focusT: 0,
+        presence: 1, presenceT: 1, focus: 0, focusT: 0, arrive: 0,
       });
+      this._tankBy.set(slot.id, this._tanks[this._tanks.length - 1]);
     }
 
     // THE SHELVES (user, 2026-12-03: "each layer should sit on its own shelf, so we can just say on the
@@ -1141,6 +1154,7 @@ export class SupplyView implements SceneView {
     this._tankPulse.fill(0);
     this._unbPulse.fill(0);
     for (const p of this._pipes) { p.hold = 0; p.live = false; p.wakeT = 0; }
+    for (const t of this._tanks) t.arrive = 0;
     this._feeArrived = false;
     this._dirty = true;
   }
@@ -1450,6 +1464,7 @@ export class SupplyView implements SceneView {
       }
     }
     if (this._feeFlash > 0) { this._feeFlash = Math.max(0, this._feeFlash - dt); moving = true; }
+    for (const t of this._tanks) if (t.arrive > 0) { t.arrive = Math.max(0, t.arrive - dt); moving = true; }
     // The fee's age counts up in whole seconds; its words are redrawn only when the second changes.
     if (this._ageSign) {
       const s = this._feeAt == null ? -2 : Math.max(0, Math.floor((Date.now() - this._feeAt) / 1000));
@@ -1474,9 +1489,11 @@ export class SupplyView implements SceneView {
       const p = t.presence * a;
       // The vessel takes the focus; its contents keep their resting light (`ring`, `shine`).
       const lift = t.presence;
-      const ring = t.presence + PLANT_LOOK.ring * t.focus;
+      // An entering bead's light: the vessel's rim, outline and glass, never its contents.
+      const arrive = PLANT_LOOK.arrive * (t.arrive / PORT.flashS) * t.presence;
+      const ring = t.presence + PLANT_LOOK.ring * t.focus + arrive;
       t.shellMat.uniforms.uOp.value = p;
-      t.shellMat.uniforms.uRim.value = rimBase * (1 + PLANT_LOOK.shine * t.focus);
+      t.shellMat.uniforms.uRim.value = rimBase * (1 + PLANT_LOOK.shine * t.focus + arrive);
       t.trimMat.opacity = Math.min(1, PLANT_LOOK.trim * ring) * a;
       // A delegation pulses the outline; a withdrawal with no compartment standing pulses it too.
       const unbPulse = t.gi >= 0 ? this._unbPulse[t.gi] / pulseS : 0;
@@ -1706,6 +1723,7 @@ export class SupplyView implements SceneView {
     this._rides.clear();
     this._machines = [];
     this._tanks = [];
+    this._tankBy.clear();
     for (const st of this._stubs) { st.tube.removeFromParent(); st.proxy?.removeFromParent(); st.mat.dispose(); }
     this._stubs = [];
     this._frames = [];

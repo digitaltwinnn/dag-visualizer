@@ -349,6 +349,21 @@ export function pipeTanks(pipe: PipeId): readonly PartId[] {
   return (Object.keys(LIQ_X) as LiquidTank[]).map((t): PartId => `stk.${t}`);
 }
 
+/** THE TANK A BEAD'S RIDE ENDS IN, which lights as the bead enters it (user, 2026-12-06: "When a bead
+ *  enters the container highlight/flash the container (same principle as when it hits the fees
+ *  circle)"): a mint drop its recipient's liquid tank, a delegators' ride its staked tank, a stake its
+ *  staked tank, an unstake its liquid tank. Null for a ride that ends in no tank — a fee line (it ends
+ *  at Fees), a header, the delegators' drop itself (its beads ride on to the staked tanks). */
+export function rideEnd(ride: RideId): PartId | null {
+  const at = ride.indexOf(">");
+  if (at >= 0) return ride.slice(at + 1) as PartId;
+  const family = familyOf(ride), name = ride.slice(ride.indexOf(".") + 1) as LiquidTank;
+  if (family === "lock") return `stk.${name}`;
+  if (family === "payout") return `liq.${name}`;
+  if (family === "drop" && ride !== "drop.delegators") return pipeTanks(ride as PipeId)[0] ?? null;
+  return null;
+}
+
 /** THE DECK HAS TWO SIDES, AND EACH LIGHTS ALONE (user, 2026-12-05: "when hover/select mint, only
  *  highlight those pipes/containers, likewise for fees section tubes"). The deck stays ONE subject
  *  with one card; the side says which terminal the hover or the commit was taken on — `in` the Mint,

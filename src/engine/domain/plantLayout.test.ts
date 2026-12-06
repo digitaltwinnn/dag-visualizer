@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, trimAtTees, isHolderSide,
+  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, trimAtTees, isHolderSide, rideEnd,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -843,6 +843,22 @@ describe("the deck's two sides", () => {
     expect(L.tanks.map((t) => t.id as PartId).filter((t) => tankOfSubject(t, "drop.protocol"))).toEqual(["liq.treasury"]);
     expect(L.tanks.map((t) => t.id as PartId).filter((t) => tankOfSubject(t, "drop.delegators")).sort()).toEqual(L.tanks.filter((t) => t.plane === "staked").map((t) => t.id).sort());
     expect([...L.pipes.keys()].filter((p) => pipeLit(p, "drop.delegators"))).toEqual(["drop.delegators"]);
+  });
+});
+
+describe("rideEnd", () => {
+  it("a bead's ride ends in the tank it enters: a drop its recipient, a delegators' ride its staked tank, a stake staked, an unstake liquid", () => {
+    expect(rideEnd("drop.protocol")).toBe("liq.treasury");
+    expect(rideEnd("drop.validators")).toBe("liq.community");
+    expect(rideEnd("drop.delegators>stk.community")).toBe("stk.community");
+    expect(rideEnd("lock.foundation")).toBe("stk.foundation");
+    expect(rideEnd("payout.foundation")).toBe("liq.foundation");
+  });
+  it("a ride that ends in no tank answers null: a fee line, a header, the delegators' drop itself", () => {
+    expect(rideEnd("fee.transfers")).toBeNull();
+    expect(rideEnd("burn.header")).toBeNull();
+    expect(rideEnd("mint.header")).toBeNull();
+    expect(rideEnd("drop.delegators")).toBeNull();
   });
 });
 

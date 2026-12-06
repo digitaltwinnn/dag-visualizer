@@ -1131,6 +1131,11 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **One bead colour; the Fees port wears the fee's network** (user, 2026-12-06): every bead is $DAG,
   so every bead is the structure ink, and a fee line's network is its pipe's colour. A fee bead
   reaching the port lights its rim and face in that hue, fading over `PORT.flashS`.
+- **A bead entering a tank lights it** (user, 2026-12-06: "same principle as when it hits the fees
+  circle"): `plantLayout.rideEnd` names the tank a ride ends in (a drop's recipient, a delegators' ride's
+  staked tank, a stake's staked tank, an unstake's liquid tank; none for a fee line), and the tank's rim,
+  outline and grazing glass lift by `PLANT_LOOK.arrive` (the focus's own size) and fade over
+  `PORT.flashS`. The vessel, never its contents — the focus rule.
 - **The two clocks are scene signs** (user, 2026-12-06: "we use css/html for the popovers, anchors
   etc"): "Epoch N" under Mint and "N seconds ago" under Fees are `makeLiveSign`s, redrawn only when
   their words change. DOM stays for hover cards, callouts and the phone's tank labels.
