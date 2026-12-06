@@ -660,17 +660,31 @@ describe("the tall arrangement (a phone)", () => {
     const lanes = [...T.pipes].filter(([id]) => id.startsWith("fee.") && !isCommunityLine(id)).map(([, run]) => run.at(-2)![1]);
     expect(new Set(lanes).size).toBe(lanes.length);
   });
-  it("Fees stands top right, level with Mint, and one collector rises to it outside the staked column", () => {
+  it("Fees stands top right, level with Mint; each lane rises on its own and they meet only just before the port", () => {
     const out = T.terminals.find((t) => t.id === "io.out")!, mint = T.terminals.find((t) => t.id === "io.in")!, stk = slot(T, "stk.treasury");
     expect(out.at[1]).toBe(mint.at[1]);
     expect(out.at[1] - IO_PORT.r).toBeGreaterThan(stk.y + stk.h);
-    expect(out.at[0]).toBeGreaterThan(stk.x + stk.w / 2);
     const neck = T.pipes.get("burn.header")!;
-    expect(neck.at(-1)).toEqual([out.at[0], out.at[1] - IO_PORT.r, out.at[2]]);
-    expect(neck.at(-2)![0]).toBe(out.at[0]); // straight up
-    // The lanes cross Metagraphs' staked place: nothing is kept clear for a tank there.
-    expect(neck[0][0]).toBeGreaterThan(slot(T, "stk.metagraphs").x);
-    // A fee bead rides its lane and the collector, into the terminal.
+    // The neck runs level into the port's left side.
+    expect(neck.at(-1)).toEqual([out.at[0] - IO_PORT.r, out.at[1], out.at[2]]);
+    expect(neck[0][1]).toBe(out.at[1]);
+    const fees = [...T.pipes].filter(([id]) => id.startsWith("fee.") && !isCommunityLine(id)).map(([, run]) => run);
+    // Every riser stands outside the staked column, each on its own x, and every lane is apart until the fan.
+    const risers = fees.map((run) => run.at(-4)![0]);
+    expect(Math.min(...risers)).toBeGreaterThan(stk.x + stk.w / 2);
+    expect(new Set(risers).size).toBe(risers.length);
+    for (const run of fees) {
+      expect(run.at(-3)![0]).toBe(run.at(-4)![0]); // straight up
+      expect(run.at(-3)![1]).toBe(run.at(-2)![1]); // level into the fan
+      expect(run.at(-1)).toEqual(neck[0]);
+    }
+    // The lowest lane rises furthest out and turns in lowest, so none crosses another.
+    const byRiser = [...fees].sort((a, b) => a.at(-4)![0] - b.at(-4)![0]);
+    for (let i = 1; i < byRiser.length; i++) {
+      expect(byRiser[i].at(-4)![1]).toBeLessThan(byRiser[i - 1].at(-4)![1]);
+      expect(byRiser[i].at(-2)![1]).toBeLessThan(byRiser[i - 1].at(-2)![1]);
+    }
+    // A fee bead rides its lane and the neck, into the terminal.
     expect(T.beadPaths.get("fee.dor")!.at(-1)).toEqual(neck.at(-1));
   });
   it("Community's lines leave its side and come down the channel onto their lane, nested: further right is higher", () => {
@@ -755,7 +769,7 @@ describe("the tall arrangement (a phone)", () => {
     expect(T.signs.map((s) => s.name)).toEqual(["liquid", "staked"]);
     const top = slot(T, "liq.treasury").y + TANK_SIZE.h;
     for (const s of T.signs) expect(s.at[1]).toBeGreaterThan(top);
-    const headX = T.pipes.get("mint.header")![0][0], stakeX = T.pipes.get("burn.header")!.at(-1)![0];
+    const headX = T.pipes.get("mint.header")![0][0], stakeX = Math.max(...[...T.pipes].filter(([id]) => id.startsWith("fee.")).map(([, run]) => run.at(-4)![0]));
     for (const t of T.tanks) {
       const at = T.labels.get(t.id)!;
       expect(at[1]).toBe(t.y + t.h / 2);

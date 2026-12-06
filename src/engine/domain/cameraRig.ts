@@ -96,7 +96,9 @@ export const FOCI = {
   supply: { pos: new THREE.Vector3(0, 21.1, 52.5), target: new THREE.Vector3(0, 7, 0) },
   // The same view's ONE state-keyed variation (camera principle 2): the TALL plant a phone stands
   // (`plantLayout.plantArrangement`), seen nearly flat-on so its rows keep one scale top to bottom.
-  supplyTall: { pos: new THREE.Vector3(0, 30.5, 38), target: new THREE.Vector3(0, 28.5, 0) },
+  // LEVEL (user, 2026-12-06: "are the vertical lines 100% vertical?"): any pitch makes the plant's
+  // verticals lean toward a vanishing point at the screen's edges, so the phone looks straight on.
+  supplyTall: { pos: new THREE.Vector3(0, 28.5, 38), target: new THREE.Vector3(0, 28.5, 0) },
 } satisfies Record<string, CameraFraming>;
 /** A pose that exists. Every caller of `focus()` names one of these, checked. */
 export type FocusName = keyof typeof FOCI;

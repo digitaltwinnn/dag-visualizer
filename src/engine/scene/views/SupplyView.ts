@@ -981,10 +981,12 @@ export class SupplyView implements SceneView {
       const sign = makeSign(this._colors, out ? "Fees" : "Mint", t.at[0] - r, t.at[1] + r + PORT.signGap + PORT.signH / 2, t.at[2], PORT.signH, "left");
       this._signs.push(sign);
       this.group.add(sign);
-      // Its clock, where the layout stands its label: under the port, or beside it (the tall plant).
+      // Its clock, where the layout stands its label.
       const at = L.labels.get(t.id);
       if (at) {
-        const live = makeLiveSign(this._colors, at[0], L.arrangement === "tall" ? at[1] : at[1] - PORT.clockGap - PORT.clockH / 2, at[2], PORT.clockH, L.arrangement === "tall" ? "right" : "center");
+        // Beside Mint on a phone (its header runs down under it); under the port everywhere else.
+        const beside = L.arrangement === "tall" && !out;
+        const live = makeLiveSign(this._colors, at[0], beside ? at[1] : at[1] - PORT.clockGap - PORT.clockH / 2, at[2], PORT.clockH, beside ? "right" : "center");
         this._signs.push(live);
         this.group.add(live);
         if (out) this._ageSign = live; else this._epochSign = live;

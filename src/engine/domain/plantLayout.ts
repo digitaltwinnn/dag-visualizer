@@ -740,13 +740,13 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
 }
 
 /** THE TALL PLANT'S MEASURES. `S` how far each column stands off the columns' middle, itself `off` right of the plant's axis, `pitch` one row to the
- *  next, `gap` the extra between two groups, `head` how far outside the liquid column the mint header runs, `feeHead` how far outside the staked column the fees' collector rises. A pipe
+ *  next, `gap` the extra between two groups, `head` how far outside the liquid column the mint header runs, `rise0`/`riseDX` how far outside the staked pads the first fee riser stands and the risers' pitch, `run`/`fan`/`neck` the level run after the risers, the fan-in and the neck into Fees. A pipe
  *  meets a tank's SIDE here: `inAt` the height (× tank height) a mint drop or a stub enters at,
  *  `lock` the valve run's. Community's fee lines leave low on its right side, `feeBase`
  *  up and `feeStep` apart, and come down the channel `feeX0` off the tank and `feeDX` apart. */
 const TALL = {
-  S: 4.4, off: 2.7, pitch: 7.1, gap: 0.4, head: 1.3, feeHead: 2.6, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.55,
-  feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, fan: 1.8, neck: 1.2,
+  S: 4.4, off: -3.3, pitch: 7.1, gap: 0.4, head: 1.3, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.55,
+  feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 1.8, fan: 1.6, neck: 0.8, run: 0.9,
   signUp: 1.2, portUp: 2.7, label: 0.5,
 } as const;
 /** The rows, top to bottom; Locked stands under them in the staked column. */
@@ -765,7 +765,15 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   const { w, h, d } = TANK_SIZE, r = IO_PORT.r, Z = PLANT_Z;
   // The columns stand `off` right of the middle: the liquid tanks' names are the long ones, on the left.
   const CL = TALL.off - TALL.S, CR = TALL.off + TALL.S, xl = CL - w / 2, xr = CL + w / 2, sl = CR - w / 2, sr = CR + w / 2;
-  const Lx = xl - TALL.head, Rx = sr + TALL.feeHead;
+  const Lx = xl - TALL.head;
+  // THE FEE LINES RISE APART AND MEET ONLY AT THE PORT (user, 2026-12-06: "converge the metagraph fee
+  // pipes just before they enter the fee circle instead of already at the very beginning. Move the
+  // fees circle to the right to give it the space"): one riser per lane outside the staked column, then
+  // level runs into the fan, the neck and the port's left side. The port stands past all of that.
+  const lanes = feeNets.length + 2;
+  const riseX = (rank: number) => sr + TALL.rise0 + TALL.riseDX * (lanes - 1 - rank);
+  const riseMax = riseX(0), fanX = riseMax + TALL.run, neckX = fanX + TALL.fan;
+  const Rx = neckX + TALL.neck + r;
   const all = Object.keys(LIQ_X) as LiquidTank[];
   // Row bases, from Locked's floor up: a pitch per row, and a gap more where the group changes.
   const base = {} as Record<LiquidTank, number>;
@@ -851,41 +859,44 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // FEES: top right, level with Mint. The lanes stack about the Metagraphs row's middle; each
   // network's runs straight from the Metagraphs tank's side across the row — Metagraphs do not stake,
   // so their staked place is the lines' (user, 2026-12-05: "don't reserve room for future unexpected
-  // scenario") — and they fan in to ONE collector that runs up outside the staked column to the terminal.
+  // scenario") — then up its own riser outside the staked column and level into the fan before the
+  // port. Nested so none crosses another: the lowest lane runs furthest right, rises furthest out and
+  // turns in lowest.
   const fromMet = [UNLISTED_KEY, ...feeNets];
-  const n = fromMet.length, lanes = n + 1;
+  const n = fromMet.length;
   const feeY = base.metagraphs + h / 2;
   const laneY = (rank: number) => feeY + FEE_DY * (rank - (lanes - 1) / 2);
+  const laneTop = (rank: number) => portY + TALL.riseDX * (rank - (lanes - 1) / 2);
   // Community's lines nest: the one that comes down furthest right leaves highest and takes the
   // highest lane, so none of them crosses another. The transfers' line is the outermost.
   const downX = (i: number) => xr + TALL.feeX0 + TALL.feeDX * i;
-  const neck: Vec3 = [Rx - TALL.neck, feeY, Z];
-  const turnX = neck[0] - TALL.fan;
-  const collector: Vec3[] = [[Rx, feeY, Z], [Rx, portY - r, Z]];
+  const neck: Vec3 = [neckX, portY, Z];
+  const portIn: Vec3 = [Rx - r, portY, Z];
+  const up = (rank: number): Vec3[] => [[riseX(rank), laneY(rank), Z], [riseX(rank), laneTop(rank), Z], [fanX, laneTop(rank), Z], [...neck]];
   const fromCom = (i: number, rank: number): Vec3[] => {
     const py = base.community + TALL.feeBase + TALL.feeStep * i;
-    return [[xr, py, Z], [downX(i), py, Z], [downX(i), laneY(rank), Z], [turnX, laneY(rank), Z], [...neck]];
+    return [[xr, py, Z], [downX(i), py, Z], [downX(i), laneY(rank), Z], ...up(rank)];
   };
   fromMet.forEach((net, rank) => {
     const start: Vec3 = [xr, laneY(rank), Z];
-    const run: Vec3[] = [start, [turnX, laneY(rank), Z], [...neck]];
+    const run: Vec3[] = [start, ...up(rank)];
     pipes.set(`fee.${net}`, run);
-    beadPaths.set(`fee.${net}`, [...run, ...collector]);
+    beadPaths.set(`fee.${net}`, [...run, portIn]);
     anchors.set(`fee.${net}`, start);
     if (feeNets.includes(net)) {
       const via = fromCom(rank - 1, rank);
       pipes.set(communityLine(`fee.${net}`), via);
-      beadPaths.set(communityLine(`fee.${net}`), [...via, ...collector]);
+      beadPaths.set(communityLine(`fee.${net}`), [...via, portIn]);
     }
   });
   const transfers = fromCom(n - 1, n);
   pipes.set("fee.transfers", transfers);
-  beadPaths.set("fee.transfers", [...transfers, ...collector]);
+  beadPaths.set("fee.transfers", [...transfers, portIn]);
   anchors.set("fee.transfers", transfers[0]);
-  pipes.set("burn.header", [[...neck], ...collector]);
+  pipes.set("burn.header", [[...neck], portIn]);
   const terminals: Terminal[] = [{ id: "io.in", at: [Lx, portY, Z] }, { id: "io.out", at: [Rx, portY, Z] }];
   brackets.push({ id: "deck", side: "in", min: [Lx - r, inY("community") - 0.5, Z - 1.5], max: [xl - 0.6, portY + r, Z + 1.5] });
-  brackets.push({ id: "deck", side: "out", min: [xr + 0.6, base.metagraphs, Z - 1.5], max: [Rx + r, base.metagraphs + h, Z + 1.5] });
+  brackets.push({ id: "deck", side: "out", min: [xr + 0.6, base.metagraphs, Z - 1.5], max: [Rx + r, portY + r, Z + 1.5] });
   anchors.set("deck", [TALL.off, portY, Z]);
 
   // Valves: ONE level tube from the liquid tank's side to the staked tank's; an unstake rides it back.
@@ -923,10 +934,10 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
     { name: "staked", at: [CR, topY + TALL.signUp, front], align: "center" },
   ];
   const labels: PlantLayout["labels"] = new Map();
-  for (const t of tanks) labels.set(t.id, [t.plane === "liquid" ? Lx - TALL.label : Rx + TALL.label, t.y + h / 2, Z]);
+  for (const t of tanks) labels.set(t.id, [t.plane === "liquid" ? Lx - TALL.label : riseMax + TALL.label, t.y + h / 2, Z]);
   labels.set("io.in", [Lx - r - TALL.label, portY, Z]);
   // The fees' clock stands left of the "Fees" sign, over the port.
-  labels.set("io.out", [Rx - r - TALL.label, portY + r + 0.9, Z]);
+  labels.set("io.out", [Rx, portY - r, Z]);
   return {
     arrangement: "tall", signs, labels, reverse,
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors, posts, shelves,

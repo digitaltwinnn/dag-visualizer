@@ -1131,6 +1131,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **The focus lights the vessel, never its contents** (user, 2026-12-06: the contents "gets too
   bright"): a tank's rims, base, band and lid rise by `PLANT_LOOK.ring`, its glass rim by `shine`; the
   fill keeps its resting glow.
+- **On a phone the fee lines meet only at Fees** (user, 2026-12-06): each lane rises on its own riser
+  outside the staked column and runs level into a fan just before the port; the phone camera is
+  level, so every vertical stays vertical on screen.
 
 ## The History view's ground
 
