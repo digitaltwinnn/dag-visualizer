@@ -16,7 +16,9 @@ const GROUP_NAMES: Readonly<Record<HolderGroup, string>> = {
 /** Every id whose name is fixed — the brackets and the static parts. The families (`stk.`, `valve.`,
  *  `fee.`) are worded below from their group or network. */
 const NAMES: Readonly<Record<string, string>> = {
-  deck: "Mint and fees",
+  // What the deck shows, not what moves it (user, 2026-12-06, option A): $DAG issued into and removed
+  // from the supply; the mint and the fees are the mechanisms, named on the lines and the clocks.
+  deck: "Issued and removed",
   ...GROUP_NAMES,
   locked: "Locked",
   "liq.treasury": "Treasury",

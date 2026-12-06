@@ -82,7 +82,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, FITTING_R, IO_PORT, isHolderSide, rideEnd, elbowSplit, SCALE_MARKS_MAX, TAG, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, FITTING_R, IO_PORT, isHolderSide, rideEnd, elbowSplit, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
@@ -341,8 +341,8 @@ interface Machine extends Unit {
 // Fees answers the same way (user, same day: "same outer ring width and color … good contrast like
 // you fixed for the mint"): a landing fee lights the same wide rim whole in its network's colour,
 // over the same faint face.
-const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number; signH: number; signGap: number; clockH: number; clockGap: number }> =
-  { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97, clockH: 1.6, clockGap: 0.25, signH: 2.1, signGap: -0.35 };
+const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number; signH: number; signGap: number; clockH: number; clockGap: number; clockLead: number }> =
+  { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97, clockH: 1.6, clockGap: 0.25, clockLead: 0.62, signH: 2.1, signGap: -0.35 };
 
 /** A measuring mark: the half-angle of its arc across the vessel's front (rad), and its segments. */
 const MARK_ARC = 0.275;
@@ -360,8 +360,9 @@ const MARK_TEXT: Readonly<{ h: number; gap: number; seg: number; op: number }> =
 const LOCK_MARK: Readonly<{ y: number; w: number }> = { y: 0.8, w: 0.3 };
 /** A TEE FITTING: its sleeves' radius — EVERY fitting's, the elbows' too (one fitting size, user
  *  2026-12-06; 0.16 lets neighbouring fee risers clear an elbow) — how far the through sleeve reaches
- *  either side of the junction, and how far the branch sleeve reaches down the branch (world units). */
-const TEE: Readonly<{ r: number; run: number; branch: number }> = { r: FITTING_R, run: 0.42, branch: 0.5 };
+ *  either side of the junction, and how far the branch sleeve reaches down the branch (world units);
+ *  `wide`, the size-up for a tee on the fitting-wide manifold. */
+const TEE: Readonly<{ r: number; run: number; branch: number; wide: number }> = { r: FITTING_R, run: 0.42, branch: 0.5, wide: 1.35 };
 /** A swept run's tube: a ring every `step` world units along it (fine enough to turn a bend
  *  smoothly), `max` rings at most. */
 const TUBE_SEG: Readonly<{ step: number; max: number }> = { step: 0.07, max: 700 };
@@ -703,11 +704,11 @@ export class SupplyView implements SceneView {
       lock.rotation.x = 0;
       this._signs.push(lock);
     }
-    // EACH TANK'S PANEL hangs from its pad's front edge (`PlantLayout.tags`): its amount over its share.
+    // EACH TANK'S PANEL hangs from its pad's front edge (`PlantLayout.tags`): its share.
     for (const t of L.tanks) {
       const at = L.tags.get(t.id);
       if (!at) continue;
-      const panel = makePanel(this._colors, at[0], at[1], at[2] + 0.02, t.w, TAG.h);
+      const panel = makePanel(this._colors, at[0], at[1], at[2] + 0.02, t.w, L.tagH, L.tagType);
       panel.visible = false;
       this._panels.set(t.id, panel);
       this._signs.push(panel);
@@ -824,9 +825,27 @@ export class SupplyView implements SceneView {
 
   /** A straight piece of pipe, STOPPED AT EVERY FITTING it meets (`trimAtTees`): the glass is
    *  see-through, so a pipe inside a tee's sleeve showed through it. */
-  private _pieceTube(run: readonly Vec3[], mat: THREE.Material, R: number = PLANT_LOOK.tubeR): THREE.Mesh {
+  private _pieceTube(run: readonly Vec3[], mat: THREE.Material, R: number = PLANT_LOOK.tubeR, capped = false): THREE.Mesh {
     const c = trimAtTees(run[0], run[1], this._layout?.tees ?? [], TEE.run, TEE.branch);
-    return this._tube(new THREE.Vector3(...c.a), new THREE.Vector3(...c.b), mat, R, !c.cutA, !c.cutB); // event-time
+    const a = new THREE.Vector3(...c.a), b = new THREE.Vector3(...c.b); // event-time
+    // A CAPPED piece ends AT its end, closed by a disc of the same glass, a child so it stands, fades
+    // and lights with the tube; an end cut at a fitting stays open inside the sleeve.
+    const tube = this._tube(a, b, mat, R, !capped && !c.cutA, !capped && !c.cutB);
+    if (capped) {
+      const len = a.distanceTo(b);
+      for (const [cut, sign] of [[c.cutA, -1], [c.cutB, 1]] as const) {
+        if (cut) continue;
+        const cg = new THREE.CircleGeometry(R, 16); // event-time
+        this._geo.push(cg);
+        const cap = new THREE.Mesh(cg, mat); // event-time
+        // The tube's local axis is +y; the disc faces out along it.
+        cap.position.set(0, (sign * len) / 2, 0);
+        cap.rotation.x = -sign * Math.PI / 2;
+        cap.renderOrder = 2;
+        tube.add(cap);
+      }
+    }
+    return tube;
   }
 
   /** One pipe: its tube and, for a pipe that is a subject, a pick proxy along each segment. */
@@ -876,7 +895,7 @@ export class SupplyView implements SceneView {
     for (const c of cut) {
       const cm = vesselGlass(this._keyDir);
       // A WIDE piece is a fitting's width: the fees' manifold.
-      const tube = this._pieceTube(c.run, cm, c.wide ? TEE.r : PLANT_LOOK.tubeR);
+      const tube = this._pieceTube(c.run, cm, c.wide ? TEE.r : PLANT_LOOK.tubeR, c.capped);
       // A pipe drawn in pieces picks by them (the manifold is not on the pipe's own path).
       const proxy = this._proxy(c.run[0], c.run[c.run.length - 1], id, id === "deck" ? pipeSide(pipe) ?? undefined : undefined) ?? undefined;
       this._stubs.push({ serves: c.serves, tube, mat: cm, of: pipe, lit: true, always: true, proxy });
@@ -897,8 +916,12 @@ export class SupplyView implements SceneView {
       const fm = f.serves ? vesselGlass(this._keyDir) : tubeMat;
       // The sleeves end flush where the pipes stop, and the branch sleeve starts on the through
       // sleeve's wall, so no glass stands inside other glass.
-      const through = this._tube(at.clone().addScaledVector(run, -TEE.run), at.clone().addScaledVector(run, TEE.run), fm, TEE.r, false, false); // event-time
-      const branch = this._tube(at.clone().addScaledVector(br, TEE.r), at.clone().addScaledVector(br, TEE.branch), fm, TEE.r, false, false); // event-time
+      // A tee on a fitting-wide pipe (the fees' manifold) stands a size up (`TEE.wide`), or its
+      // through sleeve would be the pipe itself and the T would not read as a part (user, 2026-12-06:
+      // "use an actual t-junction for the outgoing line to fees circle").
+      const tr = f.wide ? TEE.r * TEE.wide : TEE.r;
+      const through = this._tube(at.clone().addScaledVector(run, -TEE.run), at.clone().addScaledVector(run, TEE.run), fm, tr, false, false); // event-time
+      const branch = this._tube(at.clone().addScaledVector(br, tr), at.clone().addScaledVector(br, TEE.branch), fm, tr, false, false); // event-time
       if (f.serves) {
         through.visible = branch.visible = false;
         // THE HEADER IS ONE PIPE WHERE A TANK IS OFF THE STAGE (user, 2026-12-06: "the bottom
@@ -1089,17 +1112,30 @@ export class SupplyView implements SceneView {
       }
       this.group.add(mesh);
       this._machines.push({ id: "deck", bracket: "deck", mesh, mat, rimMat, arc, arcMat, pie, pieMat, head, out, presence: 1, presenceT: 1, focus: 0, focusT: 0 });
-      const sign = makeSign(this._colors, out ? "Fees" : "Mint", t.at[0] - r, t.at[1] + r + PORT.signGap + PORT.signH / 2, t.at[2], PORT.signH, "left");
+      // What the deck SHOWS is $DAG entering and leaving the supply; the mint and the fees are what move it
+      // (user, 2026-12-06, option A: "Issued" / "Removed", the mechanism on the clock line under each).
+      // Centred over its circle (user, 2026-12-06: "should be centered above the circle").
+      const sign = makeSign(this._colors, out ? "Removed" : "Issued", t.at[0], t.at[1] + r + PORT.signGap + PORT.signH / 2, t.at[2], PORT.signH, "center");
       this._signs.push(sign);
       this.group.add(sign);
       // Its clock, where the layout stands its label.
       const at = L.labels.get(t.id);
       if (at) {
-        // Beside Mint on a phone (its header runs down under it); under the port everywhere else.
+        // Beside Mint on a phone (its header runs down under it); centred under the port everywhere
+        // else, like its name over it. ON TWO LINES, the mechanism over the clock ("by the mint" /
+        // "epoch N", "as fees" / "N seconds ago"): one line ran under the explorer rail at Issued and
+        // over the fees' manifold at Removed, and off a phone's screen.
         const beside = L.arrangement === "tall" && !out;
-        const live = makeLiveSign(this._colors, at[0], beside ? at[1] : at[1] - PORT.clockGap - PORT.clockH / 2, at[2], PORT.clockH, beside ? "right" : "center");
-        this._signs.push(live);
-        this.group.add(live);
+        const x = beside ? at[0] : t.at[0], align = beside ? "right" : "center";
+        // On two lines the mechanism stands over the clock: beside Mint the pair is centred on the
+        // port, under Fees it hangs from where the one line did.
+        const line = PORT.clockH * PORT.clockLead;
+        const y0 = beside ? at[1] + line / 2 : at[1] - PORT.clockGap - PORT.clockH / 2;
+        const live = makeLiveSign(this._colors, x, y0 - line, at[2], PORT.clockH, align);
+        const how = makeLiveSign(this._colors, x, y0, at[2], PORT.clockH, align);
+        setSignText(how, out ? "as fees" : "by the mint");
+        this._signs.push(live, how);
+        this.group.add(live, how);
         if (out) this._ageSign = live; else this._epochSign = live;
       }
     }
@@ -1116,7 +1152,7 @@ export class SupplyView implements SceneView {
   }
 
   private _writeEpoch(): void {
-    if (this._epochSign) setSignText(this._epochSign, this._clock ? `Epoch ${this._clock.epoch.toLocaleString("en-US")}` : "");
+    if (this._epochSign) setSignText(this._epochSign, this._clock ? `epoch ${this._clock.epoch.toLocaleString("en-US")}` : "");
   }
 
   /** When the last fee was paid (event-time: a read landed); null while none is read. Stands only
@@ -1502,7 +1538,7 @@ export class SupplyView implements SceneView {
       const s = this._feeAt == null ? -2 : Math.max(0, Math.floor((Date.now() - this._feeAt) / 1000));
       if (s !== this._ageS) {
         this._ageS = s;
-        setSignText(this._ageSign, s < 0 ? "" : s === 0 ? "0 seconds ago" : `${ageWords(s * 1000)} ago`);
+        setSignText(this._ageSign, s < 0 ? "" : `${s === 0 ? "0 seconds" : ageWords(s * 1000)} ago`);
       }
     }
     this._beads.write(this._flow, this._beadPath, this._beadTint, this._beadLen, this._fades.alpha);

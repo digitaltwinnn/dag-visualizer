@@ -79,7 +79,7 @@ export function setSignText(mesh: THREE.Mesh, text: string): void {
  *  then the amount went, the scale marks state it): a tag `w` × `h` world units hanging with its top
  *  centre at (`x`, `y`, `z`) — a faint plate with a hairline edge and the tank's share. White ink tinted by the material, like every sign; its
  *  words are written by `setPanelText`, only when they change. */
-export function makePanel(colors: SceneColors, x: number, y: number, z: number, w: number, h: number): THREE.Mesh {
+export function makePanel(colors: SceneColors, x: number, y: number, z: number, w: number, h: number, type = 1): THREE.Mesh {
   const c = document.createElement("canvas");
   c.width = Math.round(PANEL_PX * (w / h));
   c.height = PANEL_PX;
@@ -92,7 +92,8 @@ export function makePanel(colors: SceneColors, x: number, y: number, z: number, 
   );
   mesh.position.set(x, y - h / 2, z);
   mesh.renderOrder = 4;
-  mesh.userData.panel = { canvas: c, text: "\u0000" };
+  // `type`: the figures' size as a multiple of the shipped fractions (`PANEL_LOOK`).
+  mesh.userData.panel = { canvas: c, text: "\u0000", type };
   return mesh;
 }
 
@@ -105,7 +106,7 @@ const PANEL_LOOK = { fill: 0.07, edge: 0.4, share: 0.5, state: 0.42 } as const;
 /** Write a panel's words (event-time: only when they differ): the tank's `share`, else its `state`
  *  ("reading…", "readings disagree") in a lighter hand. */
 export function setPanelText(mesh: THREE.Mesh, share: string | null, state: string): void {
-  const d = mesh.userData.panel as { canvas: HTMLCanvasElement; text: string };
+  const d = mesh.userData.panel as { canvas: HTMLCanvasElement; text: string; type: number };
   const key = share ?? `\u0001${state}`;
   if (d.text === key) return;
   d.text = key;
@@ -122,7 +123,7 @@ export function setPanelText(mesh: THREE.Mesh, share: string | null, state: stri
   ctx.stroke();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const font = (frac: number, weight: number) => `${weight} ${Math.round(ch * frac)}px system-ui, -apple-system, sans-serif`;
+  const font = (frac: number, weight: number) => `${weight} ${Math.round(ch * Math.min(0.8, frac * d.type))}px system-ui, -apple-system, sans-serif`;
   ctx.fillStyle = "rgba(255,255,255,1)";
   if (share == null) {
     ctx.font = font(PANEL_LOOK.state, 400);

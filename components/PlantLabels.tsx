@@ -1,7 +1,7 @@
 "use client";
 
 import { useStore } from "@/src/store/store";
-import { panelWords, tankReadings } from "@/src/data/supplyStocks";
+import { tankReadings } from "@/src/data/supplyStocks";
 import { bracketOf, containerStakeOf, isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { plantName, plantSceneName } from "@/src/data/plantNames";
 import { cn } from "@/lib/utils";
@@ -23,8 +23,8 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 //  - its COLUMN is named once, at the bracket's foot, with the bracket's share muted under the name;
 //  - a name on a tank only where the foot does not say it: Team's three liquid tanks (said short,
 //    `plantSceneName`) and Locked, which stands in no bracket;
-//  - the deck carries NO name in the scene (user, 2026-12-04): its two terminals say Input (Mint) and
-//    Output (Fees), and one card and one explorer row, "Input and output", cover both;
+//  - the deck carries NO name in the scene (user, 2026-12-04): its two terminals say Issued (by the
+//    mint) and Removed (as fees), and one card and one explorer row, "Issued and removed", cover both;
 //  - the HOVERED or COMMITTED tank (or every tank of a hovered or committed bracket) states the whole
 //    line: name, amount and share ("Exchanges 690M · 17.1%").
 // Amounts and shares are `tankReadings`', the reading the scene's levels are drawn from.
@@ -50,14 +50,15 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 // EVERY TANK'S AMOUNT AND SHARE IS ITS PANEL IN THE SCENE (user, 2026-12-06: "a front panel to each
 // place to show the amount + percentage in 3d scene? Phone and normal mode"; `makePanel`, hung from the
 // pad's front edge), and so are "reading…" and "readings disagree"; off a phone nothing is left here.
-// A PHONE'S TALL PLANT HANGS NO TAGS (at its scale a tag's words stand ~7px tall and it meets the next
-// row's tank), so there each tank states the panel's words (`panelWords`) BESIDE it, under its name.
+// A PHONE'S TALL PLANT HANGS THEM TOO (user, 2026-12-06: "add the % cards on the phone as well instead
+// of the css/html text next to it"), a size up with its rows further apart; beside each liquid tank and
+// Locked stands only its NAME.
 // Every tank `tankReadings` names: the whole plant once the holder groups are read, the three stock
 // tanks while they are not; a tank it does not name is off the stage.
 
 /** WHERE A LABEL HANGS OFF ITS ANCHOR. A PHONE STANDS THE PLANT TALL (`plantLayout.plantArrangement`),
  *  and there a tank's words stand BESIDE it, outside the headers: a liquid tank's to its left, a staked
- *  tank's and Locked's to its right, the name over the amount and share. */
+ *  tank's and Locked's to its right — the name alone. */
 const BESIDE_LEFT = "-translate-x-full -translate-y-1/2 text-right";
 const BESIDE_RIGHT = "-translate-y-1/2 text-left";
 const besideOf = (id: PlantId): string => (id.slice(0, 4) === "liq." ? BESIDE_LEFT : BESIDE_RIGHT);
@@ -87,19 +88,18 @@ function PlantLabelLayer() {
       data-on="0"
       className="absolute inset-0 z-[4] pointer-events-none select-none opacity-0 data-[on=1]:opacity-100 transition-opacity duration-200 motion-reduce:transition-none"
     >
-      {phone && [...readings].map(([id, r]) => {
+      {phone && [...readings.keys()].map((id) => {
         // The tall plant has no group signs: every liquid tank and Locked says its own name, the
         // committed one in full. A staked tank stands beside its liquid tank, whose label names the row.
         const detail = subject != null && (subject === id || (!isBracketId(id) && bracketOf(id) === subject) || containerStakeOf(subject) === id);
         const name = id.slice(0, 4) === "stk." ? null : detail ? plantName(id) : plantSceneName(id);
-        const w = panelWords(r);
+        // The NAME alone (user, 2026-12-06: "add the % cards on the phone as well instead of the
+        // css/html text next to it (keep only the team, community etc label"): the share and the reading
+        // state are the tank's plate in the scene. A staked tank's row is named by its liquid tank.
+        if (!name) return null;
         return (
           <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
-            <div className={cn(besideOf(id), "whitespace-nowrap leading-tight text-label")}>
-              {name && <span className="block text-muted-foreground">{name}</span>}
-              <span className="text-foreground tabular-nums">{w.amount}</span>
-              {w.share && <span className="ml-1.5 text-muted-foreground tabular-nums">{w.share}</span>}
-            </div>
+            <div className={cn(besideOf(id), "whitespace-nowrap leading-tight text-label text-muted-foreground")}>{name}</div>
           </div>
         );
       })}

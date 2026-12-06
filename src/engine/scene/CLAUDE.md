@@ -1062,7 +1062,10 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   arrangements) stands one upright collector at the fittings' radius just before Fees, every lane runs
   level into its side, and `burn.header` is the neck leaving its middle in a T to the port. The lanes'
   risers stand at least a tube and a gap apart (`FEE_RISE`). A bead runs its lane, the collector to the
-  middle and the neck.
+  middle and the neck. **Closed at both ends, and the neck leaves by a REAL TEE** (same day: "should have
+  top and bottom closed, and use an actual t-junction for the outgoing line"): the collector is two capped
+  pieces meeting at a `layout.tees` fitting (`capped`, a disc of the tube's glass at each far end), and
+  that tee is `wide` — a size up (`TEE.wide`), since a sleeve the collector's own width read as the pipe.
 - **INPUT and OUTPUT are GLASS PORTS on one line** (user, 2026-12-04, option B in the companion: the
   words on the pointed plates were "hard to read", the two ends "need attention"; the plates had
   replaced a pump box and a flare cone on 2026-12-03). `plantLayout.terminals` places two round ports
@@ -1425,3 +1428,17 @@ texture — each still ends at its row's bar edge, the size side only for a meas
 blocks stay unlit, and a per-vertex multiplier by face direction is baked into the geometry (the
 material sets `vertexColors`). It multiplies the instance colour, so every emphasis tier keeps its
 order and the top face keeps its level.
+
+- **Issued and Removed, the mechanism under each** (user, 2026-12-06, option A: "the thing we show is how
+  much DAG enters and leaves the supply … use mint and fees more as the thing doing it"): the ports' signs
+  say "Issued" / "Removed", CENTRED over their circles (same day), and under each, centred, two lines —
+  the mechanism ("by the mint" / "as fees") over its clock ("epoch N" / "N seconds ago"); one line ran
+  under the explorer rail at Issued, over the manifold at Removed, and off a phone's screen. Beside Mint
+  on a phone the pair stands right-aligned, centred on the port. The deck's card is "Issued and removed".
+- **A phone hangs the plates too** (user, 2026-12-06: "add the % cards on the phone as well instead of the
+  css/html text next to it (keep only the team, community etc label)"): the tall plant's tags carry the
+  share with figures `TAG.typeTall` × larger on a `TAG.hTall` tag hung `TAG.gapTall` under the pad — the
+  phone camera is level, so on a row above it the far edge of the tank's base shows below the pad's front
+  edge and crossed a flush tag (the base glows, so drawing the plate last did not help). The rows stand
+  further apart for it (`TALL.pitch` 7.8) and the phone pose re-centres on the taller plant
+  (`FOCI.supplyTall`, 0–61.2). `PlantLabels` keeps only the names beside the tanks.

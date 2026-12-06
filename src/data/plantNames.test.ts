@@ -15,7 +15,7 @@ describe("plantName — the plant's one home for its words", () => {
     }
   });
   it("uses the spec's words", () => {
-    expect(plantName("deck")).toBe("Mint and fees");
+    expect(plantName("deck")).toBe("Issued and removed");
     expect(plantName("locked")).toBe("Locked");
     expect(plantName("liq.treasury")).toBe("Treasury");
     expect(plantName("liq.stardust")).toBe("Stardust Collective");

@@ -98,7 +98,9 @@ export const FOCI = {
   // (`plantLayout.plantArrangement`), seen nearly flat-on so its rows keep one scale top to bottom.
   // LEVEL (user, 2026-12-06: "are the vertical lines 100% vertical?"): any pitch makes the plant's
   // verticals lean toward a vanishing point at the screen's edges, so the phone looks straight on.
-  supplyTall: { pos: new THREE.Vector3(0, 28.5, 38), target: new THREE.Vector3(0, 28.5, 0) },
+  // At the middle of the plant's height (`SupplyView.heightSpan`, 0–61.2 since the rows stood apart
+  // for their plates, 2026-12-06) and back far enough that Issued and Removed stand under the top bar.
+  supplyTall: { pos: new THREE.Vector3(0, 30.6, 40.8), target: new THREE.Vector3(0, 30.6, 0) },
 } satisfies Record<string, CameraFraming>;
 /** A pose that exists. Every caller of `focus()` names one of these, checked. */
 export type FocusName = keyof typeof FOCI;

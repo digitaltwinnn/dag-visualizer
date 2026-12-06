@@ -4,6 +4,13 @@ import {
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
+/** The fees' manifold as one span: its wide pieces (two, meeting at its tee) from bottom to top. */
+const manifoldOf = (L: ReturnType<typeof layoutPlant>): Vec3[] => {
+  const ws = L.pieces.filter((p) => p.pipe === "burn.header" && p.wide).flatMap((p) => p.run);
+  const ys = ws.map((q) => q[1]);
+  return [[ws[0][0], Math.min(...ys), ws[0][2]], [ws[0][0], Math.max(...ys), ws[0][2]]];
+};
+
 describe("plantLayout", () => {
   it("the plant draws no transfers between groups: no bus pipe, no bus subject", () => {
     const L = layoutPlant(["dor"]);
@@ -299,7 +306,7 @@ describe("plantLayout", () => {
   it("every fee line ends in the fees' manifold, each on its own lane", () => {
     const L = layoutPlant(["dor", "ded", "pacaswap"]);
     const [b0] = L.pipes.get("burn.header")!;
-    const mf = L.pieces.find((p) => p.pipe === "burn.header" && p.wide)!.run;
+    const mf = manifoldOf(L);
     const fees = ["dor", "ded", "pacaswap", "unlisted", "transfers"].map((n) => L.pipes.get(`fee.${n}`)!);
     // A lane stops just inside the manifold's wall, level, within its height.
     for (const f of fees) {
@@ -324,7 +331,7 @@ describe("plantLayout", () => {
   it("the fee lanes nest and run level into ONE upright manifold, and one neck leaves it in a T", () => {
     const L = layoutPlant(["dor", "ded", "pacaswap", "elpaca"]);
     const fees = ["dor", "ded", "pacaswap", "elpaca", "unlisted", "transfers"].map((n) => L.pipes.get(`fee.${n}`)!);
-    const mf = L.pieces.find((p) => p.pipe === "burn.header" && p.wide)!.run, neck = L.pipes.get("burn.header")!;
+    const mf = manifoldOf(L), neck = L.pipes.get("burn.header")!;
     // Upright, at one x, every lane ending at it; the neck level from it at the terminals' height.
     expect(mf[0][0]).toBe(mf[1][0]);
     expect(new Set(fees.map((f) => f.at(-1)![0])).size).toBe(1);
@@ -337,6 +344,31 @@ describe("plantLayout", () => {
       const [x0, x1, y] = [Math.min(b[1][0], b[2][0]), Math.max(b[1][0], b[2][0]), b[1][1]];
       // a's riser (x = a[1][0], up to its lane) never passes through a lower lane's run.
       if (a[1][1] > y) expect(a[1][0] > x0 && a[1][0] < x1, `${a[1][0]} inside ${x0}..${x1}`).toBe(false);
+    }
+  });
+  it("the manifold is closed at both ends and the neck leaves it by a real tee, in both arrangements", () => {
+    for (const arr of ["wide", "tall"] as const) {
+      const L = layoutPlant(["dor", "ded"], arr);
+      const wide = L.pieces.filter((p) => p.pipe === "burn.header" && p.wide);
+      const neck = L.pipes.get("burn.header")!;
+      const tee = L.tees.find((t) => t.pipe === "burn.header")!;
+      // Two capped halves meeting at the tee, which stands where the neck leaves.
+      expect(wide).toHaveLength(2);
+      for (const w of wide) expect(w.capped).toBe(true);
+      expect(tee.at).toEqual(neck[0]);
+      for (const w of wide) expect(w.run.some((q) => q[1] === tee.at[1])).toBe(true);
+      expect(tee.run).toEqual([0, 1, 0]);
+      expect(tee.branch).toEqual([1, 0, 0]);
+      // Each half and the neck are long enough for the fitting's sleeves to stand on them.
+      for (const w of wide) expect(Math.abs(w.run[1][1] - w.run[0][1])).toBeGreaterThan(0.6);
+      expect(neck[1][0] - neck[0][0]).toBeGreaterThan(0.6);
+      // The halves and the neck stop at the tee's sleeves (open there), never inside them.
+      const neckPiece = L.pieces.find((p) => p.pipe === "burn.header" && !p.wide)!.run;
+      expect(trimAtTees(neckPiece[0], neckPiece[1], L.tees, 0.42, 0.5).cutA).toBe(true);
+      for (const w of wide) {
+        const c = trimAtTees(w.run[0], w.run[1], L.tees, 0.42, 0.5);
+        expect(c.cutA || c.cutB).toBe(true);
+      }
     }
   });
   it("a column has ONE staking pipe, straight down its middle, and an unstake rides it back up", () => {
@@ -798,7 +830,18 @@ describe("the tall arrangement (a phone)", () => {
   it("each tank's panel hangs from its pad's front edge in the wide plant, clear of the staked header; the tall plant hangs none", () => {
     expect([...W.tags.keys()].sort()).toEqual(W.tanks.map((t) => t.id).sort());
     for (const t of W.tanks) expect(W.tags.get(t.id)).toEqual([t.x, t.y - SHELF.drop - SHELF.thick, t.z + t.d / 2 + SHELF.padZ]);
-    expect(layoutPlant([], "tall").tags.size).toBe(0);
+    // The tall plant hangs one too, a size up, clear of the next row's tank.
+    const T = layoutPlant([], "tall");
+    expect([...T.tags.keys()].sort()).toEqual(T.tanks.map((t) => t.id).sort());
+    expect(W.tagH).toBe(TAG.h);
+    expect(T.tagH).toBe(TAG.hTall);
+    expect(T.tagH * T.tagType).toBeGreaterThan(W.tagH * W.tagType);
+    for (const t of T.tanks) {
+      // Hung a gap under its pad's front edge, clear of its own tank's base seen from below.
+      expect(T.tags.get(t.id)![1]).toBeCloseTo(t.y - SHELF.drop - SHELF.thick - TAG.gapTall, 9);
+      const below = T.tanks.filter((u) => u.x === t.x && u.y < t.y);
+      for (const u of below) expect(T.tags.get(t.id)![1] - T.tagH).toBeGreaterThan(u.y + u.h + 0.2);
+    }
     // A liquid tank's tag stands above the staked row's header pipe (its top plus the tube's radius).
     for (const t of W.tanks) if (t.plane === "liquid") expect(W.tags.get(t.id)![1] - TAG.h).toBeGreaterThan(STAKED_HEADER_Y + 0.3);
   });

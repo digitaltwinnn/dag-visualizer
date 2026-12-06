@@ -76,12 +76,14 @@ export type PlantLayout = {
    *  that turns. `at` the junction, `run` the through pipe's direction, `branch` the direction the
    *  branch leaves in (unit vectors); drawn as part of `pipe`, and only while a tank it `serves`
    *  stands when it names any. */
-  tees: { pipe: PipeId; at: Vec3; run: Vec3; branch: Vec3; serves?: PlantId[] }[];
+  /** `wide`: a tee on a fitting-wide pipe (the fees' manifold), drawn a size up so it reads as a part. */
+  tees: { pipe: PipeId; at: Vec3; run: Vec3; branch: Vec3; serves?: PlantId[]; wide?: boolean }[];
   /** A pipe DRAWN IN PIECES instead of one tube, each piece lit with the tanks it `serves` (user,
    *  2026-12-05: under Treasury "the top tube extends too long"): the mint header, cut at every drop —
    *  a piece carries the mint of every drop beyond it, so under a container the header is lit from
    *  Input to that container's drop and no further. The pieces always stand. */
-  pieces: { pipe: PipeId; serves: PlantId[]; run: Vec3[]; wide?: boolean }[];
+  /** `wide`: a fitting's width (the fees' manifold); `capped`: its far end (one not on a fitting) is closed. */
+  pieces: { pipe: PipeId; serves: PlantId[]; run: Vec3[]; wide?: boolean; capped?: boolean }[];
   /** The Input and Output terminals' centres: one height, the mint header's and the fee lanes' middle. */
   terminals: Terminal[];
   /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
@@ -110,9 +112,12 @@ export type PlantLayout = {
   /** WHERE EACH TANK'S AND TERMINAL'S LABEL STANDS (the DOM words, `PlantLabels`): under the pad's
    *  front edge in the wide plant, beside the tank in the tall one. */
   labels: Map<LabelId, Vec3>;
-  /** WHERE EACH TANK'S PANEL HANGS: the top centre of its tag under the pad's front edge (`TAG`); the
-   *  tall plant hangs none. */
+  /** WHERE EACH TANK'S PANEL HANGS: the top centre of its tag under the pad's front edge (`TAG`), and
+   *  how tall the tags are in this arrangement (`tagH`). */
   tags: Map<PlantId, Vec3>;
+  /** The tags' height in this arrangement, and their figures' size as a multiple of the wide plant's. */
+  tagH: number;
+  tagType: number;
 };
 
 /** THE PLANT HAS TWO ARRANGEMENTS OF ONE PLANT (user, 2026-12-05: "a more vertical option, would look
@@ -129,8 +134,12 @@ export const SIGN_PLACE = { drop: 1.0, gap: 0.5 } as const;
  *  percentage in 3d scene? Phone and normal mode" — on the base's front): a tag hanging from the
  *  front edge of the tank's pad, `h` tall (world), as wide as the tank. The foot signs stand under it.
  *  ONE LINE, THE SHARE (same day: "make the font a bit smaller and don't show size because its on the
- *  container measurement already"), so the tag is one line tall. */
-export const TAG = { h: 1.0 } as const;
+ *  container measurement already"), so the tag is one line tall. ON A PHONE TOO (same day: "add the %
+ *  cards on the phone as well instead of the css/html text next to it"): there its figures stand
+ *  `typeTall` × larger (at the tall plant's scale a 1.0 tag's stood ~6px) on a tag `hTall` tall, hung
+ *  `gapTall` under the pad — the phone's camera is level, so on a row above it the far edge of the
+ *  tank's base shows below the pad's front edge, and a tag hung flush took it across its figures. */
+export const TAG = { h: 1.0, hTall: 1.2, typeTall: 1.5, gapTall: 0.8 } as const;
 /** The top centre of a tank's tag: under its pad's front edge. */
 const tagAt = (t: TankSlot): Vec3 => [t.x, t.y - SHELF.drop - SHELF.thick, t.z + t.d / 2 + SHELF.padZ];
 
@@ -205,6 +214,9 @@ const BURN_NECK = 1.2;
 export const FITTING_R = 0.16;
 /** How far short of the manifold's axis a fee lane stops: inside its wall, so the lane meets it whole. */
 const MANIFOLD_IN = 0.1;
+/** The manifold's least reach either side of its tee, so the tee's through sleeve always has collector
+ *  to stand on above and below it. */
+const MANIFOLD_HALF = 0.55;
 
 /** THE FEES' MANIFOLD (user, 2026-12-06: "instead of curving all into 1, why not each to 1 tube at 90°
  *  to gather all then t-junction to the fees circle" — "the part just before it goes into fees"): every
@@ -213,15 +225,21 @@ const MANIFOLD_IN = 0.1;
  *  `burn.header`'s two pieces (lit with both payers' tanks). `lane(y)` is where a lane at `y` stops,
  *  `tail(y)` the rest of its bead's way: down or up the collector and out along the neck. */
 function feeManifold(ys: readonly number[], x: number, y: number, to: number, z: number) {
-  const lo = Math.min(...ys, y), hi = Math.max(...ys, y);
+  const lo = Math.min(...ys, y - MANIFOLD_HALF), hi = Math.max(...ys, y + MANIFOLD_HALF);
   const serves: PlantId[] = ["liq.community", "liq.metagraphs"];
+  // CLOSED AT BOTH ENDS, AND THE NECK LEAVES BY A REAL TEE (user, 2026-12-06: "the new manifold should
+  // have top and bottom closed, and use an actual t-junction for the outgoing line to fees circle"):
+  // the collector is two pieces meeting at the tee, each capped at its far end; the neck starts on
+  // the tee, so all three stop at the fitting's sleeves (`trimAtTees`).
   const pieces: PlantLayout["pieces"] = [
-    { pipe: "burn.header", serves, run: [[x, lo - FITTING_R, z], [x, hi + FITTING_R, z]], wide: true },
-    { pipe: "burn.header", serves, run: [[x + MANIFOLD_IN, y, z], [to, y, z]] },
+    { pipe: "burn.header", serves, run: [[x, lo - FITTING_R, z], [x, y, z]], wide: true, capped: true },
+    { pipe: "burn.header", serves, run: [[x, y, z], [x, hi + FITTING_R, z]], wide: true, capped: true },
+    { pipe: "burn.header", serves, run: [[x, y, z], [to, y, z]] },
   ];
+  const tee: PlantLayout["tees"][number] = { pipe: "burn.header", at: [x, y, z], run: [0, 1, 0], branch: [1, 0, 0], wide: true };
   const lane = (ly: number): Vec3 => [x - MANIFOLD_IN, ly, z];
   const tail = (ly: number): Vec3[] => (Math.abs(ly - y) > 1e-9 ? [[x, ly, z], [x, y, z], [to, y, z]] : [[x, ly, z], [to, y, z]]);
-  return { pieces, lane, tail, neck: [[x, y, z], [to, y, z]] as Vec3[] };
+  return { pieces, tee, lane, tail, neck: [[x, y, z], [to, y, z]] as Vec3[] };
 }
 /** How far behind the plant's plane the staked row's header runs (clear of the valve runs). */
 const STAKED_HEADER_DZ = -0.9;
@@ -777,6 +795,7 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   };
   const mf = feeManifold(nets.map((net) => DECK_Y + FEE_DY_MIN + FEE_DY * laneOf(net)), FLARE_X - BURN_NECK, ioY, FLARE_X, DECK_Z);
   pieces.push(...mf.pieces);
+  tees.push(mf.tee);
   nets.forEach((net) => {
     const lowAt = low.indexOf(net);
     const rank = lowAt >= 0 ? n + lowAt : fromMet.indexOf(net);
@@ -846,7 +865,7 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   for (const t of tanks) labels.set(t.id, [t.x, t.y - SHELF.drop - SHELF.thick, t.z + t.d / 2 + SHELF.padZ]);
   for (const t of terminals) labels.set(t.id, [t.at[0], t.at[1] - IO_PORT.r, t.at[2]]);
   return {
-    arrangement: "wide", signs, labels, reverse, tags: new Map(tanks.map((t) => [t.id, tagAt(t)])),
+    arrangement: "wide", signs, labels, reverse, tags: new Map(tanks.map((t) => [t.id, tagAt(t)])), tagH: TAG.h, tagType: 1,
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors, posts,
     shelves,
     scaleLines: [
@@ -862,7 +881,7 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
  *  `lock` the valve run's. Community's fee lines leave low on its right side, `feeBase`
  *  up and `feeStep` apart, and come down the channel `feeX0` off the tank and `feeDX` apart. */
 const TALL = {
-  S: 4.4, off: -2.9, pitch: 7.1, gap: 0.4, head: 2.1, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.55,
+  S: 4.4, off: -2.9, pitch: 7.8, gap: 0.4, head: 2.1, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.55,
   feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 1.8, fan: 1.6, neck: 0.8, run: 0.9,
   signUp: 1.2, portUp: 2.7, label: 0.5,
 } as const;
@@ -991,6 +1010,7 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // The lanes run level into the fees' manifold (`feeManifold`), its neck into the port.
   const mf = feeManifold(Array.from({ length: lanes }, (_, k) => laneTop(k)), neckX, portY, portIn[0], Z);
   pieces.push(...mf.pieces);
+  tees.push(mf.tee);
   const rise = (rank: number): Vec3[] => [[riseX(rank), laneY(rank), Z], [riseX(rank), laneTop(rank), Z]];
   // `ride`: the bead's way, on through the manifold and the neck; else the drawn pipe, to the manifold.
   const up = (rank: number, ride = false): Vec3[] => [...rise(rank), ...(ride ? mf.tail(laneTop(rank)) : [mf.lane(laneTop(rank))])];
@@ -1058,9 +1078,10 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // The fees' clock stands left of the "Fees" sign, over the port.
   labels.set("io.out", [Rx, portY - r, Z]);
   return {
-    // No tags on a phone: at its scale a tag's words stand ~7px tall and it meets the next row's tank,
-    // so a tank's amount and share stand beside it with its name (`PlantLabels`).
-    arrangement: "tall", signs, labels, reverse, tags: new Map(),
+    // Every tank's tag, its figures a size up and hung clear of the pad (`TAG`'s tall values); the rows
+    // stand far enough apart for it (`TALL.pitch`). Beside the tank only its name stands (`PlantLabels`).
+    arrangement: "tall", signs, labels, reverse, tagH: TAG.hTall, tagType: TAG.typeTall,
+    tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = tagAt(t); return [t.id, [at[0], at[1] - TAG.gapTall, at[2]]]; })),
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors, posts, shelves,
     scaleLines: [
       { plane: "liquid", y: base.treasury, h },
