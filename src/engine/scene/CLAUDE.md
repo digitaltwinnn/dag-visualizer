@@ -1145,6 +1145,11 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **Fees answers in the same instrument** (user, 2026-12-06: "same outer ring width and color that when
   ever a bead arrives, also good contrast like you fixed for the mint"): a landing fee lights the
   same wide rim whole in its network's colour, over a faint face (`PORT.pie`), and fades.
+- **The Fees clock counts from the last ARRIVAL** (user, 2026-12-06: "should go to 0", chosen over the
+  fee's on-chain age): a fee is replayed once its snapshot is read, so its bead arrives ~15 s after the
+  fee was paid. The sign states the paid time only until the first bead arrives; from then on each
+  arrival (or, with motion reduced, each fee landing) restarts it at "0 seconds ago", and a read
+  landing ahead of its bead never moves it.
 
 ## The History view's ground
 

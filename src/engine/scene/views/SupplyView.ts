@@ -462,11 +462,16 @@ export class SupplyView implements SceneView {
   private _still = false;
   private _clock: EpochClock | null = null;
   private _feeFlash = 0;
-  /** THE CLOCKS, signs in the scene: the epoch's number at Mint, how long ago the last fee was paid at
-   *  Fees (`setFeeAt`; unread, no words — rule 10). `_ageS` is the whole seconds the Fees sign states. */
+  /** THE CLOCKS, signs in the scene: the epoch's number at Mint, and at Fees how long ago a fee last
+   *  ARRIVED. THE FEES CLOCK RESETS WHEN A FEE'S BEAD ENTERS THE PORT (user, 2026-12-06: "should go to
+   *  0", chosen over the fee's on-chain age, which is ~15 s older because a fee is replayed once its
+   *  snapshot is read): until a bead has arrived it states the last fee's paid time (`setFeeAt`; unread,
+   *  no words — rule 10), from the first arrival on, the arrivals alone (`_feeArrived`), so a read
+   *  landing ahead of its bead never moves the words. `_ageS` is the whole seconds the sign states. */
   private _epochSign: THREE.Mesh | null = null;
   private _ageSign: THREE.Mesh | null = null;
   private _feeAt: number | null = null;
+  private _feeArrived = false;
   private _ageS = -1;
   /** The colour of the fee whose light the Fees port is showing: the network of the last bead that
    *  reached it (its fee line's hue), the structure ink when no bead ran (reduced motion). */
@@ -540,7 +545,7 @@ export class SupplyView implements SceneView {
       // $DAG, one colour everywhere; whose fee it is is the pipe's colour and then the port's.
       if (t >= PORT.arriveT) {
         const q = this._rides.get(pipe)?.p ?? p;
-        if (q && q.fee) { this._feeFlash = PORT.flashS; this._flashCol.setHex(q.hue); }
+        if (q && q.fee) { this._feeFlash = PORT.flashS; this._flashCol.setHex(q.hue); this._feeArrives(); }
       }
     };
     this.setLayout([]);
@@ -1044,16 +1049,26 @@ export class SupplyView implements SceneView {
     if (this._epochSign) setSignText(this._epochSign, this._clock ? `Epoch ${this._clock.epoch.toLocaleString("en-US")}` : "");
   }
 
-  /** When the last fee was paid (event-time: a read landed); null while none is read. */
+  /** When the last fee was paid (event-time: a read landed); null while none is read. Stands only
+   *  until a fee has arrived at the port. */
   setFeeAt(at: number | null): void {
+    if (this._feeArrived) return;
     this._feeAt = at;
     this._ageS = -1;
   }
 
-  /** A fee landed (event-time): Output's rim lights and fades. */
+  /** A fee landed (event-time, reduced motion: no bead runs): Output's rim lights and fades. */
   feeLanded(): void {
     this._feeFlash = PORT.flashS;
     this._flashCol.setHex(structureInk(this._colors));
+    this._feeArrives();
+  }
+
+  /** A fee reached the port: the Fees clock starts again from now. */
+  private _feeArrives(): void {
+    this._feeArrived = true;
+    this._feeAt = Date.now();
+    this._ageS = -1;
   }
 
   /** A global's events (event-time: an exact read arrived for a global newer than the view's entry).
@@ -1100,6 +1115,7 @@ export class SupplyView implements SceneView {
     this._tankPulse.fill(0);
     this._unbPulse.fill(0);
     for (const p of this._pipes) { p.hold = 0; p.live = false; p.wakeT = 0; }
+    this._feeArrived = false;
     this._dirty = true;
   }
 
@@ -1394,10 +1410,10 @@ export class SupplyView implements SceneView {
     if (this._feeFlash > 0) { this._feeFlash = Math.max(0, this._feeFlash - dt); moving = true; }
     // The fee's age counts up in whole seconds; its words are redrawn only when the second changes.
     if (this._ageSign) {
-      const s = this._feeAt == null ? -2 : Math.max(1, Math.floor((Date.now() - this._feeAt) / 1000));
+      const s = this._feeAt == null ? -2 : Math.max(0, Math.floor((Date.now() - this._feeAt) / 1000));
       if (s !== this._ageS) {
         this._ageS = s;
-        setSignText(this._ageSign, s < 0 ? "" : `${ageWords(s * 1000)} ago`);
+        setSignText(this._ageSign, s < 0 ? "" : s === 0 ? "0 seconds ago" : `${ageWords(s * 1000)} ago`);
       }
     }
     this._beads.write(this._flow, this._beadPath, this._beadTint, this._beadLen, this._fades.alpha);
