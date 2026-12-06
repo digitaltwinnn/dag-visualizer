@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, pipeSide, sideTanks, trimAtTees,
+  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, trimAtTees,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -777,11 +777,18 @@ describe("the tall arrangement (a phone)", () => {
       else expect(at[0]).toBeGreaterThan(stakeX);
     }
   });
-  it("the wide plant's signs: a name under each group's staked pad and Locked's, each row named once", () => {
+  it("the wide plant's signs: a name under each group's staked pad and Locked's, under the tags, each row named once", () => {
     expect(W.signs.map((s) => s.name)).toEqual(["team", "exchanges", "community", "metagraphs", "locked", "liquid", "staked"]);
     const floor = Math.min(...W.shelves.map((sh) => sh.min[1]));
-    for (const s of W.signs.slice(0, 5)) expect(s.at[1]).toBe(floor - SIGN_PLACE.drop);
+    for (const s of W.signs.slice(0, 5)) expect(s.at[1]).toBe(floor - TAG.h - SIGN_PLACE.drop);
     for (const t of W.tanks) expect(W.labels.get(t.id)![1]).toBe(t.y - SHELF.drop - SHELF.thick);
+  });
+  it("each tank's panel hangs from its pad's front edge in the wide plant, clear of the staked header; the tall plant hangs none", () => {
+    expect([...W.tags.keys()].sort()).toEqual(W.tanks.map((t) => t.id).sort());
+    for (const t of W.tanks) expect(W.tags.get(t.id)).toEqual([t.x, t.y - SHELF.drop - SHELF.thick, t.z + t.d / 2 + SHELF.padZ]);
+    expect(layoutPlant([], "tall").tags.size).toBe(0);
+    // A liquid tank's tag stands above the staked row's header pipe (its top plus the tube's radius).
+    for (const t of W.tanks) if (t.plane === "liquid") expect(W.tags.get(t.id)![1] - TAG.h).toBeGreaterThan(STAKED_HEADER_Y + 0.3);
   });
 });
 

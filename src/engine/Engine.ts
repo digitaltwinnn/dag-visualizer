@@ -1383,6 +1383,7 @@ export class Engine {
     // (rule 10). Seeded from the singleton, which may already hold a reading this Engine missed.
     const onSupply = (supply: SupplyReading) => {
       this.plant.setLevels(Engine._plantShares(supply), supply.stocks && supply.stocks.ledger > 0 ? supply.stocks.ledger : null);
+      this.plant.setReadings(tankReadings(supply.stocks ?? null, supply.holders ?? null));
       this._feePayers(supply);
       this.plant.setUnbonding(Engine._plantUnbonding(supply, net?.unstakes() ?? null));
     };

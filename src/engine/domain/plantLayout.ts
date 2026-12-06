@@ -110,6 +110,9 @@ export type PlantLayout = {
   /** WHERE EACH TANK'S AND TERMINAL'S LABEL STANDS (the DOM words, `PlantLabels`): under the pad's
    *  front edge in the wide plant, beside the tank in the tall one. */
   labels: Map<LabelId, Vec3>;
+  /** WHERE EACH TANK'S PANEL HANGS: the top centre of its tag under the pad's front edge (`TAG`); the
+   *  tall plant hangs none. */
+  tags: Map<PlantId, Vec3>;
 };
 
 /** THE PLANT HAS TWO ARRANGEMENTS OF ONE PLANT (user, 2026-12-05: "a more vertical option, would look
@@ -122,6 +125,12 @@ export type PlantArrangement = "wide" | "tall";
 export const plantArrangement = (tier: "phone" | "tablet" | "desktop"): PlantArrangement => (tier === "phone" ? "tall" : "wide");
 /** How far under the lowest pad a foot sign's middle stands, and how far past a row's last pad its name starts. */
 export const SIGN_PLACE = { drop: 1.0, gap: 0.5 } as const;
+/** EACH TANK'S PANEL (user, 2026-12-06: "add a front panel to each place to show the amount +
+ *  percentage in 3d scene? Phone and normal mode" — on the base's front): a tag hanging from the
+ *  front edge of the tank's pad, `h` tall (world), as wide as the tank. The foot signs stand under it. */
+export const TAG = { h: 1.7 } as const;
+/** The top centre of a tank's tag: under its pad's front edge. */
+const tagAt = (t: TankSlot): Vec3 => [t.x, t.y - SHELF.drop - SHELF.thick, t.z + t.d / 2 + SHELF.padZ];
 
 /** A tank's box: a ROUND vessel stands in it, so `w` and `d` are both its diameter (design round 1,
  *  user 2026-12-03). */
@@ -719,7 +728,7 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   const front = shelves[0].max[2];
   const floor = Math.min(...shelves.map((sh) => sh.min[1]));
   const signs: PlantLayout["signs"] = [];
-  for (const sh of shelves) if (sh.id === "shelf.staked") signs.push({ name: sh.of, at: [(sh.min[0] + sh.max[0]) / 2, floor - SIGN_PLACE.drop, front], align: "center" });
+  for (const sh of shelves) if (sh.id === "shelf.staked") signs.push({ name: sh.of, at: [(sh.min[0] + sh.max[0]) / 2, floor - TAG.h - SIGN_PLACE.drop, front], align: "center" });
   for (const sh of shelves) {
     if (shelves.some((o) => o.id === sh.id && o.max[0] > sh.max[0])) continue;
     signs.push({ name: sh.id === "shelf.liquid" ? "liquid" : "staked", at: [sh.max[0] + SIGN_PLACE.gap, (sh.min[1] + sh.max[1]) / 2, front], align: "left" });
@@ -729,7 +738,7 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   for (const t of tanks) labels.set(t.id, [t.x, t.y - SHELF.drop - SHELF.thick, t.z + t.d / 2 + SHELF.padZ]);
   for (const t of terminals) labels.set(t.id, [t.at[0], t.at[1] - IO_PORT.r, t.at[2]]);
   return {
-    arrangement: "wide", signs, labels, reverse,
+    arrangement: "wide", signs, labels, reverse, tags: new Map(tanks.map((t) => [t.id, tagAt(t)])),
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors, posts,
     shelves,
     scaleLines: [
@@ -939,7 +948,9 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // The fees' clock stands left of the "Fees" sign, over the port.
   labels.set("io.out", [Rx, portY - r, Z]);
   return {
-    arrangement: "tall", signs, labels, reverse,
+    // No tags on a phone: at its scale a tag's words stand ~7px tall and it meets the next row's tank,
+    // so a tank's amount and share stand beside it with its name (`PlantLabels`).
+    arrangement: "tall", signs, labels, reverse, tags: new Map(),
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors, posts, shelves,
     scaleLines: [
       { plane: "liquid", y: base.treasury, h },

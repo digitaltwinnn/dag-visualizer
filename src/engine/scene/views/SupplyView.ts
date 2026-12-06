@@ -81,7 +81,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, TAG, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
@@ -91,7 +91,8 @@ import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
 import { joinBloom } from "../SceneContext";
-import { disposeSign, makeLockSign, makeLiveSign, makeSign, setSignText, retintSign } from "../objects/PlantSign";
+import { disposeSign, makeLockSign, makeLiveSign, makePanel, makeSign, setPanelText, setSignText, retintSign } from "../objects/PlantSign";
+import { panelWords, type TankReading } from "@/src/data/supplyStocks";
 import { plantName } from "@/src/data/plantNames";
 import { compactNumber } from "@/src/util/format";
 import { epochProgress, type EpochClock } from "@/src/data/supplyStaking";
@@ -412,6 +413,9 @@ export class SupplyView implements SceneView {
   private _shelves: THREE.Object3D[] = [];
   /** The signs: each holder group's name under its column, each shelf's at its right end. */
   private _signs: THREE.Mesh[] = [];
+  /** Each tank's panel (`makePanel`), shown while its tank stands; its words from `setReadings`. */
+  private _panels = new Map<PlantId, THREE.Mesh>();
+  private _readings: ReadonlyMap<PlantId, TankReading | null> = new Map();
   private readonly _shelfMat: THREE.MeshStandardMaterial;
   private readonly _shelfEdgeMat: THREE.LineBasicMaterial;
   private readonly _postMat: THREE.LineBasicMaterial;
@@ -683,6 +687,16 @@ export class SupplyView implements SceneView {
     // LOCKED'S LID WEARS A PADLOCK (user, 2026-12-05: "also show a lock printed on the lid").
     const locked = L.tanks.find((t) => t.id === "locked");
     if (locked) this._signs.push(makeLockSign(this._colors, locked.x, locked.y + locked.h + 0.21, locked.z, locked.w * 0.85));
+    // EACH TANK'S PANEL hangs from its pad's front edge (`PlantLayout.tags`): its amount over its share.
+    for (const t of L.tanks) {
+      const at = L.tags.get(t.id);
+      if (!at) continue;
+      const panel = makePanel(this._colors, at[0], at[1], at[2] + 0.02, t.w, TAG.h);
+      panel.visible = false;
+      this._panels.set(t.id, panel);
+      this._signs.push(panel);
+    }
+    this._writePanels();
     for (const sg of this._signs) this.group.add(sg);
     for (const f of L.brackets) this._frames.push(this._buildFrame(f));
     for (const [id, path] of L.pipes) this._buildPipe(id, path);
@@ -1134,6 +1148,8 @@ export class SupplyView implements SceneView {
       const share = shares.get(t.id);
       const shown = tankOnStage(t.id, share);
       if (shown !== t.shown) { t.shown = shown; t.group.visible = shown; changed = true; }
+      const panel = this._panels.get(t.id);
+      if (panel) panel.visible = shown;
       // Three states: no reading (null) is the empty shell; a measured zero is a PLATE, the film
       // drawn muted; anything else is its level.
       const plate = shown && share === 0;
@@ -1166,6 +1182,20 @@ export class SupplyView implements SceneView {
     // The shown set moved: the pick list and the label anchors follow it.
     this._syncPickables();
     this._anchors = this._labelAnchors();
+  }
+
+  /** EACH TANK'S READING for its panel (event-time: a supply reading landed) — `tankReadings`, the one
+   *  source the levels are drawn from too. */
+  setReadings(readings: ReadonlyMap<PlantId, TankReading | null>): void {
+    this._readings = readings;
+    this._writePanels();
+  }
+
+  private _writePanels(): void {
+    for (const [id, panel] of this._panels) {
+      const w = panelWords(this._readings.get(id));
+      setPanelText(panel, w.amount, w.share);
+    }
   }
 
   /** EACH STAKED TANK'S UNBONDING, as its share of the tank's fill (event-time: a holders reading or
@@ -1646,6 +1676,7 @@ export class SupplyView implements SceneView {
     this._shelves = [];
     for (const sg of this._signs) disposeSign(sg);
     this._signs = [];
+    this._panels.clear();
     this._epochSign = this._ageSign = null;
     for (const p of this._pipes) {
       p.mat.dispose();

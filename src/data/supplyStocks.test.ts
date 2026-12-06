@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOLDER_TANKS, READ_TANKS, boundWords, isSupplyStocks, newerStocks, sharePercent, stockPlanes, tankReadings, type SupplyStocks } from "./supplyStocks";
+import { HOLDER_TANKS, READ_TANKS, boundWords, isSupplyStocks, newerStocks, panelWords, sharePercent, stockPlanes, tankReadings, type SupplyStocks } from "./supplyStocks";
 import { partitionHolders, type WalletReading } from "./holderGroups";
 
 const S: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, locked: 0.084e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
@@ -178,3 +178,16 @@ describe("sharePercent", () => {
     expect(sharePercent(1)).toBe("100.0%");
   });
 });
+
+describe("panelWords", () => {
+  it("states a tank's amount over its share, from the one reading", () => {
+    expect(panelWords({ amount: 1.8e9, share: 0.45 })).toEqual({ amount: "1.8B", share: "45.0%" });
+    expect(panelWords({ amount: 0, share: 0 })).toEqual({ amount: "0", share: "0.0%" });
+  });
+  it("says a floor in the amount, and an unread or disagreeing reading with no share", () => {
+    expect(panelWords({ amount: 33.1e6, share: 0.008, floor: true }).amount).toBe("at least 33.1M");
+    expect(panelWords(null)).toEqual({ amount: "reading…", share: null });
+    expect(panelWords({ amount: 5, share: 0, disagree: true })).toEqual({ amount: "readings disagree", share: null });
+  });
+});
+

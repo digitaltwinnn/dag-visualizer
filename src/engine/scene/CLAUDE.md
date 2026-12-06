@@ -1150,6 +1150,13 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   fee was paid. The sign states the paid time only until the first bead arrives; from then on each
   arrival (or, with motion reduced, each fee landing) restarts it at "0 seconds ago", and a read
   landing ahead of its bead never moves it.
+- **Every tank wears a panel** (user, 2026-12-06: "a front panel to each place to show the amount +
+  percentage in 3d scene? Phone and normal mode", on the base's front): in the wide plant a tag
+  (`TAG`, `PlantLayout.tags`) hangs from each pad's front edge — a faint plate with a hairline edge, the
+  amount over the share (`makePanel` / `setPanelText`, words from `supplyStocks.panelWords`, the one
+  reading the levels are drawn from), "reading…" and "readings disagree" alike; the foot signs stand
+  under the tags. The phone's tall plant hangs none (at its scale the words stood ~7px and a tag met
+  the next row's tank): there the same words stand beside each tank with its name (`PlantLabels`).
 
 ## The History view's ground
 

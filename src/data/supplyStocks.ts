@@ -21,6 +21,7 @@
 // and nothing clamps or flags it.
 import type { PlantId } from "@/src/engine/domain/plantLayout";
 import type { LiquidTank } from "./supplyFacts";
+import { compactDag } from "@/src/util/format";
 
 export type SupplyStocks = {
   ledger: number;
@@ -184,3 +185,14 @@ export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | nul
 export function sharePercent(share: number): string {
   return `${(share * 100).toFixed(1)}%`;
 }
+
+/** A TANK'S PANEL IN THE SCENE (user, 2026-12-06: "a front panel to each place to show the amount +
+ *  percentage"): its amount over its share, from the one reading every surface states. Unread is
+ *  "reading…" and disagreeing readings say so, with no share (rule 10); a floor or a ceiling says so in
+ *  the amount (`boundWords`); a measured zero is "0" at "0.0%". */
+export function panelWords(r: TankReading | null | undefined): { amount: string; share: string | null } {
+  if (!r) return { amount: "reading…", share: null };
+  if (r.disagree) return { amount: "readings disagree", share: null };
+  return { amount: boundWords(r, compactDag(r.amount)), share: sharePercent(r.share) };
+}
+

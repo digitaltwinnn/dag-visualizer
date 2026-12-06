@@ -1,12 +1,11 @@
 "use client";
 
 import { useStore } from "@/src/store/store";
-import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
+import { panelWords, tankReadings } from "@/src/data/supplyStocks";
 import { bracketOf, containerStakeOf, isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { plantName, plantSceneName } from "@/src/data/plantNames";
 import { cn } from "@/lib/utils";
 import { VIEW_POLICIES } from "@/src/engine/domain/viewPolicy";
-import { compactDag } from "@/src/util/format";
 import { useBreakpoint } from "@/components/useBreakpoint";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 
@@ -48,36 +47,20 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 // and the two clocks are signs there too (user, 2026-12-06). A phone has
 // neither a hover card nor a callout panel, so there the list above stands as it was.
 //
-// Every tank `tankReadings` names is labelled: the whole plant once the holder groups are read,
-// the three stock tanks while they are not; a tank it does not name is off the stage.
+// EVERY TANK'S AMOUNT AND SHARE IS ITS PANEL IN THE SCENE (user, 2026-12-06: "a front panel to each
+// place to show the amount + percentage in 3d scene? Phone and normal mode"; `makePanel`, hung from the
+// pad's front edge), and so are "reading…" and "readings disagree"; off a phone nothing is left here.
+// A PHONE'S TALL PLANT HANGS NO TAGS (at its scale a tag's words stand ~7px tall and it meets the next
+// row's tank), so there each tank states the panel's words (`panelWords`) BESIDE it, under its name.
+// Every tank `tankReadings` names: the whole plant once the holder groups are read, the three stock
+// tanks while they are not; a tank it does not name is off the stage.
 
-/** A tank's line at rest: its amount; nothing for a measured zero; the instrument states always. */
-function amountOf(r: TankReading | null | undefined): string | null {
-  if (!r) return "reading…";
-  if (r.disagree) return "readings disagree";
-  if (r.amount === 0) return null;
-  return boundWords(r, compactDag(r.amount));
-}
-
-/** The whole line, for the hovered or committed tank: amount and share of the ledger supply. */
-function readout(r: TankReading | null | undefined): string {
-  if (!r) return "reading…";
-  if (r.disagree) return "readings disagree";
-  if (r.amount === 0) return boundWords(r, "0");
-  return `${boundWords(r, compactDag(r.amount))} · ${sharePercent(r.share)}`;
-}
-
-/** WHERE A LABEL HANGS OFF ITS ANCHOR. The wide plant's stands under its pad's front edge, centred.
- *  A PHONE STANDS THE PLANT TALL (`plantLayout.plantArrangement`), and there a tank's words stand
- *  BESIDE it, outside the headers: a liquid tank's to its left, a staked tank's and Locked's to its
- *  right, the name over the amount. */
-const UNDER = "-translate-x-1/2 pt-1 text-center";
+/** WHERE A LABEL HANGS OFF ITS ANCHOR. A PHONE STANDS THE PLANT TALL (`plantLayout.plantArrangement`),
+ *  and there a tank's words stand BESIDE it, outside the headers: a liquid tank's to its left, a staked
+ *  tank's and Locked's to its right, the name over the amount and share. */
 const BESIDE_LEFT = "-translate-x-full -translate-y-1/2 text-right";
 const BESIDE_RIGHT = "-translate-y-1/2 text-left";
 const besideOf = (id: PlantId): string => (id.slice(0, 4) === "liq." ? BESIDE_LEFT : BESIDE_RIGHT);
-
-/** The valves a next-unstake line can stand at: one fixed label per tank, so the layer's label count
- *  never changes with the queue (the Engine re-resolves the labels on a count change alone). */
 
 export default function PlantLabels() {
   // Convention 7: the view this layer is FOR, read from the allow-list.
@@ -91,7 +74,7 @@ function PlantLabelLayer() {
   // The subject the scene emphasises: the hover previews, else the committed part, else its bracket.
   const subject = useStore((s) => s.hoverPlant ?? s.plantPart ?? s.plantBracket);
   const holders = supply?.holders ?? null;
-  // A PHONE HAS NO HOVER CARD AND NO CALLOUT PANEL, so there the tanks keep their amounts and names.
+  // A PHONE HANGS NO TAGS AND HAS NO GROUP SIGNS, so there the tanks keep their words beside them.
   const phone = useBreakpoint() === "phone";
   const readings = tankReadings(supply?.stocks ?? null, holders);
 
@@ -104,28 +87,18 @@ function PlantLabelLayer() {
       data-on="0"
       className="absolute inset-0 z-[4] pointer-events-none select-none opacity-0 data-[on=1]:opacity-100 transition-opacity duration-200 motion-reduce:transition-none"
     >
-      {[...readings].map(([id, r]) => {
-        // Off a phone a tank states only what the hover card and the callout cannot: that its reading
-        // is still coming or that its readings disagree. Locked's name is a sign in the scene, like the
-        // groups'. Its amount, share and name are the hover card's and the callout's.
-        let detail = false, line: string | null, name: string | null;
-        if (phone) {
-          // A container is its liquid tank and its stake: its own staked tank states its line with it.
-          detail = subject != null && (subject === id || (!isBracketId(id) && bracketOf(id) === subject) || containerStakeOf(subject) === id);
-          line = detail ? readout(r) : amountOf(r);
-          // The tall plant has no group signs: every liquid tank and Locked says its own name.
-          // A staked tank stands beside its liquid tank, whose label names the row: it never repeats it.
-          name = id.slice(0, 4) === "stk." ? null : detail ? plantName(id) : plantSceneName(id);
-        } else {
-          line = !r ? "reading…" : r.disagree ? "readings disagree" : null;
-          name = null;
-        }
+      {phone && [...readings].map(([id, r]) => {
+        // The tall plant has no group signs: every liquid tank and Locked says its own name, the
+        // committed one in full. A staked tank stands beside its liquid tank, whose label names the row.
+        const detail = subject != null && (subject === id || (!isBracketId(id) && bracketOf(id) === subject) || containerStakeOf(subject) === id);
+        const name = id.slice(0, 4) === "stk." ? null : detail ? plantName(id) : plantSceneName(id);
+        const w = panelWords(r);
         return (
           <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
-            {/* Under the shelf's front edge, one line: the name (where it has one) then the amount. */}
-            <div className={cn(phone ? besideOf(id) : UNDER, "whitespace-nowrap leading-tight text-label", detail && "relative z-[1] rounded-sm bg-background/80 px-1")}>
-              {name && <span className={cn("text-muted-foreground", phone && "block")}>{name} </span>}
-              {line && <span className="text-foreground tabular-nums">{line}</span>}
+            <div className={cn(besideOf(id), "whitespace-nowrap leading-tight text-label")}>
+              {name && <span className="block text-muted-foreground">{name}</span>}
+              <span className="text-foreground tabular-nums">{w.amount}</span>
+              {w.share && <span className="ml-1.5 text-muted-foreground tabular-nums">{w.share}</span>}
             </div>
           </div>
         );
