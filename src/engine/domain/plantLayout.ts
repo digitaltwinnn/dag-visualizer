@@ -206,9 +206,10 @@ const FEE_DY_MIN = 0.45, FEE_DY = 0.32, FEE_RISE = 1.6;
 /** A payer-less network's port on Community: how far right of the out port their middle stands, and
  *  how far either side of it they spread (inside the tank's top). */
 const FEE_COM_OFF = 0.42, FEE_COM_SPREAD = 0.32;
-/** The output's collector: the fee lanes fan IN to one point this far before the Output terminal (as they fan
- *  OUT of their tank) — now into the fees' MANIFOLD `BURN_NECK` before Fees (`feeManifold`). */
-const BURN_NECK = 1.2;
+/** How far before the Removed terminal the fees' MANIFOLD stands (`feeManifold`) — the neck's length.
+ *  Long enough that the terminal's centred name clears the manifold (user, 2026-12-06: "give the tube
+ *  connecting to the removed circle a bit more length so 'removed' does not touch manifold"). */
+const BURN_NECK = 2.0;
 
 /** EVERY FITTING'S RADIUS (world units): a tee's and an elbow's sleeve, and the fees' manifold. */
 export const FITTING_R = 0.16;
@@ -882,7 +883,7 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
  *  up and `feeStep` apart, and come down the channel `feeX0` off the tank and `feeDX` apart. */
 const TALL = {
   S: 4.4, off: -2.9, pitch: 7.8, gap: 0.4, head: 2.1, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.55,
-  feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 1.8, fan: 1.6, neck: 0.8, run: 0.9,
+  feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 1.8, fan: 1.6, neck: 2.1, run: 0.9,
   signUp: 1.2, portUp: 2.7, label: 0.5,
 } as const;
 /** The rows, top to bottom; Locked stands under them in the staked column. */
