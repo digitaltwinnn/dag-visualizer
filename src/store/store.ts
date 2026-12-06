@@ -6,7 +6,7 @@ import type { HoverSubject } from "@/src/data/hoverSubject";
 // Type-only — the store may not import domain VALUES (layerBoundaries rule), but a type-only
 // import of a domain type is legal and keeps CohortSel defined in exactly one place.
 import type { CohortSel, CompositionSel, FocusLevel } from "@/src/engine/domain/focusLadder";
-import type { BracketId, DeckSide, PartId, PlantId } from "@/src/engine/domain/plantLayout";
+import type { BracketId, PartId, PlantId, PlantSide } from "@/src/engine/domain/plantLayout";
 import type { ThemePref, Theme } from "@/src/theme/resolve";
 // Type-only, like the domain imports above: the window vocabulary has ONE home
 // (src/data/trendWindow.ts, read by the document's picker and by the stack), and a type-only
@@ -445,9 +445,9 @@ interface AppState {
   plantPart: PartId | null;
   /** Which terminal the deck's commit was taken on (`plantLayout.DeckSide`): the scene lights that
    *  side alone. Null for the whole deck and for every other subject. */
-  plantSide: DeckSide | null;
+  plantSide: PlantSide | null;
   /** The same for the hover: the side of the deck under the pointer, null off the scene's terminals. */
-  hoverPlantSide: DeckSide | null;
+  hoverPlantSide: PlantSide | null;
   // The bracket or part the cursor is hovering — a hover channel: previews, never commits.
   hoverPlant: PlantId | null;
   // The DATA BLOCK the cursor is hovering (`dataBlockHoverKey`) — its own channel (2026-11-09): the
@@ -612,8 +612,8 @@ interface AppState {
   advanceDataBlock: (b: DataBlockSel | null) => void;
   setHoverBlock: (hash: string | null) => void;
   /** Commit the plant's bracket and part together (the executor's `plant` action — rule 2). */
-  setPlant: (bracket: BracketId | null, part: PartId | null, side?: DeckSide | null) => void;
-  setHoverPlant: (id: PlantId | null, side?: DeckSide | null) => void;
+  setPlant: (bracket: BracketId | null, part: PartId | null, side?: PlantSide | null) => void;
+  setHoverPlant: (id: PlantId | null, side?: PlantSide | null) => void;
   setHoverDataBlock: (key: string | null) => void;
   setHoverSubmitter: (id: string | null) => void;
   /** Publish the organisation palette (see `submitterPalette`). Pass a fresh array only on a
@@ -1099,12 +1099,13 @@ export const useStore = create<AppState>((set) => ({
     set((s) => ({
       plantBracket,
       plantPart,
-      plantSide: plantBracket === "deck" && plantPart == null ? side : null,
+      // A deck side stands on the deck alone; the staked half on any holder subject.
+      plantSide: plantBracket == null ? null : side === "staked" ? (plantBracket === "deck" ? null : side) : plantBracket === "deck" && plantPart == null ? side : null,
       selStack: plantPart
         ? bumpStack(s.selStack, "part", true)
         : bumpStack(bumpStack(s.selStack, "part", false), "bracket", plantBracket != null),
     })),
-  setHoverPlant: (hoverPlant, side = null) => set({ hoverPlant, hoverPlantSide: hoverPlant === "deck" ? side : null }),
+  setHoverPlant: (hoverPlant, side = null) => set({ hoverPlant, hoverPlantSide: hoverPlant == null || side == null ? null : (side === "staked") !== (hoverPlant === "deck") ? side : null }),
   setHoverDataBlock: (hoverDataBlock) => set({ hoverDataBlock }),
   setHoverSubmitter: (hoverSubmitter) => set({ hoverSubmitter }),
   publishSubmitterPalette: (submitterPalette) => set({ submitterPalette }),

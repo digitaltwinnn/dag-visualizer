@@ -22,7 +22,7 @@ import { hasLevel, type CohortSel, type CompositionSel } from "./focusLadder";
 import { is3D } from "./viewTransition";
 import { UNLISTED_KEY } from "./ledgerBands";
 import { VIEW_POLICIES, drawsDataBlocks, readsBlockWindow } from "./viewPolicy";
-import { bracketOf, cardPartOf, isBracketId, type BracketId, type DeckSide, type PartId, type PlantId } from "./plantLayout";
+import { bracketOf, cardPartOf, isBracketId, type BracketId, type PartId, type PlantSide, type PlantId } from "./plantLayout";
 
 export type ClickAction =
   | { kind: "filter"; id: string }                                             // commit the network filter
@@ -51,7 +51,7 @@ export type ClickAction =
   | { kind: "trendCursor"; ms: number | null }
   // Commit the Supply view's plant: a bracket and the part inside it, written together (a part
   // never stands without its bracket) — or both null, the release. See `plantSelectActions`.
-  | { kind: "plant"; bracket: BracketId | null; part: PartId | null; side?: DeckSide | null };
+  | { kind: "plant"; bracket: BracketId | null; part: PartId | null; side?: PlantSide | null };
 
 /** A BLOCK'S PLACE IN THE RAIL (2026-11-08 — user: a DAG block reached under a DED metagraph snapshot,
  *  "this must be much more structurally sound"). A DAG block is the global's own: Global → Block, no
@@ -859,17 +859,21 @@ export function followToggleActions(
  *  is a bracket-rung subject with no parts. Nothing in the plant
  *  writes the filter: a fee line is its network's pipe, read, never a lens. One builder for the
  *  scene and the explorer's rows alike. */
-export function plantSelectActions(id: PlantId, current: { bracket: BracketId | null; part: PartId | null; side?: DeckSide | null }, side: DeckSide | null = null): ClickAction[] {
+export function plantSelectActions(id: PlantId, current: { bracket: BracketId | null; part: PartId | null; side?: PlantSide | null }, side: PlantSide | null = null): ClickAction[] {
   const part = cardPartOf(id);
   if (part == null) {
     const bracket = isBracketId(id) ? id : bracketOf(id);
     // THE DECK'S SIDE rides its commit (`plantLayout.DeckSide`): the same terminal again releases,
     // the other terminal moves the light to its side and keeps the card.
-    const at = bracket === "deck" ? side : null;
+    const at = side != null && (side === "staked") !== (bracket === "deck") ? side : null;
     const release = current.bracket === bracket && current.part == null && (current.side ?? null) === at;
     return [{ kind: "plant", bracket: release ? null : bracket, part: null, ...(at != null && !release ? { side: at } : {}) }];
   }
-  return [{ kind: "plant", bracket: bracketOf(part), part: current.part === part ? null : part }];
+  // A container's staked half rides its commit the same way: the same half again steps up to the
+  // bracket, the other half keeps the container and moves the light.
+  const half = side === "staked" && bracketOf(part) !== "deck" ? side : null;
+  const same = current.part === part && (current.side ?? null) === half;
+  return [{ kind: "plant", bracket: bracketOf(part), part: same ? null : part, ...(half != null && !same ? { side: half } : {}) }];
 }
 
 /** THE PLANT CARDS' × (2026-12-02): the part card's steps back to its bracket, the bracket card's
@@ -902,7 +906,7 @@ export function clickActions(input: {
     // …and whether the view is following, which turns a click on the LIVE block into its pin (D3).
     following?: boolean;
     // Supply: the committed plant, which a re-click steps back from (omitted = nothing committed).
-    plantBracket?: BracketId | null; plantPart?: PartId | null; plantSide?: DeckSide | null;
+    plantBracket?: BracketId | null; plantPart?: PartId | null; plantSide?: PlantSide | null;
   };
 }): ClickAction[] {
   const { mode, pick: p, countryCc, current } = input;

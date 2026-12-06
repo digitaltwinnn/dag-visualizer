@@ -198,7 +198,7 @@ export class Picking {
     if (snapOrd !== st.hoverSnapOrd) st.setHoverSnapOrd(snapOrd);
     if (metaSnapKey !== st.hoverMetaSnap) st.setHoverMetaSnap(metaSnapKey);
     if (blockHash !== st.hoverBlock) st.setHoverBlock(blockHash);
-    const plantSide = p?.kind === "plant" && plantId === "deck" ? p.side ?? null : null;
+    const plantSide = p?.kind === "plant" && plantId != null ? p.side ?? null : null;
     if (plantId !== st.hoverPlant || plantSide !== st.hoverPlantSide) st.setHoverPlant(plantId, plantSide);
     if (metaId !== st.hoverFilter) st.setHoverFilter(metaId);
     if (countryCc !== st.hoverCountry) st.setHoverCountry(countryCc);

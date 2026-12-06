@@ -81,8 +81,8 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
-  type BracketFrame, type BracketId, type DeckSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
+  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
@@ -122,7 +122,7 @@ export const PLANT_LOOK: Readonly<{
   rough: number; roughFrozen: number; coat: number; env: number; envPaper: number; metal: number; trimRough: number;
   fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
   cap: number; capLift: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
-  edge: number; lid: number; shelf: number; shelfEdge: number; post: number; scale: number; inset: number; plate: number;
+  edge: number; lid: number; shelf: number; shelfEdge: number; post: number; wall: number; scale: number; inset: number; plate: number;
   pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
 }> = {
@@ -132,14 +132,14 @@ export const PLANT_LOOK: Readonly<{
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
   cap: 0.55, capLift: 0.3, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
-  edge: 0.3, lid: 0.5, shelf: 0.16, shelfEdge: 0.4, post: 0.4, scale: 0.16, inset: 0.93, plate: 0.35,
+  edge: 0.3, lid: 0.5, shelf: 0.16, shelfEdge: 0.4, post: 0.4, wall: 0.05, scale: 0.16, inset: 0.93, plate: 0.35,
   // `tubeLit` what a lit pipe's glass BODY gains at full focus (the tube fills with its colour: its
   // opacity is already near 1 at rest, so opacity alone cannot highlight it),
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
   pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.1, tubeRimPaper: 0.95, tubeR: 0.13, machine: 0.16, pick: 0.45,
   // `idle` the gain an idle valve pair's lines take (no beads on it, no release for `wakeS` seconds).
-  idle: 0.35,
+  idle: 0.6,
   // `unbonding` the unbonding compartment's opacity (over the frost tone), `wakeS` how long a valve
   // stays awake after a release, `pulseS` how long a delegation's or a withdrawal's pulse lasts, and
   // `pulse` how far it lifts the outline or the compartment at its start.
@@ -366,7 +366,7 @@ export class SupplyView implements SceneView {
   /** The staked row's header pieces and stubs, each with the staked tanks it serves. */
   /** Does this tank stand on the stage (shown)? The pipes' lit rule asks it. A stable closure. */
   private _standing = (id: PartId): boolean => this._tanks.some((t) => t.id === id && t.shown);
-  private _stubs: { serves: readonly PlantId[]; tube: THREE.Mesh; mat: GlassMaterial; of: PipeId; lit: boolean; always?: boolean }[] = [];
+  private _stubs: { serves: readonly PlantId[]; tube: THREE.Mesh; mat: GlassMaterial; of: PipeId; lit: boolean; always?: boolean; unless?: readonly PlantId[]; litBy?: readonly PlantId[] }[] = [];
   private _frames: Frame[] = [];
   /** The scale lines: their materials ride the FadeSet, built once per layout. */
   private _scale: THREE.Line[] = [];
@@ -396,6 +396,8 @@ export class SupplyView implements SceneView {
   private readonly _shelfMat: THREE.MeshStandardMaterial;
   private readonly _shelfEdgeMat: THREE.LineBasicMaterial;
   private readonly _postMat: THREE.LineBasicMaterial;
+  /** The faint pane between a group's two uprights (`PLANT_LOOK.wall`). */
+  private readonly _wallMat: THREE.MeshBasicMaterial;
   /** The last levels handed in, re-applied after a re-layout. */
   private _levels: ReadonlyMap<PlantId, number | null> = new Map();
   private _subject: PlantId | null = null;
@@ -475,6 +477,8 @@ export class SupplyView implements SceneView {
     this._fades.register(this._shelfEdgeMat, PLANT_LOOK.shelfEdge);
     this._postMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
     this._fades.register(this._postMat, PLANT_LOOK.post);
+    this._wallMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this._fades.register(this._wallMat, PLANT_LOOK.wall);
     this._beads = new BeadPool(this.group, BEAD_LOOK.capacity);
     this._beads.setColors(colors);
     this._beadPath = (pipe, t, out) => {
@@ -533,7 +537,7 @@ export class SupplyView implements SceneView {
       const shellMat = vesselGlass(this._keyDir);
       const shell = new THREE.Mesh(shellGeo, shellMat); // event-time
       shell.renderOrder = 2;
-      shell.userData.pick = { kind: "plant", id: slot.id } satisfies PickDescriptor;
+      shell.userData.pick = { kind: "plant", id: slot.id, ...(slot.plane === "staked" ? { side: "staked" as const } : {}) } satisfies PickDescriptor;
       const edgeMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false }); // event-time
       const edges = new THREE.LineSegments(edgeGeo, edgeMat); // event-time
       edges.renderOrder = 3;
@@ -608,6 +612,21 @@ export class SupplyView implements SceneView {
       const posts = new THREE.LineSegments(geo, this._postMat); // event-time
       this.group.add(posts);
       this._shelves.push(posts);
+      // A VERY FAINT PANE between each pair (user, 2026-12-06: "just a very subtle fill so it doesn't
+      // look like a wireframe"): the uprights and the pads' back edges outline a rectangle, and an
+      // outline alone read as an unfinished model. Furniture: never picked, never emphasised.
+      const quad: number[] = [];
+      for (let i = 0; i + 1 < L.posts.length; i += 2) {
+        const a = L.posts[i], b = L.posts[i + 1];
+        quad.push(...a.from, ...b.from, ...b.to, ...a.from, ...b.to, ...a.to);
+      }
+      const wallGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(quad, 3)); // event-time
+      this._geo.push(wallGeo);
+      const wall = new THREE.Mesh(wallGeo, this._wallMat); // event-time
+      wall.renderOrder = -1;
+      wall.raycast = () => {};
+      this.group.add(wall);
+      this._shelves.push(wall);
     }
     // THE SIGNS (user, 2026-12-04): each group's name stands under its staked pad's front edge, centred
     // on it, and each row's name stands just past its last pad — text in the scene, not over it.
@@ -772,7 +791,9 @@ export class SupplyView implements SceneView {
       proxy.position.copy(a).add(b).multiplyScalar(0.5);
       proxy.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.clone().sub(a).normalize()); // event-time
       proxy.visible = false;
-      proxy.userData.pick = { kind: "plant", id, ...(id === "deck" ? { side: pipeSide(pipe) ?? undefined } : {}) } satisfies PickDescriptor;
+      // A header carries its deck side, a valve pipe the staked half.
+      const pickSide: PlantSide | undefined = id === "deck" ? pipeSide(pipe) ?? undefined : valveTankOf(id) != null ? "staked" : undefined;
+      proxy.userData.pick = { kind: "plant", id, ...(pickSide ? { side: pickSide } : {}) } satisfies PickDescriptor;
       this.group.add(proxy);
       proxies.push(proxy);
     }
@@ -786,7 +807,28 @@ export class SupplyView implements SceneView {
       // sleeve's wall, so no glass stands inside other glass.
       const through = this._tube(at.clone().addScaledVector(run, -TEE.run), at.clone().addScaledVector(run, TEE.run), fm, TEE.r, false, false); // event-time
       const branch = this._tube(at.clone().addScaledVector(br, TEE.r), at.clone().addScaledVector(br, TEE.branch), fm, TEE.r, false, false); // event-time
-      if (f.serves) { through.visible = branch.visible = false; this._stubs.push({ serves: f.serves, tube: through, mat: fm, of: pipe, lit: true }, { serves: f.serves, tube: branch, mat: fm, of: pipe, lit: true }); }
+      if (f.serves) {
+        through.visible = branch.visible = false;
+        // THE HEADER IS ONE PIPE WHERE A TANK IS OFF THE STAGE (user, 2026-12-06: "the bottom
+        // horizontal pipe is not one pipe but has missing sections"): the header's pieces stop at
+        // this fitting's ends, so while its tank does not stand — no fitting — a plain length of pipe
+        // fills its place, standing with the header pieces that meet here.
+        const own = f.serves[0];
+        const meet = (this._layout?.stubs ?? []).filter((st) => st.pipe === pipe && st.run.some((q) => Math.hypot(q[0] - f.at[0], q[1] - f.at[1], q[2] - f.at[2]) < 1e-6));
+        const beyond = [...new Set(meet.flatMap((st) => st.serves))].filter((id) => id !== own);
+        // The through sleeve is part of the LINE: it lights with its own tank and with every tank
+        // the header serves beyond it (`litBy`), in its own glass, so a lit header has no dark joint;
+        // the branch sleeve lights with its own tank alone.
+        const tm = vesselGlass(this._keyDir);
+        through.material = tm;
+        this._stubs.push({ serves: f.serves, litBy: [...f.serves, ...beyond], tube: through, mat: tm, of: pipe, lit: true }, { serves: f.serves, tube: branch, mat: fm, of: pipe, lit: true });
+        if (beyond.length) {
+          const gm = vesselGlass(this._keyDir);
+          const fill = this._tube(at.clone().addScaledVector(run, -TEE.run), at.clone().addScaledVector(run, TEE.run), gm, PLANT_LOOK.tubeR, false, false); // event-time
+          fill.visible = false;
+          this._stubs.push({ serves: beyond, unless: f.serves, tube: fill, mat: gm, of: pipe, lit: true });
+        }
+      }
       else tubes.push(through, branch);
     }
     // The staked row's header and stubs, in the pipe's own material, that no bead rides: each piece
@@ -808,6 +850,18 @@ export class SupplyView implements SceneView {
     for (const t of tubes) t.visible = unit.on;
     this._pipes.push(unit);
     this._pipeBy.set(pipe, unit);
+    // A pipe ridden BACKWARDS along this tube (`PlantLayout.reverse`, an unstake up the staking
+    // pipe): the same polyline reversed, this pipe's own unit, so the tube wakes and lights as one.
+    for (const [rev, of] of this._layout?.reverse ?? []) {
+      if (of !== pipe) continue;
+      const n = ride.length, pts = new Float32Array(n * 3), wc = new Float32Array(n); // event-time
+      for (let i = 0; i < n; i++) {
+        pts.set(ride[n - 1 - i], i * 3);
+        wc[i] = cum[n - 1] - cum[n - 1 - i];
+      }
+      this._rides.set(rev, { pts, cum: wc, len: unit.len, to: (pipeTanks(rev)[0] ?? "manifold") as PartId, p: unit });
+      this._pipeBy.set(rev, unit);
+    }
     // Its branch rides (a pipe whose beads part at a tee): the same rounding, one polyline per tank.
     for (const br of this._layout?.branches.get(pipe) ?? []) {
       const way = roundPath(br.path, TEE_BEND);
@@ -976,6 +1030,8 @@ export class SupplyView implements SceneView {
       if (st.always) continue;
       let on = false;
       for (const id of st.serves) if (tankOnStage(id, shares.get(id))) { on = true; break; }
+      // A filler stands only while the fitting it replaces does not.
+      if (on && st.unless) for (const id of st.unless) if (tankOnStage(id, shares.get(id))) { on = false; break; }
       if (on !== st.tube.visible) { st.tube.visible = on; changed = true; }
     }
     // A valve pair is drawn only while its staked tank stands.
@@ -1059,7 +1115,7 @@ export class SupplyView implements SceneView {
   }
   private _span: [number, number] = [0, 0];
   /** Which side of the deck the subject was taken on (`DeckSide`); null: the whole deck. */
-  private _side: DeckSide | null = null;
+  private _side: PlantSide | null = null;
 
   /** Where each label stands: a shown tank's readout over its top, a bracket's name at its foot
    *  (front edge, floor). The deck's two frames are one subject with one name, centred between
@@ -1118,7 +1174,7 @@ export class SupplyView implements SceneView {
   /** The committed part (else bracket), the hovered one, and the network in view (the filter, or
    *  null/"all" for every network). Event-time. A network's own part of the plant is its fee line:
    *  under a filter it keeps full strength and the other fee lines step back. */
-  setEmphasis(sel: PlantId | null, hover: PlantId | null, filterNet: string | null, side: DeckSide | null = null): void {
+  setEmphasis(sel: PlantId | null, hover: PlantId | null, filterNet: string | null, side: PlantSide | null = null): void {
     const subject = hover ?? sel;
     const line = feeLineOfNet(filterNet, this._feeNets);
     if (subject === this._subject && line === this._filterLine && side === this._side) return;
@@ -1132,7 +1188,8 @@ export class SupplyView implements SceneView {
    *  a bracket subject lights its whole column; a part lights itself and its bracket's frame, and a
    *  container its group's staked tank with it. */
   private _applySubject(): void {
-    const s = this._subject, side = s === "deck" ? this._side : null;
+    // A deck side means something on the deck alone, the staked half on any other subject.
+    const s = this._subject, side = s != null && this._side != null && (this._side === "staked") !== (s === "deck") ? this._side : null;
     // What survives of a unit that is not the subject's: the row's `back` is how far it steps back.
     const back = 1 - FOCUS_ROWS.supply.back;
     const sBracket = s == null ? null : isBracketId(s) ? s : bracketOf(s);
@@ -1169,7 +1226,7 @@ export class SupplyView implements SceneView {
     for (const st of this._stubs) {
       // With its pipe when the subject is that pipe or its group's own; else with its tanks.
       st.lit = s == null || pipeLit(st.of, s, NO_TANK, side);
-      for (const id of st.serves) if (side == null && tankOfSubject(id as PartId, s) && this._standing(id as PartId)) st.lit = true;
+      for (const id of st.litBy ?? st.serves) if ((side == null || side === "staked") && tankOfSubject(id as PartId, s, side) && this._standing(id as PartId)) st.lit = true;
     }
     this._spotTank = (s != null && this._tanks.find((t) => t.id === s)) || null;
     const off = 1 - FOCUS_ROWS.supply.dim;
@@ -1371,6 +1428,7 @@ export class SupplyView implements SceneView {
     this._shelfMat.envMapIntensity = light ? PLANT_LOOK.envPaper : PLANT_LOOK.env;
     this._shelfEdgeMat.color.setHex(ink);
     this._postMat.color.setHex(ink);
+    this._wallMat.color.setHex(ink);
     for (const t of this._tanks) {
       // The glass is the structure ink; its glint is the pale end of either ground, so on paper it
       // shows only over what the vessel holds.
@@ -1476,6 +1534,7 @@ export class SupplyView implements SceneView {
     this._shelfMat.dispose();
     this._shelfEdgeMat.dispose();
     this._postMat.dispose();
+    this._wallMat.dispose();
     this._slabMat.dispose();
     this.group.removeFromParent();
   }

@@ -30,7 +30,7 @@ import { joinBloom } from "../SceneContext";
 export const BEAD_LOOK: Readonly<{
   capacity: number; pitch: number; speed: number; radius: number; opacity: number;
 }> = {
-  capacity: 512, pitch: 0.6, speed: 6, radius: 0.1, opacity: 0.95,
+  capacity: 512, pitch: 0.7, speed: 8, radius: 0.12, opacity: 1,
 };
 
 /** A pipe's point at `t` (0..1 along its length) into `out`, in the plant's frame. */

@@ -1237,6 +1237,16 @@ describe("the deck's side rides its commit", () => {
     expect(plantSelectActions("deck", { bracket: "deck", part: null, side: "in" }, "in")).toEqual([{ kind: "plant", bracket: null, part: null }]);
     expect(plantSelectActions("deck", { bracket: "deck", part: null, side: "in" }, "out")).toEqual([{ kind: "plant", bracket: "deck", part: null, side: "out" }]);
   });
+  it("a staked tank commits its group on the staked side; the same again releases, the liquid tank moves the light and keeps the card", () => {
+    expect(plantSelectActions("stk.community", { bracket: null, part: null }, "staked")).toEqual([{ kind: "plant", bracket: "community", part: null, side: "staked" }]);
+    expect(plantSelectActions("stk.community", { bracket: "community", part: null, side: "staked" }, "staked")).toEqual([{ kind: "plant", bracket: null, part: null }]);
+    expect(plantSelectActions("liq.community", { bracket: "community", part: null, side: "staked" })).toEqual([{ kind: "plant", bracket: "community", part: null }]);
+    // A Team container's staked half rides its part the same way.
+    expect(plantSelectActions("stk.treasury", { bracket: "team", part: null }, "staked")).toEqual([{ kind: "plant", bracket: "team", part: "liq.treasury", side: "staked" }]);
+    expect(plantSelectActions("stk.treasury", { bracket: "team", part: "liq.treasury", side: "staked" }, "staked")).toEqual([{ kind: "plant", bracket: "team", part: null }]);
+    // The staked side means nothing on the deck.
+    expect(plantSelectActions("deck", { bracket: null, part: null }, "staked")).toEqual([{ kind: "plant", bracket: "deck", part: null }]);
+  });
   it("a side means nothing off the deck, and a scene click on a terminal carries its side through the table", () => {
     expect(plantSelectActions("community", { bracket: null, part: null }, "in")).toEqual([{ kind: "plant", bracket: "community", part: null }]);
     const acts = clickActions({ mode: "supply", pick: { kind: "plant", id: "deck", side: "out" }, countryCc: null, current: { filter: "all", country: null, hasInspect: false, cohort: null, plantBracket: null, plantPart: null, plantSide: null } });

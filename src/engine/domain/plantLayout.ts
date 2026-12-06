@@ -96,6 +96,12 @@ export type PlantLayout = {
    *  pad's top to the liquid pad's underside — what says the upper and lower tank of a column are one
    *  subject, now that no wall stands behind them. Locked has one row and no posts. */
   posts: { id: HolderGroup; from: Vec3; to: Vec3 }[];
+  /** A PIPE RIDDEN BACKWARDS ALONG ANOTHER'S TUBE (user, 2026-12-06: "Instead of the in/out pipes for
+   *  staking, use one pipe (it can just flow in two directions if needed)"): a container's lock and
+   *  its unstake share ONE tube between its liquid and its staked tank — `lock.<tank>` is the pipe
+   *  drawn, liquid to staked, and `payout.<tank>` is named here: its bead rides that tube the other
+   *  way. A pipe named here is not in `pipes`. */
+  reverse: Map<PipeId, PipeId>;
   /** Which arrangement this is (`PlantArrangement`). */
   arrangement: PlantArrangement;
   /** THE SIGNS' PLACES: a group's or Locked's name, and each row's ("liquid" / "staked"), where the
@@ -126,6 +132,8 @@ export const FILM_MIN = 0.01;
 export const STAKED_HEADER_Y = 5.45;
 
 const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "community", "metagraphs"];
+/** How far left of its column's middle a wide column's one staking pipe stands. */
+const VALVE_DX = 0.8;
 const TEAM_TANKS = ["treasury", "stardust", "foundation", "bridge"] as const;
 const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
@@ -336,6 +344,13 @@ export function pipeTanks(pipe: PipeId): readonly PartId[] {
  *  with one card; the side says which terminal the hover or the commit was taken on — `in` the Mint,
  *  `out` the Fees — and none means the whole deck (a card's hover, a row). */
 export type DeckSide = "in" | "out";
+/** A HOLDER'S STAKED HALF LIGHTS ALONE TOO (user, 2026-12-06: "community staked pipes should only
+ *  highlight the mint line and the in/out to the liquid container"): a hover or commit taken on a
+ *  staked tank or on its valve pipe carries `staked`, and the subject (its group, or its Team
+ *  container) then lights only its staked tank, the delegators' line into it and the pipe between it
+ *  and its liquid tank — not the group's fee lines, its other mint drop or its liquid tank. */
+export type PlantSide = DeckSide | "staked";
+const isStaked = (tank: PartId): boolean => familyOf(tank) === "stk";
 /** The side a pipe belongs to: the mint header and its drops `in`, the fee lines and their collector
  *  `out`; null for a valve run. */
 export function pipeSide(pipe: PipeId): DeckSide | null {
@@ -349,8 +364,10 @@ export const sideTanks = (side: DeckSide): readonly PartId[] => pipeTanks(side =
 
 /** IS THIS TANK ONE OF THE SUBJECT'S: every tank of a group, a container's liquid tank and its stake,
  *  a tank that is the subject itself. Never with no subject or under a deck line. */
-export function tankOfSubject(tank: PartId, subject: PlantId | null, side: DeckSide | null = null): boolean {
+export function tankOfSubject(tank: PartId, subject: PlantId | null, side: PlantSide | null = null): boolean {
   if (subject == null) return false;
+  // The staked half: the subject's staked tank(s) and nothing else.
+  if (side === "staked") return isStaked(tank) && tankOfSubject(tank, subject);
   // One side of the deck lights the tanks that side reaches.
   if (subject === "deck" && side != null) return sideTanks(side).includes(tank);
   if (isBracketId(subject)) return bracketOf(tank) === subject;
@@ -361,8 +378,11 @@ export function tankOfSubject(tank: PartId, subject: PlantId | null, side: DeckS
  *  the subject (a deck line) or of the subject group's own (a valve run, the deck's lines); and a pipe
  *  on one of the subject's tanks (`tankOfSubject`) that STANDS — `standing` says which do (a staked
  *  tank at a measured zero is off the stage, so the delegators' drop is not that group's pipe). */
-export function pipeLit(pipe: PipeId, subject: PlantId | null, standing: (tank: PartId) => boolean = () => true, side: DeckSide | null = null): boolean {
+export function pipeLit(pipe: PipeId, subject: PlantId | null, standing: (tank: PartId) => boolean = () => true, side: PlantSide | null = null): boolean {
   if (subject == null) return true;
+  // The staked half: the pipes that run to the subject's standing staked tank — the delegators' line
+  // and the pipe to its liquid tank. The mint header is lit by its pieces (the view), not whole.
+  if (side === "staked") return pipe !== "mint.header" && pipeTanks(pipe).some((t) => tankOfSubject(t, subject, side) && standing(t));
   // One side of the deck: that side's pipes and no others.
   if (subject === "deck" && side != null) return pipeSide(pipe) === side;
   const own = pipeSubject(pipe);
@@ -670,12 +690,14 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   // Valves: lock down, payout up, one pair per liquid tank, straight vertical runs down to the
   // staked tank under it.
   const valveY = (STK_Y + h + LIQ_Y) / 2;
+  const reverse: PlantLayout["reverse"] = new Map();
   for (const g of Object.keys(LIQ_X) as LiquidTank[]) {
     const sx = LIQ_X[g];
-    const down: Vec3[] = [[sx - 0.8, LIQ_Y, PLANT_Z], [sx - 0.8, STK_Y + h, PLANT_Z]];
-    const up: Vec3[] = down.map(([x, y, z]): Vec3 => [x + 1.6, y, z]).reverse();
-    pipes.set(`lock.${g}`, down);
-    pipes.set(`payout.${g}`, up);
+    // ONE tube, straight down beside the column's middle (the delegators' stub comes down the middle
+    // itself, behind, and the two read as one line when they share an x); an unstake rides it back up
+    // (`reverse`).
+    pipes.set(`lock.${g}`, [[sx - VALVE_DX, LIQ_Y, PLANT_Z], [sx - VALVE_DX, STK_Y + h, PLANT_Z]]);
+    reverse.set(`payout.${g}`, `lock.${g}`);
     anchors.set(`valve.${g}`, [sx, valveY, PLANT_Z]);
   }
 
@@ -708,7 +730,7 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   for (const t of tanks) labels.set(t.id, [t.x, t.y - SHELF.drop - SHELF.thick, t.z + t.d / 2 + SHELF.padZ]);
   for (const t of terminals) labels.set(t.id, [t.at[0], t.at[1] - IO_PORT.r, t.at[2]]);
   return {
-    arrangement: "wide", signs, labels,
+    arrangement: "wide", signs, labels, reverse,
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors, posts,
     shelves,
     scaleLines: [
@@ -721,10 +743,10 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
 /** THE TALL PLANT'S MEASURES. `S` how far each column stands off the columns' middle, itself `off` right of the plant's axis, `pitch` one row to the
  *  next, `gap` the extra between two groups, `head` how far outside the liquid column the mint header runs, `feeHead` how far outside the staked column the fees' collector rises. A pipe
  *  meets a tank's SIDE here: `inAt` the height (× tank height) a mint drop or a stub enters at,
- *  `lock` / `payout` the two valve runs'. Community's fee lines leave low on its right side, `feeBase`
+ *  `lock` the valve run's. Community's fee lines leave low on its right side, `feeBase`
  *  up and `feeStep` apart, and come down the channel `feeX0` off the tank and `feeDX` apart. */
 const TALL = {
-  S: 4.4, off: 2.7, pitch: 7.1, gap: 0.4, head: 1.3, feeHead: 2.6, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.7, payout: 0.45,
+  S: 4.4, off: 2.7, pitch: 7.1, gap: 0.4, head: 1.3, feeHead: 2.6, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.55,
   feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, fan: 1.8, neck: 1.2,
   signUp: 1.2, portUp: 2.7, label: 0.5,
 } as const;
@@ -867,12 +889,13 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   brackets.push({ id: "deck", side: "out", min: [xr + 0.6, base.metagraphs, Z - 1.5], max: [Rx + r, base.metagraphs + h, Z + 1.5] });
   anchors.set("deck", [TALL.off, portY, Z]);
 
-  // Valves: lock runs right into the staked tank's side, the unstake run back left under it.
+  // Valves: ONE level tube from the liquid tank's side to the staked tank's; an unstake rides it back.
+  const reverse: PlantLayout["reverse"] = new Map();
   for (const t of all) {
-    const ly = base[t] + h * TALL.lock, py = base[t] + h * TALL.payout;
+    const ly = base[t] + h * TALL.lock;
     pipes.set(`lock.${t}`, [[xr, ly, Z], [sl, ly, Z]]);
-    pipes.set(`payout.${t}`, [[sl, py, Z], [xr, py, Z]]);
-    anchors.set(`valve.${t}`, [TALL.off, (ly + py) / 2, Z]);
+    reverse.set(`payout.${t}`, `lock.${t}`);
+    anchors.set(`valve.${t}`, [TALL.off, ly, Z]);
   }
 
   // A pad under every tank (none in Metagraphs' staked place, which the fee lines cross); two uprights join
@@ -906,7 +929,7 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // The fees' clock stands left of the "Fees" sign, over the port.
   labels.set("io.out", [Rx - r - TALL.label, portY + r + 0.9, Z]);
   return {
-    arrangement: "tall", signs, labels,
+    arrangement: "tall", signs, labels, reverse,
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors, posts, shelves,
     scaleLines: [
       { plane: "liquid", y: base.treasury, h },

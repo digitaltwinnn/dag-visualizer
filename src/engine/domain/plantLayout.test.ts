@@ -177,7 +177,8 @@ describe("plantLayout", () => {
       expect(stk.plane).toBe("staked");
       expect(stk.x).toBe(t.x);
       expect(L.pipes.has(`lock.${name}` as PipeId)).toBe(true);
-      expect(L.pipes.has(`payout.${name}` as PipeId)).toBe(true);
+      expect(L.pipes.has(`payout.${name}` as PipeId)).toBe(false);
+      expect(L.reverse.get(`payout.${name}` as PipeId)).toBe(`lock.${name}`);
     }
   });
   it("only a container or a deck line has a card of its own; every other tank and valve is its group", () => {
@@ -287,7 +288,7 @@ describe("plantLayout", () => {
   });
   it("pipes exist for every id and stay in the frame", () => {
     const L = layoutPlant(["dor", "ded"]);
-    const need: PipeId[] = ["mint.header", "burn.header", "drop.protocol", "drop.stardust", "drop.validators", "lock.treasury", "payout.community"];
+    const need: PipeId[] = ["mint.header", "burn.header", "drop.protocol", "drop.stardust", "drop.validators", "lock.treasury", "lock.community"];
     for (const id of need) expect(L.pipes.get(id)!.length).toBeGreaterThan(1);
     // The fee lanes stack over the burn header, inside the deck's own frame.
     const top = Math.max(...L.brackets.filter((b) => b.id === "deck").map((b) => b.max[1]));
@@ -327,13 +328,15 @@ describe("plantLayout", () => {
       if (a[2][1] > y) expect(a[2][0] > x0 && a[2][0] < x1, `${a[2][0]} inside ${x0}..${x1}`).toBe(false);
     }
   });
-  it("a column's lock valve runs down and its payout is the same run reversed", () => {
+  it("a column has ONE staking pipe, straight down its middle, and an unstake rides it back up", () => {
     const L = layoutPlant([]);
     for (const g of ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"] as const) {
-      const lock = L.pipes.get(`lock.${g}`)!, pay = L.pipes.get(`payout.${g}`)!;
-      expect(lock[0][1]).toBeGreaterThan(lock.at(-1)![1]);
-      expect(pay.map((p) => p[1])).toEqual(lock.map((p) => p[1]).reverse());
-      expect(pay[0][1]).toBeLessThan(pay.at(-1)![1]);
+      const lock = L.pipes.get(`lock.${g}`)!;
+      expect(lock).toHaveLength(2);
+      expect(lock[0][0]).toBe(lock[1][0]);
+      expect(lock[0][1]).toBeGreaterThan(lock[1][1]);
+      expect(L.pipes.has(`payout.${g}`)).toBe(false);
+      expect(L.reverse.get(`payout.${g}`)).toBe(`lock.${g}`);
     }
   });
   it("a fee line is its network; the transfers' line is the DAG's under a filter", () => {
@@ -688,15 +691,15 @@ describe("the tall arrangement (a phone)", () => {
     // A network's Community variant joins that network's own lane.
     for (const n of nets) expect(T.pipes.get(communityLine(`fee.${n}`))![2][1]).toBe(T.pipes.get(`fee.${n}`)![0][1]);
     // Under Community's valve runs, so none is crossed.
-    expect(Math.max(...via.map((r) => r[0][1]))).toBeLessThan(T.pipes.get("payout.community")![0][1]);
+    expect(Math.max(...via.map((r) => r[0][1]))).toBeLessThan(T.pipes.get("lock.community")![0][1]);
   });
-  it("a valve pair is two level runs between a row's tanks: the lock right, the unstake back left", () => {
+  it("a row has ONE level staking pipe between its tanks, and an unstake rides it back", () => {
     for (const t of T.tanks.filter((x) => x.plane === "liquid")) {
       const name = t.id.slice(4), s = slot(T, `stk.${name}`);
-      const lock = T.pipes.get(`lock.${name}` as PipeId)!, back = T.pipes.get(`payout.${name}` as PipeId)!;
+      const lock = T.pipes.get(`lock.${name}` as PipeId)!;
       expect(lock).toEqual([[t.x + t.w / 2, lock[0][1], t.z], [s.x - s.w / 2, lock[0][1], s.z]]);
-      expect(back).toEqual([[s.x - s.w / 2, back[0][1], s.z], [t.x + t.w / 2, back[0][1], t.z]]);
-      expect(lock[0][1]).not.toBe(back[0][1]);
+      expect(T.pipes.has(`payout.${name}` as PipeId)).toBe(false);
+      expect(T.reverse.get(`payout.${name}` as PipeId)).toBe(`lock.${name}`);
     }
   });
   it("the mint header runs down outside the liquid column and each drop turns in to its tank's side", () => {
@@ -794,6 +797,15 @@ describe("the deck's two sides", () => {
     // A side means nothing under any other subject.
     expect(tankOfSubject("liq.treasury", "team", "out")).toBe(true);
     expect(pipeLit("lock.treasury", "team", () => true, "out")).toBe(true);
+  });
+  it("a staked tank's side lights its staked tank, the delegators' line into it and its one staking pipe, and nothing else", () => {
+    expect(tankOfSubject("stk.community", "community", "staked")).toBe(true);
+    expect(tankOfSubject("liq.community", "community", "staked")).toBe(false);
+    expect(tankOfSubject("stk.exchanges", "community", "staked")).toBe(false);
+    const lit = [...L.pipes.keys()].filter((p) => pipeLit(p, "community", () => true, "staked"));
+    expect(lit.sort()).toEqual(["drop.delegators", "lock.community"]);
+    // A staked tank off the stage lights no pipe.
+    expect(pipeLit("lock.community", "community", () => false, "staked")).toBe(false);
   });
 });
 

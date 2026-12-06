@@ -1114,6 +1114,12 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   liquid tanks are said short on the scene (`plantNames.plantSceneName`: "Stardust", "Foundation"; the
   cards keep the full names). The hovered or committed tank — or every tank of a hovered or committed
   bracket — states the whole line, name, amount and share.
+- **One staking pipe per container, and the staked side** (user, 2026-12-06): `lock.<t>` is the one
+  tube between a liquid tank and its staked tank; an unstake rides it backwards (`PlantLayout.reverse`).
+  A staked tank or its pipe emphasises on `PlantSide` `"staked"`: its staked tank, the delegators' line
+  into it and that pipe, nothing else. The staked row's header reads as ONE pipe: a plain length fills
+  a tee whose tank is off the stage, and a tee's through sleeve lights with the line (`litBy`). A faint
+  pane (`PLANT_LOOK.wall`) stands between each group's uprights so the frame is not a wireframe.
 
 ## The History view's ground
 
