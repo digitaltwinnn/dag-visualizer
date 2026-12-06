@@ -81,7 +81,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type DeckSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
@@ -687,16 +687,26 @@ export class SupplyView implements SceneView {
     return { id: f.id, bracket: f.id, slab, presence: 1, presenceT: 1, focus: 0, focusT: 0 };
   }
 
-  /** One glass tube from `a` to `b`, overrunning each end by its radius (event-time). */
-  private _tube(a: THREE.Vector3, b: THREE.Vector3, mat: THREE.Material, R: number = PLANT_LOOK.tubeR): THREE.Mesh {
-    const tg = new THREE.CylinderGeometry(R, R, a.distanceTo(b) + 2 * R, 16, 1, true); // event-time
+  /** One glass tube from `a` to `b`, overrunning each end by its radius unless that end is FLUSH
+   *  (`overA` / `overB` false: it meets a fitting's end) (event-time). */
+  private _tube(a: THREE.Vector3, b: THREE.Vector3, mat: THREE.Material, R: number = PLANT_LOOK.tubeR, overA = true, overB = true): THREE.Mesh {
+    const oa = overA ? R : 0, ob = overB ? R : 0;
+    const tg = new THREE.CylinderGeometry(R, R, a.distanceTo(b) + oa + ob, 16, 1, true); // event-time
     this._geo.push(tg);
     const tube = new THREE.Mesh(tg, mat); // event-time
-    tube.position.copy(a).add(b).multiplyScalar(0.5);
-    tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); // event-time
+    const dir = b.clone().sub(a).normalize(); // event-time
+    tube.position.copy(a).add(b).multiplyScalar(0.5).addScaledVector(dir, (ob - oa) / 2);
+    tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); // event-time
     tube.renderOrder = 2;
     this.group.add(tube);
     return tube;
+  }
+
+  /** A straight piece of pipe, STOPPED AT EVERY FITTING it meets (`trimAtTees`): the glass is
+   *  see-through, so a pipe inside a tee's sleeve showed through it. */
+  private _pieceTube(run: readonly Vec3[], mat: THREE.Material): THREE.Mesh {
+    const c = trimAtTees(run[0], run[1], this._layout?.tees ?? [], TEE.run, TEE.branch);
+    return this._tube(new THREE.Vector3(...c.a), new THREE.Vector3(...c.b), mat, PLANT_LOOK.tubeR, !c.cutA, !c.cutB); // event-time
   }
 
   /** One pipe: its tube and, for a pipe that is a subject, a pick proxy along each segment. */
@@ -727,7 +737,14 @@ export class SupplyView implements SceneView {
     // pieces meeting at a corner read as "two straight lines attached to each other"), so a bend is
     // the same glass turning.
     const tubeMat = vesselGlass(this._keyDir);
-    const drawn = roundPath(path, bend).map((p) => new THREE.Vector3(p[0], p[1], p[2])); // event-time
+    // The drawn tube stops at a fitting's end where the pipe starts or ends on one (`trimAtTees`).
+    const cutPath = path.map((p): Vec3 => p);
+    if (cutPath.length >= 2) {
+      const all = this._layout?.tees ?? [], n = cutPath.length;
+      cutPath[0] = trimAtTees(cutPath[0], cutPath[1], all, TEE.run, TEE.branch).a;
+      cutPath[n - 1] = trimAtTees(cutPath[n - 2], cutPath[n - 1], all, TEE.run, TEE.branch).b;
+    }
+    const drawn = roundPath(cutPath, bend).map((p) => new THREE.Vector3(p[0], p[1], p[2])); // event-time
     const curve = new PolyCurve(drawn); // event-time
     const tg = new THREE.TubeGeometry(curve, Math.min(TUBE_SEG.max, Math.max(8, Math.ceil(curve.total / TUBE_SEG.step))), PLANT_LOOK.tubeR, 16, false); // event-time
     this._geo.push(tg);
@@ -740,7 +757,7 @@ export class SupplyView implements SceneView {
     if (cut.length === 0) { this.group.add(sweep); tubes.push(sweep); }
     for (const c of cut) {
       const cm = vesselGlass(this._keyDir);
-      const tube = this._tube(new THREE.Vector3(...c.run[0]), new THREE.Vector3(...c.run[1]), cm); // event-time
+      const tube = this._pieceTube(c.run, cm);
       this._stubs.push({ serves: c.serves, tube, mat: cm, of: pipe, lit: true, always: true });
     }
     const proxies: THREE.Mesh[] = [];
@@ -765,8 +782,10 @@ export class SupplyView implements SceneView {
       const at = new THREE.Vector3(...f.at), run = new THREE.Vector3(...f.run), br = new THREE.Vector3(...f.branch); // event-time
       // A piece that serves named tanks wears its own copy of the glass, so it lights with THEM.
       const fm = f.serves ? vesselGlass(this._keyDir) : tubeMat;
-      const through = this._tube(at.clone().addScaledVector(run, -TEE.run), at.clone().addScaledVector(run, TEE.run), fm, TEE.r); // event-time
-      const branch = this._tube(at.clone(), at.clone().addScaledVector(br, TEE.branch), fm, TEE.r); // event-time
+      // The sleeves end flush where the pipes stop, and the branch sleeve starts on the through
+      // sleeve's wall, so no glass stands inside other glass.
+      const through = this._tube(at.clone().addScaledVector(run, -TEE.run), at.clone().addScaledVector(run, TEE.run), fm, TEE.r, false, false); // event-time
+      const branch = this._tube(at.clone().addScaledVector(br, TEE.r), at.clone().addScaledVector(br, TEE.branch), fm, TEE.r, false, false); // event-time
       if (f.serves) { through.visible = branch.visible = false; this._stubs.push({ serves: f.serves, tube: through, mat: fm, of: pipe, lit: true }, { serves: f.serves, tube: branch, mat: fm, of: pipe, lit: true }); }
       else tubes.push(through, branch);
     }
@@ -775,7 +794,7 @@ export class SupplyView implements SceneView {
     for (const st of this._layout?.stubs ?? []) {
       if (st.pipe !== pipe) continue;
       const sm = vesselGlass(this._keyDir);
-      const tube = this._tube(new THREE.Vector3(...st.run[0]), new THREE.Vector3(...st.run[1]), sm); // event-time
+      const tube = this._pieceTube(st.run, sm);
       tube.visible = false;
       this._stubs.push({ serves: st.serves, tube, mat: sm, of: pipe, lit: true });
     }

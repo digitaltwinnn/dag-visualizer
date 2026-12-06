@@ -957,6 +957,10 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   `plantSide`, the `plant` action's `side`): taken on the Mint port, the mint header or the deck's `in`
   frame it lights the mint's pipes and the tanks the mint pays into; on the Fees side the fee lines,
   the collector and the tanks the fees are paid from. No side is the whole deck, as a card's hover is.
+- **A pipe stops at a tee's ends** (user, 2026-12-06): the glass is see-through, so a pipe running
+  inside a fitting showed through it. Header pieces, stubs and each swept tube are cut where they
+  meet a junction (`plantLayout.trimAtTees`), flush with the sleeve; the branch sleeve starts on the
+  through sleeve's wall. The bead paths are not cut.
 - **In the wide plant the staking pipe goes down first** (user, 2026-12-06): Mint stands left of Team's
   pads, the delegators' drop is the header's first — straight down outside the pads — and the staked
   row's header runs right under the liquid pads to every staked tank. Passages here that bring that

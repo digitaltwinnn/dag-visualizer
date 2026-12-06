@@ -466,6 +466,36 @@ export function roundPath(path: readonly Vec3[], bend: number = PIPE_BEND, segs 
   return out;
 }
 
+/** A PIPE STOPS AT A FITTING'S END AND STARTS AGAIN PAST IT (user, 2026-12-06: the tees "look messy
+ *  because the semi-transparency show the pipes within; stop / start the pipes at the end of each
+ *  junction so pipe & junction don't overlap"). The straight piece `a`→`b`, shortened wherever an end
+ *  stands ON a tee's junction: by `run` when the piece lies along the tee's through direction, by
+ *  `branch` when it leaves along the tee's branch — never by more than half the piece. `cutA` /
+ *  `cutB` say which ends were cut (a cut end meets the sleeve flush). A bead rides the full path. */
+export function trimAtTees(
+  a: Vec3, b: Vec3, tees: readonly { at: Vec3; run: Vec3; branch: Vec3 }[], run: number, branch: number,
+): { a: Vec3; b: Vec3; cutA: boolean; cutB: boolean } {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  if (!(len > 0)) return { a, b, cutA: false, cutB: false };
+  const d: Vec3 = [(b[0] - a[0]) / len, (b[1] - a[1]) / len, (b[2] - a[2]) / len];
+  // How far the end at `p` is cut, `s` the sign that points from that end into the piece.
+  const cutAt = (p: Vec3, s: number): number => {
+    for (const t of tees) {
+      if (Math.hypot(p[0] - t.at[0], p[1] - t.at[1], p[2] - t.at[2]) > 1e-6) continue;
+      const along = s * (d[0] * t.run[0] + d[1] * t.run[1] + d[2] * t.run[2]);
+      if (Math.abs(along) > 0.99) return Math.min(run, len / 2);
+      if (s * (d[0] * t.branch[0] + d[1] * t.branch[1] + d[2] * t.branch[2]) > 0.99) return Math.min(branch, len / 2);
+    }
+    return 0;
+  };
+  const ca = cutAt(a, 1), cb = cutAt(b, -1);
+  return {
+    a: ca > 0 ? [a[0] + d[0] * ca, a[1] + d[1] * ca, a[2] + d[2] * ca] : a,
+    b: cb > 0 ? [b[0] - d[0] * cb, b[1] - d[1] * cb, b[2] - d[2] * cb] : b,
+    cutA: ca > 0, cutB: cb > 0,
+  };
+}
+
 export function pipeLength(path: readonly Vec3[]): number {
   let len = 0;
   for (let i = 1; i < path.length; i++) {

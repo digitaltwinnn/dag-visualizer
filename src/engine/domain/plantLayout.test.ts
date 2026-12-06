@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, pipeSide, sideTanks,
+  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, pipeSide, sideTanks, trimAtTees,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -794,5 +794,29 @@ describe("the deck's two sides", () => {
     // A side means nothing under any other subject.
     expect(tankOfSubject("liq.treasury", "team", "out")).toBe(true);
     expect(pipeLit("lock.treasury", "team", () => true, "out")).toBe(true);
+  });
+});
+
+describe("trimAtTees", () => {
+  const tee = { at: [0, 0, 0] as Vec3, run: [1, 0, 0] as Vec3, branch: [0, -1, 0] as Vec3 };
+  it("a piece along the through direction stops the run's reach short of the junction, at either end", () => {
+    expect(trimAtTees([-5, 0, 0], [0, 0, 0], [tee], 0.4, 0.5)).toEqual({ a: [-5, 0, 0], b: [-0.4, 0, 0], cutA: false, cutB: true });
+    expect(trimAtTees([0, 0, 0], [5, 0, 0], [tee], 0.4, 0.5)).toEqual({ a: [0.4, 0, 0], b: [5, 0, 0], cutA: true, cutB: false });
+  });
+  it("a piece that leaves along the branch starts the branch's reach down it; any other piece is left whole", () => {
+    expect(trimAtTees([0, 0, 0], [0, -3, 0], [tee], 0.4, 0.5).a).toEqual([0, -0.5, 0]);
+    expect(trimAtTees([0, 0, 0], [0, 3, 0], [tee], 0.4, 0.5)).toEqual({ a: [0, 0, 0], b: [0, 3, 0], cutA: false, cutB: false });
+    expect(trimAtTees([1, 0, 0], [5, 0, 0], [tee], 0.4, 0.5).cutA).toBe(false);
+  });
+  it("never more than half the piece, and a zero-length piece is left alone", () => {
+    expect(trimAtTees([0, 0, 0], [0.6, 0, 0], [tee], 0.4, 0.5).a).toEqual([0.3, 0, 0]);
+    expect(trimAtTees([0, 0, 0], [0, 0, 0], [tee], 0.4, 0.5).cutA).toBe(false);
+  });
+  it("in both arrangements every drop that leaves through a tee, and every stub, is cut at its fitting", () => {
+    for (const L of [layoutPlant(["dor"]), layoutPlant(["dor"], "tall")]) {
+      for (const st of L.stubs.filter((x) => x.serves.length === 1)) expect(trimAtTees(st.run[0], st.run[1], L.tees, 0.4, 0.5).cutA).toBe(true);
+      const drop = L.pipes.get("drop.protocol")!;
+      expect(trimAtTees(drop[0], drop[1], L.tees, 0.4, 0.5).cutA).toBe(true);
+    }
   });
 });
