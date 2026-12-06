@@ -132,9 +132,12 @@ describe("plantLayout", () => {
       expect(st.run[0]).toEqual([t.x, end[1], end[2]]);
       expect(st.run[1][1]).toBe(t.y + t.h);
     }
-    // The header's segments join end to end from the leftmost tank to the rightmost, through the drop.
+    // The drop comes down first, left of every tank: the header's segments join end to end from the
+    // drop to the rightmost tank, under the liquid pads.
     const xs = staked.map((t) => t.x);
-    expect(along[0].run[0][0]).toBe(Math.min(...xs));
+    expect(end[0]).toBeLessThan(Math.min(...L.shelves.map((sh) => sh.min[0])));
+    expect(along[0].run[0][0]).toBe(end[0]);
+    expect(end[1]).toBeLessThan(Math.min(...L.shelves.filter((sh) => sh.id === "shelf.liquid").map((sh) => sh.min[1])));
     expect(along.at(-1)!.run[1][0]).toBe(Math.max(...xs));
     for (let i = 1; i < along.length; i++) expect(along[i].run[0]).toEqual(along[i - 1].run[1]);
     expect(along.some((s) => s.run[0][0] === end[0] || s.run[1][0] === end[0])).toBe(true);
@@ -592,11 +595,12 @@ describe("the columns' order and the mint header's pieces", () => {
     for (let i = 1; i < head.length; i++) expect(head[i].run[0]).toEqual(head[i - 1].run[1]);
     expect(head[0].run[0]).toEqual(L.pipes.get("mint.header")![0]);
     expect(head.at(-1)!.run[1]).toEqual(L.pipes.get("mint.header")!.at(-1));
-    expect(head[0].serves).toContain("liq.treasury");
-    expect(head[1].serves).not.toContain("liq.treasury");
-    expect(head[1].serves).toContain("liq.stardust");
-    expect(head[2].serves).not.toContain("liq.stardust");
-    expect(head[2].serves).toContain("stk.foundation");
+    // The delegators' drop leaves first: only the first piece carries the staked tanks' mint.
+    expect(head[0].serves).toContain("stk.foundation");
+    expect(head[1].serves).not.toContain("stk.foundation");
+    expect(head[1].serves).toContain("liq.treasury");
+    expect(head[2].serves).not.toContain("liq.treasury");
+    expect(head[2].serves).toContain("liq.stardust");
     expect(head.at(-1)!.serves).toEqual(["liq.community"]);
   });
 });

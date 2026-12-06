@@ -129,6 +129,8 @@ const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "community", "metag
 const TEAM_TANKS = ["treasury", "stardust", "foundation", "bridge"] as const;
 const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
+// THE WIDE PLANT STANDS 1.5 RIGHT OF THE AXIS (2026-12-06): Mint moved left of Team's pads, and the
+// frontal pose keeps x = 0, so every x below carries the shift that centres the whole between the rails.
 // One z for every plane. THE PLANT DRAWS NO TRANSFERS BETWEEN GROUPS (user, 2026-12-05: "remove the
 // transfer bus, focus on the mint / fees, it logical that it can move between groups no need to show
 // it"); a group's card still states them. The 3-unit gap between a staked
@@ -149,15 +151,20 @@ const DECK_Z = PLANT_Z;
  *  — Input, the mint header, the fee lanes, Output — spans only the holders the mint pays or whose
  *  fees leave, and the two groups that take no mint and pay no network fee stand right of the Output
  *  terminal with no pipe over them. They stay on shelves of their own (they hold liquid $DAG and may stake). */
-const COL_X: Record<HolderGroup, number> = { team: -16.5, community: -2, metagraphs: 5, exchanges: 18 };
+const COL_X: Record<HolderGroup, number> = { team: -15, community: -0.5, metagraphs: 6.5, exchanges: 19.5 };
 const LIQ_X: Record<LiquidTank, number> = {
-  treasury: -24, stardust: -19, foundation: -14, bridge: -9,
-  community: -2, metagraphs: 5, exchanges: 18,
+  treasury: -22.5, stardust: -17.5, foundation: -12.5, bridge: -7.5,
+  community: -0.5, metagraphs: 6.5, exchanges: 19.5,
 };
-const LOCKED_X = 24;
-const DROP_X: Record<MintClass, number> = { protocol: -24, stardust: -19, validators: -2, delegators: -5.5 };
-const MINT_X0 = -25.3;
-const FLARE_X = 12.5;
+const LOCKED_X = 25.5;
+// THE STAKING PIPE GOES DOWN FIRST (user, 2026-12-05: "move the mint a bit to the left, so that the
+// pipes for staking can go down first and stay under the 2nd shelf"): Mint stands left of Team's pads
+// and the delegators' drop is the header's FIRST, straight down outside the pads to the staked row's
+// header, which then runs right under the liquid pads to every staked tank. It no longer comes down
+// between Team and Community through the liquid row.
+const DROP_X: Record<MintClass, number> = { protocol: -22.5, stardust: -17.5, validators: -0.5, delegators: -26.1 };
+const MINT_X0 = -27.1;
+const FLARE_X = 14;
 /** The fee lines' lanes are STACKED OVER the burn header, one above the next (user, 2026-12-03: "don't
  *  put pipes behind each other but on top so that they can all be seen from our camera angle"): the
  *  first runs `FEE_DY_MIN` above the header and each next one `FEE_DY` higher, all in the header's own

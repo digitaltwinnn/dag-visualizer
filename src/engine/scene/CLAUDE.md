@@ -957,6 +957,10 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   `plantSide`, the `plant` action's `side`): taken on the Mint port, the mint header or the deck's `in`
   frame it lights the mint's pipes and the tanks the mint pays into; on the Fees side the fee lines,
   the collector and the tanks the fees are paid from. No side is the whole deck, as a card's hover is.
+- **In the wide plant the staking pipe goes down first** (user, 2026-12-06): Mint stands left of Team's
+  pads, the delegators' drop is the header's first — straight down outside the pads — and the staked
+  row's header runs right under the liquid pads to every staked tank. Passages here that bring that
+  drop down between Team and Community describe the plant before this.
 - **On a phone the plant's pitch is locked, and a finger slides it** (user, 2026-12-05; phone only
   since 2026-12-06 — tablet and desktop orbit freely inside the view's limits). `viewPolicy.pitchLocked`:
   the Engine pins both polar limits to the pitch the pose rests at, so a drag turns the plant sideways

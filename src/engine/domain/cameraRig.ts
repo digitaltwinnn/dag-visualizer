@@ -93,7 +93,7 @@ export const FOCI = {
   // The supply plant's resting pose, tuned with both rails shown (2026-12-04): the whole plant, its
   // Input and Output terminals and Locked included, stands between the rails at 1700px wide, and the
   // target sits at the plant's middle height so it is centred over the vitals band.
-  supply: { pos: new THREE.Vector3(0, 20.7, 51), target: new THREE.Vector3(0, 7, 0) },
+  supply: { pos: new THREE.Vector3(0, 21.1, 52.5), target: new THREE.Vector3(0, 7, 0) },
   // The same view's ONE state-keyed variation (camera principle 2): the TALL plant a phone stands
   // (`plantLayout.plantArrangement`), seen nearly flat-on so its rows keep one scale top to bottom.
   supplyTall: { pos: new THREE.Vector3(0, 30.5, 38), target: new THREE.Vector3(0, 28.5, 0) },
