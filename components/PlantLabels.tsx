@@ -1,20 +1,14 @@
 "use client";
 
-import { useMemo } from "react";
 import { useStore } from "@/src/store/store";
 import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
-import { bracketOf, containerStakeOf, isBracketId, type IoId, type PlantId } from "@/src/engine/domain/plantLayout";
+import { bracketOf, containerStakeOf, isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { plantName, plantSceneName } from "@/src/data/plantNames";
 import { cn } from "@/lib/utils";
 import { VIEW_POLICIES } from "@/src/engine/domain/viewPolicy";
 import { compactDag } from "@/src/util/format";
 import { useBreakpoint } from "@/components/useBreakpoint";
-import { useNowTick } from "@/components/useNowTick";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { useSupplyWindow } from "@/components/useSupplyWindow";
-import { epochClock } from "@/src/data/supplyStaking";
-import { lastFeeAt } from "@/src/data/supplyWindow";
-import { ageWords } from "@/src/util/relativeAge";
 
 // THE SUPPLY PLANT'S WORDS (2026-12-02): DOM over the canvas, so the type is the HUD's own and crisp
 // at any distance. THE CALLOUT'S SPLIT: this owns the words; the Engine places each
@@ -51,7 +45,7 @@ import { ageWords } from "@/src/util/relativeAge";
 // only show text for focused sections"): off a phone a tank's amount, share and name are the hover
 // card's and the subject callout's (`plantFigure`, one home for both); the groups' and the shelves'
 // names are SIGNS in the scene itself (`scene/objects/PlantSign.ts` — as DOM they read "too detached"),
-// and this layer keeps Locked's name, the two terminals and the clocks. A phone has
+// and the two clocks are signs there too (user, 2026-12-06). A phone has
 // neither a hover card nor a callout panel, so there the list above stands as it was.
 //
 // Every tank `tankReadings` names is labelled: the whole plant once the holder groups are read,
@@ -85,18 +79,6 @@ const besideOf = (id: PlantId): string => (id.slice(0, 4) === "liq." ? BESIDE_LE
 /** The valves a next-unstake line can stand at: one fixed label per tank, so the layer's label count
  *  never changes with the queue (the Engine re-resolves the labels on a count change alone). */
 
-/** The deck's two terminals: where $DAG enters the plant and where it leaves. The mint is the only
- *  way in; fees are the only way out — debited from the payer and credited to no one. Their names are
- *  signs in the scene, "Mint" and "Fees" (user, 2026-12-05: "shouldn't we just say Mint and Fees?" —
- *  they stood as "Input" and "Output" with those two words under them). */
-const TERMINALS: readonly IoId[] = ["io.in", "io.out"];
-
-/** How long ago the last fee was paid, under Fees: counts up (the port's rim lights when one lands). */
-function FeeAge({ at }: { at: number }) {
-  const now = useNowTick(1000);
-  return <div className="tabular-nums text-foreground">{`${ageWords(Math.max(1000, now - at))} ago`}</div>;
-}
-
 export default function PlantLabels() {
   // Convention 7: the view this layer is FOR, read from the allow-list.
   const on = useStore((s) => VIEW_POLICIES[s.mode].show.supplyPlant);
@@ -106,11 +88,8 @@ export default function PlantLabels() {
 
 function PlantLabelLayer() {
   const supply = useSupplyStocks("PlantLabels");
-  const { ticks, exact } = useSupplyWindow("PlantLabels");
   // The subject the scene emphasises: the hover previews, else the committed part, else its bracket.
   const subject = useStore((s) => s.hoverPlant ?? s.plantPart ?? s.plantBracket);
-  const clock = useMemo(() => epochClock(ticks, exact), [ticks, exact]);
-  const feeAt = useMemo(() => lastFeeAt(ticks, exact), [ticks, exact]);
   const holders = supply?.holders ?? null;
   // A PHONE HAS NO HOVER CARD AND NO CALLOUT PANEL, so there the tanks keep their amounts and names.
   const phone = useBreakpoint() === "phone";
@@ -151,15 +130,6 @@ function PlantLabelLayer() {
           </div>
         );
       })}
-      {TERMINALS.map((id) => (
-        <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
-          {/* Under the port: its clock (the name is a sign in the scene). */}
-          <div className={cn(phone ? BESIDE_LEFT : "-translate-x-1/2 pt-1.5 text-center", "whitespace-nowrap leading-tight text-label")}>
-            {id === "io.in" && clock && <div className="tabular-nums text-foreground">{`Epoch ${clock.epoch.toLocaleString()}`}</div>}
-            {id === "io.out" && feeAt != null && <FeeAge at={feeAt} />}
-          </div>
-        </div>
-      ))}
     </div>
   );
 }

@@ -1122,6 +1122,12 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   pane (`PLANT_LOOK.wall`) stands between each group's uprights so the frame is not a wireframe.
   The line's LAST standing tank takes a rounded bend, not a tee (a tee stands only while a tank beyond
   it does), and the staking pipe is centred on its column.
+- **One bead colour; the Fees port wears the fee's network** (user, 2026-12-06): every bead is $DAG,
+  so every bead is the structure ink, and a fee line's network is its pipe's colour. A fee bead
+  reaching the port lights its rim and face in that hue, fading over `PORT.flashS`.
+- **The two clocks are scene signs** (user, 2026-12-06: "we use css/html for the popovers, anchors
+  etc"): "Epoch N" under Mint and "N seconds ago" under Fees are `makeLiveSign`s, redrawn only when
+  their words change. DOM stays for hover cards, callouts and the phone's tank labels.
 
 ## The History view's ground
 

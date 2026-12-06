@@ -90,10 +90,11 @@ import type { LiquidTank } from "@/src/data/supplyFacts";
 import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
-import { disposeSign, makeLockSign, makeSign, retintSign } from "../objects/PlantSign";
+import { disposeSign, makeLockSign, makeLiveSign, makeSign, setSignText, retintSign } from "../objects/PlantSign";
 import { plantName } from "@/src/data/plantNames";
 import { compactNumber } from "@/src/util/format";
 import { epochProgress, type EpochClock } from "@/src/data/supplyStaking";
+import { ageWords } from "@/src/util/relativeAge";
 import type { StageLight } from "../objects/StageLight";
 import type { SceneView } from "./SceneView";
 
@@ -132,7 +133,7 @@ export const PLANT_LOOK: Readonly<{
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
   cap: 0.55, capLift: 0.3, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
-  edge: 0.3, lid: 0.5, shelf: 0.16, shelfEdge: 0.4, post: 0.4, wall: 0.05, scale: 0.16, inset: 0.93, plate: 0.35,
+  edge: 0.3, lid: 0.5, shelf: 0.16, shelfEdge: 0.4, post: 0.4, wall: 0.015, scale: 0.16, inset: 0.93, plate: 0.35,
   // `tubeLit` what a lit pipe's glass BODY gains at full focus (the tube fills with its colour: its
   // opacity is already near 1 at rest, so opacity alone cannot highlight it),
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
@@ -315,8 +316,8 @@ interface Machine extends Unit {
 /** THE PORTS' LOOK: the rim's width `t` (world), its segments, the dim rim's opacity `track`, the lit
  *  rim's `arc`, the hub's radius, how long a fee's light takes to fade (`flashS`), and the names'
  *  sign height and its gap over the port. */
-const PORT: Readonly<{ t: number; seg: number; track: number; arc: number; hub: number; flashS: number; signH: number; signGap: number }> =
-  { t: 0.2, seg: 64, track: 0.3, arc: 0.95, hub: 0.24, flashS: 1.4, signH: 2.1, signGap: -0.35 };
+const PORT: Readonly<{ t: number; seg: number; track: number; arc: number; hub: number; flashS: number; arriveT: number; fill: number; signH: number; signGap: number; clockH: number; clockGap: number }> =
+  { t: 0.2, seg: 64, track: 0.3, arc: 0.95, hub: 0.24, flashS: 1.4, arriveT: 0.97, fill: 0.5, clockH: 1.6, clockGap: 0.25, signH: 2.1, signGap: -0.35 };
 
 /** A measuring mark: the half-angle of its arc across the vessel's front (rad), and its segments. */
 const MARK_ARC = 0.275;
@@ -428,7 +429,7 @@ export class SupplyView implements SceneView {
   /** The last unbonding shares handed in, re-applied after a re-layout. */
   private _unbonding: ReadonlyMap<PlantId, number | null> = new Map();
   /** The per-frame live-bead walk's callback, bound once (rule 5): marks the valves beads ride. */
-  private readonly _markLive: (slot: number, pipe: RideId) => void;
+  private readonly _markLive: (slot: number, pipe: RideId, t: number) => void;
   /** The app's one stage light (claimed for the subject tank), the rig's key direction (the glass's
    *  glint reads it by reference) and the shared studio env the contents mirror. */
   private readonly _spot: StageLight;
@@ -442,6 +443,15 @@ export class SupplyView implements SceneView {
   private _still = false;
   private _clock: EpochClock | null = null;
   private _feeFlash = 0;
+  /** THE CLOCKS, signs in the scene: the epoch's number at Mint, how long ago the last fee was paid at
+   *  Fees (`setFeeAt`; unread, no words — rule 10). `_ageS` is the whole seconds the Fees sign states. */
+  private _epochSign: THREE.Mesh | null = null;
+  private _ageSign: THREE.Mesh | null = null;
+  private _feeAt: number | null = null;
+  private _ageS = -1;
+  /** The colour of the fee whose light the Fees port is showing: the network of the last bead that
+   *  reached it (its fee line's hue), the structure ink when no bead ran (reduced motion). */
+  private readonly _flashCol = new THREE.Color();
   private _arcSegs = -1;
   /** The tank the stage light is claimed for: the subject, when it is a shown tank. */
   private _spotTank: Tank | null = null;
@@ -496,12 +506,20 @@ export class SupplyView implements SceneView {
     this._beadTint = (pipe, out) => {
       const p = this._rides.get(pipe)?.p ?? this._pipeBy.get(pipe as PipeId);
       if (!p) { out.setHex(structureInk(this._colors)); return 1; }
-      out.setHex(p.hue);
+      // EVERY BEAD IS $DAG, SO EVERY BEAD IS ONE COLOUR (user, 2026-12-06): a fee line's network is
+      // its pipe's colour and the Fees port's light, not the bead's.
+      out.setHex(structureInk(this._colors));
       return Math.min(1, p.presence * p.filterMul + FOCUS_ROWS.supply.boost * p.focus);
     };
-    this._markLive = (_slot, pipe) => {
+    this._markLive = (_slot, pipe, t) => {
       const p = this._pipeBy.get(pipe as PipeId);
       if (p && p.valve) p.live = true;
+      // A FEE REACHING THE PORT LIGHTS IT IN ITS NETWORK'S COLOUR (user, 2026-12-06): the bead is
+      // $DAG, one colour everywhere; whose fee it is is the pipe's colour and then the port's.
+      if (t >= PORT.arriveT) {
+        const q = this._rides.get(pipe)?.p ?? p;
+        if (q && q.fee) { this._feeFlash = PORT.flashS; this._flashCol.setHex(q.hue); }
+      }
     };
     this.setLayout([]);
   }
@@ -957,7 +975,17 @@ export class SupplyView implements SceneView {
       const sign = makeSign(this._colors, out ? "Fees" : "Mint", t.at[0] - r, t.at[1] + r + PORT.signGap + PORT.signH / 2, t.at[2], PORT.signH, "left");
       this._signs.push(sign);
       this.group.add(sign);
+      // Its clock, where the layout stands its label: under the port, or beside it (the tall plant).
+      const at = L.labels.get(t.id);
+      if (at) {
+        const live = makeLiveSign(this._colors, at[0], L.arrangement === "tall" ? at[1] : at[1] - PORT.clockGap - PORT.clockH / 2, at[2], PORT.clockH, L.arrangement === "tall" ? "right" : "center");
+        this._signs.push(live);
+        this.group.add(live);
+        if (out) this._ageSign = live; else this._epochSign = live;
+      }
     }
+    this._ageS = -1;
+    this._writeEpoch();
     this._arcSegs = -1;
   }
 
@@ -965,11 +993,23 @@ export class SupplyView implements SceneView {
    *  epoch runs; unmeasured, the ring stands empty (rule 10, `epochProgress`). */
   setEpochClock(clock: EpochClock | null): void {
     this._clock = clock;
+    this._writeEpoch();
+  }
+
+  private _writeEpoch(): void {
+    if (this._epochSign) setSignText(this._epochSign, this._clock ? `Epoch ${this._clock.epoch.toLocaleString("en-US")}` : "");
+  }
+
+  /** When the last fee was paid (event-time: a read landed); null while none is read. */
+  setFeeAt(at: number | null): void {
+    this._feeAt = at;
+    this._ageS = -1;
   }
 
   /** A fee landed (event-time): Output's rim lights and fades. */
   feeLanded(): void {
     this._feeFlash = PORT.flashS;
+    this._flashCol.setHex(structureInk(this._colors));
   }
 
   /** A global's events (event-time: an exact read arrived for a global newer than the view's entry).
@@ -1301,6 +1341,14 @@ export class SupplyView implements SceneView {
       for (const m of this._machines) if (!m.out) m.arc.geometry.setDrawRange(0, segs * 6);
     }
     if (this._feeFlash > 0) { this._feeFlash = Math.max(0, this._feeFlash - dt); moving = true; }
+    // The fee's age counts up in whole seconds; its words are redrawn only when the second changes.
+    if (this._ageSign) {
+      const s = this._feeAt == null ? -2 : Math.max(1, Math.floor((Date.now() - this._feeAt) / 1000));
+      if (s !== this._ageS) {
+        this._ageS = s;
+        setSignText(this._ageSign, s < 0 ? "" : `${ageWords(s * 1000)} ago`);
+      }
+    }
     this._beads.write(this._flow, this._beadPath, this._beadTint, this._fades.alpha);
     this._slosh(dt);
     if (!moving && !this._dirty) return;
@@ -1352,9 +1400,16 @@ export class SupplyView implements SceneView {
     }
     for (const m of this._machines) {
       const lift = m.presence + boost * m.focus;
-      m.mat.opacity = Math.min(1, PLANT_LOOK.machine * lift) * a;
+      const glow = m.out ? flash : 0;
+      m.mat.opacity = Math.min(1, PLANT_LOOK.machine * lift + PORT.fill * glow * m.presence) * a;
       m.rimMat.opacity = Math.min(1, PORT.track * lift) * a;
       m.arcMat.opacity = PORT.arc * m.presence * a * (m.out ? flash : 1);
+      // The Fees port wears the arriving fee's colour while its light fades: the rim whole, the
+      // face blended back to the structure ink.
+      if (m.out) {
+        m.arcMat.color.copy(this._flashCol);
+        m.mat.color.setHex(structureInk(this._colors)).lerp(this._flashCol, glow);
+      }
     }
   }
 
@@ -1519,6 +1574,7 @@ export class SupplyView implements SceneView {
     this._shelves = [];
     for (const sg of this._signs) disposeSign(sg);
     this._signs = [];
+    this._epochSign = this._ageSign = null;
     for (const p of this._pipes) {
       p.mat.dispose();
       p.tubeMat.dispose();

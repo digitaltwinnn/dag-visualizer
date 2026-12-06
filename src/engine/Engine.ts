@@ -64,7 +64,7 @@ import { tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
 import { payerlessNets, supplyEvents } from "@/src/data/supplyEvents";
 import { epochClock } from "@/src/data/supplyStaking";
-import { settledWindow } from "@/src/data/supplyWindow";
+import { lastFeeAt, settledWindow } from "@/src/data/supplyWindow";
 import { sentPlacement, tankPlacement, unbondingFractions } from "@/src/data/holderCards";
 import type { Unbonding } from "@/src/data/unbonding";
 import type { PlaceOf } from "@/src/data/supplyTransfers";
@@ -2979,6 +2979,7 @@ export class Engine {
     const snaps = getNetwork()?.globalSnapshots.slice(-POLL.maxSnapshots) ?? [];
     const ticks = settledWindow(snaps.map((g) => ({ ordinal: g.ordinal, ts: Date.parse(g.timestamp) })), st.snapshotExact, st.exactMiss);
     this.plant.setEpochClock(epochClock(ticks, st.snapshotExact));
+    this.plant.setFeeAt(lastFeeAt(ticks, st.snapshotExact));
   }
 
   /** THE BEADS LEAVE WHEN THE REAL EVENT HAPPENS (event-time: an exact read landed): each read that
@@ -2993,8 +2994,12 @@ export class Engine {
       if (ord <= entry || before[ord] !== undefined || this._supplyReleased.has(ord)) continue;
       this._supplyReleased.add(ord);
       const e = now[ord]!;
-      if (e.totalFee > 0 || (e.blocks ?? []).some((b) => b.fee > 0)) this.plant.feeLanded();
-      if (this._reduceMotion.matches) continue;
+      // With motion the Fees port lights when a fee's bead reaches it, in that network's colour;
+      // with motion reduced no bead runs, so the port lights as the fee lands.
+      if (this._reduceMotion.matches) {
+        if (e.totalFee > 0 || (e.blocks ?? []).some((b) => b.fee > 0)) this.plant.feeLanded();
+        continue;
+      }
       this.plant.release(supplyEvents(e, { feeNets: PLANT_FEE_NETS, metaWallets: this._metaWallets, groupOf: this._groupOf, placeOf: this._placeOf }));
     }
   }
