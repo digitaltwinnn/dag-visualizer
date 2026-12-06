@@ -81,7 +81,7 @@ export type PlantLayout = {
    *  2026-12-05: under Treasury "the top tube extends too long"): the mint header, cut at every drop —
    *  a piece carries the mint of every drop beyond it, so under a container the header is lit from
    *  Input to that container's drop and no further. The pieces always stand. */
-  pieces: { pipe: PipeId; serves: PlantId[]; run: Vec3[] }[];
+  pieces: { pipe: PipeId; serves: PlantId[]; run: Vec3[]; wide?: boolean }[];
   /** The Input and Output terminals' centres: one height, the mint header's and the fee lanes' middle. */
   terminals: Terminal[];
   /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
@@ -127,8 +127,10 @@ export const plantArrangement = (tier: "phone" | "tablet" | "desktop"): PlantArr
 export const SIGN_PLACE = { drop: 1.0, gap: 0.5 } as const;
 /** EACH TANK'S PANEL (user, 2026-12-06: "add a front panel to each place to show the amount +
  *  percentage in 3d scene? Phone and normal mode" — on the base's front): a tag hanging from the
- *  front edge of the tank's pad, `h` tall (world), as wide as the tank. The foot signs stand under it. */
-export const TAG = { h: 1.7 } as const;
+ *  front edge of the tank's pad, `h` tall (world), as wide as the tank. The foot signs stand under it.
+ *  ONE LINE, THE SHARE (same day: "make the font a bit smaller and don't show size because its on the
+ *  container measurement already"), so the tag is one line tall. */
+export const TAG = { h: 1.0 } as const;
 /** The top centre of a tank's tag: under its pad's front edge. */
 const tagAt = (t: TankSlot): Vec3 => [t.x, t.y - SHELF.drop - SHELF.thick, t.z + t.d / 2 + SHELF.padZ];
 
@@ -187,16 +189,40 @@ const FLARE_X = 14;
  *  put pipes behind each other but on top so that they can all be seen from our camera angle"): the
  *  first runs `FEE_DY_MIN` above the header and each next one `FEE_DY` higher, all in the header's own
  *  plane, after a lift of `FEE_LIFT` off its tank's top. `FEE_RISE` is how far either side of its
- *  tank's centre a line's riser may stand. */
+ *  tank's centre a line's riser may stand: the risers stand `FEE_DY` apart, closer only where that
+ *  many will not fit (user, 2026-12-06: at 0.22 apart neighbouring risers' glass overlapped). */
 /** How far off its centre a tank's top takes an inflow (left) or gives an outflow (right), × its width. */
 const PORT_SIDE = 0.25;
-const FEE_DY_MIN = 0.45, FEE_DY = 0.32, FEE_RISE = 1.2;
+const FEE_DY_MIN = 0.45, FEE_DY = 0.32, FEE_RISE = 1.6;
 /** A payer-less network's port on Community: how far right of the out port their middle stands, and
  *  how far either side of it they spread (inside the tank's top). */
 const FEE_COM_OFF = 0.42, FEE_COM_SPREAD = 0.32;
 /** The output's collector: the fee lanes fan IN to one point this far before the Output terminal (as they fan
- *  OUT of their tank), starting `FEE_FAN` before it, and one short header carries the fees on. */
-const BURN_NECK = 1.2, FEE_FAN = 2.6;
+ *  OUT of their tank) — now into the fees' MANIFOLD `BURN_NECK` before Fees (`feeManifold`). */
+const BURN_NECK = 1.2;
+
+/** EVERY FITTING'S RADIUS (world units): a tee's and an elbow's sleeve, and the fees' manifold. */
+export const FITTING_R = 0.16;
+/** How far short of the manifold's axis a fee lane stops: inside its wall, so the lane meets it whole. */
+const MANIFOLD_IN = 0.1;
+
+/** THE FEES' MANIFOLD (user, 2026-12-06: "instead of curving all into 1, why not each to 1 tube at 90°
+ *  to gather all then t-junction to the fees circle" — "the part just before it goes into fees"): every
+ *  fee lane runs level into ONE upright collector, as wide as a fitting, from the lowest lane to the
+ *  highest, and ONE short neck leaves it level at the terminals' height into Fees — a T. Drawn as the
+ *  `burn.header`'s two pieces (lit with both payers' tanks). `lane(y)` is where a lane at `y` stops,
+ *  `tail(y)` the rest of its bead's way: down or up the collector and out along the neck. */
+function feeManifold(ys: readonly number[], x: number, y: number, to: number, z: number) {
+  const lo = Math.min(...ys, y), hi = Math.max(...ys, y);
+  const serves: PlantId[] = ["liq.community", "liq.metagraphs"];
+  const pieces: PlantLayout["pieces"] = [
+    { pipe: "burn.header", serves, run: [[x, lo - FITTING_R, z], [x, hi + FITTING_R, z]], wide: true },
+    { pipe: "burn.header", serves, run: [[x + MANIFOLD_IN, y, z], [to, y, z]] },
+  ];
+  const lane = (ly: number): Vec3 => [x - MANIFOLD_IN, ly, z];
+  const tail = (ly: number): Vec3[] => (Math.abs(ly - y) > 1e-9 ? [[x, ly, z], [x, y, z], [to, y, z]] : [[x, ly, z], [to, y, z]]);
+  return { pieces, lane, tail, neck: [[x, y, z], [to, y, z]] as Vec3[] };
+}
 /** How far behind the plant's plane the staked row's header runs (clear of the valve runs). */
 const STAKED_HEADER_DZ = -0.9;
 
@@ -495,10 +521,55 @@ export function scaleMarks(top: number, ledger: number | null | undefined): { at
 
 /** How far before and after a corner a pipe leaves the straight to round it (world units). ONE BEND
  *  FOR EVERY PIPE (user, 2026-12-06: "make the pipe curve a bit more angular for the fee pipes; also
- *  keep it consistent across the scene"): a pipe on a tee turned at 0.3 and every other at 0.6, so the
- *  plant read as two curvatures; now every corner turns at the tee's tight radius, which keeps a bead's
- *  turn inside a fitting too. */
-export const PIPE_BEND = 0.3;
+ *  keep it consistent across the scene"), and every corner wears an ELBOW FITTING (`elbowSplit`, same
+ *  day: "A, elbow fittings"), so the bend is the elbow's own — tight, inside its sleeve, where a
+ *  bead turns. */
+export const PIPE_BEND = 0.2;
+
+/** The least turn (degrees) that takes an elbow fitting; a gentler one stays a bend of the pipe
+ *  (user, 2026-12-06: "only use it for 90° angles, for less curving it is fine"). */
+export const ELBOW_TURN = 80;
+
+/** A PIPE'S RIGHT-ANGLE CORNERS WEAR ELBOW FITTINGS (user, 2026-12-06: a tube's inner wall turned much
+ *  tighter than its outer one, and side-by-side fee lanes' bends did not nest — "A, elbow fittings";
+ *  then "only use it for 90° angles"): the path split into RUNS, each stopped short of a corner that
+ *  turns by `ELBOW_TURN` or more, and one ELBOW per such corner — a short sleeve from `a` round `at` to
+ *  `b`, reaching `reach` along each leg (no more than half of either leg, so two corners never share
+ *  one). A run keeps every gentler corner, which the drawing rounds. Sharp L-shaped lanes nest at an
+ *  even spacing all the way round, which rounded ones cannot. */
+export function elbowSplit(path: readonly Vec3[], reach: number): { runs: Vec3[][]; elbows: { a: Vec3; at: Vec3; b: Vec3 }[] } {
+  const dist = (a: Vec3, b: Vec3) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const along = (from: Vec3, to: Vec3, d: number): Vec3 => {
+    const l = dist(from, to);
+    return l > 0 ? [from[0] + ((to[0] - from[0]) * d) / l, from[1] + ((to[1] - from[1]) * d) / l, from[2] + ((to[2] - from[2]) * d) / l] : [...from];
+  };
+  // The corners: interior points where the direction turns by more than a degree.
+  const pts: Vec3[] = [];
+  for (const p of path) if (!pts.length || dist(pts[pts.length - 1], p) > 1e-9) pts.push([p[0], p[1], p[2]]);
+  const corner: boolean[] = pts.map((c, i) => {
+    if (i === 0 || i === pts.length - 1) return false;
+    const a = pts[i - 1], b = pts[i + 1], la = dist(a, c), lb = dist(c, b);
+    const dot = ((c[0] - a[0]) * (b[0] - c[0]) + (c[1] - a[1]) * (b[1] - c[1]) + (c[2] - a[2]) * (b[2] - c[2])) / (la * lb);
+    return dot < Math.cos((ELBOW_TURN * Math.PI) / 180);
+  });
+  const runs: Vec3[][] = [];
+  const elbows: { a: Vec3; at: Vec3; b: Vec3 }[] = [];
+  if (pts.length < 2) return { runs, elbows };
+  const close = (run: Vec3[]) => { if (run.length >= 2) runs.push(run); };
+  let run: Vec3[] = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const c = pts[i];
+    if (!corner[i]) { run.push(c); continue; }
+    const e = Math.min(reach, dist(pts[i - 1], c) / 2, dist(c, pts[i + 1]) / 2);
+    const a = along(c, pts[i - 1], e), b = along(c, pts[i + 1], e);
+    if (dist(run[run.length - 1], a) > 1e-9) run.push(a);
+    close(run);
+    elbows.push({ a, at: c, b });
+    run = [b];
+  }
+  close(run);
+  return { runs, elbows };
+}
 
 /** A PIPE'S BENDS ARE ROUNDED (user, 2026-12-05: the corners "look like two straight lines attached
  *  to each other instead of one line"): every interior corner of `path` is replaced by a curve that
@@ -699,9 +770,13 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   const fromMet = [UNLISTED_KEY, ...feeNets];
   const nets = [...fromMet, ...low];
   const met = anchors.get("liq.metagraphs")!, com = comOut;
-  const neck: Vec3 = [FLARE_X - BURN_NECK, ioY, DECK_Z];
-  const turnX = neck[0] - FEE_FAN;
   const n = fromMet.length;
+  const laneOf = (net: string) => {
+    const lowAt = low.indexOf(net);
+    return lowAt >= 0 ? n + lowAt : fromMet.indexOf(net);
+  };
+  const mf = feeManifold(nets.map((net) => DECK_Y + FEE_DY_MIN + FEE_DY * laneOf(net)), FLARE_X - BURN_NECK, ioY, FLARE_X, DECK_Z);
+  pieces.push(...mf.pieces);
   nets.forEach((net) => {
     const lowAt = low.indexOf(net);
     const rank = lowAt >= 0 ? n + lowAt : fromMet.indexOf(net);
@@ -710,24 +785,25 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
     // from the tank, and only converge into the output/fees"): a port per line across the tank's
     // top, the riser straight up from it. Risers: left to right is top to bottom.
     const k = n > 1 ? 1 - (2 * fromMet.indexOf(net)) / (n - 1) : 0;
-    const metPort: Vec3 = [met[0] + FEE_RISE * k, met[1], met[2]];
+    const pitch = n > 1 ? Math.min(FEE_DY, (2 * FEE_RISE) / (n - 1)) : 0;
+    const metPort: Vec3 = [met[0] + pitch * ((n - 1) / 2 - fromMet.indexOf(net)), met[1], met[2]];
     // Community's ports stand on its out side: the transfers' line on the out port itself, leftmost
     // (it takes the highest lane), a payer-less network's right of it in Metagraphs' own order.
     const comPort: Vec3 = [com[0] + (lowAt >= 0 ? 0 : FEE_COM_OFF + FEE_COM_SPREAD * k), com[1], com[2]];
     const start = lowAt >= 0 ? comPort : metPort;
-    const run = (from: Vec3): Vec3[] => [[...from], [from[0], y, DECK_Z], [turnX, y, DECK_Z], [...neck]];
-    const out: Vec3 = [FLARE_X, ioY, DECK_Z];
+    const run = (from: Vec3): Vec3[] => [[...from], [from[0], y, DECK_Z], mf.lane(y)];
+    const ride = (from: Vec3): Vec3[] => [[...from], [from[0], y, DECK_Z], ...mf.tail(y)];
     pipes.set(`fee.${net}`, run(start));
-    beadPaths.set(`fee.${net}`, [...run(start), out]);
+    beadPaths.set(`fee.${net}`, ride(start));
     anchors.set(`fee.${net}`, start);
     // The same lane and end, rising from Community: the line a payer-less network's beads ride.
     if (feeNets.includes(net)) {
       pipes.set(communityLine(`fee.${net}`), run(comPort));
-      beadPaths.set(communityLine(`fee.${net}`), [...run(comPort), out]);
+      beadPaths.set(communityLine(`fee.${net}`), ride(comPort));
     }
   });
-  // The `burn.header` pipe is the collector's short neck into the Output terminal.
-  pipes.set("burn.header", [[...neck], [FLARE_X, ioY, DECK_Z]]);
+  // The `burn.header` pipe is the manifold and its neck into the Output terminal (its pieces).
+  pipes.set("burn.header", mf.neck);
 
   // Valves: lock down, payout up, one pair per liquid tank, straight vertical runs down to the
   // staked tank under it.
@@ -813,7 +889,7 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // level runs into the fan, the neck and the port's left side. The port stands past all of that.
   const lanes = feeNets.length + 2;
   const riseX = (rank: number) => sr + TALL.rise0 + TALL.riseDX * (lanes - 1 - rank);
-  const riseMax = riseX(0), fanX = riseMax + TALL.run, neckX = fanX + TALL.fan;
+  const riseMax = riseX(0), neckX = riseMax + TALL.run + TALL.fan;
   const Rx = neckX + TALL.neck + r;
   const all = Object.keys(LIQ_X) as LiquidTank[];
   // Row bases, from Locked's floor up: a pitch per row, and a gap more where the group changes.
@@ -911,30 +987,32 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // Community's lines nest: the one that comes down furthest right leaves highest and takes the
   // highest lane, so none of them crosses another. The transfers' line is the outermost.
   const downX = (i: number) => xr + TALL.feeX0 + TALL.feeDX * i;
-  const neck: Vec3 = [neckX, portY, Z];
   const portIn: Vec3 = [Rx - r, portY, Z];
-  const up = (rank: number): Vec3[] => [[riseX(rank), laneY(rank), Z], [riseX(rank), laneTop(rank), Z], [fanX, laneTop(rank), Z], [...neck]];
-  const fromCom = (i: number, rank: number): Vec3[] => {
+  // The lanes run level into the fees' manifold (`feeManifold`), its neck into the port.
+  const mf = feeManifold(Array.from({ length: lanes }, (_, k) => laneTop(k)), neckX, portY, portIn[0], Z);
+  pieces.push(...mf.pieces);
+  const rise = (rank: number): Vec3[] => [[riseX(rank), laneY(rank), Z], [riseX(rank), laneTop(rank), Z]];
+  // `ride`: the bead's way, on through the manifold and the neck; else the drawn pipe, to the manifold.
+  const up = (rank: number, ride = false): Vec3[] => [...rise(rank), ...(ride ? mf.tail(laneTop(rank)) : [mf.lane(laneTop(rank))])];
+  const fromCom = (i: number, rank: number, ride = false): Vec3[] => {
     const py = base.community + TALL.feeBase + TALL.feeStep * i;
-    return [[xr, py, Z], [downX(i), py, Z], [downX(i), laneY(rank), Z], ...up(rank)];
+    return [[xr, py, Z], [downX(i), py, Z], [downX(i), laneY(rank), Z], ...up(rank, ride)];
   };
   fromMet.forEach((net, rank) => {
     const start: Vec3 = [xr, laneY(rank), Z];
-    const run: Vec3[] = [start, ...up(rank)];
-    pipes.set(`fee.${net}`, run);
-    beadPaths.set(`fee.${net}`, [...run, portIn]);
+    pipes.set(`fee.${net}`, [start, ...up(rank)]);
+    beadPaths.set(`fee.${net}`, [start, ...up(rank, true)]);
     anchors.set(`fee.${net}`, start);
     if (feeNets.includes(net)) {
-      const via = fromCom(rank - 1, rank);
-      pipes.set(communityLine(`fee.${net}`), via);
-      beadPaths.set(communityLine(`fee.${net}`), [...via, portIn]);
+      pipes.set(communityLine(`fee.${net}`), fromCom(rank - 1, rank));
+      beadPaths.set(communityLine(`fee.${net}`), fromCom(rank - 1, rank, true));
     }
   });
   const transfers = fromCom(n - 1, n);
   pipes.set("fee.transfers", transfers);
-  beadPaths.set("fee.transfers", [...transfers, portIn]);
+  beadPaths.set("fee.transfers", fromCom(n - 1, n, true));
   anchors.set("fee.transfers", transfers[0]);
-  pipes.set("burn.header", [[...neck], portIn]);
+  pipes.set("burn.header", mf.neck);
   const terminals: Terminal[] = [{ id: "io.in", at: [Lx, portY, Z] }, { id: "io.out", at: [Rx, portY, Z] }];
   brackets.push({ id: "deck", side: "in", min: [Lx - r, inY("community") - 0.5, Z - 1.5], max: [xl - 0.6, portY + r, Z + 1.5] });
   brackets.push({ id: "deck", side: "out", min: [xr + 0.6, base.metagraphs, Z - 1.5], max: [Rx + r, portY + r, Z + 1.5] });

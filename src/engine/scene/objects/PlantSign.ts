@@ -75,9 +75,9 @@ export function setSignText(mesh: THREE.Mesh, text: string): void {
   ((mesh.material as THREE.MeshBasicMaterial).map as THREE.CanvasTexture).needsUpdate = true;
 }
 
-/** A TANK'S PANEL (user, 2026-12-06: "a front panel to each place to show the amount + percentage"):
- *  a tag `w` × `h` world units hanging with its top centre at (`x`, `y`, `z`) — a faint plate with a
- *  hairline edge, the amount over the share. White ink tinted by the material, like every sign; its
+/** A TANK'S PANEL (user, 2026-12-06: "a front panel to each place to show the amount + percentage";
+ *  then the amount went, the scale marks state it): a tag `w` × `h` world units hanging with its top
+ *  centre at (`x`, `y`, `z`) — a faint plate with a hairline edge and the tank's share. White ink tinted by the material, like every sign; its
  *  words are written by `setPanelText`, only when they change. */
 export function makePanel(colors: SceneColors, x: number, y: number, z: number, w: number, h: number): THREE.Mesh {
   const c = document.createElement("canvas");
@@ -98,14 +98,15 @@ export function makePanel(colors: SceneColors, x: number, y: number, z: number, 
 
 /** The panel's canvas height (px); its width follows the tag's proportions. */
 const PANEL_PX = 96 * SS;
-/** The panel's look: the plate's fill and edge alpha, the share's alpha, and each line's size as a
- *  fraction of the panel's height (the amount's, the share's, and a one-line state's). */
-const PANEL_LOOK = { fill: 0.07, edge: 0.4, share: 0.62, amount: 0.44, shareSize: 0.34, state: 0.3 } as const;
+/** The panel's look: the plate's fill and edge alpha, and the line's size as a fraction of the
+ *  panel's height (a share's, a state's). */
+const PANEL_LOOK = { fill: 0.07, edge: 0.4, share: 0.5, state: 0.42 } as const;
 
-/** Write a panel's words (event-time: only when they differ). `share` null draws `amount` alone. */
-export function setPanelText(mesh: THREE.Mesh, amount: string, share: string | null): void {
+/** Write a panel's words (event-time: only when they differ): the tank's `share`, else its `state`
+ *  ("reading…", "readings disagree") in a lighter hand. */
+export function setPanelText(mesh: THREE.Mesh, share: string | null, state: string): void {
   const d = mesh.userData.panel as { canvas: HTMLCanvasElement; text: string };
-  const key = `${amount}\n${share ?? ""}`;
+  const key = share ?? `\u0001${state}`;
   if (d.text === key) return;
   d.text = key;
   const cw = d.canvas.width, ch = d.canvas.height;
@@ -122,18 +123,14 @@ export function setPanelText(mesh: THREE.Mesh, amount: string, share: string | n
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const font = (frac: number, weight: number) => `${weight} ${Math.round(ch * frac)}px system-ui, -apple-system, sans-serif`;
+  ctx.fillStyle = "rgba(255,255,255,1)";
   if (share == null) {
     ctx.font = font(PANEL_LOOK.state, 400);
-    ctx.fillStyle = "rgba(255,255,255,1)";
-    ctx.fillText(amount, cw / 2, ch / 2, cw - 8 * SS);
+    ctx.fillText(state, cw / 2, ch / 2, cw - 8 * SS);
   } else {
     (ctx as CanvasRenderingContext2D & { fontVariantNumeric?: string }).fontVariantNumeric = "tabular-nums";
-    ctx.font = font(PANEL_LOOK.amount, 500);
-    ctx.fillStyle = "rgba(255,255,255,1)";
-    ctx.fillText(amount, cw / 2, ch * 0.36, cw - 8 * SS);
-    ctx.font = font(PANEL_LOOK.shareSize, 400);
-    ctx.fillStyle = `rgba(255,255,255,${PANEL_LOOK.share})`;
-    ctx.fillText(share, cw / 2, ch * 0.74, cw - 8 * SS);
+    ctx.font = font(PANEL_LOOK.share, 500);
+    ctx.fillText(share, cw / 2, ch / 2, cw - 8 * SS);
   }
   ((mesh.material as THREE.MeshBasicMaterial).map as THREE.CanvasTexture).needsUpdate = true;
 }

@@ -901,7 +901,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   LIQUID is the accent colour, translucent, under a paler surface disc; a STAKED tank holds the same
   amount FROZEN — the tone taken most of the way to pale (`frozen`), denser, no lid — so the two rows
   differ by substance. Its UNBONDING BAND at the top of the fill is the frozen tone halfway back to
-  liquid (`thaw`; not drawn while that reading is absent or zero). Locked alone wears a closed lid.
+  liquid (`thaw`; not drawn while that reading is absent or zero). Locked is a frozen tank like a staked one (below).
   A bracket DRAWS NOTHING of its own (its footprint went once the shelves stood, user 2026-12-03):
   its column, its name at the foot and an invisible pick slab are the bracket.
 - **Plain light, frozen material** (user, 2026-12-03: "simple lights and it's the material (not all,
@@ -1018,11 +1018,12 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   drop; same day: under a Team container "the top tube extends too long"): a piece serves the tanks of
   the drops beyond it and is lit with them, so under Treasury the header is lit from Mint to Treasury's
   drop and no further.
-- **Locked is named like the groups, and its lid wears a padlock** (user, 2026-12-05: "show locked like
+- **Locked is named like the groups, and wears a padlock** (user, 2026-12-05: "show locked like
   all the other labels, also show a lock printed on the lid"): a `PlantSign` under the staked shelf's
   front edge at its column (the DOM label keeps only its reading state), and `makeLockSign` — the HUD's
-  lock outline as canvas strokes — lying flat on the lid, shackle to the back, 0.85 of the tank wide
-  (at the near-level resting camera a flat print is foreshortened about 4:1, so it is drawn large).
+  lock outline as canvas strokes. **Locked is a tank like a staked one** (user, 2026-12-06: "Locked as a
+  tank like staked", after "a large 'locked' container looks strange"): frozen contents, no lid, no
+  unbonding band; the padlock stands upright on the glass's front near the top (`LOCK_MARK`).
 - **The filter lights its line.** `feeLineOfNet` maps the committed network to its line and
   `feeLineDimmed` (both `plantLayout`, tested) says which pipes step back by the row's `dim`: only the
   OTHER fee lines; tanks, mint pipes and valves never answer the filter.
@@ -1032,9 +1033,14 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **Pipes are GLASS TUBES, and a bead is one EVENT** (user, 2026-12-03). Each pipe draws the vessels'
   own glass (`vesselGlass`, no glint) as ONE tube swept along its path with every bend ROUNDED
   (`plantLayout.roundPath`, `PIPE_BEND`; user, 2026-12-05: cylinders meeting at a corner read as "two straight lines
-  attached to each other"). **ONE bend for every pipe**, 0.3 (user, 2026-12-06: "make the pipe curve a bit more
-  angular for the fee pipes; also keep it consistent across the scene"): a pipe on a tee used to turn at 0.3 and every
-  other at 0.6, so the plant read as two curvatures. `roundPath` still caps a bend at half of each run. **Where a pipe SPLITS it wears a TEE** (`layout.tees`: a sleeve round the through pipe and
+  attached to each other"). **ONE bend for every pipe** (user, 2026-12-06: "make the pipe curve a bit more
+  angular for the fee pipes; also keep it consistent across the scene"). **A right-angle turn wears an ELBOW
+  fitting** (same day, option A: a swept tube's inner wall turns far tighter than its outer one, and
+  neighbouring lanes' bends did not nest): `plantLayout.elbowSplit` cuts a path at every turn of
+  `ELBOW_TURN` (80°) or more into straight runs and elbows; an elbow is a short sleeve at the fittings' one
+  radius (`FITTING_R`, the tee's too) bent at `PIPE_BEND` 0.2, so a pipe's corner reads as a part, not a
+  curve. A gentler turn stays inside its run and is rounded there ("only use it for 90% angles"). The bead
+  paths are not cut. **Where a pipe SPLITS it wears a TEE** (`layout.tees`: a sleeve round the through pipe and
   one round the branch, `TEE`; same day: "when tube splits, shouldn't you use a t-junction instead?") — the mint
   drops off the header, the staked row's stubs; the header's LAST drop is the header turning, so it is a bend.
   **A bead rides the whole way** (`layout.beadPaths`): a mint drop's leaves the Input, runs the header and turns down its
@@ -1051,18 +1057,21 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   the transfers' line, rising from Community left of the stack, takes the HIGHEST lane and passes
   over every network's riser; the unlisted networks' takes the lowest. The deck's out frame reaches over the
   stack. A payer-less network's Community variant keeps its lane and so can cross lower runs.
-  **The lanes FAN IN to the flare as they fan out of their tank** (user, same day): every lane turns
-  in at one x and slants to the burn's collector, and `burn.header` is the collector's short neck
-  into the flare.
+  **The lanes meet in a MANIFOLD** (user, 2026-12-06: "instead of curving all into 1, why not each to
+  1 tube at 90% to gather all then t-junction to the fees circle?"): `plantLayout.feeManifold` (both
+  arrangements) stands one upright collector at the fittings' radius just before Fees, every lane runs
+  level into its side, and `burn.header` is the neck leaving its middle in a T to the port. The lanes'
+  risers stand at least a tube and a gap apart (`FEE_RISE`). A bead runs its lane, the collector to the
+  middle and the neck.
 - **INPUT and OUTPUT are GLASS PORTS on one line** (user, 2026-12-04, option B in the companion: the
   words on the pointed plates were "hard to read", the two ends "need attention"; the plates had
   replaced a pump box and a flare cone on 2026-12-03). `plantLayout.terminals` places two round ports
   (`IO_PORT`) at one height, each touching its pipe's end: the mint header's, which is the fee lanes'
-  MIDDLE (`ioY`), so the lanes fan in level from above and below. A port is a film of glass, a dim
+  MIDDLE (`ioY`), the manifold's middle. A port is a film of glass, a dim
   rim and a hub (`SupplyView._buildMachines`, `PORT`); both pick the deck. **Input's rim IS the epoch
   clock**: it fills clockwise from the top as the epoch runs out (a draw range, `setEpochClock` —
   the Engine's `_syncPlantClock` hands it `epochClock` over the settled window, the fold the label
-  reads) and stands empty unmeasured. **Output's rim lights when a fee lands** and fades
+  reads) and stands empty unmeasured. **Output's rim lights when a fee lands**
   (`feeLanded`, from `_releaseSupply`). The names are signs over the ports (`PlantSign`); under each
   port `PlantLabels` writes what flows and its clock ("Mint / Epoch N", "Fees / last N seconds ago",
   `IoId` anchors). The word "burn" is identifiers-only: the source read (`src/data/CLAUDE.md`, "The
@@ -1130,7 +1139,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   it does), and the staking pipe is centred on its column.
 - **One bead colour; the Fees port wears the fee's network** (user, 2026-12-06): every bead is $DAG,
   so every bead is the structure ink, and a fee line's network is its pipe's colour. A fee bead
-  reaching the port lights its rim and face in that hue, fading over `PORT.flashS`.
+  reaching the port lights its rim and face in that hue for `PORT.flashS`.
 - **A bead entering a tank lights it** (user, 2026-12-06: "same principle as when it hits the fees
   circle"): `plantLayout.rideEnd` names the tank a ride ends in (a drop's recipient, a delegators' ride's
   staked tank, a stake's staked tank, an unstake's liquid tank; none for a fee line), and the tank's rim,
@@ -1143,7 +1152,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   bright"): a tank's rims, base, band and lid rise by `PLANT_LOOK.ring`, its glass rim by `shine`; the
   fill keeps its resting glow.
 - **On a phone the fee lines meet only at Fees** (user, 2026-12-06): each lane rises on its own riser
-  outside the staked column and runs level into a fan just before the port; the phone camera is
+  outside the staked column and runs level into the manifold just before the port; the phone camera is
   level, so every vertical stays vertical on screen.
 - **A bead leaves a trail in its pipe's colour** (user, 2026-12-06: "Give each bead a trail based on
   the metagraph color"): `BEAD_LOOK.trail` marks behind each bead along its own path, shrinking and
@@ -1155,7 +1164,8 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   epoch does not wash into one blob.
 - **Fees answers in the same instrument** (user, 2026-12-06: "same outer ring width and color that when
   ever a bead arrives, also good contrast like you fixed for the mint"): a landing fee lights the
-  same wide rim whole in its network's colour, over a faint face (`PORT.pie`), and fades.
+  same wide rim whole in its network's colour, over a faint face (`PORT.pie`). **It holds full and goes
+  out, no fade** (same day: "drop the fade to make it more pop").
 - **The Fees clock counts from the last ARRIVAL** (user, 2026-12-06: "should go to 0", chosen over the
   fee's on-chain age): a fee is replayed once its snapshot is read, so its bead arrives ~15 s after the
   fee was paid. The sign states the paid time only until the first bead arrives; from then on each
@@ -1164,7 +1174,8 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **Every tank wears a panel** (user, 2026-12-06: "a front panel to each place to show the amount +
   percentage in 3d scene? Phone and normal mode", on the base's front): in the wide plant a tag
   (`TAG`, `PlantLayout.tags`) hangs from each pad's front edge — a faint plate with a hairline edge, the
-  amount over the share (`makePanel` / `setPanelText`, words from `supplyStocks.panelWords`, the one
+  SHARE alone, one smaller line (user, same day: "don't show size because its on the container
+  measurement already"; `TAG` 1.7 → 1.0; a plate with no share states its reading state) (`makePanel` / `setPanelText`, words from `supplyStocks.panelWords`, the one
   reading the levels are drawn from), "reading…" and "readings disagree" alike; the foot signs stand
   under the tags. The phone's tall plant hangs none (at its scale the words stood ~7px and a tag met
   the next row's tank): there the same words stand beside each tank with its name (`PlantLabels`).

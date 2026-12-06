@@ -13,8 +13,9 @@
 // that firms toward the sides seen at an angle, so the vessel reads without an outline). What it holds
 // says the KIND: LIQUID is the accent, translucent, under a paler surface disc; STAKED is the same
 // $DAG FROZEN — the accent lifted toward the pale end of the ground, denser, no lid; its UNBONDING
-// band, at the top of the block, is halfway back to liquid (it is thawing); Locked is liquid under a
-// CLOSED LID. A bracket draws nothing of its own: its column, the two shelves and its name at the foot
+// band, at the top of the block, is halfway back to liquid (it is thawing); Locked is the staked
+// tank's frozen block with a padlock printed on its glass (user, 2026-12-06: "Locked as a tank like
+// staked"; its closed lid is gone). A bracket draws nothing of its own: its column, the two shelves and its name at the foot
 // say it.
 //
 // PLAIN LIGHT, FROZEN MATERIAL (round 1's lighting; user 2026-12-03: "simple lights and it's the
@@ -81,7 +82,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, IO_PORT, isHolderSide, rideEnd, SCALE_MARKS_MAX, TAG, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, FITTING_R, IO_PORT, isHolderSide, rideEnd, elbowSplit, SCALE_MARKS_MAX, TAG, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
@@ -109,7 +110,7 @@ import type { SceneView } from "./SceneView";
  *  rest is `emissive`, their own glow, so the level reads the same under any rig), `cap` the surface
  *  disc, `capLift` how far the disc is lifted toward the pale end, `frozen` how far the stake is (`frozenPaper` on the light ground, where the rind darkens its edges instead of whitening them) and
  *  `thaw` how far its unbonding band comes back toward liquid, `trim` the base and the rim band,
- *  `edge` the rim hairlines, `lid` Locked's lid, `shelf`/`shelfEdge` a shelf's slab and its outline, `post` a group's uprights (hairlines between its two pads), `scale` the
+ *  `edge` the rim hairlines, `shelf`/`shelfEdge` a shelf's slab and its outline, `post` a group's uprights (hairlines between its two pads), `scale` the
  *  scale marks (one per round step of $DAG), and `inset` how much of the vessel's radius the contents fill. `plate` is the gain a MEASURED ZERO's film takes
  *  on its fill: a plate is drawn, at the film's thickness and muted, so it never reads as the empty
  *  shell of a tank still being read (rule 10).
@@ -125,7 +126,7 @@ export const PLANT_LOOK: Readonly<{
   rough: number; roughFrozen: number; coat: number; env: number; envPaper: number; metal: number; trimRough: number;
   fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
   cap: number; capLift: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
-  edge: number; lid: number; shelf: number; shelfEdge: number; post: number; wall: number; scale: number; inset: number; plate: number;
+  edge: number; shelf: number; shelfEdge: number; post: number; wall: number; scale: number; inset: number; plate: number;
   pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
   ring: number; shine: number; arrive: number;
@@ -136,7 +137,7 @@ export const PLANT_LOOK: Readonly<{
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
   cap: 0.55, capLift: 0.3, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
-  edge: 0.3, lid: 0.5, shelf: 0.16, shelfEdge: 0.4, post: 0.4, wall: 0.015, scale: 0.16, inset: 0.93, plate: 0.35,
+  edge: 0.3, shelf: 0.16, shelfEdge: 0.4, post: 0.4, wall: 0.015, scale: 0.16, inset: 0.93, plate: 0.35,
   // THE FOCUS LIGHTS THE VESSEL, NEVER ITS CONTENTS (user, 2026-12-06: "instead of highlighting the
   // contents of the container (gets too bright) highlight the container instead (outer rims etc)"):
   // `ring` what the rim hairlines, the base and the rim band gain at full focus (× their own level),
@@ -265,7 +266,6 @@ interface Tank extends Unit {
   edgeMat: THREE.LineBasicMaterial;
   fill: THREE.Mesh;
   fillMat: THREE.MeshStandardMaterial;
-  lidMat: THREE.MeshStandardMaterial | null;
   frosted: boolean;
   shown: boolean;
   /** A measured zero: the fill stands at the film, muted by `PLANT_LOOK.plate`. */
@@ -332,7 +332,7 @@ interface Machine extends Unit {
   out: boolean;
 }
 /** THE PORTS' LOOK: the rim's width `t` (world), its segments, the dim rim's opacity `track`, the lit
- *  rim's `arc`, the hub's radius, how long a fee's light takes to fade (`flashS`), and the names'
+ *  rim's `arc`, the hub's radius, how long a fee's light holds before it cuts out (`flashS`; a tank's entering-bead light fades over the same), and the names'
  *  sign height and its gap over the port. */
 // THE EPOCH'S FILL READS (user, 2026-12-06: "the filling of the mint circle based on epoch is hard
 // to see, needs a bit more design / contrast"): Mint's lit rim is wider than the track it runs over
@@ -355,13 +355,18 @@ const MARK_SEG = 12;
  *  end, `seg` the patch's segments around the curve, `op` its opacity. */
 const MARK_TEXT: Readonly<{ h: number; gap: number; seg: number; op: number }> = { h: 0.4, gap: 0.05, seg: 10, op: 0.85 };
 
-/** A TEE FITTING: its sleeves' radius, how far the through sleeve reaches either side of the
- *  junction, and how far the branch sleeve reaches down the branch (world units). */
-const TEE: Readonly<{ r: number; run: number; branch: number }> = { r: 0.19, run: 0.42, branch: 0.5 };
-
-/** A pipe's swept tube: a ring every `step` world units along it (fine enough to turn a bend
+/** Locked's padlock on its glass: its height up the tank (`y`, of the tank's height) and its size
+ *  (`w`, of the tank's width). */
+const LOCK_MARK: Readonly<{ y: number; w: number }> = { y: 0.8, w: 0.3 };
+/** A TEE FITTING: its sleeves' radius — EVERY fitting's, the elbows' too (one fitting size, user
+ *  2026-12-06; 0.16 lets neighbouring fee risers clear an elbow) — how far the through sleeve reaches
+ *  either side of the junction, and how far the branch sleeve reaches down the branch (world units). */
+const TEE: Readonly<{ r: number; run: number; branch: number }> = { r: FITTING_R, run: 0.42, branch: 0.5 };
+/** A swept run's tube: a ring every `step` world units along it (fine enough to turn a bend
  *  smoothly), `max` rings at most. */
 const TUBE_SEG: Readonly<{ step: number; max: number }> = { step: 0.07, max: 700 };
+/** An ELBOW FITTING: how far its sleeve reaches along each leg from the corner (`plantLayout.elbowSplit`). */
+const ELBOW: Readonly<{ reach: number }> = { reach: 0.3 };
 
 /** A polyline as a curve, parametrised by length: what `TubeGeometry` sweeps a pipe along. */
 class PolyCurve extends THREE.Curve<THREE.Vector3> {
@@ -577,7 +582,7 @@ export class SupplyView implements SceneView {
 
     // The one vessel's geometry: a round wall standing on its base (the layout's y is the base
     // centre; `w` is the diameter), its two rim circles as hairlines, the contents a unit-high
-    // cylinder scaled to the level with a surface disc at its top, a base, a rim band, a lid.
+    // cylinder scaled to the level with a surface disc at its top, a base, a rim band.
     const { w, h } = L.tanks[0];
     const r = w / 2, ri = r * PLANT_LOOK.inset;
     const shellGeo = new THREE.CylinderGeometry(r, r, h, ROUND_SEG, 1, true).translate(0, h / 2, 0); // event-time
@@ -587,11 +592,11 @@ export class SupplyView implements SceneView {
     const capGeo = new THREE.CircleGeometry(ri, ROUND_SEG).rotateX(-Math.PI / 2).translate(0, 1, 0); // event-time
     const baseGeo = new THREE.CylinderGeometry(r * 1.1, r * 1.1, 0.28, ROUND_SEG).translate(0, -0.14, 0); // event-time
     const bandGeo = new THREE.CylinderGeometry(r * 1.03, r * 1.03, 0.16, ROUND_SEG, 1, true).translate(0, h - 0.08, 0); // event-time
-    const lidGeo = new THREE.CylinderGeometry(r * 1.04, r * 1.04, 0.2, ROUND_SEG).translate(0, h + 0.1, 0); // event-time
-    this._geo.push(shellGeo, edgeGeo, fillGeo, rindGeo, capGeo, baseGeo, bandGeo, lidGeo);
+    this._geo.push(shellGeo, edgeGeo, fillGeo, rindGeo, capGeo, baseGeo, bandGeo);
 
     for (const slot of L.tanks) {
-      const frosted = slot.plane === "staked";
+      // Staked and Locked hold frozen $DAG; only the staked tanks have an unbonding compartment.
+      const frosted = slot.plane !== "liquid";
       const g = new THREE.Group(); // event-time
       g.position.set(slot.x, slot.y, slot.z);
       g.visible = false;
@@ -625,25 +630,18 @@ export class SupplyView implements SceneView {
       band.renderOrder = 3;
       g.add(fill, shell, edges, base, band);
       let unb: THREE.Mesh | null = null, unbMat: THREE.MeshStandardMaterial | null = null;
-      if (frosted) {
+      if (slot.plane === "staked") {
         unbMat = new THREE.MeshPhysicalMaterial({ transparent: true, depthWrite: false, metalness: 0, envMap: this._env, roughness: PLANT_LOOK.rough, clearcoat: PLANT_LOOK.coat * 0.5, clearcoatRoughness: 0.12 }); // event-time
         unb = new THREE.Mesh(fillGeo, unbMat); // event-time
         unb.renderOrder = 1;
         unb.visible = false;
         g.add(unb);
       }
-      let lidMat: THREE.MeshStandardMaterial | null = null;
-      if (slot.plane === "locked") {
-        lidMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, envMap: this._env, metalness: PLANT_LOOK.metal, roughness: PLANT_LOOK.trimRough }); // event-time
-        const lid = new THREE.Mesh(lidGeo, lidMat); // event-time
-        lid.renderOrder = 3;
-        g.add(lid);
-      }
       this.group.add(g);
       const bracket = isBracketId(slot.id) ? slot.id : bracketOf(slot.id);
       this._tanks.push({
-        id: slot.id, bracket, slot, group: g, shell, shellMat, edgeMat, fill, fillMat, capMat, trimMat, rindMat, lidMat, frosted, shown: false, plate: false,
-        gi: frosted ? groupIndex(slot.id) : -1, unb, unbMat, unbFrac: 0,
+        id: slot.id, bracket, slot, group: g, shell, shellMat, edgeMat, fill, fillMat, capMat, trimMat, rindMat, frosted, shown: false, plate: false,
+        gi: slot.plane === "staked" ? groupIndex(slot.id) : -1, unb, unbMat, unbFrac: 0,
         slosh, tx: 0, tz: 0, vx: 0, vz: 0, omega: SLOSH.omega * (1 + SLOSH.spread * Math.sin(this._tanks.length * 2.4)),
         presence: 1, presenceT: 1, focus: 0, focusT: 0, arrive: 0,
       });
@@ -697,9 +695,14 @@ export class SupplyView implements SceneView {
       const text = sg.name === "liquid" ? "Liquid" : sg.name === "staked" ? "Staked" : plantName(sg.name);
       this._signs.push(makeSign(this._colors, text, sg.at[0], sg.at[1], sg.at[2], SIGN.h, sg.align));
     }
-    // LOCKED'S LID WEARS A PADLOCK (user, 2026-12-05: "also show a lock printed on the lid").
+    // LOCKED WEARS A PADLOCK on its glass, upright near the top of its front (user, 2026-12-06: "Locked
+    // as a tank like staked" — the lid it was printed on is gone).
     const locked = L.tanks.find((t) => t.id === "locked");
-    if (locked) this._signs.push(makeLockSign(this._colors, locked.x, locked.y + locked.h + 0.21, locked.z, locked.w * 0.85));
+    if (locked) {
+      const lock = makeLockSign(this._colors, locked.x, locked.y + locked.h * LOCK_MARK.y, locked.z + locked.d / 2 + 0.03, locked.w * LOCK_MARK.w);
+      lock.rotation.x = 0;
+      this._signs.push(lock);
+    }
     // EACH TANK'S PANEL hangs from its pad's front edge (`PlantLayout.tags`): its amount over its share.
     for (const t of L.tanks) {
       const at = L.tags.get(t.id);
@@ -793,11 +796,37 @@ export class SupplyView implements SceneView {
     return tube;
   }
 
+  /** A run of pipe between fittings (event-time): a plain tube when it is straight, else a tube
+   *  swept along it with its gentle corners rounded at the pipe's one bend. Flush at both ends. */
+  private _run(run: readonly Vec3[], mat: THREE.Material): THREE.Mesh {
+    if (run.length === 2) return this._tube(new THREE.Vector3(...run[0]), new THREE.Vector3(...run[1]), mat, PLANT_LOOK.tubeR, false, false); // event-time
+    const pts = roundPath(run, PIPE_BEND).map((q) => new THREE.Vector3(q[0], q[1], q[2])); // event-time
+    const curve = new PolyCurve(pts); // event-time
+    const tg = new THREE.TubeGeometry(curve, Math.min(TUBE_SEG.max, Math.max(8, Math.ceil(curve.total / TUBE_SEG.step))), PLANT_LOOK.tubeR, 16, false); // event-time
+    this._geo.push(tg);
+    const tube = new THREE.Mesh(tg, mat); // event-time
+    tube.renderOrder = 2;
+    this.group.add(tube);
+    return tube;
+  }
+
+  /** An ELBOW FITTING round one corner (event-time): a sleeve the tees' size swept from `a` round the
+   *  corner to `b`, turning at the pipe's one bend (`PIPE_BEND`), where the beads turn. */
+  private _elbow(way: readonly Vec3[], mat: THREE.Material): THREE.Mesh {
+    const pts = roundPath(way, PIPE_BEND).map((q) => new THREE.Vector3(q[0], q[1], q[2])); // event-time
+    const eg = new THREE.TubeGeometry(new PolyCurve(pts), 16, TEE.r, 16, false); // event-time
+    this._geo.push(eg);
+    const elbow = new THREE.Mesh(eg, mat); // event-time
+    elbow.renderOrder = 2;
+    this.group.add(elbow);
+    return elbow;
+  }
+
   /** A straight piece of pipe, STOPPED AT EVERY FITTING it meets (`trimAtTees`): the glass is
    *  see-through, so a pipe inside a tee's sleeve showed through it. */
-  private _pieceTube(run: readonly Vec3[], mat: THREE.Material): THREE.Mesh {
+  private _pieceTube(run: readonly Vec3[], mat: THREE.Material, R: number = PLANT_LOOK.tubeR): THREE.Mesh {
     const c = trimAtTees(run[0], run[1], this._layout?.tees ?? [], TEE.run, TEE.branch);
-    return this._tube(new THREE.Vector3(...c.a), new THREE.Vector3(...c.b), mat, PLANT_LOOK.tubeR, !c.cutA, !c.cutB); // event-time
+    return this._tube(new THREE.Vector3(...c.a), new THREE.Vector3(...c.b), mat, R, !c.cutA, !c.cutB); // event-time
   }
 
   /** One pipe: its tube and, for a pipe that is a subject, a pick proxy along each segment. */
@@ -823,9 +852,10 @@ export class SupplyView implements SceneView {
     // THE PIPE IS A GLASS TUBE (user, 2026-12-03: the pipes were "tiny and simple lines", then "make
     // them look like glass also, now they are fuzzy"): the vessels' own glass along each segment — a
     // clear body that firms to a crisp edge where the wall turns away — wide enough that the beads
-    // run INSIDE it. ONE TUBE PER PIPE, swept along its rounded path (user, 2026-12-05: straight
-    // pieces meeting at a corner read as "two straight lines attached to each other"), so a bend is
-    // the same glass turning.
+    // run INSIDE it. EVERY CORNER WEARS AN ELBOW FITTING (user, 2026-12-06: "A, elbow fittings"; a
+    // swept tube's inner wall turned far tighter than its outer one, and side-by-side lanes' bends did
+    // not nest): the pipe is its straight runs, each stopped at a fitting, and a short sleeve round
+    // each corner (`elbowSplit`), the tees' own size, which the beads turn inside.
     const tubeMat = vesselGlass(this._keyDir);
     // The drawn tube stops at a fitting's end where the pipe starts or ends on one (`trimAtTees`).
     const cutPath = path.map((p): Vec3 => p);
@@ -834,26 +864,27 @@ export class SupplyView implements SceneView {
       cutPath[0] = trimAtTees(cutPath[0], cutPath[1], all, TEE.run, TEE.branch).a;
       cutPath[n - 1] = trimAtTees(cutPath[n - 2], cutPath[n - 1], all, TEE.run, TEE.branch).b;
     }
-    const drawn = roundPath(cutPath, bend).map((p) => new THREE.Vector3(p[0], p[1], p[2])); // event-time
-    const curve = new PolyCurve(drawn); // event-time
-    const tg = new THREE.TubeGeometry(curve, Math.min(TUBE_SEG.max, Math.max(8, Math.ceil(curve.total / TUBE_SEG.step))), PLANT_LOOK.tubeR, 16, false); // event-time
-    this._geo.push(tg);
-    const sweep = new THREE.Mesh(tg, tubeMat); // event-time
-    sweep.renderOrder = 2;
     // A pipe the layout cuts into PIECES (the mint header) is drawn as those, each in its own glass
-    // and lit with the tanks it serves; its one sweep is not drawn.
+    // and lit with the tanks it serves; its own runs are not drawn.
     const cut = (this._layout?.pieces ?? []).filter((c) => c.pipe === pipe);
     const tubes: THREE.Mesh[] = [];
-    if (cut.length === 0) { this.group.add(sweep); tubes.push(sweep); }
+    if (cut.length === 0) {
+      const split = elbowSplit(cutPath, ELBOW.reach);
+      for (const r of split.runs) tubes.push(this._run(r, tubeMat));
+      for (const e of split.elbows) tubes.push(this._elbow([e.a, e.at, e.b], tubeMat));
+    }
     for (const c of cut) {
       const cm = vesselGlass(this._keyDir);
-      const tube = this._pieceTube(c.run, cm);
-      this._stubs.push({ serves: c.serves, tube, mat: cm, of: pipe, lit: true, always: true });
+      // A WIDE piece is a fitting's width: the fees' manifold.
+      const tube = this._pieceTube(c.run, cm, c.wide ? TEE.r : PLANT_LOOK.tubeR);
+      // A pipe drawn in pieces picks by them (the manifold is not on the pipe's own path).
+      const proxy = this._proxy(c.run[0], c.run[c.run.length - 1], id, id === "deck" ? pipeSide(pipe) ?? undefined : undefined) ?? undefined;
+      this._stubs.push({ serves: c.serves, tube, mat: cm, of: pipe, lit: true, always: true, proxy });
     }
     const proxies: THREE.Mesh[] = [];
     // A header carries its deck side, a valve pipe its own (`valve`: the run and its two tanks).
     const pickSide: PlantSide | undefined = id === "deck" ? pipeSide(pipe) ?? undefined : valveTankOf(id) != null ? "valve" : undefined;
-    for (let i = 1; i < path.length; i++) {
+    for (let i = 1; i < path.length && cut.length === 0; i++) {
       const proxy = this._proxy(path[i - 1], path[i], id, pickSide);
       if (proxy) proxies.push(proxy);
     }
@@ -892,7 +923,7 @@ export class SupplyView implements SceneView {
             [f.at[0] - f.run[0] * TEE.run, f.at[1] - f.run[1] * TEE.run, f.at[2] - f.run[2] * TEE.run], f.at,
             [f.at[0] + f.branch[0] * TEE.branch, f.at[1] + f.branch[1] * TEE.branch, f.at[2] + f.branch[2] * TEE.branch],
           ], PIPE_BEND).map((q) => new THREE.Vector3(q[0], q[1], q[2])); // event-time
-          const eg = new THREE.TubeGeometry(new PolyCurve(way), 16, PLANT_LOOK.tubeR, 16, false); // event-time
+          const eg = new THREE.TubeGeometry(new PolyCurve(way), 16, TEE.r, 16, false); // event-time
           this._geo.push(eg);
           const elbow = new THREE.Mesh(eg, em); // event-time
           elbow.renderOrder = 2;
@@ -1220,7 +1251,8 @@ export class SupplyView implements SceneView {
   private _writePanels(): void {
     for (const [id, panel] of this._panels) {
       const w = panelWords(this._readings.get(id));
-      setPanelText(panel, w.amount, w.share);
+      // The share alone: the scale marks already state the amount.
+      setPanelText(panel, w.share, w.amount);
     }
   }
 
@@ -1479,7 +1511,9 @@ export class SupplyView implements SceneView {
     this._dirty = false;
     const a = this._fades.alpha;
     for (const sg of this._signs) (sg.material as THREE.MeshBasicMaterial).opacity = SIGN.op * a;
-    const flash = this._feeFlash / PORT.flashS;
+    // THE FEES PORT POPS, IT DOES NOT FADE (user, 2026-12-06: "drop the fade to make it more pop"):
+    // full colour for `PORT.flashS`, then straight back to rest.
+    const flash = this._feeFlash > 0 ? 1 : 0;
     const boost = FOCUS_ROWS.supply.boost;
     const pulseS = PLANT_LOOK.pulseS, pulseK = PLANT_LOOK.pulse;
     const body = isLightGround(this._colors) ? PLANT_LOOK.paperFill : 1;
@@ -1508,7 +1542,6 @@ export class SupplyView implements SceneView {
       t.capMat.opacity = PLANT_LOOK.cap * p * plate;
       t.rindMat.uniforms.uOp.value = p * plate;
       t.fillMat.emissiveIntensity = PLANT_LOOK.emissive * lift * plate;
-      if (t.lidMat) t.lidMat.opacity = Math.min(1, PLANT_LOOK.lid * ring) * a;
     }
     const idle = PLANT_LOOK.idle;
     const tubeBody = isLightGround(this._colors) ? PLANT_LOOK.tubeBodyPaper : PLANT_LOOK.tubeBody;
@@ -1651,7 +1684,6 @@ export class SupplyView implements SceneView {
       t.fillMat.envMapIntensity = envInt;
       t.trimMat.envMapIntensity = envInt;
       if (t.unbMat) t.unbMat.envMapIntensity = envInt;
-      if (t.lidMat) t.lidMat.envMapIntensity = envInt;
       t.shellMat.uniforms.uBody.value = light ? PLANT_LOOK.glassBodyPaper : PLANT_LOOK.glassBody;
       t.shellMat.uniforms.uRim.value = light ? PLANT_LOOK.glassRimPaper : PLANT_LOOK.glassRim;
       t.edgeMat.color.setHex(ink);
@@ -1666,7 +1698,6 @@ export class SupplyView implements SceneView {
         t.unbMat.emissive.copy(tone);
         t.unbMat.color.copy(tone).multiplyScalar(lit);
       }
-      if (t.lidMat) t.lidMat.color.setHex(ink);
     }
     // The pipes: structural ink, and a fee line in its network's hue. EVERY OTHER PIPE IS ONE COLOUR
     // (user, 2026-12-05: the staking pipes "the same color as the rest" — they wore a paler frost).
@@ -1694,7 +1725,7 @@ export class SupplyView implements SceneView {
   /** Tear the plant down to an empty root (a re-layout, and dispose). */
   private _clear(): void {
     for (const t of this._tanks) {
-      t.shellMat.dispose(); t.edgeMat.dispose(); t.fillMat.dispose(); t.capMat.dispose(); t.trimMat.dispose(); t.rindMat.dispose(); t.lidMat?.dispose(); t.unbMat?.dispose();
+      t.shellMat.dispose(); t.edgeMat.dispose(); t.fillMat.dispose(); t.capMat.dispose(); t.trimMat.dispose(); t.rindMat.dispose(); t.unbMat?.dispose();
       t.group.removeFromParent();
     }
     for (const f of this._frames) {
