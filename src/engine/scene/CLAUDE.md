@@ -1128,6 +1128,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **The two clocks are scene signs** (user, 2026-12-06: "we use css/html for the popovers, anchors
   etc"): "Epoch N" under Mint and "N seconds ago" under Fees are `makeLiveSign`s, redrawn only when
   their words change. DOM stays for hover cards, callouts and the phone's tank labels.
+- **The focus lights the vessel, never its contents** (user, 2026-12-06: the contents "gets too
+  bright"): a tank's rims, base, band and lid rise by `PLANT_LOOK.ring`, its glass rim by `shine`; the
+  fill keeps its resting glow.
 
 ## The History view's ground
 

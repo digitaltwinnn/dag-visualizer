@@ -126,6 +126,7 @@ export const PLANT_LOOK: Readonly<{
   edge: number; lid: number; shelf: number; shelfEdge: number; post: number; wall: number; scale: number; inset: number; plate: number;
   pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
+  ring: number; shine: number;
 }> = {
   glassBody: 0.01, glassRim: 0.18, glassBodyPaper: 0.03, glassRimPaper: 0.5, glassPow: 3,
   glint: 0.6, glintPaper: 0.8, gloss: 260,
@@ -134,6 +135,11 @@ export const PLANT_LOOK: Readonly<{
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
   cap: 0.55, capLift: 0.3, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
   edge: 0.3, lid: 0.5, shelf: 0.16, shelfEdge: 0.4, post: 0.4, wall: 0.015, scale: 0.16, inset: 0.93, plate: 0.35,
+  // THE FOCUS LIGHTS THE VESSEL, NEVER ITS CONTENTS (user, 2026-12-06: "instead of highlighting the
+  // contents of the container (gets too bright) highlight the container instead (outer rims etc)"):
+  // `ring` what the rim hairlines, the base and the rim band gain at full focus (× their own level),
+  // `shine` what the glass's grazing rim gains. The contents keep their resting glow.
+  ring: 2.2, shine: 1.4,
   // `tubeLit` what a lit pipe's glass BODY gains at full focus (the tube fills with its colour: its
   // opacity is already near 1 at rest, so opacity alone cannot highlight it),
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
@@ -1359,16 +1365,20 @@ export class SupplyView implements SceneView {
     const boost = FOCUS_ROWS.supply.boost;
     const pulseS = PLANT_LOOK.pulseS, pulseK = PLANT_LOOK.pulse;
     const body = isLightGround(this._colors) ? PLANT_LOOK.paperFill : 1;
+    const rimBase = isLightGround(this._colors) ? PLANT_LOOK.glassRimPaper : PLANT_LOOK.glassRim;
     for (const t of this._tanks) {
       if (!t.shown) continue;
       const p = t.presence * a;
-      const lift = t.presence + boost * t.focus;
+      // The vessel takes the focus; its contents keep their resting light (`ring`, `shine`).
+      const lift = t.presence;
+      const ring = t.presence + PLANT_LOOK.ring * t.focus;
       t.shellMat.uniforms.uOp.value = p;
-      t.trimMat.opacity = PLANT_LOOK.trim * p;
+      t.shellMat.uniforms.uRim.value = rimBase * (1 + PLANT_LOOK.shine * t.focus);
+      t.trimMat.opacity = Math.min(1, PLANT_LOOK.trim * ring) * a;
       // A delegation pulses the outline; a withdrawal with no compartment standing pulses it too.
       const unbPulse = t.gi >= 0 ? this._unbPulse[t.gi] / pulseS : 0;
       const edgePulse = t.gi >= 0 ? Math.max(this._tankPulse[t.gi] / pulseS, t.unb?.visible ? 0 : unbPulse) : 0;
-      t.edgeMat.opacity = Math.min(1, PLANT_LOOK.edge * lift * (1 + pulseK * edgePulse)) * a;
+      t.edgeMat.opacity = Math.min(1, PLANT_LOOK.edge * ring * (1 + pulseK * edgePulse)) * a;
       if (t.unbMat) {
         t.unbMat.opacity = Math.min(1, PLANT_LOOK.unbonding * body * p * (1 + pulseK * unbPulse));
         t.unbMat.emissiveIntensity = PLANT_LOOK.emissive * lift * (1 + pulseK * unbPulse);
@@ -1378,7 +1388,7 @@ export class SupplyView implements SceneView {
       t.capMat.opacity = PLANT_LOOK.cap * p * plate;
       t.rindMat.uniforms.uOp.value = p * plate;
       t.fillMat.emissiveIntensity = PLANT_LOOK.emissive * lift * plate;
-      if (t.lidMat) t.lidMat.opacity = PLANT_LOOK.lid * p;
+      if (t.lidMat) t.lidMat.opacity = Math.min(1, PLANT_LOOK.lid * ring) * a;
     }
     const idle = PLANT_LOOK.idle;
     const tubeBody = isLightGround(this._colors) ? PLANT_LOOK.tubeBodyPaper : PLANT_LOOK.tubeBody;
