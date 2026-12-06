@@ -366,7 +366,7 @@ export class SupplyView implements SceneView {
   /** The staked row's header pieces and stubs, each with the staked tanks it serves. */
   /** Does this tank stand on the stage (shown)? The pipes' lit rule asks it. A stable closure. */
   private _standing = (id: PartId): boolean => this._tanks.some((t) => t.id === id && t.shown);
-  private _stubs: { serves: readonly PlantId[]; tube: THREE.Mesh; mat: GlassMaterial; of: PipeId; lit: boolean; always?: boolean; unless?: readonly PlantId[]; litBy?: readonly PlantId[] }[] = [];
+  private _stubs: { serves: readonly PlantId[]; tube: THREE.Mesh; mat: GlassMaterial; of: PipeId; lit: boolean; always?: boolean; unless?: readonly PlantId[]; litBy?: readonly PlantId[]; needs?: readonly PlantId[] }[] = [];
   private _frames: Frame[] = [];
   /** The scale lines: their materials ride the FadeSet, built once per layout. */
   private _scale: THREE.Line[] = [];
@@ -821,7 +821,24 @@ export class SupplyView implements SceneView {
         // the branch sleeve lights with its own tank alone.
         const tm = vesselGlass(this._keyDir);
         through.material = tm;
-        this._stubs.push({ serves: f.serves, litBy: [...f.serves, ...beyond], tube: through, mat: tm, of: pipe, lit: true }, { serves: f.serves, tube: branch, mat: fm, of: pipe, lit: true });
+        this._stubs.push({ serves: f.serves, needs: beyond, litBy: [...f.serves, ...beyond], tube: through, mat: tm, of: pipe, lit: true }, { serves: f.serves, needs: beyond, tube: branch, mat: fm, of: pipe, lit: true });
+        // THE LINE'S LAST TANK TAKES A BEND, NOT A TEE (user, 2026-12-06: "community stake mint does
+        // not need a t junction"): while no tank beyond this one stands, nothing runs on, so the
+        // fitting is replaced by a plain rounded turn of the pipe into its tank.
+        {
+          const em = vesselGlass(this._keyDir);
+          const way = roundPath([
+            [f.at[0] - f.run[0] * TEE.run, f.at[1] - f.run[1] * TEE.run, f.at[2] - f.run[2] * TEE.run], f.at,
+            [f.at[0] + f.branch[0] * TEE.branch, f.at[1] + f.branch[1] * TEE.branch, f.at[2] + f.branch[2] * TEE.branch],
+          ], TEE_BEND).map((q) => new THREE.Vector3(q[0], q[1], q[2])); // event-time
+          const eg = new THREE.TubeGeometry(new PolyCurve(way), 16, PLANT_LOOK.tubeR, 16, false); // event-time
+          this._geo.push(eg);
+          const elbow = new THREE.Mesh(eg, em); // event-time
+          elbow.renderOrder = 2;
+          elbow.visible = false;
+          this.group.add(elbow);
+          this._stubs.push({ serves: f.serves, unless: beyond, tube: elbow, mat: em, of: pipe, lit: true });
+        }
         if (beyond.length) {
           const gm = vesselGlass(this._keyDir);
           const fill = this._tube(at.clone().addScaledVector(run, -TEE.run), at.clone().addScaledVector(run, TEE.run), gm, PLANT_LOOK.tubeR, false, false); // event-time
@@ -1032,6 +1049,8 @@ export class SupplyView implements SceneView {
       for (const id of st.serves) if (tankOnStage(id, shares.get(id))) { on = true; break; }
       // A filler stands only while the fitting it replaces does not.
       if (on && st.unless) for (const id of st.unless) if (tankOnStage(id, shares.get(id))) { on = false; break; }
+      // A fitting stands only while the line runs on past it to a tank that stands.
+      if (on && st.needs) { on = false; for (const id of st.needs) if (tankOnStage(id, shares.get(id))) { on = true; break; } }
       if (on !== st.tube.visible) { st.tube.visible = on; changed = true; }
     }
     // A valve pair is drawn only while its staked tank stands.

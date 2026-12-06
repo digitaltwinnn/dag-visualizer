@@ -132,8 +132,9 @@ export const FILM_MIN = 0.01;
 export const STAKED_HEADER_Y = 5.45;
 
 const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "community", "metagraphs"];
-/** How far left of its column's middle a wide column's one staking pipe stands. */
-const VALVE_DX = 0.8;
+/** How far left of its column's middle a wide column's one staking pipe stands: centred (user,
+ *  2026-12-06: "center the in/out staking pipes"). */
+const VALVE_DX = 0;
 const TEAM_TANKS = ["treasury", "stardust", "foundation", "bridge"] as const;
 const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
@@ -693,9 +694,7 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   const reverse: PlantLayout["reverse"] = new Map();
   for (const g of Object.keys(LIQ_X) as LiquidTank[]) {
     const sx = LIQ_X[g];
-    // ONE tube, straight down beside the column's middle (the delegators' stub comes down the middle
-    // itself, behind, and the two read as one line when they share an x); an unstake rides it back up
-    // (`reverse`).
+    // ONE tube, straight down the column's middle; an unstake rides it back up (`reverse`).
     pipes.set(`lock.${g}`, [[sx - VALVE_DX, LIQ_Y, PLANT_Z], [sx - VALVE_DX, STK_Y + h, PLANT_Z]]);
     reverse.set(`payout.${g}`, `lock.${g}`);
     anchors.set(`valve.${g}`, [sx, valveY, PLANT_Z]);
