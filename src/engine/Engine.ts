@@ -360,7 +360,7 @@ export class Engine {
     this._ptrDown++;
     // A stale eat-flag would swallow the NEXT real click, so every gesture starts clean.
     this._eatClick = false;
-    this._panY = VIEW_POLICIES[this.mode].pitchLocked && e.pointerType === "touch" && this._ptrDown === 1 ? e.clientY : null;
+    this._panY = VIEW_POLICIES[this.mode].pitchLocked && breakpointOf(window.innerWidth) === "phone" && e.pointerType === "touch" && this._ptrDown === 1 ? e.clientY : null;
     // The subject orbit arms on a SOLO primary press (above); a second pointer ends it.
     if (this._ptrDown > 1) this._globeDragEnd();
     else if (VIEW_POLICIES[this.mode].dragOrbitsSubject && (e.pointerType !== "mouse" || e.button === 0) && !this.transition.active() && !this.cam.flying) {
@@ -2426,7 +2426,8 @@ export class Engine {
     const held = !this.cam.flying && !this.transition.active();
     const span = held ? policy.azimuthSpan : null;
     // A pitch-locked view pins both polar limits to the pitch the pose came to rest at.
-    if (held && policy.pitchLocked) this._lockedPolar ??= this.ctx.controls.getPolarAngle();
+    // ON A PHONE ONLY (user, 2026-12-06: "do the camera fixation only for phone").
+    if (held && policy.pitchLocked && breakpointOf(window.innerWidth) === "phone") this._lockedPolar ??= this.ctx.controls.getPolarAngle();
     else this._lockedPolar = null;
     this.ctx.controls.minPolarAngle = this._lockedPolar ?? policy.minPolarAngle;
     this.ctx.controls.maxPolarAngle = this._lockedPolar ?? (held ? policy.maxPolarAngle : Math.PI - 0.25);

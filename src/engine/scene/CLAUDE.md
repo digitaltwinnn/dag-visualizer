@@ -957,7 +957,8 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   `plantSide`, the `plant` action's `side`): taken on the Mint port, the mint header or the deck's `in`
   frame it lights the mint's pipes and the tanks the mint pays into; on the Fees side the fee lines,
   the collector and the tanks the fees are paid from. No side is the whole deck, as a card's hover is.
-- **The plant's pitch is locked, and a finger slides it** (user, 2026-12-05). `viewPolicy.pitchLocked`:
+- **On a phone the plant's pitch is locked, and a finger slides it** (user, 2026-12-05; phone only
+  since 2026-12-06 — tablet and desktop orbit freely inside the view's limits). `viewPolicy.pitchLocked`:
   the Engine pins both polar limits to the pitch the pose rests at, so a drag turns the plant sideways
   only (inside `azimuthSpan`); a solo touch drag's vertical travel moves the camera and its look-at up
   or down together, inside the plant's own height (`cameraRig.panRise`, `SupplyView.heightSpan`). The

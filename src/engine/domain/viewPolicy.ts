@@ -72,7 +72,9 @@ export interface ViewPolicy {
   // 2026-12-03): the liquid answers a camera move with a slosh and nothing more is asked of it.
   maxPolarAngle: number;
   azimuthSpan: number | null;
-  // Is the camera's PITCH held at the resting pose's, so a drag turns the scene sideways only? The
+  // ON A PHONE (the Engine gates the tier — user, 2026-12-06: "do the camera fixation only for
+  // phone"; tablet and desktop keep the stock orbit): is the camera's PITCH held at the resting
+  // pose's, so a drag turns the scene sideways only? The
   // Supply plant (user, 2026-12-05: "Make the scene only draggable horizontally, not vertically
   // (especially on phone … it should allow the scene to move up/down by finger"): its tanks are read
   // level, and on a phone the tall plant is a column the finger moves UP AND DOWN — there a touch
