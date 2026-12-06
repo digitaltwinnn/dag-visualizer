@@ -1032,7 +1032,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **Pipes are GLASS TUBES, and a bead is one EVENT** (user, 2026-12-03). Each pipe draws the vessels'
   own glass (`vesselGlass`, no glint) as ONE tube swept along its path with every bend ROUNDED
   (`plantLayout.roundPath`, `PIPE_BEND`; user, 2026-12-05: cylinders meeting at a corner read as "two straight lines
-  attached to each other"). **Where a pipe SPLITS it wears a TEE** (`layout.tees`: a sleeve round the through pipe and
+  attached to each other"). **ONE bend for every pipe**, 0.3 (user, 2026-12-06: "make the pipe curve a bit more
+  angular for the fee pipes; also keep it consistent across the scene"): a pipe on a tee used to turn at 0.3 and every
+  other at 0.6, so the plant read as two curvatures. `roundPath` still caps a bend at half of each run. **Where a pipe SPLITS it wears a TEE** (`layout.tees`: a sleeve round the through pipe and
   one round the branch, `TEE`; same day: "when tube splits, shouldn't you use a t-junction instead?") — the mint
   drops off the header, the staked row's stubs; the header's LAST drop is the header turning, so it is a bend.
   **A bead rides the whole way** (`layout.beadPaths`): a mint drop's leaves the Input, runs the header and turns down its

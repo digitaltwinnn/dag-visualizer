@@ -463,10 +463,12 @@ export function scaleMarks(top: number, ledger: number | null | undefined): { at
   return out;
 }
 
-/** How far before and after a corner a pipe leaves the straight to round it (world units). */
-export const PIPE_BEND = 0.6;
-/** The same inside a tee: tight enough that the bead's turn stays inside the fitting. */
-export const TEE_BEND = 0.3;
+/** How far before and after a corner a pipe leaves the straight to round it (world units). ONE BEND
+ *  FOR EVERY PIPE (user, 2026-12-06: "make the pipe curve a bit more angular for the fee pipes; also
+ *  keep it consistent across the scene"): a pipe on a tee turned at 0.3 and every other at 0.6, so the
+ *  plant read as two curvatures; now every corner turns at the tee's tight radius, which keeps a bead's
+ *  turn inside a fitting too. */
+export const PIPE_BEND = 0.3;
 
 /** A PIPE'S BENDS ARE ROUNDED (user, 2026-12-05: the corners "look like two straight lines attached
  *  to each other instead of one line"): every interior corner of `path` is replaced by a curve that

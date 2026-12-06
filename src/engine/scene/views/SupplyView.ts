@@ -81,7 +81,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, TAG, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, TEE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, TAG, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
@@ -792,9 +792,8 @@ export class SupplyView implements SceneView {
     const id = pipeSubject(pipe);
     // The path its beads ride, bends rounded (`roundPath`): the drawn pipe's own, or the longer one
     // the layout names (`beadPaths` — a mint drop's from the Input, a fee line's into the Output).
-    // A pipe that leaves or meets another through a tee turns tight, inside the fitting.
-    const fittings = (this._layout?.tees ?? []).filter((t) => t.pipe === pipe);
-    const bend = fittings.length ? TEE_BEND : PIPE_BEND;
+    // Every pipe turns at the one bend (`PIPE_BEND`), tight enough to stay inside a fitting.
+    const bend = PIPE_BEND;
     const ride = roundPath(this._layout?.beadPaths.get(pipe) ?? path, bend);
     const flat: number[] = [];
     for (const p of ride) flat.push(p[0], p[1], p[2]);
@@ -858,7 +857,8 @@ export class SupplyView implements SceneView {
     }
     // THE TEES: where this pipe splits off or into another, a fitting — a sleeve round the through
     // pipe and a shorter one round the branch, in the pipe's own glass, a little wider than the tube.
-    for (const f of fittings) {
+    for (const f of this._layout?.tees ?? []) {
+      if (f.pipe !== pipe) continue;
       const at = new THREE.Vector3(...f.at), run = new THREE.Vector3(...f.run), br = new THREE.Vector3(...f.branch); // event-time
       // A piece that serves named tanks wears its own copy of the glass, so it lights with THEM.
       const fm = f.serves ? vesselGlass(this._keyDir) : tubeMat;
@@ -889,7 +889,7 @@ export class SupplyView implements SceneView {
           const way = roundPath([
             [f.at[0] - f.run[0] * TEE.run, f.at[1] - f.run[1] * TEE.run, f.at[2] - f.run[2] * TEE.run], f.at,
             [f.at[0] + f.branch[0] * TEE.branch, f.at[1] + f.branch[1] * TEE.branch, f.at[2] + f.branch[2] * TEE.branch],
-          ], TEE_BEND).map((q) => new THREE.Vector3(q[0], q[1], q[2])); // event-time
+          ], PIPE_BEND).map((q) => new THREE.Vector3(q[0], q[1], q[2])); // event-time
           const eg = new THREE.TubeGeometry(new PolyCurve(way), 16, PLANT_LOOK.tubeR, 16, false); // event-time
           this._geo.push(eg);
           const elbow = new THREE.Mesh(eg, em); // event-time
@@ -940,7 +940,7 @@ export class SupplyView implements SceneView {
     }
     // Its branch rides (a pipe whose beads part at a tee): the same rounding, one polyline per tank.
     for (const br of this._layout?.branches.get(pipe) ?? []) {
-      const way = roundPath(br.path, TEE_BEND);
+      const way = roundPath(br.path, PIPE_BEND);
       const pts = new Float32Array(way.length * 3), wc = new Float32Array(way.length); // event-time
       way.forEach((q, i) => {
         pts.set(q, i * 3);
