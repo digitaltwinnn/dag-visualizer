@@ -1118,8 +1118,12 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   bracket — states the whole line, name, amount and share.
 - **One staking pipe per container, and the staked side** (user, 2026-12-06): `lock.<t>` is the one
   tube between a liquid tank and its staked tank, on the column's middle; an unstake rides it backwards (`PlantLayout.reverse`).
-  A staked tank or its pipe emphasises on `PlantSide` `"staked"`: its staked tank, the delegators' line
-  into it and that pipe, nothing else. The staked row's header reads as ONE pipe: a plain length fills
+  A staked tank emphasises on `PlantSide` `"staked"`: its staked tank, the delegators' line into it and
+  its staking pipe, nothing else. Its STAKING PIPE emphasises on `"valve"` (user, 2026-12-06: "should
+  only highlight that tube and the containers"): the pipe, its liquid tank and its staked tank
+  (`isHolderSide` is the one test for either). A MINT LINE lights itself and the tanks it pays into
+  (a drop its recipient, the delegators' line every staked tank); the staked row's header pieces carry
+  pick proxies, so the whole mint-to-staking line hovers as one (they were dead to the pointer). The staked row's header reads as ONE pipe: a plain length fills
   a tee whose tank is off the stage, and a tee's through sleeve lights with the line (`litBy`). A faint
   pane (`PLANT_LOOK.wall`) stands between each group's uprights so the frame is not a wireframe.
   The line's LAST standing tank takes a rounded bend, not a tee (a tee stands only while a tank beyond

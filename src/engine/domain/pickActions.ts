@@ -22,7 +22,7 @@ import { hasLevel, type CohortSel, type CompositionSel } from "./focusLadder";
 import { is3D } from "./viewTransition";
 import { UNLISTED_KEY } from "./ledgerBands";
 import { VIEW_POLICIES, drawsDataBlocks, readsBlockWindow } from "./viewPolicy";
-import { bracketOf, cardPartOf, isBracketId, type BracketId, type PartId, type PlantSide, type PlantId } from "./plantLayout";
+import { bracketOf, cardPartOf, isBracketId, isHolderSide, type BracketId, type PartId, type PlantSide, type PlantId } from "./plantLayout";
 
 export type ClickAction =
   | { kind: "filter"; id: string }                                             // commit the network filter
@@ -865,13 +865,13 @@ export function plantSelectActions(id: PlantId, current: { bracket: BracketId | 
     const bracket = isBracketId(id) ? id : bracketOf(id);
     // THE DECK'S SIDE rides its commit (`plantLayout.DeckSide`): the same terminal again releases,
     // the other terminal moves the light to its side and keeps the card.
-    const at = side != null && (side === "staked") !== (bracket === "deck") ? side : null;
+    const at = side != null && isHolderSide(side) !== (bracket === "deck") ? side : null;
     const release = current.bracket === bracket && current.part == null && (current.side ?? null) === at;
     return [{ kind: "plant", bracket: release ? null : bracket, part: null, ...(at != null && !release ? { side: at } : {}) }];
   }
-  // A container's staked half rides its commit the same way: the same half again steps up to the
-  // bracket, the other half keeps the container and moves the light.
-  const half = side === "staked" && bracketOf(part) !== "deck" ? side : null;
+  // A container's staked half (or its staking pipe) rides its commit the same way: the same half again
+  // steps up to the bracket, the other half keeps the container and moves the light.
+  const half = isHolderSide(side) && bracketOf(part) !== "deck" ? side : null;
   const same = current.part === part && (current.side ?? null) === half;
   return [{ kind: "plant", bracket: bracketOf(part), part: same ? null : part, ...(half != null && !same ? { side: half } : {}) }];
 }

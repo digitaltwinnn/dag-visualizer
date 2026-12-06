@@ -7,6 +7,7 @@ import type { HoverSubject } from "@/src/data/hoverSubject";
 // import of a domain type is legal and keeps CohortSel defined in exactly one place.
 import type { CohortSel, CompositionSel, FocusLevel } from "@/src/engine/domain/focusLadder";
 import type { BracketId, PartId, PlantId, PlantSide } from "@/src/engine/domain/plantLayout";
+import { isHolderSide } from "@/src/engine/domain/plantLayout";
 import type { ThemePref, Theme } from "@/src/theme/resolve";
 // Type-only, like the domain imports above: the window vocabulary has ONE home
 // (src/data/trendWindow.ts, read by the document's picker and by the stack), and a type-only
@@ -1100,12 +1101,12 @@ export const useStore = create<AppState>((set) => ({
       plantBracket,
       plantPart,
       // A deck side stands on the deck alone; the staked half on any holder subject.
-      plantSide: plantBracket == null ? null : side === "staked" ? (plantBracket === "deck" ? null : side) : plantBracket === "deck" && plantPart == null ? side : null,
+      plantSide: plantBracket == null ? null : isHolderSide(side) ? (plantBracket === "deck" ? null : side) : plantBracket === "deck" && plantPart == null ? side : null,
       selStack: plantPart
         ? bumpStack(s.selStack, "part", true)
         : bumpStack(bumpStack(s.selStack, "part", false), "bracket", plantBracket != null),
     })),
-  setHoverPlant: (hoverPlant, side = null) => set({ hoverPlant, hoverPlantSide: hoverPlant == null || side == null ? null : (side === "staked") !== (hoverPlant === "deck") ? side : null }),
+  setHoverPlant: (hoverPlant, side = null) => set({ hoverPlant, hoverPlantSide: hoverPlant == null || side == null ? null : isHolderSide(side) !== (hoverPlant === "deck") ? side : null }),
   setHoverDataBlock: (hoverDataBlock) => set({ hoverDataBlock }),
   setHoverSubmitter: (hoverSubmitter) => set({ hoverSubmitter }),
   publishSubmitterPalette: (submitterPalette) => set({ submitterPalette }),

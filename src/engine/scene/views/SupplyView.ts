@@ -81,7 +81,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, TAG, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, IO_PORT, isHolderSide, SCALE_MARKS_MAX, TAG, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
@@ -386,7 +386,7 @@ export class SupplyView implements SceneView {
   /** The staked row's header pieces and stubs, each with the staked tanks it serves. */
   /** Does this tank stand on the stage (shown)? The pipes' lit rule asks it. A stable closure. */
   private _standing = (id: PartId): boolean => this._tanks.some((t) => t.id === id && t.shown);
-  private _stubs: { serves: readonly PlantId[]; tube: THREE.Mesh; mat: GlassMaterial; of: PipeId; lit: boolean; always?: boolean; unless?: readonly PlantId[]; litBy?: readonly PlantId[]; needs?: readonly PlantId[] }[] = [];
+  private _stubs: { serves: readonly PlantId[]; tube: THREE.Mesh; mat: GlassMaterial; of: PipeId; lit: boolean; always?: boolean; proxy?: THREE.Mesh; unless?: readonly PlantId[]; litBy?: readonly PlantId[]; needs?: readonly PlantId[] }[] = [];
   private _frames: Frame[] = [];
   /** The scale lines: their materials ride the FadeSet, built once per layout. */
   private _scale: THREE.Line[] = [];
@@ -838,22 +838,11 @@ export class SupplyView implements SceneView {
       this._stubs.push({ serves: c.serves, tube, mat: cm, of: pipe, lit: true, always: true });
     }
     const proxies: THREE.Mesh[] = [];
+    // A header carries its deck side, a valve pipe its own (`valve`: the run and its two tanks).
+    const pickSide: PlantSide | undefined = id === "deck" ? pipeSide(pipe) ?? undefined : valveTankOf(id) != null ? "valve" : undefined;
     for (let i = 1; i < path.length; i++) {
-      const a = new THREE.Vector3(...path[i - 1]), b = new THREE.Vector3(...path[i]); // event-time
-      const seg = a.distanceTo(b);
-      if (!(seg > 0)) continue;
-      const k = PLANT_LOOK.pick;
-      const pg = new THREE.BoxGeometry(seg + k, k, k); // event-time
-      this._geo.push(pg);
-      const proxy = new THREE.Mesh(pg, this._slabMat); // event-time
-      proxy.position.copy(a).add(b).multiplyScalar(0.5);
-      proxy.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.clone().sub(a).normalize()); // event-time
-      proxy.visible = false;
-      // A header carries its deck side, a valve pipe the staked half.
-      const pickSide: PlantSide | undefined = id === "deck" ? pipeSide(pipe) ?? undefined : valveTankOf(id) != null ? "staked" : undefined;
-      proxy.userData.pick = { kind: "plant", id, ...(pickSide ? { side: pickSide } : {}) } satisfies PickDescriptor;
-      this.group.add(proxy);
-      proxies.push(proxy);
+      const proxy = this._proxy(path[i - 1], path[i], id, pickSide);
+      if (proxy) proxies.push(proxy);
     }
     // THE TEES: where this pipe splits off or into another, a fitting — a sleeve round the through
     // pipe and a shorter one round the branch, in the pipe's own glass, a little wider than the tube.
@@ -914,7 +903,10 @@ export class SupplyView implements SceneView {
       const sm = vesselGlass(this._keyDir);
       const tube = this._pieceTube(st.run, sm);
       tube.visible = false;
-      this._stubs.push({ serves: st.serves, tube, mat: sm, of: pipe, lit: true });
+      // The whole line picks as its pipe (user, 2026-12-06: the mint-to-staking line "has no hover
+      // effect" along the staked row's header): a piece's proxy is in the pick list while it stands.
+      const proxy = this._proxy(st.run[0], st.run[1], id) ?? undefined;
+      this._stubs.push({ serves: st.serves, tube, mat: sm, of: pipe, lit: true, proxy });
     }
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: Pipe = {
@@ -972,12 +964,32 @@ export class SupplyView implements SceneView {
     this._dirty = true;
   }
 
-  /** The pick list: the shown tanks, the brackets' floors, the drawn pipes' proxies, the machines. */
+  /** A pick proxy along one straight run of a pipe (event-time): an invisible box a little wider than
+   *  the tube, picking as `id`. Null for a run of no length. */
+  private _proxy(from: Vec3, to: Vec3, id: PlantId, side?: PlantSide): THREE.Mesh | null {
+    const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to); // event-time
+    const seg = a.distanceTo(b);
+    if (!(seg > 0)) return null;
+    const k = PLANT_LOOK.pick;
+    const pg = new THREE.BoxGeometry(seg + k, k, k); // event-time
+    this._geo.push(pg);
+    const proxy = new THREE.Mesh(pg, this._slabMat); // event-time
+    proxy.position.copy(a).add(b).multiplyScalar(0.5);
+    proxy.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.clone().sub(a).normalize()); // event-time
+    proxy.visible = false;
+    proxy.userData.pick = { kind: "plant", id, ...(side ? { side } : {}) } satisfies PickDescriptor;
+    this.group.add(proxy);
+    return proxy;
+  }
+
+  /** The pick list: the shown tanks, the brackets' floors, the drawn pipes' proxies and standing
+   *  pieces', the machines. */
   private _syncPickables(): void {
     this._pickables.length = 0;
     for (const t of this._tanks) if (t.shown) this._pickables.push(t.shell);
     for (const f of this._frames) this._pickables.push(f.slab);
     for (const p of this._pipes) if (p.on) for (const x of p.proxies) this._pickables.push(x);
+    for (const st of this._stubs) if (st.proxy && st.tube.visible) this._pickables.push(st.proxy);
     for (const m of this._machines) this._pickables.push(m.mesh);
   }
 
@@ -1338,7 +1350,7 @@ export class SupplyView implements SceneView {
    *  container its group's staked tank with it. */
   private _applySubject(): void {
     // A deck side means something on the deck alone, the staked half on any other subject.
-    const s = this._subject, side = s != null && this._side != null && (this._side === "staked") !== (s === "deck") ? this._side : null;
+    const s = this._subject, side = s != null && this._side != null && isHolderSide(this._side) !== (s === "deck") ? this._side : null;
     // What survives of a unit that is not the subject's: the row's `back` is how far it steps back.
     const back = 1 - FOCUS_ROWS.supply.back;
     const sBracket = s == null ? null : isBracketId(s) ? s : bracketOf(s);
@@ -1694,7 +1706,7 @@ export class SupplyView implements SceneView {
     this._rides.clear();
     this._machines = [];
     this._tanks = [];
-    for (const st of this._stubs) { st.tube.removeFromParent(); st.mat.dispose(); }
+    for (const st of this._stubs) { st.tube.removeFromParent(); st.proxy?.removeFromParent(); st.mat.dispose(); }
     this._stubs = [];
     this._frames = [];
     this._scale = [];

@@ -359,7 +359,13 @@ export type DeckSide = "in" | "out";
  *  staked tank or on its valve pipe carries `staked`, and the subject (its group, or its Team
  *  container) then lights only its staked tank, the delegators' line into it and the pipe between it
  *  and its liquid tank — not the group's fee lines, its other mint drop or its liquid tank. */
-export type PlantSide = DeckSide | "staked";
+/** A STAKING PIPE LIGHTS ALONE WITH ITS TWO TANKS (user, 2026-12-06: "The staking tubes between liquid
+ *  and staking container should only highlight that tube and the containers"): a hover or commit taken
+ *  on a valve run carries `valve`, and the subject then lights that run, its liquid tank and its staked
+ *  tank — not the delegators' line or the group's other pipes. */
+export type PlantSide = DeckSide | "staked" | "valve";
+/** A side taken on a holder's tank or pipe (`staked`, `valve`), as against one of the deck's two. */
+export const isHolderSide = (side: PlantSide | null | undefined): boolean => side === "staked" || side === "valve";
 const isStaked = (tank: PartId): boolean => familyOf(tank) === "stk";
 /** The side a pipe belongs to: the mint header and its drops `in`, the fee lines and their collector
  *  `out`; null for a valve run. */
@@ -376,6 +382,11 @@ export const sideTanks = (side: DeckSide): readonly PartId[] => pipeTanks(side =
  *  a tank that is the subject itself. Never with no subject or under a deck line. */
 export function tankOfSubject(tank: PartId, subject: PlantId | null, side: PlantSide | null = null): boolean {
   if (subject == null) return false;
+  // A staking pipe: the subject's own tanks, liquid and staked.
+  if (side === "valve") return tankOfSubject(tank, subject);
+  // A MINT LINE lights the tanks it pays into (user, 2026-12-06: the mint-to-staking line "has no
+  // hover effect"): a drop's recipient, the delegators' line every staked tank.
+  if (familyOf(subject) === "drop") return pipeTanks(subject as PipeId).includes(tank);
   // The staked half: the subject's staked tank(s) and nothing else.
   if (side === "staked") return isStaked(tank) && tankOfSubject(tank, subject);
   // One side of the deck lights the tanks that side reaches.
@@ -390,6 +401,10 @@ export function tankOfSubject(tank: PartId, subject: PlantId | null, side: Plant
  *  tank at a measured zero is off the stage, so the delegators' drop is not that group's pipe). */
 export function pipeLit(pipe: PipeId, subject: PlantId | null, standing: (tank: PartId) => boolean = () => true, side: PlantSide | null = null): boolean {
   if (subject == null) return true;
+  // A staking pipe: the subject's staking runs alone.
+  if (side === "valve") return (familyOf(pipe) === "lock" || familyOf(pipe) === "payout") && pipeTanks(pipe).some((t) => tankOfSubject(t, subject) && standing(t));
+  // A mint line: itself (the mint header lights by its pieces, with the line's tanks — the view).
+  if (familyOf(subject) === "drop") return pipe === subject;
   // The staked half: the pipes that run to the subject's standing staked tank — the delegators' line
   // and the pipe to its liquid tank. The mint header is lit by its pieces (the view), not whole.
   if (side === "staked") return pipe !== "mint.header" && pipeTanks(pipe).some((t) => tankOfSubject(t, subject, side) && standing(t));

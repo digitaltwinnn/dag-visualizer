@@ -302,4 +302,18 @@ describe("leaving the Supply view", () => {
     expect(s.selStack).toEqual([]);
     useStore.getState().setHoverPlant(null);
   });
+  it("a holder's side (a staked tank, a staking pipe) rides a holder's hover, a deck side the deck's", () => {
+    const st = useStore.getState();
+    st.setHoverPlant("community", "valve");
+    expect(useStore.getState().hoverPlantSide).toBe("valve");
+    st.setHoverPlant("community", "staked");
+    expect(useStore.getState().hoverPlantSide).toBe("staked");
+    st.setHoverPlant("community", "in");
+    expect(useStore.getState().hoverPlantSide).toBeNull();
+    st.setHoverPlant("deck", "valve");
+    expect(useStore.getState().hoverPlantSide).toBeNull();
+    st.setHoverPlant("deck", "out");
+    expect(useStore.getState().hoverPlantSide).toBe("out");
+    st.setHoverPlant(null);
+  });
 });

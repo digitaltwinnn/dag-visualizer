@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, trimAtTees,
+  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, SHELF, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, trimAtTees, isHolderSide,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -826,6 +826,23 @@ describe("the deck's two sides", () => {
     expect(lit.sort()).toEqual(["drop.delegators", "lock.community"]);
     // A staked tank off the stage lights no pipe.
     expect(pipeLit("lock.community", "community", () => false, "staked")).toBe(false);
+  });
+  it("a staking pipe's side lights that pipe and its liquid and staked tanks, and nothing else", () => {
+    expect(isHolderSide("valve")).toBe(true);
+    expect(isHolderSide("staked")).toBe(true);
+    expect(isHolderSide("in")).toBe(false);
+    expect(isHolderSide(null)).toBe(false);
+    const tanks = L.tanks.map((t) => t.id as PartId).filter((t) => tankOfSubject(t, "community", "valve"));
+    expect(tanks.sort()).toEqual(["liq.community", "stk.community"]);
+    expect(L.tanks.map((t) => t.id as PartId).filter((t) => tankOfSubject(t, "liq.foundation", "valve")).sort()).toEqual(["liq.foundation", "stk.foundation"]);
+    const lit = [...L.pipes.keys()].filter((p) => pipeLit(p, "community", () => true, "valve"));
+    expect(lit).toEqual(["lock.community"]);
+    expect(pipeLit("lock.community", "community", () => false, "valve")).toBe(false);
+  });
+  it("a mint line lights itself and the tanks it pays into: a drop its recipient, the delegators' line every staked tank", () => {
+    expect(L.tanks.map((t) => t.id as PartId).filter((t) => tankOfSubject(t, "drop.protocol"))).toEqual(["liq.treasury"]);
+    expect(L.tanks.map((t) => t.id as PartId).filter((t) => tankOfSubject(t, "drop.delegators")).sort()).toEqual(L.tanks.filter((t) => t.plane === "staked").map((t) => t.id).sort());
+    expect([...L.pipes.keys()].filter((p) => pipeLit(p, "drop.delegators"))).toEqual(["drop.delegators"]);
   });
 });
 

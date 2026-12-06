@@ -1246,6 +1246,10 @@ describe("the deck's side rides its commit", () => {
     expect(plantSelectActions("stk.treasury", { bracket: "team", part: "liq.treasury", side: "staked" }, "staked")).toEqual([{ kind: "plant", bracket: "team", part: null }]);
     // The staked side means nothing on the deck.
     expect(plantSelectActions("deck", { bracket: null, part: null }, "staked")).toEqual([{ kind: "plant", bracket: "deck", part: null }]);
+    // A staking pipe's side rides the commit the same way.
+    expect(plantSelectActions("valve.community", { bracket: null, part: null }, "valve")).toEqual([{ kind: "plant", bracket: "community", part: null, side: "valve" }]);
+    expect(plantSelectActions("valve.community", { bracket: "community", part: null, side: "valve" }, "valve")).toEqual([{ kind: "plant", bracket: null, part: null }]);
+    expect(plantSelectActions("valve.treasury", { bracket: "team", part: null }, "valve")).toEqual([{ kind: "plant", bracket: "team", part: "liq.treasury", side: "valve" }]);
   });
   it("a side means nothing off the deck, and a scene click on a terminal carries its side through the table", () => {
     expect(plantSelectActions("community", { bracket: null, part: null }, "in")).toEqual([{ kind: "plant", bracket: "community", part: null }]);
