@@ -745,7 +745,7 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
  *  `lock` the valve run's. Community's fee lines leave low on its right side, `feeBase`
  *  up and `feeStep` apart, and come down the channel `feeX0` off the tank and `feeDX` apart. */
 const TALL = {
-  S: 4.4, off: -3.3, pitch: 7.1, gap: 0.4, head: 1.3, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.55,
+  S: 4.4, off: -2.9, pitch: 7.1, gap: 0.4, head: 2.1, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.55,
   feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 1.8, fan: 1.6, neck: 0.8, run: 0.9,
   signUp: 1.2, portUp: 2.7, label: 0.5,
 } as const;

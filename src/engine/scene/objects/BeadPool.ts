@@ -29,18 +29,31 @@ import { joinBloom } from "../SceneContext";
  *  the paler end of the ground (white on dark, the page on paper). Phase 1's first values, tuned live. */
 export const BEAD_LOOK: Readonly<{
   capacity: number; pitch: number; speed: number; radius: number; opacity: number;
+  trail: number; trailStep: number; trailOp: number;
 }> = {
   capacity: 512, pitch: 0.7, speed: 8, radius: 0.12, opacity: 1,
+  // THE TRAIL (user, 2026-12-06: "Give each bead a trail based on the metagraph color"): `trail`
+  // fading marks behind each bead, `trailStep` apart (world units), in its PIPE's colour — a fee
+  // line's network hue, the structure ink elsewhere — the first at `trailOp` of the bead's presence.
+  trail: 8, trailStep: 0.1, trailOp: 1,
 };
 
 /** A pipe's point at `t` (0..1 along its length) into `out`, in the plant's frame. */
 export type BeadPath = (pipe: RideId, t: number, out: THREE.Vector3) => void;
-/** A pipe's bead colour into `out`; returns the pipe's emphasis presence (1 = full). */
-export type BeadTint = (pipe: RideId, out: THREE.Color) => number;
+/** A pipe's bead colour into `out` and its trail's into `trail`; returns the pipe's emphasis
+ *  presence (1 = full). */
+export type BeadTint = (pipe: RideId, out: THREE.Color, trail: THREE.Color) => number;
+/** A pipe's length (world units): how far apart the trail's marks are in `t`. */
+export type BeadLength = (pipe: RideId) => number;
 
 export class BeadPool {
   readonly mesh: THREE.InstancedMesh;
+  /** The trails: `BEAD_LOOK.trail` marks per bead slot, slot-major. */
+  readonly trail: THREE.InstancedMesh;
   private readonly _mat: THREE.MeshBasicMaterial;
+  private readonly _trailMat: THREE.MeshBasicMaterial;
+  private readonly _trailCol = new THREE.Color();
+  private readonly _tc = new THREE.Color();
   private readonly _cap: number;
   private _colors: SceneColors | null = null;
   /** Slots written by this frame's visit (1) — the rest under the high mark are zero-scaled. */
@@ -57,6 +70,7 @@ export class BeadPool {
   // The frame's inputs, read by the bound visitor.
   private _path: BeadPath | null = null;
   private _tint: BeadTint | null = null;
+  private _len: BeadLength | null = null;
   private readonly _visit: (slot: number, pipe: RideId, t: number) => void;
 
   constructor(parent: THREE.Group, capacity: number) {
@@ -80,16 +94,47 @@ export class BeadPool {
     this.mesh.renderOrder = 4; // over the pipes and the tanks' glass
     joinBloom(this.mesh);
     parent.add(this.mesh);
+    const K = BEAD_LOOK.trail;
+    this._trailMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: BEAD_LOOK.opacity });
+    this.trail = new THREE.InstancedMesh(geo, this._trailMat, this._cap * K);
+    this.trail.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let s = 0; s < this._cap * K; s++) {
+      this.trail.setMatrixAt(s, this._zero);
+      this.trail.setColorAt(s, this._col.setRGB(1, 1, 1));
+    }
+    this.trail.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+    this.trail.count = 0;
+    this.trail.frustumCulled = false;
+    this.trail.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
+    this.trail.raycast = () => {};
+    this.trail.renderOrder = 3; // under its bead
+    joinBloom(this.trail);
+    parent.add(this.trail);
 
     this._visit = (slot, pipe, t) => {
       const path = this._path!, tint = this._tint!;
       path(pipe, t, this._pos);
-      const presence = tint(pipe, this._col);
+      const presence = tint(pipe, this._col, this._trailCol);
       this._scale.setScalar(BEAD_LOOK.radius);
       this._m.compose(this._pos, this._quat, this._scale);
       this.mesh.setMatrixAt(slot, this._m);
       if (this._colors) inkMix(this._col, presence, this._colors);
       this.mesh.setColorAt(slot, this._col);
+      // Its trail: marks back along the same path, each smaller and fainter; none before the start.
+      const K = BEAD_LOOK.trail, len = this._len!(pipe);
+      for (let k = 0; k < K; k++) {
+        const at = slot * K + k;
+        const tk = len > 0 ? t - ((k + 1) * BEAD_LOOK.trailStep) / len : -1;
+        if (tk < 0) { this.trail.setMatrixAt(at, this._zero); continue; }
+        path(pipe, tk, this._pos);
+        const f = 1 - (k + 1) / (K + 1);
+        this._scale.setScalar(BEAD_LOOK.radius * (0.55 + 0.4 * f));
+        this._m.compose(this._pos, this._quat, this._scale);
+        this.trail.setMatrixAt(at, this._m);
+        this._tc.copy(this._trailCol);
+        if (this._colors) inkMix(this._tc, presence * BEAD_LOOK.trailOp * f, this._colors);
+        this.trail.setColorAt(at, this._tc);
+      }
       this._lit[slot] = 1;
       if (slot + 1 > this._hi) this._hi = slot + 1;
     };
@@ -97,16 +142,24 @@ export class BeadPool {
 
   /** Per frame: every live bead placed and tinted, every other drawn slot zero-scaled, `alpha` the
    *  view's furniture alpha. Allocation-free. */
-  write(flow: BeadFlow, path: BeadPath, tint: BeadTint, alpha: number): void {
+  write(flow: BeadFlow, path: BeadPath, tint: BeadTint, len: BeadLength, alpha: number): void {
     this._path = path;
     this._tint = tint;
+    this._len = len;
     this._lit.fill(0);
     this._hi = 0;
     flow.forEachLive(this._visit);
     const hi = this._hi;
-    for (let s = 0; s < hi; s++) if (this._lit[s] === 0) this.mesh.setMatrixAt(s, this._zero);
+    const K = BEAD_LOOK.trail;
+    for (let s = 0; s < hi; s++) {
+      if (this._lit[s] !== 0) continue;
+      this.mesh.setMatrixAt(s, this._zero);
+      for (let k = 0; k < K; k++) this.trail.setMatrixAt(s * K + k, this._zero);
+    }
     this.mesh.count = hi;
+    this.trail.count = hi * K;
     this._mat.opacity = BEAD_LOOK.opacity * alpha;
+    this._trailMat.opacity = BEAD_LOOK.opacity * alpha;
     // Upload what is drawn now and what was drawn last frame (nothing at zero twice running).
     const up = Math.max(hi, this._drawn);
     this._drawn = hi;
@@ -114,6 +167,9 @@ export class BeadPool {
     const m = this.mesh.instanceMatrix, c = this.mesh.instanceColor!;
     m.clearUpdateRanges(); m.addUpdateRange(0, up * 16); m.needsUpdate = true;
     c.clearUpdateRanges(); c.addUpdateRange(0, up * 3); c.needsUpdate = true;
+    const tm = this.trail.instanceMatrix, tc = this.trail.instanceColor!;
+    tm.clearUpdateRanges(); tm.addUpdateRange(0, up * K * 16); tm.needsUpdate = true;
+    tc.clearUpdateRanges(); tc.addUpdateRange(0, up * K * 3); tc.needsUpdate = true;
   }
 
   /** The ground the beads are painted on: presence is a multiply on dark, a lerp toward the page on
@@ -124,8 +180,11 @@ export class BeadPool {
 
   dispose(): void {
     this.mesh.removeFromParent();
+    this.trail.removeFromParent();
     this.mesh.geometry.dispose();
     this._mat.dispose();
+    this._trailMat.dispose();
     this.mesh.dispose();
+    this.trail.dispose();
   }
 }

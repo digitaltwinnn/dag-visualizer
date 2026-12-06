@@ -1134,6 +1134,14 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **On a phone the fee lines meet only at Fees** (user, 2026-12-06): each lane rises on its own riser
   outside the staked column and runs level into a fan just before the port; the phone camera is
   level, so every vertical stays vertical on screen.
+- **A bead leaves a trail in its pipe's colour** (user, 2026-12-06: "Give each bead a trail based on
+  the metagraph color"): `BEAD_LOOK.trail` marks behind each bead along its own path, shrinking and
+  fading, in the pipe's colour — a fee line's network, the structure ink elsewhere. The bead itself
+  stays the ink.
+- **Mint's epoch fill reads at a glance** (user, 2026-12-06: "hard to see, needs a bit more design /
+  contrast"): a wider rim (`PORT.arcT`) over a fainter track, the face filling behind it as a sector
+  (`pie`), and a glowing head at the leading edge — the one part in the bloom set, so a nearly full
+  epoch does not wash into one blob.
 
 ## The History view's ground
 

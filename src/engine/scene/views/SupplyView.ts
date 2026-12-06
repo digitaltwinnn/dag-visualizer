@@ -90,6 +90,7 @@ import type { LiquidTank } from "@/src/data/supplyFacts";
 import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
+import { joinBloom } from "../SceneContext";
 import { disposeSign, makeLockSign, makeLiveSign, makeSign, setSignText, retintSign } from "../objects/PlantSign";
 import { plantName } from "@/src/data/plantNames";
 import { compactNumber } from "@/src/util/format";
@@ -317,13 +318,21 @@ interface Machine extends Unit {
   rimMat: THREE.MeshBasicMaterial;
   arc: THREE.Mesh;
   arcMat: THREE.MeshBasicMaterial;
+  /** Mint's alone: the face's filled sector and the bright head at the fill's leading edge. */
+  pie: THREE.Mesh | null;
+  pieMat: THREE.MeshBasicMaterial | null;
+  head: THREE.Mesh | null;
   out: boolean;
 }
 /** THE PORTS' LOOK: the rim's width `t` (world), its segments, the dim rim's opacity `track`, the lit
  *  rim's `arc`, the hub's radius, how long a fee's light takes to fade (`flashS`), and the names'
  *  sign height and its gap over the port. */
-const PORT: Readonly<{ t: number; seg: number; track: number; arc: number; hub: number; flashS: number; arriveT: number; fill: number; signH: number; signGap: number; clockH: number; clockGap: number }> =
-  { t: 0.2, seg: 64, track: 0.3, arc: 0.95, hub: 0.24, flashS: 1.4, arriveT: 0.97, fill: 0.5, clockH: 1.6, clockGap: 0.25, signH: 2.1, signGap: -0.35 };
+// THE EPOCH'S FILL READS (user, 2026-12-06: "the filling of the mint circle based on epoch is hard
+// to see, needs a bit more design / contrast"): Mint's lit rim is wider than the track it runs over
+// (`arcT`), the face fills behind it as a sector (`pie`), and a bright head (`headR`)
+// marks where the epoch stands now, the one part that glows; the track steps back (`track`) so the two read apart.
+const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number; fill: number; signH: number; signGap: number; clockH: number; clockGap: number }> =
+  { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97, fill: 0.5, clockH: 1.6, clockGap: 0.25, signH: 2.1, signGap: -0.35 };
 
 /** A measuring mark: the half-angle of its arc across the vessel's front (rad), and its segments. */
 const MARK_ARC = 0.275;
@@ -427,7 +436,8 @@ export class SupplyView implements SceneView {
   private readonly _beads: BeadPool;
   /** The beads' two per-frame lookups, bound once (rule 5). */
   private readonly _beadPath: (pipe: RideId, t: number, out: THREE.Vector3) => void;
-  private readonly _beadTint: (pipe: RideId, out: THREE.Color) => number;
+  private readonly _beadTint: (pipe: RideId, out: THREE.Color, trail: THREE.Color) => number;
+  private readonly _beadLen: (pipe: RideId) => number;
   /** Per holder group: seconds left of a delegation's pulse on the staked tank's outline, and of a
    *  withdrawal's on its unbonding compartment. Bounded, allocated once (rule 5). */
   private readonly _tankPulse = new Float32Array(STAKE_GROUPS.length);
@@ -509,9 +519,12 @@ export class SupplyView implements SceneView {
       const a = (i - 1) * 3, b = i * 3;
       out.set(pts[a] + (pts[b] - pts[a]) * f, pts[a + 1] + (pts[b + 1] - pts[a + 1]) * f, pts[a + 2] + (pts[b + 2] - pts[a + 2]) * f);
     };
-    this._beadTint = (pipe, out) => {
+    this._beadLen = (pipe) => (this._rides.get(pipe) ?? this._pipeBy.get(pipe as PipeId))?.len ?? 0;
+    this._beadTint = (pipe, out, trail) => {
       const p = this._rides.get(pipe)?.p ?? this._pipeBy.get(pipe as PipeId);
-      if (!p) { out.setHex(structureInk(this._colors)); return 1; }
+      if (!p) { out.setHex(structureInk(this._colors)); trail.copy(out); return 1; }
+      // The trail wears the pipe's own colour: a fee line's network, the structure ink elsewhere.
+      trail.setHex(p.hue);
       // EVERY BEAD IS $DAG, SO EVERY BEAD IS ONE COLOUR (user, 2026-12-06): a fee line's network is
       // its pipe's colour and the Fees port's light, not the bead's.
       out.setHex(structureInk(this._colors));
@@ -957,7 +970,13 @@ export class SupplyView implements SceneView {
     const r = IO_PORT.r;
     const disc = new THREE.CircleGeometry(r, PORT.seg), hub = new THREE.CircleGeometry(PORT.hub, 24); // event-time
     const ring = new THREE.RingGeometry(r - PORT.t, r, PORT.seg, 1); // event-time
-    this._geo.push(disc, hub, ring);
+    // Mint's fill: a wider rim, the face's sector inside it, and the head at its leading edge.
+    const fillRing = new THREE.RingGeometry(r - PORT.arcT, r + 0.03, PORT.seg, 1); // event-time
+    const sector = new THREE.CircleGeometry(r - PORT.arcT, PORT.seg); // event-time
+    const headGeo = new THREE.CircleGeometry(PORT.headR, 20); // event-time
+    fillRing.setDrawRange(0, 0);
+    sector.setDrawRange(0, 0);
+    this._geo.push(disc, hub, ring, fillRing, sector, headGeo);
     for (const t of L.terminals) {
       const out = t.id === "io.out";
       const basic = () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); // event-time
@@ -969,15 +988,27 @@ export class SupplyView implements SceneView {
       const track = new THREE.Mesh(ring, rimMat), dot = new THREE.Mesh(hub, rimMat); // event-time
       // The lit rim has its own geometry (its draw range is the epoch's fill), turned to start at
       // the top and run clockwise.
-      const arcGeo = out ? ring : ring.clone(); // event-time
-      if (!out) { this._geo.push(arcGeo); arcGeo.setDrawRange(0, 0); }
-      const arc = new THREE.Mesh(arcGeo, arcMat); // event-time
+      const arc = new THREE.Mesh(out ? ring : fillRing, arcMat); // event-time
       arc.rotation.set(0, Math.PI, Math.PI / 2);
       track.renderOrder = dot.renderOrder = 4;
       arc.renderOrder = 5;
       mesh.add(track, dot, arc);
+      let pie: THREE.Mesh | null = null, pieMat: THREE.MeshBasicMaterial | null = null, head: THREE.Mesh | null = null;
+      if (!out) {
+        pieMat = basic();
+        pie = new THREE.Mesh(sector, pieMat); // event-time
+        pie.rotation.copy(arc.rotation);
+        pie.renderOrder = 4;
+        head = new THREE.Mesh(headGeo, arcMat); // event-time
+        head.position.z = 0.01;
+        head.renderOrder = 6;
+        head.visible = false;
+        arc.add(head);
+        mesh.add(pie);
+        joinBloom(head);
+      }
       this.group.add(mesh);
-      this._machines.push({ id: "deck", bracket: "deck", mesh, mat, rimMat, arc, arcMat, out, presence: 1, presenceT: 1, focus: 0, focusT: 0 });
+      this._machines.push({ id: "deck", bracket: "deck", mesh, mat, rimMat, arc, arcMat, pie, pieMat, head, out, presence: 1, presenceT: 1, focus: 0, focusT: 0 });
       const sign = makeSign(this._colors, out ? "Fees" : "Mint", t.at[0] - r, t.at[1] + r + PORT.signGap + PORT.signH / 2, t.at[2], PORT.signH, "left");
       this._signs.push(sign);
       this.group.add(sign);
@@ -1346,7 +1377,14 @@ export class SupplyView implements SceneView {
     const segs = Math.round(span * PORT.seg);
     if (segs !== this._arcSegs) {
       this._arcSegs = segs;
-      for (const m of this._machines) if (!m.out) m.arc.geometry.setDrawRange(0, segs * 6);
+      // The head stands at the fill's leading edge, mid-rim, in the arc's own (turned) frame.
+      const ang = (segs / PORT.seg) * Math.PI * 2, hr = IO_PORT.r - PORT.arcT / 2 + 0.015;
+      for (const m of this._machines) {
+        if (m.out) continue;
+        m.arc.geometry.setDrawRange(0, segs * 6);
+        m.pie?.geometry.setDrawRange(0, segs * 3);
+        if (m.head) { m.head.visible = segs > 0; m.head.position.set(hr * Math.cos(ang), hr * Math.sin(ang), 0.01); }
+      }
     }
     if (this._feeFlash > 0) { this._feeFlash = Math.max(0, this._feeFlash - dt); moving = true; }
     // The fee's age counts up in whole seconds; its words are redrawn only when the second changes.
@@ -1357,7 +1395,7 @@ export class SupplyView implements SceneView {
         setSignText(this._ageSign, s < 0 ? "" : `${ageWords(s * 1000)} ago`);
       }
     }
-    this._beads.write(this._flow, this._beadPath, this._beadTint, this._fades.alpha);
+    this._beads.write(this._flow, this._beadPath, this._beadTint, this._beadLen, this._fades.alpha);
     this._slosh(dt);
     if (!moving && !this._dirty) return;
     this._dirty = false;
@@ -1416,6 +1454,7 @@ export class SupplyView implements SceneView {
       m.mat.opacity = Math.min(1, PLANT_LOOK.machine * lift + PORT.fill * glow * m.presence) * a;
       m.rimMat.opacity = Math.min(1, PORT.track * lift) * a;
       m.arcMat.opacity = PORT.arc * m.presence * a * (m.out ? flash : 1);
+      if (m.pieMat) m.pieMat.opacity = PORT.pie * m.presence * a;
       // The Fees port wears the arriving fee's colour while its light fades: the rim whole, the
       // face blended back to the structure ink.
       if (m.out) {
@@ -1568,7 +1607,7 @@ export class SupplyView implements SceneView {
       st.mat.uniforms.uRim.value = light ? PLANT_LOOK.tubeRimPaper : PLANT_LOOK.tubeRim;
     }
     this._dirty = true;
-    for (const m of this._machines) { m.mat.color.setHex(ink); m.rimMat.color.setHex(ink); m.arcMat.color.setHex(ink); }
+    for (const m of this._machines) { m.mat.color.setHex(ink); m.rimMat.color.setHex(ink); m.arcMat.color.setHex(ink); m.pieMat?.color.setHex(ink); }
     this._dirty = true;
   }
 
@@ -1594,7 +1633,7 @@ export class SupplyView implements SceneView {
       p.line.removeFromParent();
       for (const x of p.proxies) x.removeFromParent();
     }
-    for (const m of this._machines) { m.mat.dispose(); m.rimMat.dispose(); m.arcMat.dispose(); m.mesh.removeFromParent(); }
+    for (const m of this._machines) { m.mat.dispose(); m.rimMat.dispose(); m.arcMat.dispose(); m.pieMat?.dispose(); m.mesh.removeFromParent(); }
     for (const g of this._geo) g.dispose();
     // A re-layout's pipes are new: beads on the old ones are dropped with them.
     this._flow.clear();
