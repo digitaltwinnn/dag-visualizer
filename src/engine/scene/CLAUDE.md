@@ -1142,6 +1142,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   contrast"): a wider rim (`PORT.arcT`) over a fainter track, the face filling behind it as a sector
   (`pie`), and a glowing head at the leading edge — the one part in the bloom set, so a nearly full
   epoch does not wash into one blob.
+- **Fees answers in the same instrument** (user, 2026-12-06: "same outer ring width and color that when
+  ever a bead arrives, also good contrast like you fixed for the mint"): a landing fee lights the
+  same wide rim whole in its network's colour, over a faint face (`PORT.pie`), and fades.
 
 ## The History view's ground
 

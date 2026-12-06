@@ -331,8 +331,11 @@ interface Machine extends Unit {
 // to see, needs a bit more design / contrast"): Mint's lit rim is wider than the track it runs over
 // (`arcT`), the face fills behind it as a sector (`pie`), and a bright head (`headR`)
 // marks where the epoch stands now, the one part that glows; the track steps back (`track`) so the two read apart.
-const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number; fill: number; signH: number; signGap: number; clockH: number; clockGap: number }> =
-  { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97, fill: 0.5, clockH: 1.6, clockGap: 0.25, signH: 2.1, signGap: -0.35 };
+// Fees answers the same way (user, same day: "same outer ring width and color … good contrast like
+// you fixed for the mint"): a landing fee lights the same wide rim whole in its network's colour,
+// over the same faint face.
+const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number; signH: number; signGap: number; clockH: number; clockGap: number }> =
+  { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97, clockH: 1.6, clockGap: 0.25, signH: 2.1, signGap: -0.35 };
 
 /** A measuring mark: the half-angle of its arc across the vessel's front (rad), and its segments. */
 const MARK_ARC = 0.275;
@@ -970,13 +973,15 @@ export class SupplyView implements SceneView {
     const r = IO_PORT.r;
     const disc = new THREE.CircleGeometry(r, PORT.seg), hub = new THREE.CircleGeometry(PORT.hub, 24); // event-time
     const ring = new THREE.RingGeometry(r - PORT.t, r, PORT.seg, 1); // event-time
-    // Mint's fill: a wider rim, the face's sector inside it, and the head at its leading edge.
-    const fillRing = new THREE.RingGeometry(r - PORT.arcT, r + 0.03, PORT.seg, 1); // event-time
+    // The lit rim is the same width on both ports (Fees lights it whole when a fee lands); Mint's
+    // copy draws only the epoch's fill, with the face's sector inside it and the head at its edge.
+    const wideRing = new THREE.RingGeometry(r - PORT.arcT, r + 0.03, PORT.seg, 1); // event-time
+    const fillRing = wideRing.clone(); // event-time
     const sector = new THREE.CircleGeometry(r - PORT.arcT, PORT.seg); // event-time
     const headGeo = new THREE.CircleGeometry(PORT.headR, 20); // event-time
     fillRing.setDrawRange(0, 0);
     sector.setDrawRange(0, 0);
-    this._geo.push(disc, hub, ring, fillRing, sector, headGeo);
+    this._geo.push(disc, hub, ring, wideRing, fillRing, sector, headGeo);
     for (const t of L.terminals) {
       const out = t.id === "io.out";
       const basic = () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); // event-time
@@ -988,7 +993,7 @@ export class SupplyView implements SceneView {
       const track = new THREE.Mesh(ring, rimMat), dot = new THREE.Mesh(hub, rimMat); // event-time
       // The lit rim has its own geometry (its draw range is the epoch's fill), turned to start at
       // the top and run clockwise.
-      const arc = new THREE.Mesh(out ? ring : fillRing, arcMat); // event-time
+      const arc = new THREE.Mesh(out ? wideRing : fillRing, arcMat); // event-time
       arc.rotation.set(0, Math.PI, Math.PI / 2);
       track.renderOrder = dot.renderOrder = 4;
       arc.renderOrder = 5;
@@ -1451,7 +1456,7 @@ export class SupplyView implements SceneView {
     for (const m of this._machines) {
       const lift = m.presence + boost * m.focus;
       const glow = m.out ? flash : 0;
-      m.mat.opacity = Math.min(1, PLANT_LOOK.machine * lift + PORT.fill * glow * m.presence) * a;
+      m.mat.opacity = Math.min(1, PLANT_LOOK.machine * lift + PORT.pie * glow * m.presence) * a;
       m.rimMat.opacity = Math.min(1, PORT.track * lift) * a;
       m.arcMat.opacity = PORT.arc * m.presence * a * (m.out ? flash : 1);
       if (m.pieMat) m.pieMat.opacity = PORT.pie * m.presence * a;

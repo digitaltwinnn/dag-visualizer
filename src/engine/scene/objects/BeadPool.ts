@@ -35,7 +35,7 @@ export const BEAD_LOOK: Readonly<{
   // THE TRAIL (user, 2026-12-06: "Give each bead a trail based on the metagraph color"): `trail`
   // fading marks behind each bead, `trailStep` apart (world units), in its PIPE's colour — a fee
   // line's network hue, the structure ink elsewhere — the first at `trailOp` of the bead's presence.
-  trail: 8, trailStep: 0.1, trailOp: 1,
+  trail: 18, trailStep: 0.09, trailOp: 1,
 };
 
 /** A pipe's point at `t` (0..1 along its length) into `out`, in the plant's frame. */
