@@ -6,7 +6,7 @@
 import { dataTime } from "./liveAge";
 import { isHolderPartition, repartition, type SupplyReading } from "./holderGroups";
 import { isSupplyStocks, newerStocks } from "./supplyStocks";
-import { isEpochPace } from "./supplyWindow";
+import { isMonthRead } from "./supplyMonth";
 import type { Unbonding } from "./unbonding";
 import { META_CATCHUP_MAX, chainNeedsCatchUp, chainToRecord, globalsToAppend, missedGlobals, nextCatchUpLimit } from "./liveMerge";
 import type { LiveAnswer } from "@/src/data/types";
@@ -528,13 +528,13 @@ export class NetworkData {
         if (newerH) holders = stocks === s ? h : repartition(stocks, h);
         else if (!stocksMoved || !prevH) holders = prevH;
         else holders = sameAgeH && stocks === s ? h : repartition(stocks, prevH);
-        // The epoch pace rides beside them (`supplyWindow.EpochPace`): a well-formed one replaces the
-        // held one when it is newer, else the held one stays.
-        const pj: unknown = json?.pace;
-        const prevP = prev?.pace;
-        const pace = isEpochPace(pj) && (!prevP || pj.to.ts > prevP.to.ts) ? pj : prevP;
-        if (stocksMoved || holders !== prevH || pace !== prevP) {
-          this._supply = pace ? { stocks, holders, pace } : { stocks, holders };
+        // The last 30 days ride beside them (`supplyMonth.MonthRead`): a well-formed reading replaces the
+        // held one when its span ends later, else the held one stays.
+        const mj: unknown = json?.month;
+        const prevM = prev?.month;
+        const month = isMonthRead(mj) && (!prevM || mj.to.ts > prevM.to.ts) ? mj : prevM;
+        if (stocksMoved || holders !== prevH || month !== prevM) {
+          this._supply = month ? { stocks, holders, month } : { stocks, holders };
           this._emit("supply", this._supply);
         }
         // Dated by the reading's own time, never by "now": a held reading ages, and the pulse strip's

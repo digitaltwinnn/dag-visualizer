@@ -378,6 +378,17 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   snapshots' own record, never the queue's (user, 2026-12-05: "always go for exact and correct figures,
   never infer"): an unlock is stated as an unlock — the protocol emits one for an ended unstake and for a
   plain lock reaching its unlock epoch alike, and nothing joins it to a reward payment by guess.
+- **The last 30 days** (`supplyMonth.ts`; read server-side by `app/api/supply/month.ts`, served as
+  `/api/live/supply`'s `month`): the Issued and removed card, its callout and the vitals' Inflation read
+  ONLY this (user, 2026-12-07: "if we know exact across 30 days, use that … skip the entire short-term
+  numbers"). The epochs are exact (`to.epoch − from.epoch`, the last global before each hour edge);
+  ISSUED is those epochs under the protocol's rule, `MINT_RATE / EPOCHS_PER_YEAR` of the ledger each,
+  compounded back from the ledger read (`monthIssued`) — the rule verified exact on a decoded epoch
+  (166.40171 $DAG minted against 166.40166), since the store keeps no mint and no upstream serves a past
+  supply; its split is `MINT_SPLIT`. REMOVED is History's stored fees over the same 720 hours, exact per
+  snapshot (`monthRemoved`), a floor said with the hours read when `measured < hours`.
+  `monthInflation` annualises the mint at the span's measured epoch pace less its fees per measured hour.
+  The dagexplorer serves a 90-day fee total only, and L0 no past supply, so this is the one source.
 - **Team spending** (`teamSpending.ts`): a team wallet's sent transfers, de-duplicated by hash, summed over
   30 days; the sum is a floor until a page reached back past the window.
 - **A node's wallet** (`nodeAddress.ts`, SERVER-ONLY, it hashes with `node:crypto`): the address derived from

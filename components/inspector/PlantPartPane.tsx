@@ -11,9 +11,9 @@ import VesselBody, { HolderShare } from "@/components/inspector/supplyCards/Vess
 import { plantKind, plantName } from "@/src/data/plantNames";
 import { cardKindOf, feeNetOf, holderOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import { QualifierChip, SectionLabel } from "@/components/inspector/parts";
-import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { INFLATION_BASIS, inflationPercent, netInflation, secondsPerEpoch } from "@/src/data/supplyWindow";
+import { INFLATION_BASIS, inflationPercent } from "@/src/data/supplyWindow";
+import { monthInflation } from "@/src/data/supplyMonth";
 import { networkMark } from "@/components/explorer/nodeRow";
 import { useStore } from "@/src/store/store";
 import { UNOWNED_HUE } from "@/src/data/hoverSubject";
@@ -36,21 +36,18 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 // except a held FEE LINE, which IS its network: the deck card then also pairs on `hoverFilter` for that
 // network, in the network's own hue.
 
-/** The deck's title: the net inflation a year, the mint at the measured 30-day epoch pace less the fees
- *  at the window's rate (`netInflation`), else its name while the pace, the rate or the supply is still
- *  being read. */
+/** The deck's title: the net inflation a year over the last 30 days (`monthInflation`), else its name
+ *  while the reading or the supply is still being read. */
 function DeckTitle() {
-  const { rates } = useSupplyWindow("Issued and removed card");
   const supply = useSupplyStocks("Issued and removed card");
-  const v = netInflation(rates?.burned, supply?.stocks.ledger, secondsPerEpoch(supply?.pace));
+  const v = monthInflation(supply?.month, supply?.stocks.ledger);
   return <>{v != null ? inflationPercent(v) : plantName("deck")}</>;
 }
 
 /** What the deck's title rests on, once it states the inflation. */
 function DeckBasis() {
-  const { rates } = useSupplyWindow("Issued and removed card");
   const supply = useSupplyStocks("Issued and removed card");
-  return netInflation(rates?.burned, supply?.stocks.ledger, secondsPerEpoch(supply?.pace)) != null ? <>{INFLATION_BASIS}</> : null;
+  return monthInflation(supply?.month, supply?.stocks.ledger) != null ? <>{INFLATION_BASIS}</> : null;
 }
 
 export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { slot: "deck" | "bracket"; onClose?: () => void; collapsed?: boolean; onToggle?: () => void }) {

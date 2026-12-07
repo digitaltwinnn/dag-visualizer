@@ -1,40 +1,36 @@
 "use client";
 
-import { useMemo } from "react";
 import { BreakdownRows } from "@/components/inspector/AnchoredTags";
 import { Empty, Fact, FactGroup, Lead } from "@/components/inspector/parts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER, CARD_TAB_PANEL } from "@/components/cabinetTabs";
 import CountTabLabel from "@/components/CountTabLabel";
 import RecordsDoor from "@/components/inspector/RecordsDoor";
-import Stamp from "@/components/Stamp";
 import { NodeStars } from "@/components/state/StateAtoms";
-import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { cn } from "@/lib/utils";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantRowName } from "@/src/data/plantNames";
-import { feesByLine } from "@/src/data/supplyEvents";
 import type { MintClass } from "@/src/data/supplyFacts";
-import { burnSharePercent, burnedOf, inflationPercent, mintRate, netInflation, paceDays, secondsPerEpoch, windowNote } from "@/src/data/supplyWindow";
+import { monthEpochs, monthInflation, monthIssued, monthIssuedBy, monthRemoved, type MonthRead } from "@/src/data/supplyMonth";
+import { inflationPercent, mintRate, paceDays, secondsPerEpoch } from "@/src/data/supplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { UNLISTED_FEE_LINE, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { identityHudCss } from "@/src/palette/identity";
 import { compactDag } from "@/src/util/format";
-import { stampParts } from "@/src/util/localTime";
 
-// THE ISSUED AND REMOVED CARD (2026-12-02; ONE card, user 2026-12-04; design 2B, user 2026-12-07: "since
-// x PM should be in the section below, not the 2% a year text … dont count the events, [put] the value
-// in the tab header … combine the tab and section above at once"). Under the head (the net inflation),
-// the span it is measured over — "Since <time>" with its whole epochs as the chip (`epochSpan`) — then
-// THREE VALUE TABS, the cards' counted tabs (`CABINET_COUNT_TAB`) with the AMOUNT where a count would
-// be: Issued (the mint by destination), Removed (the fees by network), Net (the comparison). Each panel
-// is the shared breakdown table (`BreakdownRows`) and its rate. Every figure is the window's whole-epoch
-// span (`useSupplyWindow`), the plant's beads come from the same reads, and the fees' by-network split
-// is `supplyEvents.feesByLine`, the fee lines' own listed / unlisted split.
+// THE ISSUED AND REMOVED CARD (2026-12-02; ONE card, user 2026-12-04; design 2B, user 2026-12-07; the
+// LAST 30 DAYS, user, same day: "if we know exact across 30 days, use that instead of saying 'since…' x
+// epochs. Skip the entire short-term numbers and present information based on the 30 measurement").
+// Every figure is the route's 30-day reading (`src/data/supplyMonth.ts`): under the head (the net
+// inflation, "Based on 30-day issuance"), "Last 30 days" with its epochs as the chip, then THREE VALUE
+// TABS, the cards' counted tabs (`CABINET_COUNT_TAB`) with the AMOUNT where a count would be: Issued (the
+// epochs' mint by the protocol's split), Removed (the store's fees by network, the fee lines' own listed
+// / unlisted split, and the transfers), Net (the comparison and the inflation). The live window's
+// figures stay the scene's and the vitals' Minted and Fees.
 //
-// Rule 10: until the span stands (two mints read) the card is acquiring (the stars), never a 0 and
-// never a floor; where a read failed the card says how many it read; a measured zero is stated. A share
-// over no mint is no reading. The span's start is named once, in the reader's clock with its zone.
+// Rule 10: until the reading and the ledger have landed the card is acquiring (the stars), never a 0;
+// hours the store did not fully read make the fees a floor, said with the count read; a measured zero
+// is stated.
 
 const CLASSES: readonly { cls: MintClass; to: string }[] = [
   { cls: "protocol", to: "Treasury" },
@@ -43,63 +39,58 @@ const CLASSES: readonly { cls: MintClass; to: string }[] = [
   { cls: "delegators", to: "Delegators" },
 ];
 const dag = (v: number): string => `${compactDag(v)} $DAG`;
-const stars = <NodeStars count={3} />;
-const rate = (v: number | undefined) => (v != null ? `${compactDag(v)} $DAG per hour` : <Empty why="One read, no span yet" />);
 const signed = (v: number): string => `${v > 0 ? "+" : v < 0 ? "−" : ""}${compactDag(Math.abs(v))}`;
+const pct = (v: number): string => `${(v * 100).toFixed(2)}%`;
 
-type Win = ReturnType<typeof useSupplyWindow>;
-/** The door onto the span's records: from its opening to its newest global. */
-function Door({ win, since }: { win: Win; since: number }) {
-  const { time, zone } = stampParts(since);
-  const spanTo = Math.max(...win.ticks.map((t) => t.ts));
-  return <RecordsDoor subject={null} span={{ fromMs: since, toMs: spanTo, label: `since ${time} ${zone}` }} />;
+/** The fees by fee line, as the plant draws them: each listed fee network on its own line, every other
+ *  chain on the unlisted one, the transfers on theirs. */
+function feeRows(m: MonthRead) {
+  const listed = new Set<string>(PLANT_FEE_NETS);
+  let unlisted = m.fees.unlisted;
+  const rows: { id: PipeId; label: string; hue: string | null; n: number }[] = [];
+  for (const [net, v] of Object.entries(m.fees.byNet)) {
+    if (listed.has(net)) rows.push({ id: `fee.${net}`, label: plantRowName(`fee.${net}` as PlantId), hue: identityHudCss(net), n: v });
+    else unlisted += v;
+  }
+  rows.sort((a, b) => b.n - a.n);
+  rows.push({ id: UNLISTED_FEE_LINE, label: plantRowName(UNLISTED_FEE_LINE as PlantId), hue: null, n: unlisted });
+  rows.push({ id: "fee.transfers", label: plantRowName("fee.transfers" as PlantId), hue: "var(--primary)", n: m.fees.transfers });
+  return rows.filter((r) => r.n > 0);
 }
 
 export default function DeckBody() {
-  const win = useSupplyWindow("Issued and removed card");
   const supply = useSupplyStocks("Issued and removed card");
-  const ledger = supply?.stocks.ledger;
-  const pace = supply?.pace;
-  const spe = secondsPerEpoch(pace);
-  const mintYear = mintRate(spe);
-  const { ticks, exact, w, rates, epochs } = win;
-  const lines = useMemo(() => feesByLine(ticks, exact, { feeNets: PLANT_FEE_NETS }), [ticks, exact]);
-  if (w.read === 0 || w.since == null) {
+  const m = supply?.month ?? null;
+  const ledger = supply?.stocks.ledger ?? null;
+  const issued = m ? monthIssued(m, ledger) : null;
+  if (!m || issued == null) {
     return (
       <FactGroup>
-        <Fact label="Issued">{stars}</Fact>
-        <Fact label="Removed">{stars}</Fact>
+        <Fact label="Issued"><NodeStars count={3} /></Fact>
+        <Fact label="Removed"><NodeStars count={3} /></Fact>
       </FactGroup>
     );
   }
-  const inflation = netInflation(rates?.burned, ledger, spe);
-  const burned = burnedOf(w);
-  const share = burnSharePercent(w);
-  const mintRows = CLASSES.map((c) => ({ id: c.cls, label: c.to, hue: "var(--primary)", n: w.mintedByClass[c.cls] })).sort((a, b) => b.n - a.n);
-  const lineRow = (line: PipeId, hue: string | null) => ({ id: line, label: plantRowName(line as PlantId), hue, n: lines.get(line) ?? 0 });
-  const burnRows = [
-    ...PLANT_FEE_NETS.map((n) => lineRow(`fee.${n}`, identityHudCss(n))).sort((a, b) => b.n - a.n),
-    lineRow(UNLISTED_FEE_LINE, null),
-    lineRow("fee.transfers", "var(--primary)"),
-  ].filter((r) => r.n > 0);
-  const note = windowNote(w);
+  const epochs = monthEpochs(m);
+  const removed = monthRemoved(m);
+  const floor = m.measured < m.hours;
+  const net = issued - removed;
+  const by = monthIssuedBy(issued);
+  const mintRows = CLASSES.map((c) => ({ id: c.cls, label: c.to, hue: "var(--primary)", n: by[c.cls] })).sort((a, b) => b.n - a.n);
+  const burnRows = feeRows(m);
+  const spe = secondsPerEpoch(m);
+  const yearly = mintRate(spe);
+  const inflation = monthInflation(m, ledger);
   const tabs = [
-    { id: "issued", name: "Issued", figure: compactDag(w.minted) },
-    { id: "removed", name: "Removed", figure: compactDag(burned) },
-    { id: "net", name: "Net", figure: signed(w.net) },
+    { id: "issued", name: "Issued", figure: compactDag(issued) },
+    { id: "removed", name: "Removed", figure: compactDag(removed) },
+    { id: "net", name: "Net", figure: signed(net) },
   ];
   return (
     <>
-      <Lead aside={epochs != null ? `${epochs} ${epochs === 1 ? "epoch" : "epochs"}` : undefined}>
-        Since <Stamp ms={w.since} />
-      </Lead>
-      {note && (
-        <FactGroup className="mb-2">
-          <Fact label="Read">{note}</Fact>
-        </FactGroup>
-      )}
+      <Lead aside={`${epochs.toLocaleString()} epochs`}>Last {paceDays(m)} days</Lead>
       <Tabs defaultValue="issued" className="gap-0">
-        <TabsList variant="line" className={CABINET_LIST} aria-label="Issued, removed and the net, in $DAG">
+        <TabsList variant="line" className={CABINET_LIST} aria-label="Issued, removed and the net over the last 30 days, in $DAG">
           {tabs.map((t) => (
             <TabsTrigger key={t.id} value={t.id} className={cn(CABINET_TRIGGER, CABINET_COUNT_TAB)}>
               <CountTabLabel count={t.figure} name={t.name} />
@@ -108,38 +99,34 @@ export default function DeckBody() {
         </TabsList>
         <div className={CARD_TAB_PANEL}>
           <TabsContent value="issued">
-            <BreakdownRows rows={mintRows} denom={w.minted} focusId={null} head={{ name: "To", figure: "$DAG" }} format={compactDag} />
+            <BreakdownRows rows={mintRows} denom={issued} focusId={null} head={{ name: "To", figure: "$DAG" }} format={compactDag} />
             <FactGroup className="mt-2">
-              <Fact label="Rate">{rate(rates?.minted)}</Fact>
+              <Fact label="Epoch pace">{spe != null ? `${spe.toFixed(1)} seconds` : <Empty why="Not read yet" />}</Fact>
+              <Fact label="Issued a year">{yearly != null ? `${pct(yearly)} of the supply` : <Empty why="Not read yet" />}</Fact>
             </FactGroup>
           </TabsContent>
           <TabsContent value="removed">
             {burnRows.length > 0 ? (
-              <BreakdownRows rows={burnRows} denom={burned} focusId={null} head={{ name: "Network", figure: "$DAG" }} format={compactDag} />
+              <BreakdownRows rows={burnRows} denom={removed} focusId={null} head={{ name: "Network", figure: "$DAG" }} format={compactDag} />
             ) : (
               <p className="m-0 text-body text-muted-foreground">No fees paid</p>
             )}
-            <FactGroup className="mt-2">
-              <Fact label="Rate">{rate(rates?.burned)}</Fact>
-            </FactGroup>
+            {floor && (
+              <FactGroup className="mt-2">
+                <Fact label="Hours read">{`${m.measured.toLocaleString()} of ${m.hours.toLocaleString()}, so at least ${dag(removed)}`}</Fact>
+              </FactGroup>
+            )}
           </TabsContent>
           <TabsContent value="net">
             <FactGroup>
-              <Fact label="Issued − removed">{dag(w.net)}</Fact>
-              <Fact label="Removed ÷ issued">{share ?? <Empty why="Nothing issued yet" />}</Fact>
-              {/* The card's title, worked once (user, 2026-12-07: "2% minus the fees distributed", then "so
-                  its more than 2% inflation?" → "yes"): the mint a year at the network's MEASURED epoch
-                  pace, then the title, less the fees at the window's rate. */}
-              <Fact label="Epoch pace">
-                {pace && spe != null ? `${spe.toFixed(1)} seconds, last ${paceDays(pace)} days` : <Empty why="Not read yet" />}
-              </Fact>
-              <Fact label="Issued a year">{mintYear != null ? `${(mintYear * 100).toFixed(2)}% of the supply` : <Empty why="Not read yet" />}</Fact>
+              <Fact label="Issued − removed">{dag(net)}</Fact>
+              <Fact label="Removed ÷ issued">{issued > 0 ? pct(removed / issued) : <Empty why="Nothing issued" />}</Fact>
               <Fact label="Inflation">{inflation != null ? inflationPercent(inflation) : <Empty why="Not read yet" />}</Fact>
             </FactGroup>
           </TabsContent>
         </div>
       </Tabs>
-      <Door win={win} since={w.since} />
+      <RecordsDoor subject={null} span={{ fromMs: m.from.ts, toMs: m.to.ts, label: "last 30 days" }} />
     </>
   );
 }

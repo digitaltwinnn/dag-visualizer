@@ -389,15 +389,18 @@ describe("NetworkData supply feed", () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
-  it("carries the epoch pace, keeps the newer one, and keeps it through an answer without one", async () => {
+  it("carries the 30-day reading, keeps the newer one, and keeps it through an answer without one", async () => {
     const stocks = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 0, total: 3.9e9, circulated: 2.9e9, at: 0 };
-    const pace = (toTs: number) => ({ from: { ordinal: 1, epoch: 10, ts: 1_000 }, to: { ordinal: 7, epoch: 11, ts: toTs } });
-    const answers: unknown[] = [pace(70_000), pace(60_000), undefined, { from: 1 }];
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ stocks, holders: null, pace: answers.shift(), memoAgeMs: 0 }))));
+    const month = (toTs: number) => ({
+      from: { ordinal: 1, epoch: 10, ts: 1_000 }, to: { ordinal: 7, epoch: 11, ts: toTs }, tipEpoch: 11,
+      hours: 720, measured: 720, fees: { byNet: { dor: 1 }, unlisted: 0, transfers: 0 },
+    });
+    const answers: unknown[] = [month(70_000), month(60_000), undefined, { from: 1 }];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ stocks, holders: null, month: answers.shift(), memoAgeMs: 0 }))));
     const nd = new NetworkData();
     for (let i = 0; i < 4; i++) {
       await nd._fetchSupply();
-      expect(nd.supply()?.pace).toEqual(pace(70_000));
+      expect(nd.supply()?.month).toEqual(month(70_000));
     }
     vi.unstubAllGlobals();
   });

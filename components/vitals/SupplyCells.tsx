@@ -30,7 +30,8 @@ import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { feesByLine } from "@/src/data/supplyEvents";
 import { sharePercent, stockPlanes } from "@/src/data/supplyStocks";
 import type { MintClass } from "@/src/data/supplyFacts";
-import { INFLATION_BASIS, burnedOf, inflationFigure, netInflation, secondsPerEpoch, windowNote } from "@/src/data/supplyWindow";
+import { INFLATION_BASIS, burnedOf, inflationFigure, windowNote } from "@/src/data/supplyWindow";
+import { monthInflation } from "@/src/data/supplyMonth";
 import { identityHudCss } from "@/src/palette/identity";
 import { compactDag } from "@/src/util/format";
 import { stampParts } from "@/src/util/localTime";
@@ -58,10 +59,9 @@ const byCount = <T extends { count: number }>(rows: readonly T[]): T[] => [...ro
 const state = (text: string) => <span className="flex items-center self-stretch text-label text-muted-foreground">{text}</span>;
 
 export default function SupplyCells({ accent }: { accent: string }) {
-  const { ticks, exact, w, rates } = useSupplyWindow("SupplyCells");
+  const { ticks, exact, w } = useSupplyWindow("SupplyCells");
   const supply = useSupplyStocks("SupplyCells");
   const stocks = supply?.stocks ?? null;
-  const spe = secondsPerEpoch(supply?.pace);
 
   const landed = w.read > 0 && w.since != null;
   const since = landed ? (() => { const { time, zone } = stampParts(w.since!); return `since ${time} ${zone}`; })() : undefined;
@@ -83,12 +83,11 @@ export default function SupplyCells({ accent }: { accent: string }) {
   const planeRows = planes && stocks ? byCount(PLANES.map((p) => ({ key: p.key, label: p.label, count: planes[p.key] / stocks.ledger }))) : null;
 
   // THE NET INFLATION (user, 2026-12-07: "Instead of Fees divided by Mint vitals, show inflation also …
-  // otherwise, just a large number"): the Issued and removed card's own figure (`netInflation` — the mint
-  // at the measured 30-day epoch pace less the window's measured fee rate a year, over the ledger
-  // supply), as a large number.
+  // otherwise, just a large number"): the Issued and removed card's own figure, over the last 30 days
+  // (`monthInflation` — the mint at the span's epoch pace less its fees, a year, over the ledger supply).
   // NO TRENDLINE: the store keeps past fees but no past supply and no mint per bucket, so a past point
   // would divide old fees by today's supply — an approximation, which the user ruled out.
-  const inflation = useMemo(() => netInflation(rates?.burned, stocks?.ledger, spe), [rates?.burned, stocks?.ledger, spe]);
+  const inflation = useMemo(() => monthInflation(supply?.month, stocks?.ledger), [supply?.month, stocks?.ledger]);
 
   // A read that failed: how many snapshots the figures are over, said beside the derived ones.
   const note = windowNote(w);

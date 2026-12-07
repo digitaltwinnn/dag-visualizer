@@ -119,24 +119,11 @@ describe("/api/live/supply", () => {
     expect(body.stocks.ledger).toBe(4.04e9);
     expect(body.holders).toBeNull();
   });
-  it("serves the epoch pace beside the stocks, and none before a read has landed", async () => {
-    const base = upstream();
-    const snap = (ordinal: number, epochProgress: number, timestamp: string) => new Response(JSON.stringify({ data: { ordinal, epochProgress, timestamp } }));
-    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
-      const path = new URL(u).pathname;
-      if (path === "/global-snapshots/latest") return snap(7_510_288, 1_083_000, "2026-12-07T19:00:00Z");
-      if (path === "/global-snapshots/7260288") return snap(7_260_288, 1_041_333, "2026-11-07T19:00:00Z");
-      return base(u);
-    }));
-    const body = await (await GET()).json();
-    expect(body.pace).toEqual({
-      from: { ordinal: 7_260_288, epoch: 1_041_333, ts: Date.parse("2026-11-07T19:00:00Z") },
-      to: { ordinal: 7_510_288, epoch: 1_083_000, ts: Date.parse("2026-12-07T19:00:00Z") },
-    });
-    vi.resetModules();
-    ({ GET } = await import("./route"));
+  it("serves no 30-day reading before one has landed here (the reading itself is month.test.ts')", async () => {
     vi.stubGlobal("fetch", upstream());
-    expect((await (await GET()).json()).pace).toBeNull();
+    const body = await (await GET()).json();
+    expect(body.stocks.ledger).toBe(4.04e9);
+    expect(body.month).toBeNull();
   });
   it("answers holders null only when no pass has ever landed here, and lets the slow pass land", async () => {
     vi.useFakeTimers();
@@ -146,7 +133,7 @@ describe("/api/live/supply", () => {
     const body = await (await res).json();
     expect(body.stocks.ledger).toBe(4.04e9);
     expect(body.holders).toBeNull();
-    expect(pending.length).toBe(1); // the pass keeps running and lands after the answer
+    expect(pending.length).toBe(2); // the pass and the 30-day read keep running and land after the answer
   });
   it("serves the last pass that landed, dated, while a new one runs late or after one fails — a level moves only when a reading lands", async () => {
     vi.useFakeTimers();
@@ -186,7 +173,7 @@ describe("/api/live/supply", () => {
     vi.stubGlobal("fetch", upstream({ stocksDown: true }));
     const res = await GET();
     expect(res.status).toBe(503);
-    expect(pending.length).toBe(1); // only the pass's own landing, scheduled before the stocks were read
+    expect(pending.length).toBe(2); // only the pass's and the 30-day read's landings, scheduled before the stocks were read
   });
   it("never asks L0 for a wallet's stake: the partition takes it from the stored set, once that set has been round", async () => {
     vi.useFakeTimers();

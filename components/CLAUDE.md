@@ -2518,19 +2518,23 @@ and removed'), holders (=each individual container, no 'team' grouping at all)")
 always stands; its eyebrow is "Inflation" and its TITLE IS THE NET INFLATION — "Approx. 2% a year"
 (user, same day: "what about inflation, then the issued vs removed can show a percentage (2% minus the
 fees distributed)", then "say 'approx'", then "go to 1 digit and if that digit is 0 go to 0 digits"): the mint a year at the
-network's MEASURED 30-day epoch pace (`supplyWindow.mintRate`; user, same day, "so its more than 2% inflation?"
-→ "yes": the rule's 2% assumes 65 seconds an epoch) less the fees at the window's MEASURED rate a year, over
-the ledger supply (`supplyWindow.netInflation` / `inflationPercent`; the mint is read over a month because a
-few minutes' window holds an epoch's mint whole or not at all). Its name until the pace, the fee rate and
-the supply are read; the body's Net tab works it — Epoch pace ("60.2 seconds, last 30 days"), Issued a year
-("2.16% of the supply"), Inflation — and the callout
-carries it as the title with "Issued N $DAG" and "Removed N $DAG" under it. **Its body is design 2B**
+span's MEASURED epoch pace (`supplyWindow.mintRate`; user, same day, "so its more than 2% inflation?"
+→ "yes": the rule's 2% assumes 65 seconds an epoch) less the span's fees a year, over the ledger supply
+(`supplyMonth.monthInflation` / `inflationPercent`), "Based on 30-day issuance" as the head's subtitle and
+under the vitals' Inflation. **Every figure on the card is THE LAST 30 DAYS** (user, same day: "if we know
+exact across 30 days, use that instead of saying 'since…' x epochs. Skip the entire short-term numbers"):
+the route's `month` reading (`src/data/supplyMonth.ts`) — the span's exact epochs, the mint they issued by
+the protocol's rule, the fees from History's store. Its name until the reading and the supply are read
+(stars in the body); the callout carries the title with the 30 days' "Issued N $DAG" and "Removed N $DAG".
+The live window stays the scene's and the vitals' Minted and Fees. **Its body is design 2B**
 (user, 2026-12-07, in the brainstorming companion: "since x PM should be in the section below … dont count
-the events, [put] the value in the tab header … combine the tab and section above"): "Since <time>" with
-the span's whole epochs as the chip, then THREE VALUE TABS — the cards' counted tabs with the AMOUNT in
-the count's place (`CountTabLabel` takes a written figure) — Issued (the mint by destination), Removed
-(the fees by network), Net (issued − removed, removed ÷ issued, the inflation in full), each panel the
-shared `BreakdownRows` and its rate. The fee sentence and the mint rule left the card. **The Supply card
+the events, [put] the value in the tab header … combine the tab and section above"), over the 30 days:
+"Last 30 days" with the span's epochs as the chip, then THREE VALUE TABS — the cards' counted tabs with the
+AMOUNT in the count's place (`CountTabLabel` takes a written figure) — Issued (the mint by destination, then
+Epoch pace and Issued a year), Removed (the fees by fee line — each listed fee network, the unlisted
+networks as one, the transfers — and "Hours read N of 720, so at least …" only when the store did not
+cover every hour), Net (issued − removed, removed ÷ issued, the inflation), each panel the shared
+`BreakdownRows`; the foot is the Snapshot records door over the span. The fee sentence and the mint rule left the card. **The Supply card
 is design 1A**: the stock split as `BreakdownRows` (share bar, amount) and its read time. **Holders** (slot `bracket`) is
 ONE card for any holder — a group or one of Team's containers, each its own (`plantLayout.holderOf`;
 eyebrow "Holders"). **Its body is design 3A** (user, 2026-12-07; `supplyCards/VesselBody.tsx`): the share

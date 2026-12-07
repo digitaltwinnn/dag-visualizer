@@ -81,13 +81,13 @@ import { ledgerNetwork } from "@/src/engine/domain/tickNet";
 import { useFeedRead } from "@/components/useFeedRead";
 import { useFollowPaused } from "@/components/useRegisterScope";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { iconForPlant } from "@/components/icons";
 import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 import { plantFigure } from "@/src/data/plantFigures";
 import { plantKind, plantName } from "@/src/data/plantNames";
 import { tankReadings } from "@/src/data/supplyStocks";
-import { burnedOf, inflationPercent, netInflation, secondsPerEpoch, windowAmount } from "@/src/data/supplyWindow";
+import { inflationPercent } from "@/src/data/supplyWindow";
+import { monthInflation, monthIssued, monthRemoved } from "@/src/data/supplyMonth";
 import { compactDag } from "@/src/util/format";
 import { holderOf } from "@/src/engine/domain/plantLayout";
 
@@ -373,8 +373,6 @@ export default function SceneCallout() {
   const plantPart = useStore((s) => s.plantPart);
   const plantBracket = useStore((s) => s.plantBracket);
   const supply = useSupplyStocks("SceneCallout", plantOn);
-  const plantWin = useSupplyWindow("SceneCallout", plantOn && (boxedCard === "deck" || plantBracket === "deck"));
-  const plantWindow = plantWin.w;
   // The global tick's aside is its AGE, ticking (user, 2026-08-15 — "same as card"):
   // The card's two states mirrored as a label — `live · Xs` with the beating dot while
   // following, `pinned · Xs` on a pin, in the card's own words (2026-10-02, B1: the callout is the
@@ -752,15 +750,15 @@ export default function SceneCallout() {
     if (id) {
       const head = { key: `plant|${id}`, eyebrow: plantKind(id), title: plantName(id), ring: UNOWNED_HUE, mark: { icon: iconForPlant(id), hue: UNOWNED_HUE } };
       if (id === "deck") {
-        // Issued and removed: the card's own title, the net inflation (`netInflation`), and under it
-        // what the window issued and removed; until the window settles it wears its name and reads.
-        const v = netInflation(plantWin.rates?.burned, supply?.stocks.ledger, secondsPerEpoch(supply?.pace));
-        const minted = windowAmount(plantWindow.minted, plantWindow), fees = windowAmount(burnedOf(plantWindow), plantWindow);
-        const say = (a: typeof minted) => (a.state === "amount" ? `${compactDag(a.amount)} $DAG` : "0 $DAG");
+        // Issued and removed: the card's own title, the net inflation, and under it what the last 30
+        // days issued and removed (`supplyMonth`, the card's own reading); reading until it lands.
+        const month = supply?.month ?? null;
+        const v = monthInflation(month, supply?.stocks.ledger);
+        const issued = month ? monthIssued(month, supply?.stocks.ledger) : null;
         m = {
           ...head,
           ...(v != null ? { title: inflationPercent(v) } : {}),
-          lead: minted.state === "absent" ? { pending: true } : { text: `Issued ${say(minted)}`, then: fees.state === "absent" ? undefined : `Removed ${say(fees)}` },
+          lead: !month || issued == null ? { pending: true } : { text: `Issued ${compactDag(issued)} $DAG`, then: `Removed ${compactDag(monthRemoved(month))} $DAG` },
         };
       } else {
         const f = plantFigure(id, tankReadings(supply?.stocks ?? null, supply?.holders ?? null), true);

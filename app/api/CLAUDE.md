@@ -431,12 +431,18 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   answers with it re-partitioned against the stocks served and dated (`holdersAt`); `holders: null` only
   when no pass has ever landed on the instance, and the client keeps its last partition through a null.
   The answer carries `limits` — `{ ledgerAt, stakeAt, breakerOpenUntil | null }` — so the path's
-  condition is visible. **And `pace`** (2026-12-07, `supply/pace.ts`): the newest global snapshot and the
-  one 250,000 ordinals before it (~30 days), each `{ ordinal, epoch, ts }` from the BLOCK EXPLORER
-  (`epochProgress`, `timestamp`) — two reads an hour per instance under its own memo, waiting no longer
-  than the holder budget, the last pace held on a failure, `null` before one has landed. The net
-  inflation annualises the mint from it (`supplyWindow.mintRate`): the protocol mints per EPOCH, and
-  measured epochs run ~60 s against the 65 s its 485,502-a-year assumes. Never L0.
+  condition is visible. **And `month`** (2026-12-07, `supply/month.ts`; its meaning is `src/data/supplyMonth.ts`): THE LAST
+  30 DAYS — the 720 whole hours ending an hour before the current one. The epochs from the BLOCK
+  EXPLORER, never L0: the newest global, then the last global before each hour edge, found by
+  interpolating over the per-ordinal records (`globalBefore`, a handful of ~330 B reads; the list's
+  crafted cursor needs a record's own timestamp, so it cannot seek a time). The fees from the trends
+  store's hourly tier over the same hours (`assembleSpan`, the read-only token; `measured` counts the
+  hours whose `g.ticks`, `u.cov` and `x.cov` are all present). Once an hour per instance under its own
+  memo, waiting no longer than the holder budget (a slower read lands through `after` for the next
+  answer), all or nothing — a failed read or a span with no measured hour throws and the last reading
+  is held; `null` before one has landed. The issued amount is the protocol's rule over the exact
+  epochs, the net inflation annualises at the span's measured epoch pace (~60 s against the 65 s the
+  rule's 485,502 a year assumes).
   ⚠️ **L0's `/delegated-stakes/*` is rate-limited BY PATH at its CDN, and the limit is UNKNOWN — do not
   probe it.** Measured twice: on 2026-12-02 ~30 per-wallet stake reads every ~55 s drew a CloudFront
   403 "Request blocked" on the whole path, `rewards-info` included, while `/dag/total-supply` and
