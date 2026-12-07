@@ -4,7 +4,8 @@ import {
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
-/** The fees' manifold as one span: its wide pieces (two, meeting at its tee) from bottom to top. */
+/** The fees' manifold as one span: its wide pieces (the tall plant's two meeting at its tee, the wide
+ *  plant's one rising into Removed) from bottom to top. */
 const manifoldOf = (L: ReturnType<typeof layoutPlant>): Vec3[] => {
   const ws = L.pieces.filter((p) => p.pipe === "burn.header" && p.wide).flatMap((p) => p.run);
   const ys = ws.map((q) => q[1]);
@@ -156,15 +157,21 @@ describe("plantLayout", () => {
       expect(s.serves.length).toBeGreaterThan(0);
     }
   });
-  it("Input and Output stand on one line: the mint header's height and the fee lanes' middle", () => {
+  it("Issued and Removed stand on one line OVER their pipes, above the top fee lane, each touching its pipe with its bottom", () => {
     const L = layoutPlant(["dor", "ded"]);
     const [tin, tout] = L.terminals;
     expect([tin.id, tout.id]).toEqual(["io.in", "io.out"]);
     expect(tin.at[1]).toBe(tout.at[1]);
     const mint = L.pipes.get("mint.header")!, out = L.pipes.get("burn.header")!;
-    expect(mint[0][1]).toBe(tin.at[1]); expect(out.at(-1)![1]).toBe(tout.at[1]);
-    // Each port touches its pipe: Input ends where the mint header starts, Output starts where the neck ends.
-    expect(tin.at[0] + IO_PORT.r).toBeCloseTo(mint[0][0]); expect(tout.at[0] - IO_PORT.r).toBeCloseTo(out.at(-1)![0]);
+    // Issued's feed falls from its bottom; the manifold rises into Removed's.
+    expect(mint[0]).toEqual([tin.at[0], tin.at[1] - IO_PORT.r, tin.at[2]]);
+    expect(mint[1][0]).toBe(mint[0][0]);
+    expect(out.at(-1)).toEqual([tout.at[0], tout.at[1] - IO_PORT.r, tout.at[2]]);
+    // Issued stands over the delegators' drop, which carries straight on down from the feed.
+    expect(L.pipes.get("drop.delegators")![0]).toEqual(mint[1]);
+    // Both ports clear the highest fee lane.
+    const top = Math.max(...[...L.pipes].filter(([id]) => id.startsWith("fee.")).map(([, run]) => run.at(-1)![1]));
+    expect(tin.at[1] - IO_PORT.r).toBeGreaterThan(top + FITTING_R);
   });
   it("a container's own staked tank and valve pair open the container's card", () => {
     for (const t of ["treasury", "stardust", "foundation"] as const) {
@@ -293,22 +300,23 @@ describe("plantLayout", () => {
     expect(new Set(leave).size).toBe(fees.length);
     const lanes = fees.map((f) => f.at(-1)![1]);
     expect(new Set(lanes).size).toBe(fees.length);
-    // The neck leaves the manifold at the stack's middle, so lanes join it from above and below.
-    expect(Math.min(...lanes)).toBeLessThan(b0[1]); expect(Math.max(...lanes)).toBeGreaterThan(b0[1]);
-    expect((Math.min(...lanes) + Math.max(...lanes)) / 2).toBeCloseTo(b0[1], 6);
+    // The manifold rises from under the lowest lane into Removed, over the highest.
+    expect(Math.min(...lanes)).toBeGreaterThan(b0[1]);
+    expect(Math.max(...lanes)).toBeLessThan(L.pipes.get("burn.header")!.at(-1)![1]);
     for (const f of fees) for (const p of f.slice(1)) expect(p[2]).toBe(b0[2]);
   });
-  it("the fee lanes nest and run level into ONE upright manifold, and one neck leaves it in a T", () => {
+  it("the fee lanes nest and run level into ONE upright manifold, which rises into Removed", () => {
     const L = layoutPlant(["dor", "ded", "pacaswap", "elpaca"]);
     const fees = ["dor", "ded", "pacaswap", "elpaca", "unlisted", "transfers"].map((n) => L.pipes.get(`fee.${n}`)!);
     const mf = manifoldOf(L), neck = L.pipes.get("burn.header")!;
-    // Upright, at one x, every lane ending at it; the neck level from it at the terminals' height.
+    // Upright, at one x, every lane ending at it; the manifold itself the way into Removed.
     expect(mf[0][0]).toBe(mf[1][0]);
     expect(new Set(fees.map((f) => f.at(-1)![0])).size).toBe(1);
     for (const f of fees) expect(f.at(-1)![1]).toBe(f.at(-2)![1]);
-    expect(neck[0][0]).toBe(mf[0][0]);
-    expect(neck[0][1]).toBe(neck[1][1]);
-    expect(L.terminals.find((t) => t.id === "io.out")!.at[1]).toBe(neck[0][1]);
+    expect(neck).toEqual(mf);
+    const out = L.terminals.find((t) => t.id === "io.out")!;
+    expect(out.at[0]).toBe(mf[0][0]);
+    expect(out.at[1] - IO_PORT.r).toBe(mf[1][1]);
     for (const a of fees) for (const b of fees) {
       if (a === b) continue;
       const [x0, x1, y] = [Math.min(b[1][0], b[2][0]), Math.max(b[1][0], b[2][0]), b[1][1]];
@@ -316,8 +324,16 @@ describe("plantLayout", () => {
       if (a[1][1] > y) expect(a[1][0] > x0 && a[1][0] < x1, `${a[1][0]} inside ${x0}..${x1}`).toBe(false);
     }
   });
-  it("the manifold is closed at both ends and the neck leaves it by a real tee, in both arrangements", () => {
-    for (const arr of ["wide", "tall"] as const) {
+  it("the wide plant's manifold is ONE piece capped at its foot, with no tee; it runs open into Removed", () => {
+    const L = layoutPlant(["dor", "ded"]);
+    const wide = L.pieces.filter((p) => p.pipe === "burn.header");
+    expect(wide).toHaveLength(1);
+    expect(wide[0].wide).toBe(true);
+    expect(wide[0].capped).toBe(true);
+    expect(L.tees.some((t) => t.pipe === "burn.header")).toBe(false);
+  });
+  it("the tall plant's manifold is closed at both ends and the neck leaves it by a real tee", () => {
+    for (const arr of ["tall"] as const) {
       const L = layoutPlant(["dor", "ded"], arr);
       const wide = L.pieces.filter((p) => p.pipe === "burn.header" && p.wide);
       const neck = L.pipes.get("burn.header")!;
@@ -427,18 +443,23 @@ describe("plantLayout", () => {
     }
     // The header stops where its last drop's bend begins: the validators' drop curves out of it.
     const last = L.pipes.get("drop.validators")!;
-    expect(header[1][0]).toBe(last[0][0]);
+    expect(header.at(-1)![0]).toBe(last[0][0]);
     expect(last[0][0]).toBeLessThan(last[1][0]);
     expect(L.tees.some((t) => t.pipe === "drop.validators")).toBe(false);
   });
-  it("a drop the header carries on past leaves through a tee, and so does each staked stub", () => {
+  it("a drop the header carries on past leaves through a tee, the header leaves the feed through one, and so does each staked stub", () => {
     const L = layoutPlant(["dor"]);
-    for (const c of ["protocol", "stardust", "delegators"] as const) {
+    for (const c of ["protocol", "stardust"] as const) {
       const own = L.pipes.get(`drop.${c}`)!;
       const tee = L.tees.find((t) => t.pipe === `drop.${c}` && t.at[1] === own[0][1] && !t.serves)!;
       expect(tee.at).toEqual(own[0]); // the drawn drop starts at the junction
       expect(tee.run).toEqual([1, 0, 0]);
     }
+    // The feed runs straight on down into the delegators' drop; the header branches off it to the right.
+    const feed = L.tees.find((t) => t.pipe === "mint.header")!;
+    expect(feed.at).toEqual(L.pipes.get("drop.delegators")![0]);
+    expect(feed.run).toEqual([0, 1, 0]);
+    expect(feed.branch).toEqual([1, 0, 0]);
     const stubTees = L.tees.filter((t) => t.serves);
     expect(stubTees.map((t) => t.serves![0]).sort()).toEqual(L.tanks.filter((t) => t.plane === "staked").map((t) => t.id).sort());
     for (const t of L.tees) expect(Math.hypot(...t.branch)).toBe(1);

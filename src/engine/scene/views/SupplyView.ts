@@ -1079,8 +1079,8 @@ export class SupplyView implements SceneView {
         // fees") left the scene (user, 2026-12-06: "we'll mention those details elsewhere"). On a phone
         // beside Issued (its header runs down under it) and under Removed, a size down
         // (`clockHTall`) — one line runs wider than its circle and both circles stand near the
-        // screen's edges. On the wide plant OVER its name: under Issued the delegators' drop leaves
-        // the circle on a slant and crossed the line, and the explorer stands to its left.
+        // screen's edges. On the wide plant OVER its name: the circles stand over their pipes there
+        // (`plantLayout.PORT_RISE`), so nothing but the name stands above them.
         const tall = L.arrangement === "tall", beside = tall && !out;
         const x = beside ? at[0] : t.at[0], align = beside ? "right" : "center";
         const ch = tall ? PORT.clockHTall : PORT.clockH;

@@ -923,6 +923,15 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   and the rim, and reduced motion stands it level (`setStill`). The view's orbit is limited to match
   (`viewPolicy.maxPolarAngle` / `azimuthSpan`: never under the floor, never round the back), held by
   the Engine only while no flight or transition runs.
+- **THE PIPES LEAVE THE CIRCLES DOWNWARD in the wide plant** (user, 2026-12-07: "if the pipes move down
+  from the circles we'll win some space and have less angled pipes"): Issued stands over the delegators'
+  drop — a FEED falls from its bottom to the mint header, the drop carries straight on down, and the
+  header leaves the feed through a tee (`mint.header`'s own, lit through the feed piece, which serves
+  every drop's tanks); Removed stands over the fees' manifold, which is ONE piece capped at its foot and
+  running open into the port's bottom — no neck and no tee there (`feeManifoldUp`). Both stand one line
+  over the top fee lane (`PORT_RISE`), and Exchanges came in with Removed. The phone's tall plant keeps
+  its side neck and tee. Passages below on the neck and the manifold's tee describe the tall plant, and
+  the wide plant before this.
 - **NOTHING STANDS UNDER THE TANKS** (user, 2026-12-07: "Do we really need the plates and backwall? It
   looks distracting at times"): the pads, the uprights and the faint panes between them are gone. Each
   vessel stands on its own base (`plantLayout.TANK_BASE`, the one home for its size); its tag hangs from
