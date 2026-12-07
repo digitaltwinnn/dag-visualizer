@@ -2520,7 +2520,7 @@ always stands; its eyebrow is "Inflation" and its TITLE IS THE NET INFLATION —
 fees distributed)", then "say 'approx'", then "go to 1 digit and if that digit is 0 go to 0 digits"): the mint a year at the
 span's MEASURED epoch pace (`supplyWindow.mintRate`; user, same day, "so its more than 2% inflation?"
 → "yes": the rule's 2% assumes 65 seconds an epoch) less the span's fees a year, over the ledger supply
-(`supplyMonth.monthInflation` / `inflationPercent`), "Based on 30-day issuance" as the head's subtitle and
+(`supplyMonth.monthInflation` / `inflationPercent`), "Based on last 30-day issuance" as the head's subtitle and
 under the vitals' Inflation. **Every figure on the card is THE LAST 30 DAYS** (user, same day: "if we know
 exact across 30 days, use that instead of saying 'since…' x epochs. Skip the entire short-term numbers"):
 the route's `month` reading (`src/data/supplyMonth.ts`) — the span's exact epochs, the mint they issued by
@@ -2544,7 +2544,12 @@ with its legend, then STACKED SECTIONS, NO TABS (user, 2026-12-07: Transfers "re
 the staking "are unrelated to be both tabs next to each other") — the holder's own list under its own heading
 (By exchange / By network / Wallets; Community lists none — "ignore the lattice treasury" — and states its
 ADDRESSES under its share instead, `communityAddresses`), then Staking, headed by the amount staked (a measured
-zero says "None staked" and the wallets read; the window's events under "Live window"). A section with nothing
+zero says "None staked" and the wallets read; on Community, whose staked tank is a remainder, the unstake queue
+stands in its place, written as a SUM — Principal, + Rewards, ruled off, = Waiting to unstake — then Withdrawals and
+Community's share of the queue (user, 2026-12-07: the rows "all look the same"; "don't repeat the same visual … as
+for addresses": the holding's Liquid/Staked split bar is `SplitBar`, the queue is not), and its next payouts are a
+card table — In about ("32 hours") · Wallet · $DAG; the window's staking events left the card, user
+2026-12-07: "Remove 'live window' and related staking activity"). A section with nothing
 to hold is left out; DAGScan is named ONCE, at the card's foot, as its website ("Source dagscan.io",
 `SourceCredit` — "just once at the bottom"; no credit inside a section); the explaining sentences left the card. Team is no subject (`isPlantSubject`: its slab picks nothing, its id commits nothing),
 nor is Locked (user, 2026-12-07: "No holder card for protocol (nothing to show on screen). Vitals is
@@ -2595,7 +2600,7 @@ figures bare, a bound's word riding the row's tag. Every row opens the Holders c
 2026-12-07). INFLATION (over FEES ÷ MINT: "show inflation … (data must be accurate, no approximation).
 Otherwise, just a large number") is the Issued and removed card's `monthInflation` as the large figure
 (`inflationFigure`) with "a year" beside it (user, same day: "to avoid confusion", "not under but next to
-it"), and "Based on 30-day issuance" under them. NO TRENDLINE: the store keeps past fees but no
+it"), and "Based on last 30-day issuance" under them. NO TRENDLINE: the store keeps past fees but no
 past supply and no mint per bucket, so a past point would divide old fees by today's supply. **MINTED and
 FEES are the LAST 30 DAYS too** (user, same day: "Vitals's minted and fees also based on the 30 days (use
 the live figures only for live animations)"): the card's reading, the mint by recipient

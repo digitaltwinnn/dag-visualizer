@@ -10,7 +10,6 @@ import { PARTS_OF, cardKindOf, type BracketId, type PlantId } from "@/src/engine
 import { exchangeName, feeDiscount, groupOf, type HolderPartition, type MetagraphWallet, type WalletReading } from "./holderGroups";
 import { TEAM_WALLETS, type HolderGroup, type LiquidTank } from "./supplyFacts";
 import type { TankReading } from "./supplyStocks";
-import type { Placement } from "./teamSpending";
 import { unbondingTotals, type Unbonding } from "./unbonding";
 
 type Readings = ReadonlyMap<PlantId, TankReading | null>;
@@ -289,6 +288,10 @@ export function unreadWords(u: Unread): string | null {
   if (u.networks > 0) parts.push(u.networks === 1 ? "1 network's record" : `${u.networks.toLocaleString()} networks' records`);
   return parts.length ? parts.join(" and ") : null;
 }
+
+
+/** Where an address sits, as the partition knows it: its group and its name (null: no name). */
+export type Placement = { group: HolderGroup; label: string | null } | null;
 
 /** Where an address sits for the team cards' sent lists: its group and its name — the protocol's name
  *  for a team wallet, DAGScan's label for an exchange, bridge or Team Foundation wallet, a listed

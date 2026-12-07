@@ -374,8 +374,10 @@ The Supply view's reads, each a pure module with its colocated test (the server 
 - **Transfers** (`supplyTransfers.ts`, `classifyTransfers`): a transfer between two groups CROSSES (a bus
   event); inside one group it is "moved within" and draws nothing; into a locked wallet it is `toLocked`;
   with no placement nothing is classified, never a Community guess.
-- **Staking** (`supplyStaking.ts`, `foldStaking`; `unbonding.ts`): per bracket locks, delegations,
-  withdrawals, unlocks and unstake rewards paid over the window. A withdrawal's amount is never in the snapshot — it is the
+- **Staking** (`supplyStaking.ts`; `unbonding.ts`): the live window's epochs and their measured length,
+  which time the unbonding queue's next payouts on Community's card (the window's per-group staking
+  lines left the Holders card with their fold, user 2026-12-07: "Remove 'live window' and related
+  staking activity"). A withdrawal's amount is never in the snapshot — it is the
   unbonding queue's, matched by `withdrawalAmount` on source AND a STRICT ordinal (the queue entry's
   `acceptedOrdinal` is the carrying global − 1, verified from ONE real sample), else "amount not known";
   an entry with no ordinal beside a sibling that carries a different one matches nothing. What was PAID is the
@@ -393,8 +395,6 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   snapshot (`monthRemoved`), a floor said with the hours read when `measured < hours`.
   `monthInflation` annualises the mint at the span's measured epoch pace less its fees per measured hour.
   The dagexplorer serves a 90-day fee total only, and L0 no past supply, so this is the one source.
-- **Team spending** (`teamSpending.ts`): a team wallet's sent transfers, de-duplicated by hash, summed over
-  30 days; the sum is a floor until a page reached back past the window.
 - **A node's wallet** (`nodeAddress.ts`, SERVER-ONLY, it hashes with `node:crypto`): the address derived from
   a peer id by the protocol's key → address rule. The gate it passed: 32 of the mint fixture's 35 validator
   recipients are derived addresses of registry nodes (in the review report, not a repo test). The route

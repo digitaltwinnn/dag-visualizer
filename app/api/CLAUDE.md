@@ -491,15 +491,6 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   identifying headers, a failed, malformed or short read a 502 `no-store`.
   It stands in for L0's `/delegated-stakes/{source}/info` on the exact read: a decoded withdrawal carries
   no amount (`snapshot/decodeStaking.ts`), and the client matches it to the queue (`src/data/unbonding.ts`).
-- **`/api/supply/sent/[address]?next=<cursor>`** (2026-12-02) is a TEAM wallet's sent transfers, one page
-  (50) newest first, from Constellation's own block explorer (`supply/sent.ts`; `{ rows, next }` in $DAG
-  and ms, no identifying headers): `s-maxage=60`. **Not an open proxy** — only the protocol's team wallets
-  and Team Foundation's (known through the SAME cached DAGScan label read; with the labels down only the
-  team list) are served; the ADDRESS is checked first (404, nothing read upstream but the cached
-  labels), then the cursor's shape (400), so a malformed cursor on a non-team address is a 404. A failed or
-  nonsensical explorer answer is a 502 `no-store`. The client classifies each destination
-  (`src/data/teamSpending.ts`), because only it holds the partition. Block explorer only — never L0's
-  rate-limited paths.
 - **`/api/ledger/window?ordinal=N`** (2026-11-03) is the Snapshots view's PAST WINDOW around an old
   pin (`window.ts`; the client side is in `src/data/CLAUDE.md`): the global snapshots 41 before to 10
   after it (one crafted-cursor list read, per-ordinal below the list's 2025-05-20 floor) and every

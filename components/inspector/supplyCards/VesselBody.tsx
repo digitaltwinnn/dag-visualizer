@@ -1,15 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
 import { Empty, Fact, FactGroup, SectionLabel } from "@/components/inspector/parts";
 import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import ManifoldBody from "@/components/inspector/supplyCards/ManifoldBody";
-import { StakedTankStaking } from "@/components/inspector/supplyCards/StakingParts";
-import { MintShare } from "@/components/inspector/supplyCards/TeamSent";
-import { LABEL_CREDITED, LabelTable, SourceCredit, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
+import { CommunityUnstakes } from "@/components/inspector/supplyCards/StakingParts";
+import { LABEL_CREDITED, LabelTable, MintShare, SourceCredit, SplitBar, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
 import { bracketHoldings, bracketTanks, groupStakeAt, groupStaked, exchangeRows, metagraphRows, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type Unread } from "@/src/data/holderCards";
 import { communityAddresses, type HolderPartition } from "@/src/data/holderGroups";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
@@ -133,8 +131,6 @@ export function HolderAmount({ id }: { id: PlantId }) {
 
 /** The share of the supply, then the split bar and its legend (Liquid, Staked); a side not read draws no segment. */
 function HoldingTop({ h, facts }: { h: Holding; facts?: ReactNode }) {
-  const liquid = h.liquid.amount ?? 0, staked = h.staked.amount ?? 0;
-  const bar = h.liquid.amount != null && h.staked.words != null && liquid + staked > 0;
   const words = unreadWordsOf(h.unread);
   return (
     <>
@@ -142,24 +138,12 @@ function HoldingTop({ h, facts }: { h: Holding; facts?: ReactNode }) {
         <Fact label="Share of supply">{h.share}</Fact>
         {facts}
       </FactGroup>
-      {bar && (
-        <div aria-hidden className="mt-1 flex h-2 gap-0.5 overflow-hidden rounded-full">
-          {liquid > 0 && <span className="h-full rounded-full bg-[var(--primary)]" style={{ flex: liquid }} />}
-          {staked > 0 && <span className="h-full rounded-full bg-foreground-dim" style={{ flex: staked }} />}
-        </div>
-      )}
-      <div className={cn("flex flex-wrap items-baseline justify-between gap-x-3 text-body", bar ? "mt-1" : "mt-0.5")}>
-        <span className="inline-flex items-baseline gap-1.5 text-muted-foreground">
-          <span aria-hidden className="inline-block size-1.5 flex-none self-center rounded-full bg-[var(--primary)]" />
-          Liquid <span className="font-semibold text-foreground">{h.liquid.words}</span>
-        </span>
-        {h.staked.words != null && (
-          <span className="inline-flex items-baseline gap-1.5 text-muted-foreground">
-            <span aria-hidden className="inline-block size-1.5 flex-none self-center rounded-full bg-foreground-dim" />
-            Staked <span className="font-semibold text-foreground">{h.staked.words}</span>
-          </span>
-        )}
-      </div>
+      <SplitBar
+        parts={[
+          { label: "Liquid", amount: h.liquid.amount, words: h.liquid.words },
+          ...(h.staked.words != null ? [{ label: "Staked", amount: h.staked.amount ?? 0, words: h.staked.words }] : []),
+        ]}
+      />
       {words && (
         <FactGroup className="mt-1.5">
           <Fact label="Not read">{words}</Fact>
@@ -210,7 +194,6 @@ export default function VesselBody({ id }: { id: PlantId }) {
   // STAKING: a group's staked tank, or a container's own wallets' stake.
   const plate = group ? plateOf(group, readings) : undefined;
   const ownStake = tank ? containerStakeOf(id) : null;
-  const ownRead = ownStake ? readings.get(ownStake) : undefined;
   const staking = group ? plate !== undefined : ownStake != null;
 
   const walletsAt = holders?.holdersAt ?? null;
@@ -222,17 +205,20 @@ export default function VesselBody({ id }: { id: PlantId }) {
           list and the staking "are unrelated to be both tabs next to each other"): the holder's own list
           under its own heading, then its staking. */}
       {own}
-      {staking && (
+      {/* Community's staked tank is a remainder with no stake facts of its own: its unstake queue is the
+          section, under its own heading, with no empty "Staking" heading over it. */}
+      {group === "community" && (
+        <>
+          {holders && <div className="mt-3"><GroupStake group="community" holders={holders} plate={false} /></div>}
+          <CommunityUnstakes holders={holders} />
+        </>
+      )}
+      {staking && group !== "community" && (
         <>
           <SectionLabel label="Staking" total={h.staked.amount != null ? dag(h.staked.amount) : undefined} className="mt-4" />
           <div className="mt-1.5">
             {group && holders && <GroupStake group={group} holders={holders} plate={plate === true} />}
             {tank && ownStake && <ContainerStake tank={tank} holders={holders} />}
-            {group ? (
-              <StakedTankStaking group={group} holders={holders} plate={plate === true} />
-            ) : (
-              <StakedTankStaking group="team" tank={tank!} holders={holders} plate={ownRead != null && ownRead.amount === 0 && !ownRead.floor} />
-            )}
           </div>
         </>
       )}

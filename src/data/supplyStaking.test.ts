@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MIN_EPOCH_SPAN, epochClock, epochProgress, etaWords, foldStaking, nextPayouts, stakingIdle, usesQueue, windowEpochs } from "./supplyStaking";
-import type { PlaceOf } from "./supplyTransfers";
+import { MIN_EPOCH_SPAN, epochClock, epochProgress, etaWords, nextPayouts, windowEpochs } from "./supplyStaking";
 import type { SnapshotExact, StakingRead } from "./types";
 import type { Unbonding } from "./unbonding";
 
@@ -9,7 +8,6 @@ import type { Unbonding } from "./unbonding";
 const STAKER = "DAG8natv4F8eFmpbXGavfrQTsgDoon5zetYWxmCt";
 const WITHDRAWER = "DAG0bNEyf2gYocbbnL4h1rytaXnPkZy9DS5c6mvS";
 const NODE = "c9c4e6d13463f38b1b6e4b21f4e44c5653f49a72b2330c2d20e35408e5e41e7128b6092b3a585d57bbebf12f96631ef4f7de1a47b02f699f92b2e59e88232e01";
-const placeOf: PlaceOf = (a) => (a === STAKER ? { group: "team", tank: "foundation" } : null);
 
 const staking = (o: Partial<StakingRead>): StakingRead => ({ locks: [], delegations: [], withdrawals: [], collateral: { locks: [], withdrawals: [] }, ...o });
 const read = (ordinal: number, epoch: number | undefined, s?: Partial<StakingRead>) =>
@@ -33,51 +31,11 @@ const QUEUE: Unbonding[] = [
   { source: "DAGsoon", principal: 5, rewards: 1, endEpoch: 2_981_110 },
 ];
 
-describe("foldStaking", () => {
-  it("sums locks and delegations by the source's bracket, counting a repeated ordinal once", () => {
-    const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);
-    expect(w.ticks).toBe(3);
-    expect(w.read).toBe(3);
-    expect(w.complete).toBe(true);
-    expect(w.since).toBe(T0);
-    expect(w.byGroup.team.locks).toEqual({ count: 1, amount: 17805 });
-    expect(w.byGroup.team.delegations).toEqual({ count: 1, amount: 17805, byNode: [{ node: NODE, count: 1, amount: 17805 }] });
-    expect(w.byGroup.community.locks).toEqual({ count: 0, amount: 0 });
-    // The same events by the wallet's tank: Team Foundation's, and none of Treasury's.
-    expect(w.byTank.foundation.locks).toEqual({ count: 1, amount: 17805 });
-    expect(w.byTank.foundation.delegations.byNode).toEqual([{ node: NODE, count: 1, amount: 17805 }]);
-    expect(w.byTank.treasury.locks).toEqual({ count: 0, amount: 0 });
-    expect(w.byTank.community.withdrawals.count).toBe(1);
-  });
-  it("a withdrawal's amount is the queue's; one the queue does not name is unknown, never a guess", () => {
-    const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);
-    expect(w.byGroup.community.withdrawals).toEqual({ count: 1, amount: 12_400, unknown: 0 });
-    const other = foldStaking(TICKS, EXACT, placeOf, [QUEUE[1]!]);
-    expect(other.byGroup.community.withdrawals).toEqual({ count: 1, amount: 0, unknown: 1 });
-    expect(foldStaking(TICKS, EXACT, placeOf, null).byGroup.community.withdrawals.unknown).toBe(1);
-  });
-  it("unlocks and unstake rewards paid are the snapshots' own records, by the wallet's place, with or without the queue", () => {
-    const exact = {
-      ...EXACT,
-      7465851: { ...read(7465851, 2981105, { unlocks: [{ source: STAKER, amount: 500_000 }] }), payouts: [{ address: STAKER, amount: 23_313.8 }, { address: "DAGother", amount: 7 }] } as SnapshotExact,
-    };
-    for (const queue of [QUEUE, null]) {
-      const w = foldStaking(TICKS, exact, placeOf, queue);
-      expect(w.byGroup.team.unlocks).toEqual({ count: 1, amount: 500_000 });
-      expect(w.byTank.foundation.rewardsPaid).toEqual({ count: 1, amount: 23_313.8 });
-      expect(w.byGroup.community.rewardsPaid).toEqual({ count: 1, amount: 7 });
-      expect(stakingIdle(w.byGroup.team)).toBe(false);
-    }
-    expect(foldStaking(TICKS, EXACT, placeOf, QUEUE).byGroup.team.unlocks).toEqual({ count: 0, amount: 0 });
-  });
+describe("the window's epochs", () => {
   it("reads the window's epochs, and states no length across too few epoch starts", () => {
-    const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);
-    expect(w.epochNow).toBe(2981107);
     // Two epochs lie between the two starts the window saw: under MIN_EPOCH_SPAN.
-    expect(w.secondsPerEpoch).toBeNull();
-    expect(foldStaking([TICKS[1]!], EXACT, placeOf, QUEUE).secondsPerEpoch).toBeNull();
-    // The same reading needs no placement: the queue's card reads it with the labels unavailable.
     expect(windowEpochs(TICKS, EXACT)).toEqual({ first: 2979633, now: 2981107, secondsPerEpoch: null });
+    expect(windowEpochs([TICKS[1]!], EXACT).secondsPerEpoch).toBeNull();
     expect(windowEpochs([], EXACT)).toEqual({ first: null, now: null, secondsPerEpoch: null });
   });
   it("times an epoch start to start, never from the window's first epoch, across MIN_EPOCH_SPAN epochs", () => {
@@ -100,31 +58,6 @@ describe("foldStaking", () => {
     expect(at(MIN_EPOCH_SPAN).secondsPerEpoch).toBeNull();
     expect(at(1).secondsPerEpoch).toBeNull();
   });
-  it("an unread tick is a floor: incomplete, and adds nothing", () => {
-    const w = foldStaking([...TICKS, { ordinal: 7465900, ts: T0 + 4 * 3_600_000 }], EXACT, placeOf, QUEUE);
-    expect(w.complete).toBe(false);
-    expect(w.read).toBe(3);
-    expect(w.ticks).toBe(4);
-  });
-  it("collateral locks are counted apart from token locks", () => {
-    const e = { 5: read(5, 10, { collateral: { locks: [{ source: STAKER, amount: 250_000 }], withdrawals: [] } }) };
-    const w = foldStaking([{ ordinal: 5, ts: T0 }], e, placeOf, null);
-    expect(w.byGroup.team.collateral).toEqual({ count: 1, amount: 250_000 });
-    expect(w.byGroup.team.locks.count).toBe(0);
-  });
-  it("stakingIdle: nothing locked, delegated, withdrawn or paid out", () => {
-    const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);
-    expect(stakingIdle(w.byGroup.team)).toBe(false);
-    expect(stakingIdle(w.byGroup.exchanges)).toBe(true);
-  });
-  it("usesQueue: a withdrawal amount came from the queue (its card credits it)", () => {
-    const w = foldStaking(TICKS, EXACT, placeOf, QUEUE);
-    expect(usesQueue(w.byGroup.community)).toBe(true); // a withdrawal the queue names
-    expect(usesQueue(w.byGroup.team)).toBe(false); // locks and delegations are the snapshots' own
-    expect(usesQueue(w.byGroup.exchanges)).toBe(false);
-    const unnamed = foldStaking(TICKS, EXACT, placeOf, null);
-    expect(usesQueue(unnamed.byGroup.community)).toBe(false); // amount not known: nothing from the queue
-  });
 });
 
 describe("the coming payouts", () => {
@@ -137,18 +70,10 @@ describe("the coming payouts", () => {
     expect(nextPayouts(QUEUE, 2_981_107, null)[0]!.inMs).toBeNull();
   });
   it("words the wait in hours under two days, else days", () => {
-    expect(etaWords(30 * 60_000)).toBe("≈ in under 1 h");
-    expect(etaWords(5 * 3_600_000)).toBe("≈ in 5 h");
-    expect(etaWords(20 * 86_400_000)).toBe("≈ in 20 days");
-  });
-});
-
-describe("foldStaking: collateral withdrawals", () => {
-  it("counts them as the records list them, and a group with only those is not idle", () => {
-    const e = read(1, undefined, { collateral: { locks: [], withdrawals: [{ source: STAKER, ref: "r", amount: null }] } });
-    const w = foldStaking([{ ordinal: 1, ts: T0 }], { 1: e }, placeOf, null);
-    expect(w.byGroup.team.collateralWithdrawals).toBe(1);
-    expect(stakingIdle(w.byGroup.team)).toBe(false);
+    expect(etaWords(30 * 60_000)).toBe("under an hour");
+    expect(etaWords(3_600_000)).toBe("1 hour");
+    expect(etaWords(5 * 3_600_000)).toBe("5 hours");
+    expect(etaWords(20 * 86_400_000)).toBe("20 days");
   });
 });
 

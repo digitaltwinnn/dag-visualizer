@@ -17,8 +17,7 @@ import { UNLISTED_FEE_LINE, feeNetOf, type PipeId, type PlantId } from "@/src/en
 import { compactDag, midHash } from "@/src/util/format";
 
 // THE FLOW BODY (2026-12-02, the Supply view's cards): a mint drop, a fee line, a valve pair (whose body
-// is its group's staking over the live window, `StakingParts`) or the transfer bus (whose body is the
-// window's crossings, `TransferParts`) — where it runs, from → to, read off the layout (`flowEnds`, the plant's one home for
+// is its group's staking) or the transfer bus — where it runs, from → to, read off the layout (`flowEnds`, the plant's one home for
 // its words; a valve pair states both directions). A fee line states what it burned and a drop what
 // it minted over the live window, from the same reads the Input and output card folds (the one
 // window hook): "at least" while the window is incomplete, the stars before any read, a measured

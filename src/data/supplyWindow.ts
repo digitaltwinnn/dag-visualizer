@@ -234,8 +234,8 @@ export function netInflation(feesPerHour: number | null | undefined, ledgerSuppl
 }
 
 /** What the net inflation rests on, said under it on the vital and the card (user, 2026-12-07: "mention
- *  underneath based on 30 day issuance (or similar wording)"). */
-export const INFLATION_BASIS = "Based on 30-day issuance";
+ *  underneath based on 30 day issuance (or similar wording)"; then "so add 'last'"). */
+export const INFLATION_BASIS = "Based on last 30-day issuance";
 
 /** The net inflation written as the card states it, a title: "1.9% a year" — ONE decimal, and none
  *  when that decimal is 0, "2% a year" (user, 2026-12-07: "go to 1 digit and if that digit is 0 go to 0

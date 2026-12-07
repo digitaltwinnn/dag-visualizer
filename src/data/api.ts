@@ -102,9 +102,6 @@ const FEEDS = {
   // The unbonding queue (/api/supply/unstakes, DAGScan): every pending stake withdrawal and its release
   // epoch, polled every 5 min only while the Supply view holds it. A failed read is NO SIGNAL.
   "api-unstakes": { label: "Unstake queue", everyMs: UNSTAKES_POLL_MS, when: "while shown", tempoMs: UNSTAKES_POLL_MS },
-  // A team wallet's sent transfers (/api/supply/sent/[address]), read only while a team card is open:
-  // no polling, one page per request, the edge window 60 s.
-  "api-supply-sent": { label: "Team transfers", everyMs: null, when: "while shown", tempoMs: null },
 } as const;
 export type FeedId = keyof typeof FEEDS;
 const POLL_HEALTH = new Map<string, PollHealth>();

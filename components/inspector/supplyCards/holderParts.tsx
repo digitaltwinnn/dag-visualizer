@@ -2,10 +2,11 @@
 
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
-import { CARD_TABLE, CUT_ROW, Empty, Foot, FootRow, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth, shareWords } from "@/components/inspector/parts";
+import { CARD_TABLE, CUT_ROW, Empty, Fact, FactGroup, Foot, FootRow, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth, shareWords } from "@/components/inspector/parts";
 import { networkMark } from "@/components/explorer/nodeRow";
 import { cn } from "@/lib/utils";
 import type { Figure, LabelRow, MetagraphRow, WalletRow } from "@/src/data/holderCards";
+import { MINT_SPLIT, type TeamTank } from "@/src/data/supplyFacts";
 import { DAGSCAN_SITE } from "@/src/engine/config";
 import { compactDag, midHash } from "@/src/util/format";
 
@@ -134,6 +135,45 @@ export function SourceCredit() {
     <Foot>
       <FootRow label="Source" value={<DagscanLink />} mono={false} />
     </Foot>
+  );
+}
+
+/** ONE SPLIT BAR with its legend: two parts of one whole, the first in the accent, the second dim — a
+ *  holding's Liquid and Staked. The bar is drawn only for two
+ *  or more parts, every one read, over a whole above zero; the legend always states what is read. */
+export function SplitBar({ parts }: { parts: readonly { label: string; amount: number | null; words: ReactNode }[] }) {
+  const tone = (i: number) => (i === 0 ? "bg-[var(--primary)]" : "bg-foreground-dim");
+  const total = parts.reduce((t, p) => t + (p.amount ?? 0), 0);
+  const bar = parts.length > 1 && parts.every((p) => p.amount != null) && total > 0;
+  return (
+    <>
+      {bar && (
+        <div aria-hidden className="mt-1 flex h-2 gap-0.5 overflow-hidden rounded-full">
+          {parts.map((p, i) => (p.amount! > 0 ? <span key={p.label} className={cn("h-full rounded-full", tone(i))} style={{ flex: p.amount! }} /> : null))}
+        </div>
+      )}
+      <div className={cn("flex flex-wrap items-baseline justify-between gap-x-3 text-body", bar ? "mt-1" : "mt-0.5")}>
+        {parts.map((p, i) =>
+          p.words == null ? null : (
+            <span key={p.label} className="inline-flex items-baseline gap-1.5 text-muted-foreground">
+              <span aria-hidden className={cn("inline-block size-1.5 flex-none self-center rounded-full", tone(i))} />
+              {p.label} <span className="font-semibold text-foreground">{p.words}</span>
+            </span>
+          ),
+        )}
+      </div>
+    </>
+  );
+}
+
+/** A team tank's mint share, as the protocol states it. */
+export function MintShare({ tank }: { tank: TeamTank }) {
+  const share = tank === "treasury" ? MINT_SPLIT.protocol : tank === "stardust" ? MINT_SPLIT.stardust : null;
+  if (share == null) return null;
+  return (
+    <FactGroup className="mt-2.5">
+      <Fact label="Receives">{`${Math.round(share * 100)}% of each mint`}</Fact>
+    </FactGroup>
   );
 }
 

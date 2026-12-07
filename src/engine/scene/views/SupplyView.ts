@@ -139,7 +139,7 @@ export const PLANT_LOOK: Readonly<{
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
   cap: 0.55, capLift: 0.3, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
-  edge: 0.3, scale: 0.16, rule: 0.3, inset: 0.93, plate: 0.35,
+  edge: 0.3, scale: 0.35, rule: 0.3, inset: 0.93, plate: 0.35,
   // THE FOCUS LIGHTS THE VESSEL, NEVER ITS CONTENTS (user, 2026-12-06: "instead of highlighting the
   // contents of the container (gets too bright) highlight the container instead (outer rims etc)"):
   // `ring` what the rim hairlines, the base and the rim band gain at full focus (× their own level),
@@ -384,8 +384,10 @@ const MARK_SEG = 12;
  *  stands for ("400M"), written ON the glass just right of its arc — a patch of the vessel's own
  *  curved surface, like the mark (user, 2026-12-05: "smaller and in the scene on the curved surface").
  *  `h` its patch's height (world; twice as long along the surface), `gap` its distance from the arc's
- *  end, `seg` the patch's segments around the curve, `op` its opacity. */
-const MARK_TEXT: Readonly<{ h: number; gap: number; seg: number; op: number }> = { h: 0.4, gap: 0.05, seg: 10, op: 0.85 };
+ *  end, `seg` the patch's segments around the curve, `op` its opacity. Written in the FOREGROUND ink,
+ *  semibold, at full opacity (user, 2026-12-07: "too light to read well, make it more visible /
+ *  darker" — it stood in the muted ink at 0.85). */
+const MARK_TEXT: Readonly<{ h: number; gap: number; seg: number; op: number }> = { h: 0.4, gap: 0.05, seg: 10, op: 1 };
 
 /** A TEE FITTING: its sleeves' radius — EVERY fitting's, the elbows' too (one fitting size, user
  *  2026-12-06; 0.16 lets neighbouring fee risers clear an elbow) — how far the through sleeve reaches
@@ -1352,7 +1354,7 @@ export class SupplyView implements SceneView {
       const c = this._scaleCanvases[i]!;
       const g = c.getContext("2d")!;
       g.clearRect(0, 0, c.width, c.height);
-      g.font = "500 40px system-ui, -apple-system, sans-serif";
+      g.font = "600 40px system-ui, -apple-system, sans-serif";
       g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "#fff";
       g.fillText(w, 0, 34);
       this._scaleTextMats[i]!.map!.needsUpdate = true;
@@ -1836,7 +1838,7 @@ export class SupplyView implements SceneView {
     const lit = light ? 1 : PLANT_LOOK.diffuse;
     this._scaleMat.color.setHex(ink);
     this._ruleMat.color.setHex(wordInk(this._colors));
-    for (const m of this._scaleTextMats) m.color.setHex(wordInk(this._colors));
+    for (const m of this._scaleTextMats) m.color.setHex(this._colors.fg);
     for (const t of this._tanks) {
       // The glass is the structure ink; its glint is the pale end of either ground, so on paper it
       // shows only over what the vessel holds.

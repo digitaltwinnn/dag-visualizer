@@ -21,7 +21,7 @@ import { compactDag } from "@/src/util/format";
 // LAST 30 DAYS, user, same day: "if we know exact across 30 days, use that instead of saying 'since…' x
 // epochs. Skip the entire short-term numbers and present information based on the 30 measurement").
 // Every figure is the route's 30-day reading (`src/data/supplyMonth.ts`): under the head (the net
-// inflation, "Based on 30-day issuance"), "Last 30 days" with its epochs as the chip, then THREE VALUE
+// inflation, "Based on last 30-day issuance"), "Last 30 days" with its epochs as the chip, then THREE VALUE
 // TABS, the cards' counted tabs (`CABINET_COUNT_TAB`) with the AMOUNT where a count would be: Issued (the
 // epochs' mint by the protocol's split), Removed (the store's fees by network, the fee lines' own listed
 // / unlisted split, and the transfers), Net (the comparison and the inflation). The live window's

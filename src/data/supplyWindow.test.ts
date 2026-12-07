@@ -196,7 +196,7 @@ describe("netInflation — the mint at the measured pace less the fees at the wi
     expect(inflationPercent(0.0203)).toBe("2% a year");
     expect(inflationFigure(0.0187)).toBe("1.9%");
     expect(inflationFigure(0.02)).toBe("2%");
-    expect(INFLATION_BASIS).toBe("Based on 30-day issuance");
+    expect(INFLATION_BASIS).toBe("Based on last 30-day issuance");
   });
 });
 
