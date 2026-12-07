@@ -130,7 +130,7 @@ export const PLANT_LOOK: Readonly<{
   pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
   ring: number; shine: number; arrive: number;
-  inkTint: number; inkTintPaper: number;
+  inkTint: number; inkTintPaper: number; pipeTint: number; pipeTintPaper: number;
 }> = {
   glassBody: 0.01, glassRim: 0.18, glassBodyPaper: 0.03, glassRimPaper: 0.5, glassPow: 3,
   glint: 0.6, glintPaper: 0.8, gloss: 260,
@@ -165,6 +165,9 @@ export const PLANT_LOOK: Readonly<{
   // way toward the structure ink; the liquid, the beads, Issued's epoch fill and whatever is focused
   // (a hovered or committed tank's vessel, a lit pipe) keep the accent.
   inkTint: 0.22, inkTintPaper: 0.35,
+  // The plain pipes keep more of the accent than the vessels (user, same day: "bit more cyan back on
+  // the pipes"): `pipeTint` of the way from the muted ink to the structure ink.
+  pipeTint: 0.5, pipeTintPaper: 0.55,
 };
 
 /** THE VESSEL'S GLASS: a flat body plus a Fresnel term, so a round wall firms toward the sides the eye
@@ -512,6 +515,7 @@ export class SupplyView implements SceneView {
   /** The plant's neutral ink, the accent it turns to under focus, and the pale end of the ground
    *  (event-time, `_restyle`; read per frame). */
   private readonly _inkC = new THREE.Color();
+  private readonly _pipeInkC = new THREE.Color();
   private readonly _accentC = new THREE.Color();
   private readonly _paleC = new THREE.Color();
   private _arcSegs = -1;
@@ -1630,7 +1634,7 @@ export class SupplyView implements SceneView {
       // The highlight: a lit pipe's glass fills with its colour — a plain pipe's turning to the accent.
       p.tubeMat.uniforms.uBody.value = tubeBody + tubeLit * p.focus;
       if (p.plain) {
-        p.tubeMat.uniforms.uColor.value.copy(this._inkC).lerp(this._accentC, Math.min(1, p.focus));
+        p.tubeMat.uniforms.uColor.value.copy(this._pipeInkC).lerp(this._accentC, Math.min(1, p.focus));
         p.mat.color.copy(p.tubeMat.uniforms.uColor.value);
       }
     }
@@ -1743,6 +1747,7 @@ export class SupplyView implements SceneView {
     this._accentC.setHex(structureInk(this._colors));
     this._inkC.setHex(this._colors.muted).lerp(this._accentC, light ? PLANT_LOOK.inkTintPaper : PLANT_LOOK.inkTint);
     const ink = this._inkC.getHex();
+    this._pipeInkC.setHex(this._colors.muted).lerp(this._accentC, light ? PLANT_LOOK.pipeTintPaper : PLANT_LOOK.pipeTint);
     const pale = _pale.setHex(light ? this._colors.bg : this._colors.fg);
     this._paleC.copy(pale);
     // On dark the contents keep only `diffuse` of the lit colour (the rig would wash the level to
@@ -1791,7 +1796,7 @@ export class SupplyView implements SceneView {
       const net = p.pipe === "fee.transfers" ? null : feeNetOf(p.id);
       const hue = net != null ? this._sceneMap[net] : undefined;
       p.plain = hue == null;
-      p.hue = hue ?? ink;
+      p.hue = hue ?? this._pipeInkC.getHex();
       p.mat.color.setHex(p.hue);
       p.tubeMat.uniforms.uColor.value.setHex(p.hue);
       p.tubeMat.uniforms.uBody.value = light ? PLANT_LOOK.tubeBodyPaper : PLANT_LOOK.tubeBody;

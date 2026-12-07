@@ -1498,7 +1498,7 @@ order and the top face keeps its level.
   phone are gray but cyan on normal. Overall, there is a lot of cyan in the view"). Every word the scene
   draws (signs, row words, rules, tags, clocks, scale figures) is the HUD's muted ink on both grounds
   (`PlantSign.wordInk`), as the phone's DOM names are. The vessel glass, bases, rims, measuring marks,
-  plain pipes and both circles rest in the muted ink taken `PLANT_LOOK.inkTint` (paper `inkTintPaper`)
+  plain pipes and both circles rest in the muted ink taken `PLANT_LOOK.inkTint` (paper `inkTintPaper`; the pipes further, `pipeTint`, user: "bit more cyan back on the pipes")
   toward the structure ink. The accent stays on the liquid, the beads (a plain pipe's bead trail too),
   Issued's epoch fill and on FOCUS: a hovered or committed tank's vessel, a bead entering it, a lit
   plain pipe and the deck's circles turn from the neutral ink to the accent with their eased focus, per
