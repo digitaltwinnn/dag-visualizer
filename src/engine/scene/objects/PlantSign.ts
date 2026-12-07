@@ -1,11 +1,17 @@
 import * as THREE from "three";
-import { labelInk, type SceneColors } from "../../sceneColors";
+import type { SceneColors } from "../../sceneColors";
 
 // THE SUPPLY PLANT'S SIGNS (user, 2026-12-04: the groups' and shelves' names "as html/css looks too
 // detached and attract too much attention … put team, exchanges etc into the scene"). Furniture text
 // drawn IN the scene — the chamber's `makeEdgeLabel` idiom, standing upright in the plant's own plane
 // and facing its front, so a name turns, scales and fades with the thing it names. The ink is drawn
 // WHITE and tinted by the material's colour, so a theme flip is one `setHex` (`retintSign`).
+
+/** THE PLANT'S WORDS ARE THE HUD'S MUTED INK ON BOTH GROUNDS (user, 2026-12-07: "treasury, stardust
+ *  text etc on phone are gray but cyan on normal. Overall, there is a lot of cyan in the view"): the
+ *  phone's names are DOM in `text-muted-foreground`, so the scene's signs, row words, rules, tags and
+ *  clocks take the same token, and the accent is left to the $DAG itself. */
+export const wordInk = (colors: SceneColors): number => colors.muted;
 
 const SS = 2;
 const W = 512 * SS, H = 64 * SS;
@@ -30,7 +36,7 @@ export function makeSign(colors: SceneColors, text: string, x: number, y: number
   const w = height * (W / H);
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(w, height),
-    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(labelInk(colors, "name")), transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(wordInk(colors)), transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
   );
   mesh.position.set(align === "center" ? x : x + w / 2, y, z);
   mesh.renderOrder = 4;
@@ -51,7 +57,7 @@ export function makeLiveSign(colors: SceneColors, x: number, y: number, z: numbe
   const w = height * (W / H);
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(w, height),
-    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(labelInk(colors, "name")), transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(wordInk(colors)), transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
   );
   mesh.position.set(align === "center" ? x : align === "left" ? x + w / 2 : x - w / 2, y, z);
   mesh.renderOrder = 4;
@@ -88,7 +94,7 @@ export function makePanel(colors: SceneColors, x: number, y: number, z: number, 
   tex.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(w, h),
-    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(labelInk(colors, "name")), transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(wordInk(colors)), transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
   );
   mesh.position.set(x, y - h / 2, z);
   mesh.renderOrder = 4;
@@ -137,7 +143,7 @@ export function setPanelText(mesh: THREE.Mesh, share: string | null, state: stri
 }
 
 export function retintSign(mesh: THREE.Mesh, colors: SceneColors): void {
-  (mesh.material as THREE.MeshBasicMaterial).color.setHex(labelInk(colors, "name"));
+  (mesh.material as THREE.MeshBasicMaterial).color.setHex(wordInk(colors));
 }
 
 export function disposeSign(mesh: THREE.Mesh): void {

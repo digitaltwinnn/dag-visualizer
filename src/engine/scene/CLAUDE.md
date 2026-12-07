@@ -1494,6 +1494,15 @@ order and the top face keeps its level.
   rows the level camera looks down, so a tank's back rim rises into the plate over it). The phone pose
   sits on the plant's middle (`FOCI.supplyTall`, 0–55.4 since Locked left), back far enough for the
   clocks to stay inside the screen. `PlantLabels` keeps only the names beside the tanks.
+- **The accent is the $DAG's, the plant is neutral** (user, 2026-12-07: "treasury, stardust text etc on
+  phone are gray but cyan on normal. Overall, there is a lot of cyan in the view"). Every word the scene
+  draws (signs, row words, rules, tags, clocks, scale figures) is the HUD's muted ink on both grounds
+  (`PlantSign.wordInk`), as the phone's DOM names are. The vessel glass, bases, rims, measuring marks,
+  plain pipes and both circles rest in the muted ink taken `PLANT_LOOK.inkTint` (paper `inkTintPaper`)
+  toward the structure ink. The accent stays on the liquid, the beads (a plain pipe's bead trail too),
+  Issued's epoch fill and on FOCUS: a hovered or committed tank's vessel, a bead entering it, a lit
+  plain pipe and the deck's circles turn from the neutral ink to the accent with their eased focus, per
+  frame (`_inkC` → `_accentC`). Fee lines keep their network hues. The staked contents stay frozen pale.
 - **A hovered line lights its whole way** (user, 2026-12-06: "hover a pipe from metagraph to fees should
   also highlight the container", then "t-junctions part of the highlighted pipes should highlight too").
   A FEE LINE lights the tank it leaves (`tankOfSubject`) and the fees' header it runs on into Removed —

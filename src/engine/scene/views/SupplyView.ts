@@ -85,14 +85,14 @@ import {
   FILM_MIN, FITTING_R, IO_PORT, isHolderSide, rideEnd, elbowSplit, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
-import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
+import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
 import type { LiquidTank } from "@/src/data/supplyFacts";
 import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
 import { joinBloom } from "../SceneContext";
-import { disposeSign, makeLiveSign, makePanel, makeSign, setPanelText, setSignText, retintSign } from "../objects/PlantSign";
+import { disposeSign, makeLiveSign, makePanel, makeSign, setPanelText, setSignText, retintSign, wordInk } from "../objects/PlantSign";
 import { panelWords, type TankReading } from "@/src/data/supplyStocks";
 import { plantSceneName } from "@/src/data/plantNames";
 import { compactNumber } from "@/src/util/format";
@@ -130,6 +130,7 @@ export const PLANT_LOOK: Readonly<{
   pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
   ring: number; shine: number; arrive: number;
+  inkTint: number; inkTintPaper: number;
 }> = {
   glassBody: 0.01, glassRim: 0.18, glassBodyPaper: 0.03, glassRimPaper: 0.5, glassPow: 3,
   glint: 0.6, glintPaper: 0.8, gloss: 260,
@@ -158,6 +159,12 @@ export const PLANT_LOOK: Readonly<{
   // stays awake after a release, `pulseS` how long a delegation's or a withdrawal's pulse lasts, and
   // `pulse` how far it lifts the outline or the compartment at its start.
   unbonding: 0.7, wakeS: 2, pulseS: 1.2, pulse: 1.4,
+  // THE ACCENT IS THE $DAG'S, THE PLANT IS NEUTRAL (user, 2026-12-07: "there is a lot of cyan in the
+  // view; what could we do to make it look a bit less monotone?"). The glass, the bases and rims, the
+  // idle pipes, the measuring marks and the two circles stand in the muted ink taken `inkTint` of the
+  // way toward the structure ink; the liquid, the beads, Issued's epoch fill and whatever is focused
+  // (a hovered or committed tank's vessel, a lit pipe) keep the accent.
+  inkTint: 0.22, inkTintPaper: 0.35,
 };
 
 /** THE VESSEL'S GLASS: a flat body plus a Fresnel term, so a round wall firms toward the sides the eye
@@ -315,6 +322,8 @@ interface Pipe extends Unit {
   wake: number; wakeT: number; hold: number; live: boolean;
   /** The bead and line colour (event-time: a theme flip, the identity map). */
   hue: number;
+  /** No network hue of its own: rests in the plant's neutral ink and turns to the accent as it is lit. */
+  plain: boolean;
   /** Drawn and pickable: false for a fee line's Community variant while its network has a payer
    *  (and true only then), so the pipe set never changes with a reading. */
   on: boolean;
@@ -500,6 +509,11 @@ export class SupplyView implements SceneView {
   /** The colour of the fee whose light the Fees port is showing: the network of the last bead that
    *  reached it (its fee line's hue), the structure ink when no bead ran (reduced motion). */
   private readonly _flashCol = new THREE.Color();
+  /** The plant's neutral ink, the accent it turns to under focus, and the pale end of the ground
+   *  (event-time, `_restyle`; read per frame). */
+  private readonly _inkC = new THREE.Color();
+  private readonly _accentC = new THREE.Color();
+  private readonly _paleC = new THREE.Color();
   private _arcSegs = -1;
   /** The tank the stage light is claimed for: the subject, when it is a shown tank. */
   private _spotTank: Tank | null = null;
@@ -548,12 +562,12 @@ export class SupplyView implements SceneView {
     this._beadLen = (pipe) => (this._rides.get(pipe) ?? this._pipeBy.get(pipe as PipeId))?.len ?? 0;
     this._beadTint = (pipe, out, trail) => {
       const p = this._rides.get(pipe)?.p ?? this._pipeBy.get(pipe as PipeId);
-      if (!p) { out.setHex(structureInk(this._colors)); trail.copy(out); return 1; }
-      // The trail wears the pipe's own colour: a fee line's network, the structure ink elsewhere.
-      trail.setHex(p.hue);
+      if (!p) { out.copy(this._accentC); trail.copy(out); return 1; }
+      // The trail wears the pipe's own colour: a fee line's network, the bead's accent elsewhere.
+      if (p.plain) trail.copy(this._accentC); else trail.setHex(p.hue);
       // EVERY BEAD IS $DAG, SO EVERY BEAD IS ONE COLOUR (user, 2026-12-06): a fee line's network is
       // its pipe's colour and the Fees port's light, not the bead's.
-      out.setHex(structureInk(this._colors));
+      out.copy(this._accentC);
       return Math.min(1, p.presence * p.filterMul + FOCUS_ROWS.supply.boost * p.focus);
     };
     this._markLive = (_slot, pipe, t) => {
@@ -948,7 +962,7 @@ export class SupplyView implements SceneView {
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: Pipe = {
       id, bracket, pipe, line, mat, tubes, tubeMat, proxies, pts: new Float32Array(flat), cum, len: pipeLength(ride), // event-time
-      fee: feeNetOf(id) != null, filterMul: 1, hue: 0, on: !isCommunityLine(pipe),
+      fee: feeNetOf(id) != null, filterMul: 1, hue: 0, plain: true, on: !isCommunityLine(pipe),
       valve: valveTankOf(id) != null, wake: 0, wakeT: 0, hold: 0, live: false,
       presence: 1, presenceT: 1, focus: 0, focusT: 0,
     };
@@ -1137,7 +1151,7 @@ export class SupplyView implements SceneView {
   /** A fee landed (event-time, reduced motion: no bead runs): Output's rim lights and fades. */
   feeLanded(): void {
     this._feeFlash = PORT.flashS;
-    this._flashCol.setHex(structureInk(this._colors));
+    this._flashCol.copy(this._accentC);
     this._feeArrives();
   }
 
@@ -1584,6 +1598,11 @@ export class SupplyView implements SceneView {
       // An entering bead's light: the vessel's rim, outline and glass, never its contents.
       const arrive = PLANT_LOOK.arrive * (t.arrive / PORT.flashS) * t.presence;
       const ring = t.presence + PLANT_LOOK.ring * t.focus + arrive;
+      // The vessel turns from the plant's ink to the accent as it takes the focus or a bead.
+      const hot = Math.min(1, t.focus + arrive / PLANT_LOOK.arrive);
+      t.shellMat.uniforms.uColor.value.copy(this._inkC).lerp(this._accentC, hot);
+      t.edgeMat.color.copy(this._inkC).lerp(this._accentC, hot);
+      t.trimMat.color.copy(this._inkC).lerp(this._accentC, hot).lerp(this._paleC, 0.45);
       t.shellMat.uniforms.uOp.value = p;
       t.shellMat.uniforms.uRim.value = rimBase * (1 + PLANT_LOOK.shine * t.focus + arrive);
       t.trimMat.opacity = Math.min(1, PLANT_LOOK.trim * ring) * a;
@@ -1608,8 +1627,12 @@ export class SupplyView implements SceneView {
       // A valve run is awake while beads ride it, and while it is the subject's (its focus).
       p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a * (p.valve ? idle + (1 - idle) * Math.max(p.wake, p.focus) : 1);
       p.tubeMat.uniforms.uOp.value = p.mat.opacity;
-      // The highlight: a lit pipe's glass fills with its colour.
+      // The highlight: a lit pipe's glass fills with its colour — a plain pipe's turning to the accent.
       p.tubeMat.uniforms.uBody.value = tubeBody + tubeLit * p.focus;
+      if (p.plain) {
+        p.tubeMat.uniforms.uColor.value.copy(this._inkC).lerp(this._accentC, Math.min(1, p.focus));
+        p.mat.color.copy(p.tubeMat.uniforms.uColor.value);
+      }
     }
     // A header piece follows its pipe while it is lit with the subject, else it stands back.
     const stepBack = 1 - FOCUS_ROWS.supply.back;
@@ -1617,6 +1640,7 @@ export class SupplyView implements SceneView {
       const p = this._pipeBy.get(st.lit ? st.via ?? st.of : st.of);
       if (!p) continue;
       st.mat.uniforms.uOp.value = st.lit ? p.mat.opacity : PLANT_LOOK.pipe * stepBack * a;
+      st.mat.uniforms.uColor.value.copy(st.lit ? p.tubeMat.uniforms.uColor.value : this._pipeBy.get(st.of)!.tubeMat.uniforms.uColor.value);
       st.mat.uniforms.uBody.value = st.lit ? p.tubeMat.uniforms.uBody.value : tubeBody;
     }
     for (const m of this._machines) {
@@ -1626,11 +1650,14 @@ export class SupplyView implements SceneView {
       m.rimMat.opacity = Math.min(1, PORT.track * lift) * a;
       m.arcMat.opacity = PORT.arc * m.presence * a * (m.out ? flash : 1);
       if (m.pieMat) m.pieMat.opacity = PORT.pie * m.presence * a;
+      // The circle rests in the plant's ink and turns to the accent with the deck's focus.
+      m.mat.color.copy(this._inkC).lerp(this._accentC, Math.min(1, m.focus));
+      m.rimMat.color.copy(m.mat.color);
       // The Fees port wears the arriving fee's colour while its light fades: the rim whole, the
       // face blended back to the structure ink.
       if (m.out) {
         m.arcMat.color.copy(this._flashCol);
-        m.mat.color.setHex(structureInk(this._colors)).lerp(this._flashCol, glow);
+        m.mat.color.lerp(this._flashCol, glow);
       }
     }
   }
@@ -1712,15 +1739,18 @@ export class SupplyView implements SceneView {
    *  dark, the page on paper), its unbonding band part-way back. */
   private _restyle(): void {
     for (const sg of this._signs) retintSign(sg, this._colors);
-    const ink = structureInk(this._colors);
     const light = isLightGround(this._colors);
+    this._accentC.setHex(structureInk(this._colors));
+    this._inkC.setHex(this._colors.muted).lerp(this._accentC, light ? PLANT_LOOK.inkTintPaper : PLANT_LOOK.inkTint);
+    const ink = this._inkC.getHex();
     const pale = _pale.setHex(light ? this._colors.bg : this._colors.fg);
+    this._paleC.copy(pale);
     // On dark the contents keep only `diffuse` of the lit colour (the rig would wash the level to
     // white); on paper they are ink and keep it all.
     const lit = light ? 1 : PLANT_LOOK.diffuse;
     this._scaleMat.color.setHex(ink);
-    this._ruleMat.color.setHex(labelInk(this._colors, "name"));
-    for (const m of this._scaleTextMats) m.color.setHex(labelInk(this._colors, "name"));
+    this._ruleMat.color.setHex(wordInk(this._colors));
+    for (const m of this._scaleTextMats) m.color.setHex(wordInk(this._colors));
     for (const t of this._tanks) {
       // The glass is the structure ink; its glint is the pale end of either ground, so on paper it
       // shows only over what the vessel holds.
@@ -1759,7 +1789,9 @@ export class SupplyView implements SceneView {
       // The transfers' line is the DAG's, in the structural colour (the spec's: transfer fees join the
       // header in the structural colour).
       const net = p.pipe === "fee.transfers" ? null : feeNetOf(p.id);
-      p.hue = net != null ? (this._sceneMap[net] ?? ink) : ink;
+      const hue = net != null ? this._sceneMap[net] : undefined;
+      p.plain = hue == null;
+      p.hue = hue ?? ink;
       p.mat.color.setHex(p.hue);
       p.tubeMat.uniforms.uColor.value.setHex(p.hue);
       p.tubeMat.uniforms.uBody.value = light ? PLANT_LOOK.tubeBodyPaper : PLANT_LOOK.tubeBody;
@@ -1772,7 +1804,8 @@ export class SupplyView implements SceneView {
       st.mat.uniforms.uRim.value = light ? PLANT_LOOK.tubeRimPaper : PLANT_LOOK.tubeRim;
     }
     this._dirty = true;
-    for (const m of this._machines) { m.mat.color.setHex(ink); m.rimMat.color.setHex(ink); m.arcMat.color.setHex(ink); m.pieMat?.color.setHex(ink); }
+    // Issued's epoch fill is a live instrument and keeps the accent; Removed's rim is the fee's colour.
+    for (const m of this._machines) { m.mat.color.setHex(ink); m.rimMat.color.setHex(ink); m.arcMat.color.copy(this._accentC); m.pieMat?.color.copy(this._accentC); }
     this._dirty = true;
   }
 
