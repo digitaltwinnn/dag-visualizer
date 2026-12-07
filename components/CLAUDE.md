@@ -2520,8 +2520,15 @@ always stands; its eyebrow is "Inflation" and its TITLE IS THE NET INFLATION —
 fees distributed)", then "say 'approx'", then "go to 1 digit and if that digit is 0 go to 0 digits"): the 2% mint RULE less the fees at the window's
 MEASURED rate a year, over the ledger supply (`supplyWindow.netInflation` / `inflationPercent`; the mint
 is the rule because a few minutes' window holds an epoch's mint whole or not at all). Its name until the
-fee rate and the supply are read; the body's "Mint against fees" says it in full, and the callout
-carries it as the title with "Issued N $DAG" and "Removed N $DAG" under it. **Holders** (slot `bracket`) is
+fee rate and the supply are read; the body's Net tab says it in full, and the callout
+carries it as the title with "Issued N $DAG" and "Removed N $DAG" under it. **Its body is design 2B**
+(user, 2026-12-07, in the brainstorming companion: "since x PM should be in the section below … dont count
+the events, [put] the value in the tab header … combine the tab and section above"): "Since <time>" with
+the span's whole epochs as the chip, then THREE VALUE TABS — the cards' counted tabs with the AMOUNT in
+the count's place (`CountTabLabel` takes a written figure) — Issued (the mint by destination), Removed
+(the fees by network), Net (issued − removed, removed ÷ issued, the inflation in full), each panel the
+shared `BreakdownRows` and its rate. The fee sentence and the mint rule left the card. **The Supply card
+is design 1A**: the stock split as `BreakdownRows` (share bar, amount) and its read time. **Holders** (slot `bracket`) is
 ONE card for any holder — a group or one of Team's containers, each its own (`plantLayout.holderOf`;
 eyebrow "Holders"); Team is no subject (`isPlantSubject`: its slab picks nothing, its id commits nothing),
 nor is Locked (user, 2026-12-07: "No holder card for protocol (nothing to show on screen). Vitals is
