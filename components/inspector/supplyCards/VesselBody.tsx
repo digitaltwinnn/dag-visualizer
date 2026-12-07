@@ -7,7 +7,7 @@ import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import ManifoldBody from "@/components/inspector/supplyCards/ManifoldBody";
 import { CommunityUnstakes } from "@/components/inspector/supplyCards/StakingParts";
-import { LABEL_CREDITED, LabelTable, MintShare, SourceCredit, SplitBar, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
+import { BridgeChains, LABEL_CREDITED, LabelTable, MintShare, SourceCredit, SplitBar, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
 import { bracketHoldings, bracketTanks, groupStakeAt, groupStaked, exchangeRows, metagraphRows, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type Unread } from "@/src/data/holderCards";
 import { communityAddresses, type HolderPartition } from "@/src/data/holderGroups";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
@@ -258,6 +258,7 @@ function ownTable(
     <>
       <WalletTable rows={rows} />
       {(tank === "treasury" || tank === "stardust") && <MintShare tank={tank} />}
+      {tank === "bridge" && <BridgeChains />}
     </>
   );
 }

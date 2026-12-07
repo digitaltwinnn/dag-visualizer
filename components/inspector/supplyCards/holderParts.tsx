@@ -7,7 +7,7 @@ import { networkMark } from "@/components/explorer/nodeRow";
 import { cn } from "@/lib/utils";
 import type { Figure, LabelRow, MetagraphRow, WalletRow } from "@/src/data/holderCards";
 import { MINT_SPLIT, type TeamTank } from "@/src/data/supplyFacts";
-import { DAGSCAN_SITE } from "@/src/engine/config";
+import { BRIDGE_CHAINS, DAGSCAN_SITE } from "@/src/engine/config";
 import { compactDag, midHash } from "@/src/util/format";
 
 // THE HOLDER CARDS' PARTS (2026-12-02): the tables and the credit the Vessel card's holder sections
@@ -173,6 +173,16 @@ export function MintShare({ tank }: { tank: TeamTank }) {
   return (
     <FactGroup className="mt-2.5">
       <Fact label="Receives">{`${Math.round(share * 100)}% of each mint`}</Fact>
+    </FactGroup>
+  );
+}
+
+/** The chains the Bridge carries $DAG to (user, 2026-12-07: "mention which bridges it actually offers"
+ *  → "Add the chains line"), as Constellation's bridge docs list them (`config.BRIDGE_CHAINS`). */
+export function BridgeChains() {
+  return (
+    <FactGroup className="mt-2.5">
+      <Fact label="Chains">{BRIDGE_CHAINS.map((c) => c.name).join(", ")}</Fact>
     </FactGroup>
   );
 }

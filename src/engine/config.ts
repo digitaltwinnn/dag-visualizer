@@ -33,6 +33,14 @@ export const HOSTS: Hosts = {
 export const DAGSCAN_API = "https://api.dagscan.io";
 /** DAGScan's site, which the cards that credit its labels and queue link to. */
 export const DAGSCAN_SITE = "https://dagscan.io";
+/** The chains Constellation's own bridge carries $DAG to, as its docs list them
+ *  (docs.constellationnetwork.io/bridge/tokens-and-wallets, read 2026-12-07): one row per chain, the
+ *  $DAG token's contract there. The Bridge's DAG wallets are DAGScan's "Bridge" labels. */
+export const BRIDGE_CHAINS: readonly { readonly name: string; readonly token: string }[] = [
+  { name: "Base", token: "0xEcFf4D80f54CF55c626E52F304a8891645961e72" },
+  { name: "Ink", token: "0x1467d31ab00F986d0e0e764365d999972289CD03" },
+  { name: "Ethereum", token: "0x2E3CFE45E3EE7C017277f22e35d2f29edC99d570" },
+];
 
 // The STATIC mirror of the structural colour tokens in app/globals.css (`:root`). These three values
 // equal --primary / --core / --background respectively.
