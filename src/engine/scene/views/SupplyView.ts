@@ -130,7 +130,7 @@ export const PLANT_LOOK: Readonly<{
   fit: number; fitPaper: number;
   pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
-  ring: number; shine: number; arrive: number;
+  ring: number; shine: number; ringPaper: number; shinePaper: number; arrive: number;
   inkTint: number; inkTintPaper: number; pipeTint: number; pipeTintPaper: number;
 }> = {
   glassBody: 0.01, glassRim: 0.18, glassBodyPaper: 0.03, glassRimPaper: 0.5, glassPow: 3,
@@ -143,8 +143,10 @@ export const PLANT_LOOK: Readonly<{
   // THE FOCUS LIGHTS THE VESSEL, NEVER ITS CONTENTS (user, 2026-12-06: "instead of highlighting the
   // contents of the container (gets too bright) highlight the container instead (outer rims etc)"):
   // `ring` what the rim hairlines, the base and the rim band gain at full focus (× their own level),
-  // `shine` what the glass's grazing rim gains. The contents keep their resting glow.
-  ring: 2.2, shine: 1.4,
+  // `shine` what the glass's grazing rim gains. The contents keep their resting glow. Dark takes less
+  // than paper (user, 2026-12-07: "In dark mode, the highlight is a little bit too bright"): a lit rim
+  // is emitted light there and blooms, while on paper the same lift is ink competing with the page.
+  ring: 1.5, shine: 1, ringPaper: 2.2, shinePaper: 1.4,
   // `arrive` what a bead ENTERING a tank lends its rim, outline and grazing glass at its start (user,
   // 2026-12-06: "When a bead enters the container highlight/flash the container (same principle as
   // when it hits the fees circle)"), fading over `PORT.flashS` like the Fees port's light.
@@ -1668,6 +1670,8 @@ export class SupplyView implements SceneView {
     const pulseS = PLANT_LOOK.pulseS, pulseK = PLANT_LOOK.pulse;
     const body = isLightGround(this._colors) ? PLANT_LOOK.paperFill : 1;
     const rimBase = isLightGround(this._colors) ? PLANT_LOOK.glassRimPaper : PLANT_LOOK.glassRim;
+    const ringK = isLightGround(this._colors) ? PLANT_LOOK.ringPaper : PLANT_LOOK.ring;
+    const shineK = isLightGround(this._colors) ? PLANT_LOOK.shinePaper : PLANT_LOOK.shine;
     for (const t of this._tanks) {
       if (!t.shown) continue;
       const p = t.presence * a;
@@ -1675,14 +1679,14 @@ export class SupplyView implements SceneView {
       const lift = t.presence;
       // An entering bead's light: the vessel's rim, outline and glass, never its contents.
       const arrive = PLANT_LOOK.arrive * (t.arrive / PORT.flashS) * t.presence;
-      const ring = t.presence + PLANT_LOOK.ring * t.focus + arrive;
+      const ring = t.presence + ringK * t.focus + arrive;
       // The vessel turns from the plant's ink to the accent as it takes the focus or a bead.
       const hot = Math.min(1, t.focus + arrive / PLANT_LOOK.arrive);
       t.shellMat.uniforms.uColor.value.copy(this._inkC).lerp(this._accentC, hot);
       t.edgeMat.color.copy(this._inkC).lerp(this._accentC, hot);
       t.trimMat.color.copy(this._inkC).lerp(this._accentC, hot).lerp(this._paleC, 0.45);
       t.shellMat.uniforms.uOp.value = p;
-      t.shellMat.uniforms.uRim.value = rimBase * (1 + PLANT_LOOK.shine * t.focus + arrive);
+      t.shellMat.uniforms.uRim.value = rimBase * (1 + shineK * t.focus + arrive);
       t.trimMat.opacity = Math.min(1, PLANT_LOOK.trim * ring) * a;
       // A delegation pulses the outline; a withdrawal with no compartment standing pulses it too.
       const unbPulse = t.gi >= 0 ? this._unbPulse[t.gi] / pulseS : 0;

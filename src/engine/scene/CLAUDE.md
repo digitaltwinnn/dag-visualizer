@@ -1235,7 +1235,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   is the next bullets'.
 - **The focus lights the vessel, never its contents** (user, 2026-12-06: the contents "gets too
   bright"): a tank's rims, base, band and lid rise by `PLANT_LOOK.ring`, its glass rim by `shine`; the
-  fill keeps its resting glow.
+  fill keeps its resting glow. Dark lifts less than paper (`ring`/`shine` 1.5/1 against
+  `ringPaper`/`shinePaper` 2.2/1.4; user, 2026-12-07: "In dark mode, the highlight is a little bit too
+  bright") — on dark the lift is emitted light and blooms.
 - **On a phone the fee lines meet only at Fees** (user, 2026-12-06): each lane rises on its own riser
   outside the staked column and runs level into the manifold just before the port; the phone camera is
   level, so every vertical stays vertical on screen.
