@@ -6,76 +6,28 @@ import { networkMark } from "@/components/explorer/nodeRow";
 import { Note } from "@/components/inspector/supplyCards/holderParts";
 import { NodeStars } from "@/components/state/StateAtoms";
 import { Button } from "@/components/ui/button";
-import useTeamSent, { wantsAutoPage } from "@/components/useTeamSent";
+import useTeamSent from "@/components/useTeamSent";
 import { cn } from "@/lib/utils";
 import { sentPlacement, tankWallets } from "@/src/data/holderCards";
 import type { HolderPartition } from "@/src/data/holderGroups";
-import { MINT_SPLIT, type HolderGroup, type TeamTank } from "@/src/data/supplyFacts";
-import { classifySent, mergeSent, spendingOf, type SentRow } from "@/src/data/teamSpending";
+import { MINT_SPLIT, type TeamTank } from "@/src/data/supplyFacts";
+import { classifySent, mergeSent, type SentRow } from "@/src/data/teamSpending";
 import { compactDag, midHash } from "@/src/util/format";
 import { bucketStamp } from "@/src/util/localTime";
 
 // THE TEAM'S SENT TRANSFERS ON THE TEAM CARDS (2026-12-02, the spec's "Is spending" and "A team
 // tank"): record-level reads from the block explorer (`/api/supply/sent/[address]`, `useTeamSent`),
 // read only while the card is open, classified here by the partition the page already holds.
-//   · TeamSpending — the TEAM bracket card: what left the team in the last 30 days, by destination
-//     group, over all the team's wallets;
 //   · TeamSentList — a team tank card: that tank's wallets' transfers, newest first, ten at a time.
-// Rule 10: the sum is a floor ("at least") until the pages reach back past 30 days; a wallet that could
-// not be read is said so, never a smaller number. Words: "to <label>", never "sold".
+// Rule 10: a wallet that could not be read is said so, never a shorter list. Words: "to <label>", never "sold".
 
 const DAY_MS = 86_400_000;
 const PAGE = 10;
 const stars = <NodeStars count={3} />;
-const dag = (v: number) => `${compactDag(v)} $DAG`;
 const FAILED = "Couldn't read the transfers";
 
-/** The destination groups "Is spending" names, in the spec's order (the team's own is never spending). */
-const SPENT_TO: readonly { group: HolderGroup; name: string }[] = [
-  { group: "exchanges", name: "Exchanges" },
-  { group: "metagraphs", name: "Metagraphs" },
-  { group: "community", name: "Community" },
-];
-
-// The Bridge is Team's container too (user, 2026-12-05), but what leaves it is its users' withdrawals,
-// not the team's spending, and its sent transfers are not read: "Is spending" stays these three.
-const TEAM_TANKS: readonly TeamTank[] = ["treasury", "stardust", "foundation"];
 const addressesOf = (h: HolderPartition, tanks: readonly TeamTank[]): string[] => tanks.flatMap((t) => tankWallets(h, t).map((w) => w.address));
 const placement = (h: HolderPartition) => sentPlacement(h, (id) => networkMark(id).label);
-
-/** The TEAM bracket card's "Is spending": over the last 30 days, the total that left the team's wallets
- *  for any wallet outside the team, then one row per destination group (a zero group is omitted). */
-export function TeamSpending({ holders }: { holders: HolderPartition }) {
-  const addresses = useMemo(() => addressesOf(holders, TEAM_TANKS), [holders]);
-  const { wallets, sinceMs } = useTeamSent(addresses, "Team spending");
-  const place = useMemo(() => placement(holders), [holders]);
-  const slots = addresses.map((a) => wallets[a]);
-  const failed = slots.some((s) => s?.failed);
-  const settled = slots.every((s) => s && !s.loading && !wantsAutoPage(s, sinceMs));
-  const spent = useMemo(
-    () => (failed || !settled ? null : spendingOf(slots.map((s) => ({ rows: classifySent(s!.rows, place), exhausted: s!.exhausted })), sinceMs)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `wallets` is the slots' one source
-    [failed, settled, wallets, place, sinceMs],
-  );
-  return (
-    <>
-      <SectionLabel label="Is spending" unit={spent ? `${spent.complete ? "" : "at least, "}last 30 days` : "last 30 days"} total={spent && (spent.total > 0 || !spent.complete) ? dag(spent.total) : undefined} className="mt-3" />
-      {failed ? (
-        <Note>{FAILED}</Note>
-      ) : !spent ? (
-        <FactGroup className="mt-1.5"><Fact label="Left the team">{stars}</Fact></FactGroup>
-      ) : spent.total === 0 && spent.complete ? (
-        <Note>Nothing left the team in the last 30 days.</Note>
-      ) : (
-        <FactGroup className="mt-1.5">
-          {SPENT_TO.filter((g) => (spent.byGroup[g.group] ?? 0) > 0).map((g) => (
-            <Fact key={g.group} label={`to ${g.name}`}>{`${spent.complete ? "" : "at least "}${dag(spent.byGroup[g.group]!)}`}</Fact>
-          ))}
-        </FactGroup>
-      )}
-    </>
-  );
-}
 
 /** A team tank's mint share, as the protocol states it. */
 export function MintShare({ tank }: { tank: TeamTank }) {

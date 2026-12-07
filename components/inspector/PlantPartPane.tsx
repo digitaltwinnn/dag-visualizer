@@ -7,10 +7,10 @@ import { KIND_MARK_CLASS, iconForPlant } from "@/components/icons";
 import { bothPairings, subjectPairing } from "@/components/useSubjectPairing";
 import DeckBody from "@/components/inspector/supplyCards/DeckBody";
 import FlowBody from "@/components/inspector/supplyCards/FlowBody";
-import VesselBody from "@/components/inspector/supplyCards/VesselBody";
+import VesselBody, { HolderShare } from "@/components/inspector/supplyCards/VesselBody";
 import { plantKind, plantName } from "@/src/data/plantNames";
 import { cardKindOf, feeNetOf, holderOf, type PlantId } from "@/src/engine/domain/plantLayout";
-import { SectionLabel } from "@/components/inspector/parts";
+import { QualifierChip, SectionLabel } from "@/components/inspector/parts";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { inflationPercent, netInflation } from "@/src/data/supplyWindow";
@@ -84,6 +84,8 @@ export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { 
           </span>
         }
         titleKey={id}
+        // A holder's share of the supply is its head chip (design 3A, user 2026-12-07).
+        aside={kind !== "deck" && id !== "manifold" ? <QualifierChip><HolderShare id={id} /></QualifierChip> : undefined}
         onClose={onClose}
         collapsed={collapsed}
         onToggle={onToggle}

@@ -26,7 +26,7 @@ const rowsOf = (side: Partial<Record<HolderGroup, number>>) =>
  *  bracket's own "moved within" (a bracket card only). */
 const UNAVAILABLE = <span className="text-muted-foreground">Labels unavailable</span>;
 
-export function TransferWindowSection({ w, tanks, within }: { w: TransferWindow | "labels" | null; tanks: readonly LiquidTank[]; within?: HolderGroup }) {
+export function TransferWindowSection({ w, tanks, within, bare = false }: { w: TransferWindow | "labels" | null; tanks: readonly LiquidTank[]; within?: HolderGroup; /** In the Holders card's Transfers tab: no section label. */ bare?: boolean }) {
   if (w === "labels") return <FactGroup className="mt-2.5"><Fact label="Transfers over the live window">{UNAVAILABLE}</Fact></FactGroup>;
   if (w == null) return <FactGroup className="mt-2.5"><Fact label="Transfers over the live window"><Empty why="Wallets not read yet" /></Fact></FactGroup>;
   if (w.read === 0 || w.since == null) return <FactGroup className="mt-2.5"><Fact label="Transfers over the live window"><NodeStars count={3} /></Fact></FactGroup>;
@@ -36,11 +36,11 @@ export function TransferWindowSection({ w, tanks, within }: { w: TransferWindow 
   const note = windowNote(w);
   return (
     <>
-      <SectionLabel label="Transfers over the live window" className="mt-3" />
+      {!bare && <SectionLabel label="Transfers over the live window" className="mt-3" />}
       {inRows.length === 0 && outRows.length === 0 && moved === 0 ? (
         <Note>No transfers in or out since <Stamp ms={w.since} /></Note>
       ) : (
-        <FactGroup className="mt-1.5">
+        <FactGroup className={bare ? undefined : "mt-1.5"}>
           <Fact label="Since"><Stamp ms={w.since} /></Fact>
           {inRows.length > 0 && <Fact label="In">{dag(flowTotal(f.in))}</Fact>}
           {inRows.map(([g, v]) => <Fact key={`in-${g}`} label={`from ${groupWord(g)}`}>{dag(v)}</Fact>)}
@@ -51,17 +51,5 @@ export function TransferWindowSection({ w, tanks, within }: { w: TransferWindow 
       )}
       {note && <Note>{note}</Note>}
     </>
-  );
-}
-
-/** Locked's own line: what the window sent into it (a locked wallet can receive, never send). Omitted
- *  at 0, and while the window cannot be said. */
-export function LockedReceived({ w }: { w: TransferWindow | "labels" | null }) {
-  if (w === "labels") return <FactGroup className="mt-2.5"><Fact label="Received over the live window">{UNAVAILABLE}</Fact></FactGroup>;
-  if (w == null || w.read === 0 || w.toLocked <= 0) return null;
-  return (
-    <FactGroup className="mt-2.5">
-      <Fact label="Received over the live window">{dag(w.toLocked)}</Fact>
-    </FactGroup>
   );
 }
