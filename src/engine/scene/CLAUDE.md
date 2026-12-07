@@ -950,7 +950,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **NOTHING STANDS UNDER THE TANKS** (user, 2026-12-07: "Do we really need the plates and backwall? It
   looks distracting at times"): the pads, the uprights and the faint panes between them are gone. Each
   vessel stands on its own base (`plantLayout.TANK_BASE`, the one home for its size); its tag hangs from
-  the base's front edge, each group's sign stands under its staked tags centred on its tanks, and
+  the base's front edge, each column's sign stands under its staked tags on its tanks — Team's four columns by their
+  containers' names, never "Team" (user, 2026-12-07: "mention the separate container names (like on
+  phone)") — and
   "Liquid" / "Staked" stand past the last base. The columns' spacing says the groups; the staking pipe
   and the shared highlight join a column's two tanks. The next bullet describes the plant before this.
 - **A PAD stood under each group in each row, and two UPRIGHTS joined a group's pair** (user,

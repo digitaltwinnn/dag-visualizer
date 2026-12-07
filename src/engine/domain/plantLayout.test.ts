@@ -784,16 +784,16 @@ describe("the tall arrangement (a phone)", () => {
       else expect(at[0]).toBeGreaterThan(stakeX);
     }
   });
-  it("the wide plant's signs: a name under each group's staked tags, centred on its tanks, each row named once past its last base", () => {
-    expect(W.signs.map((s) => s.name)).toEqual(["team", "exchanges", "community", "metagraphs", "liquid", "staked"]);
+  it("the wide plant's signs: a name under each column's staked tags — Team's containers by their own names — each row named once past its last base", () => {
+    expect(W.signs.map((s) => s.name)).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "exchanges", "community", "metagraphs", "liquid", "staked"]);
     const floor = Math.min(...W.tanks.map((t) => t.y - TANK_BASE.h));
-    for (const s of W.signs.slice(0, 4)) {
+    for (const s of W.signs.slice(0, 7)) {
       expect(s.at[1]).toBe(floor - TAG.h - SIGN_PLACE.drop);
-      const xs = W.tanks.filter((t) => bracketOf(t.id as PartId) === s.name).map((t) => t.x);
-      expect(s.at[0]).toBeCloseTo((Math.min(...xs) + Math.max(...xs)) / 2, 9);
+      const liq = s.name.startsWith("liq.") ? s.name : `liq.${s.name}`;
+      expect(s.at[0]).toBe(W.tanks.find((t) => t.id === liq)!.x);
     }
     const last = Math.max(...W.tanks.map((t) => t.x + (t.w / 2) * TANK_BASE.over));
-    for (const s of W.signs.slice(4)) expect(s.at[0]).toBe(last + SIGN_PLACE.gap);
+    for (const s of W.signs.slice(7)) expect(s.at[0]).toBe(last + SIGN_PLACE.gap);
     for (const t of W.tanks) expect(W.labels.get(t.id)![1]).toBe(t.y - TANK_BASE.h);
   });
   it("each tank's panel hangs from its base's front edge, clear of the staked header; the tall plant's a size up", () => {

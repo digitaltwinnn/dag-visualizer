@@ -110,9 +110,9 @@ export function flowEnds(id: PlantId, opts: { community?: boolean } = {}): FlowE
   return [];
 }
 
-/** A PART'S NAME ON THE SCENE, said short where its column already says whose it is: Team's tanks stand
- *  over the foot name "Team", so "Stardust Collective" and "Team Foundation" are "Stardust" and
- *  "Foundation" there (user, 2026-12-03). The cards keep `plantName`'s full words. */
+/** A PART'S NAME ON THE SCENE AND IN THE EXPLORER, said short: "Stardust Collective" and "Team
+ *  Foundation" are "Stardust" and "Foundation" there (user, 2026-12-03; Team's columns are named by
+ *  their containers since 2026-12-07, the phone's words). The cards keep `plantName`'s full words. */
 const SCENE_NAMES: Readonly<Record<string, string>> = {
   "liq.stardust": "Stardust",
   "liq.foundation": "Foundation",

@@ -98,7 +98,7 @@ export type PlantLayout = {
   arrangement: PlantArrangement;
   /** THE SIGNS' PLACES: a group's or Locked's name, and each row's ("liquid" / "staked"), where the
    *  arrangement stands it. The view draws the text; it never works a place out for itself. */
-  signs: { name: HolderGroup | "liquid" | "staked"; at: Vec3; align: "center" | "left" }[];
+  signs: { name: HolderGroup | PartId | "liquid" | "staked"; at: Vec3; align: "center" | "left" }[];
   /** WHERE EACH TANK'S AND TERMINAL'S LABEL STANDS (the DOM words, `PlantLabels`): under the base's
    *  front edge in the wide plant, beside the tank in the tall one. */
   labels: Map<LabelId, Vec3>;
@@ -847,14 +847,17 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
     anchors.set(`valve.${g}`, [sx, valveY, PLANT_Z]);
   }
 
-  const spanOf = (g: HolderGroup): [number, number] => (g === "team" ? [LIQ_X.treasury, LIQ_X.bridge] : [LIQ_X[g], LIQ_X[g]]);
-  // The signs: each group's name under its staked tags, centred on its tanks; each row's past its
-  // last base. Nothing is drawn under the tanks (`TANK_BASE`).
+  // The signs: each column's name under its staked tags, on its tanks; each row's past its last base.
+  // Team's columns are its CONTAINERS, each named (user, 2026-12-07: "it says 'team'; mention the
+  // separate container names (like on phone)"); every other group is one column under its own name.
+  // Nothing is drawn under the tanks (`TANK_BASE`).
   const rb = (w / 2) * TANK_BASE.over, front = PLANT_Z + rb;
   const signs: PlantLayout["signs"] = [];
+  const signY = STK_Y - TANK_BASE.h - TAG.h - SIGN_PLACE.drop;
   for (const g of GROUPS) {
-    const [x0, x1] = spanOf(g);
-    signs.push({ name: g, at: [(x0 + x1) / 2, STK_Y - TANK_BASE.h - TAG.h - SIGN_PLACE.drop, front], align: "center" });
+    const cols = cardPartsOf(g, feeNets);
+    if (cols.length) for (const c of cols) signs.push({ name: c, at: [LIQ_X[c.slice(4) as LiquidTank], signY, front], align: "center" });
+    else signs.push({ name: g, at: [LIQ_X[g as LiquidTank], signY, front], align: "center" });
   }
   const lastX = Math.max(...Object.values<number>(LIQ_X)) + rb + SIGN_PLACE.gap;
   signs.push({ name: "liquid", at: [lastX, LIQ_Y - TANK_BASE.h / 2, front], align: "left" });

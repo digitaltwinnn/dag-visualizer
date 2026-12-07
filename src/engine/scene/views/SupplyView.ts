@@ -94,7 +94,7 @@ import { FadeSet } from "../objects/FadeSet";
 import { joinBloom } from "../SceneContext";
 import { disposeSign, makeLiveSign, makePanel, makeSign, setPanelText, setSignText, retintSign } from "../objects/PlantSign";
 import { panelWords, type TankReading } from "@/src/data/supplyStocks";
-import { plantName } from "@/src/data/plantNames";
+import { plantSceneName } from "@/src/data/plantNames";
 import { compactNumber } from "@/src/util/format";
 import { epochProgress, type EpochClock } from "@/src/data/supplyStaking";
 import { ageWords } from "@/src/util/relativeAge";
@@ -650,7 +650,7 @@ export class SupplyView implements SceneView {
     // on its tanks, and each row's name stands just past its last base — text in the scene, not over it.
     // Locked is named like the groups (user, 2026-12-05). Furniture: never picked, never emphasised.
     for (const sg of L.signs) {
-      const text = sg.name === "liquid" ? "Liquid" : sg.name === "staked" ? "Staked" : plantName(sg.name);
+      const text = sg.name === "liquid" ? "Liquid" : sg.name === "staked" ? "Staked" : plantSceneName(sg.name);
       this._signs.push(makeSign(this._colors, text, sg.at[0], sg.at[1], sg.at[2], SIGN.h, sg.align));
     }
     // EACH TANK'S PANEL hangs from its pad's front edge (`PlantLayout.tags`): its share.

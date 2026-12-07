@@ -7,22 +7,24 @@ import LiveFoot from "@/components/explorer/LiveFoot";
 import { subjectPairing } from "@/components/useSubjectPairing";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { UNOWNED_HUE } from "@/src/data/hoverSubject";
-import { PLANT_BRACKETS, PLANT_FEE_NETS } from "@/src/data/ladderLevels";
-import { plantName } from "@/src/data/plantNames";
+import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
+import { plantSceneName } from "@/src/data/plantNames";
 import { SUPPLY_MEASURE_OPTIONS, type SupplyMeasure } from "@/src/data/supplyMeasure";
-import { supplyBracketRows, supplyPartRows, type PlantRow } from "@/src/data/supplyRows";
+import { supplyHolderRows, type PlantRow } from "@/src/data/supplyRows";
 import { compactDag } from "@/src/util/format";
 import { sharePercent, tankReadings } from "@/src/data/supplyStocks";
-import { plantClearActions, plantSelectActions } from "@/src/engine/domain/pickActions";
-import type { PlantId } from "@/src/engine/domain/plantLayout";
+import { plantSelectActions } from "@/src/engine/domain/pickActions";
+import { isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { applyClickActions } from "@/src/store/applyClickActions";
 import { useStore } from "@/src/store/store";
 
 // THE SUPPLY VIEW'S EXPLORER — a DESCRIPTION for the one `Explorer` component (read
 // `components/explorer/Explorer.tsx`). HOLDERS ONLY (user, 2026-12-04: "Input and output should not be
-// in the subject of the explorer, focus on the holders only"): the first level lists each group of
-// holders and Locked; under Team, its four containers. A group that is one container opens no second
-// level. Input and output, its lines and the transfers are the scene's and the rail's, never a row.
+// in the subject of the explorer, focus on the holders only"): ONE level, each group of holders and
+// Locked, with Team SPELLED AS ITS FOUR CONTAINERS (user, 2026-12-07: "do the same for the explorer" —
+// the plant names Treasury, Stardust, Foundation and Bridge, never "Team"), each container's row its
+// liquid and its stake together. A container row commits Team and the container, as a click on its
+// tank does. Input and output, its lines and the transfers are the scene's and the rail's, never a row.
 // Membership and order are `ladderLevels`' (the same lists the rail's ghost and pager step, via
 // `src/data/supplyRows.ts`); this file only dresses a row. The open level is READ FROM THE STORE
 // (`plantBracket` / `plantPart`), so a click on a tank, a row here and a card all land the same level,
@@ -52,12 +54,14 @@ export default function SupplyExplore() {
   const measure = { options: SUPPLY_MEASURE_OPTIONS, value: supplyMeasure, onPick: (id: string) => setSupplyMeasure(id as SupplyMeasure) };
   const readings = useMemo(() => tankReadings(supply?.stocks ?? null, supply?.holders ?? null), [supply]);
   const current = { bracket: plantBracket, part: plantPart };
-  const dress = (r: PlantRow, rung: "bracket" | "part", on: boolean): ExplorerRowSpec => {
+  const dress = (r: PlantRow): ExplorerRowSpec => {
+    const rung = isBracketId(r.id) ? "bracket" : "part";
+    const on = rung === "bracket" ? plantBracket === r.id : plantPart === r.id;
     const hue = UNOWNED_HUE;
     const plantPair = subjectPairing<PlantId>(hoverPlant, r.id, setHoverPlant, hue);
     return {
       key: r.id,
-      name: plantName(r.id),
+      name: plantSceneName(r.id),
       hue,
       // No share, no figure and no bar: an absent reading is not a 0.
       // A floor or a ceiling says so in the row's TAG ("at least", "at most"), as the plant does in
@@ -70,11 +74,9 @@ export default function SupplyExplore() {
     };
   };
 
-  const bracketRows = supplyBracketRows(readings);
-
   const levels: ExplorerLevelSpec[] = [
     {
-      key: "brackets",
+      key: "holders",
       parent: "supply",
       crumb: { label: "Breakdown" },
       // The heading's control: the share of the supply, or the same holding in $DAG (user, 2026-12-05).
@@ -83,27 +85,9 @@ export default function SupplyExplore() {
       figureW: FIGURE_W,
       nameW: NAME_W,
       pager: <LiveFoot />,
-      rows: bracketRows.map((r) => dress(r, "bracket", plantBracket === r.id)),
+      rows: supplyHolderRows(PLANT_FEE_NETS, readings).map(dress),
     },
   ];
-
-  // Only a holder opens a level: the deck's and the bus's subjects are not the explorer's.
-  if (plantBracket && PLANT_BRACKETS.includes(plantBracket)) {
-    const parts = supplyPartRows(plantBracket, PLANT_FEE_NETS, readings);
-    if (parts.length > 0) {
-      levels.push({
-        key: "parts",
-        parent: "bracket",
-        crumb: { label: plantName(plantBracket), onRelease: () => applyClickActions(plantClearActions("part", current)) },
-        measure,
-        hasFigure: true,
-        figureW: FIGURE_W,
-        nameW: NAME_W,
-        pager: <LiveFoot />,
-        rows: parts.map((r) => dress(r, "part", plantPart === r.id)),
-      });
-    }
-  }
 
   return (
     <Explorer
