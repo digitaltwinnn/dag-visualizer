@@ -82,7 +82,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, FITTING_R, IO_PORT, isHolderSide, rideEnd, elbowSplit, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, FITTING_R, IO_PORT, isHolderSide, rideEnd, elbowSplit, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
@@ -110,7 +110,7 @@ import type { SceneView } from "./SceneView";
  *  rest is `emissive`, their own glow, so the level reads the same under any rig), `cap` the surface
  *  disc, `capLift` how far the disc is lifted toward the pale end, `frozen` how far the stake is (`frozenPaper` on the light ground, where the rind darkens its edges instead of whitening them) and
  *  `thaw` how far its unbonding band comes back toward liquid, `trim` the base and the rim band,
- *  `edge` the rim hairlines, `shelf`/`shelfEdge` a shelf's slab and its outline, `post` a group's uprights (hairlines between its two pads), `scale` the
+ *  `edge` the rim hairlines, `scale` the
  *  scale marks (one per round step of $DAG), and `inset` how much of the vessel's radius the contents fill. `plate` is the gain a MEASURED ZERO's film takes
  *  on its fill: a plate is drawn, at the film's thickness and muted, so it never reads as the empty
  *  shell of a tank still being read (rule 10).
@@ -126,7 +126,7 @@ export const PLANT_LOOK: Readonly<{
   rough: number; roughFrozen: number; coat: number; env: number; envPaper: number; metal: number; trimRough: number;
   fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
   cap: number; capLift: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
-  edge: number; shelf: number; shelfEdge: number; post: number; wall: number; scale: number; inset: number; plate: number;
+  edge: number; scale: number; inset: number; plate: number;
   pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
   ring: number; shine: number; arrive: number;
@@ -137,7 +137,7 @@ export const PLANT_LOOK: Readonly<{
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
   cap: 0.55, capLift: 0.3, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
-  edge: 0.3, shelf: 0.16, shelfEdge: 0.4, post: 0.4, wall: 0.015, scale: 0.16, inset: 0.93, plate: 0.35,
+  edge: 0.3, scale: 0.16, inset: 0.93, plate: 0.35,
   // THE FOCUS LIGHTS THE VESSEL, NEVER ITS CONTENTS (user, 2026-12-06: "instead of highlighting the
   // contents of the container (gets too bright) highlight the container instead (outer rims etc)"):
   // `ring` what the rim hairlines, the base and the rim band gain at full focus (× their own level),
@@ -430,18 +430,11 @@ export class SupplyView implements SceneView {
   /** What a raycast may hit: the shown tanks' shells and every bracket's slab. Mutated in place. */
   private readonly _pickables: THREE.Object3D[] = [];
   private _anchors: ReadonlyMap<LabelId, Vec3> = new Map();
-  /** The two shelves' meshes (their materials are shared and ride the FadeSet). */
-  private _shelves: THREE.Object3D[] = [];
   /** The signs: each holder group's name under its column, each shelf's at its right end. */
   private _signs: THREE.Mesh[] = [];
   /** Each tank's panel (`makePanel`), shown while its tank stands; its words from `setReadings`. */
   private _panels = new Map<PlantId, THREE.Mesh>();
   private _readings: ReadonlyMap<PlantId, TankReading | null> = new Map();
-  private readonly _shelfMat: THREE.MeshStandardMaterial;
-  private readonly _shelfEdgeMat: THREE.LineBasicMaterial;
-  private readonly _postMat: THREE.LineBasicMaterial;
-  /** The faint pane between a group's two uprights (`PLANT_LOOK.wall`). */
-  private readonly _wallMat: THREE.MeshBasicMaterial;
   /** The last levels handed in, re-applied after a re-layout. */
   private _levels: ReadonlyMap<PlantId, number | null> = new Map();
   private _subject: PlantId | null = null;
@@ -530,14 +523,6 @@ export class SupplyView implements SceneView {
       this._fades.register(m, MARK_TEXT.op);
       this._scaleTextMats.push(m);
     }
-    this._shelfMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, envMap: env, metalness: PLANT_LOOK.metal, roughness: PLANT_LOOK.trimRough });
-    this._shelfEdgeMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
-    this._fades.register(this._shelfMat, PLANT_LOOK.shelf);
-    this._fades.register(this._shelfEdgeMat, PLANT_LOOK.shelfEdge);
-    this._postMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
-    this._fades.register(this._postMat, PLANT_LOOK.post);
-    this._wallMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
-    this._fades.register(this._wallMat, PLANT_LOOK.wall);
     this._beads = new BeadPool(this.group, BEAD_LOOK.capacity);
     this._beads.setColors(colors);
     this._beadPath = (pipe, t, out) => {
@@ -598,7 +583,7 @@ export class SupplyView implements SceneView {
     const fillGeo = new THREE.CylinderGeometry(ri, ri, 1, ROUND_SEG).translate(0, 0.5, 0); // event-time
     const rindGeo = new THREE.CylinderGeometry(ri * 1.004, ri * 1.004, 1, ROUND_SEG, 1, true).translate(0, 0.5, 0); // event-time
     const capGeo = new THREE.CircleGeometry(ri, ROUND_SEG).rotateX(-Math.PI / 2).translate(0, 1, 0); // event-time
-    const baseGeo = new THREE.CylinderGeometry(r * 1.1, r * 1.1, 0.28, ROUND_SEG).translate(0, -0.14, 0); // event-time
+    const baseGeo = new THREE.CylinderGeometry(r * TANK_BASE.over, r * TANK_BASE.over, TANK_BASE.h, ROUND_SEG).translate(0, -TANK_BASE.h / 2, 0); // event-time
     const bandGeo = new THREE.CylinderGeometry(r * 1.03, r * 1.03, 0.16, ROUND_SEG, 1, true).translate(0, h - 0.08, 0); // event-time
     this._geo.push(shellGeo, edgeGeo, fillGeo, rindGeo, capGeo, baseGeo, bandGeo);
 
@@ -656,48 +641,10 @@ export class SupplyView implements SceneView {
       this._tankBy.set(slot.id, this._tanks[this._tanks.length - 1]);
     }
 
-    // THE SHELVES (user, 2026-12-03: "each layer should sit on its own shelf, so we can just say on the
-    // shelf … once"): one slab under each row, named once at its front edge (`PlantLabels`), so a
-    // tank's label states its amount and not its row. Furniture: never picked, never emphasised.
-    for (const sh of L.shelves) {
-      const sx = sh.max[0] - sh.min[0], sy = sh.max[1] - sh.min[1], sz = sh.max[2] - sh.min[2];
-      const geo = new THREE.BoxGeometry(sx, sy, sz); // event-time
-      const edges = new THREE.EdgesGeometry(geo); // event-time
-      this._geo.push(geo, edges);
-      const slab = new THREE.Mesh(geo, this._shelfMat), outline = new THREE.LineSegments(edges, this._shelfEdgeMat); // event-time
-      for (const o of [slab, outline]) {
-        o.position.set((sh.min[0] + sh.max[0]) / 2, (sh.min[1] + sh.max[1]) / 2, (sh.min[2] + sh.max[2]) / 2);
-        this.group.add(o);
-        this._shelves.push(o);
-      }
-    }
-    // THE UPRIGHTS (user, 2026-12-05, option D): no wall stands behind a group; two hairline posts at
-    // the back corners of its pads join its staked pad to its liquid pad. Furniture, like the pads.
-    if (L.posts.length) {
-      const pts = L.posts.flatMap((p) => [new THREE.Vector3(...p.from), new THREE.Vector3(...p.to)]); // event-time
-      const geo = new THREE.BufferGeometry().setFromPoints(pts); // event-time
-      this._geo.push(geo);
-      const posts = new THREE.LineSegments(geo, this._postMat); // event-time
-      this.group.add(posts);
-      this._shelves.push(posts);
-      // A VERY FAINT PANE between each pair (user, 2026-12-06: "just a very subtle fill so it doesn't
-      // look like a wireframe"): the uprights and the pads' back edges outline a rectangle, and an
-      // outline alone read as an unfinished model. Furniture: never picked, never emphasised.
-      const quad: number[] = [];
-      for (let i = 0; i + 1 < L.posts.length; i += 2) {
-        const a = L.posts[i], b = L.posts[i + 1];
-        quad.push(...a.from, ...b.from, ...b.to, ...a.from, ...b.to, ...a.to);
-      }
-      const wallGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(quad, 3)); // event-time
-      this._geo.push(wallGeo);
-      const wall = new THREE.Mesh(wallGeo, this._wallMat); // event-time
-      wall.renderOrder = -1;
-      wall.raycast = () => {};
-      this.group.add(wall);
-      this._shelves.push(wall);
-    }
-    // THE SIGNS (user, 2026-12-04): each group's name stands under its staked pad's front edge, centred
-    // on it, and each row's name stands just past its last pad — text in the scene, not over it.
+    // NOTHING STANDS UNDER THE TANKS (user, 2026-12-07: the pads, the uprights and the panes between
+    // them "look distracting at times"): the columns, the signs and the staking pipe say the groups.
+    // THE SIGNS (user, 2026-12-04): each group's name stands under its staked tags, centred
+    // on its tanks, and each row's name stands just past its last base — text in the scene, not over it.
     // Locked is named like the groups (user, 2026-12-05). Furniture: never picked, never emphasised.
     for (const sg of L.signs) {
       const text = sg.name === "liquid" ? "Liquid" : sg.name === "staked" ? "Staked" : plantName(sg.name);
@@ -1723,11 +1670,6 @@ export class SupplyView implements SceneView {
     const lit = light ? 1 : PLANT_LOOK.diffuse;
     this._scaleMat.color.setHex(ink);
     for (const m of this._scaleTextMats) m.color.setHex(labelInk(this._colors, "name"));
-    this._shelfMat.color.setHex(ink).lerp(pale, 0.45);
-    this._shelfMat.envMapIntensity = light ? PLANT_LOOK.envPaper : PLANT_LOOK.env;
-    this._shelfEdgeMat.color.setHex(ink);
-    this._postMat.color.setHex(ink);
-    this._wallMat.color.setHex(ink);
     for (const t of this._tanks) {
       // The glass is the structure ink; its glint is the pale end of either ground, so on paper it
       // shows only over what the vessel holds.
@@ -1793,8 +1735,6 @@ export class SupplyView implements SceneView {
       f.slab.removeFromParent();
     }
     for (const l of this._scale) l.removeFromParent();
-    for (const o of this._shelves) o.removeFromParent();
-    this._shelves = [];
     for (const sg of this._signs) disposeSign(sg);
     this._signs = [];
     this._panels.clear();
@@ -1831,10 +1771,6 @@ export class SupplyView implements SceneView {
     this._beads.dispose();
     this._scaleMat.dispose();
     for (const m of this._scaleTextMats) { m.map?.dispose(); m.dispose(); }
-    this._shelfMat.dispose();
-    this._shelfEdgeMat.dispose();
-    this._postMat.dispose();
-    this._wallMat.dispose();
     this._slabMat.dispose();
     this.group.removeFromParent();
   }

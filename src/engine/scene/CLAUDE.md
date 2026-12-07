@@ -923,7 +923,13 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   and the rim, and reduced motion stands it level (`setStill`). The view's orbit is limited to match
   (`viewPolicy.maxPolarAngle` / `azimuthSpan`: never under the floor, never round the back), held by
   the Engine only while no flight or transition runs.
-- **A PAD stands under each group in each row, and two UPRIGHTS join a group's pair** (user,
+- **NOTHING STANDS UNDER THE TANKS** (user, 2026-12-07: "Do we really need the plates and backwall? It
+  looks distracting at times"): the pads, the uprights and the faint panes between them are gone. Each
+  vessel stands on its own base (`plantLayout.TANK_BASE`, the one home for its size); its tag hangs from
+  the base's front edge, each group's sign stands under its staked tags centred on its tanks, and
+  "Liquid" / "Staked" stand past the last base. The columns' spacing says the groups; the staking pipe
+  and the shared highlight join a column's two tanks. The next bullet describes the plant before this.
+- **A PAD stood under each group in each row, and two UPRIGHTS joined a group's pair** (user,
   2026-12-05: option D in the companion, over the long shelves and the back walls — "I'm not sure
   about showing the actual shelves and backpanels"). `plantLayout.shelves` is one slab per group per
   row (Team's runs under its three containers); pads of one row never

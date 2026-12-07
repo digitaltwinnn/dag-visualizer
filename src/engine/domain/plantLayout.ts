@@ -19,20 +19,19 @@ export type PartId =
   | `fee.${string}`
   | `valve.${LiquidTank}`;
 export type PlantId = BracketId | PartId;
-/** The two shelves the tank rows stand on: named once each, so a tank's label need not say its row. */
-export type ShelfId = "shelf.liquid" | "shelf.staked";
-/** Everything that carries a label in the scene: the plant's subjects and the two shelves. */
 /** The deck's two terminals: where $DAG enters the plant (the mint) and where it leaves (the fees). */
 export type IoId = "io.in" | "io.out";
 /** A terminal's PORT: a round glass port `r` in radius, facing the front, touching its pipe's end. */
 export const IO_PORT = { r: 1.25 } as const;
 export type Terminal = { id: IoId; at: Vec3 };
-export type LabelId = PlantId | ShelfId | IoId;
-/** One PAD: the slab under one group's tanks in one row (`of` is the group, or Locked). */
-export interface Shelf { id: ShelfId; of: HolderGroup; min: Vec3; max: Vec3 }
-/** How far a shelf runs past its outer tanks (x) and their depth (z), how far under a tank's base
- *  its top lies (the vessel's base stands on it) and how thick it is. */
-export const SHELF = { padX: 0.7, padZ: 0.9, drop: 0.28, thick: 0.16 } as const;
+/** Everything that carries a label in the scene: the plant's subjects and the two terminals. */
+export type LabelId = PlantId | IoId;
+/** A VESSEL'S BASE: the disc it stands on, `h` deep under the tank's base line and `over` × the
+ *  vessel's radius wide. NOTHING STANDS UNDER IT (user, 2026-12-07: "Do we really need the plates and
+ *  backwall? It looks distracting at times" — the pads, the uprights and the panes between them went):
+ *  the columns' spacing and the group signs say the groups, the staking pipe and the shared highlight
+ *  join a column's two tanks, and the tags and signs hang from the bases. */
+export const TANK_BASE = { h: 0.28, over: 1.1 } as const;
 /** What a bead rides: a pipe, or one branch of a pipe whose beads part at a tee (`PlantLayout.branches`). */
 export type RideId = PipeId | `${PipeId}>${PartId}`;
 export type PipeId =
@@ -89,15 +88,6 @@ export type PlantLayout = {
   /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
    *  between is the readings' (`scaleMarks`). */
   scaleLines: { plane: "liquid" | "staked"; y: number; h: number }[];
-  /** THE PADS (user, 2026-12-05, option D over the long shelves and the back walls): one slab per
-   *  group per row — a liquid pad and a staked pad under each holder group (Team's run under its three
-   *  containers), and a staked pad under Locked. Neighbouring pads never touch, so the gaps say the
-   *  groups and nothing has to be drawn behind them. */
-  shelves: Shelf[];
-  /** THE UPRIGHTS: two thin posts per holder group, at the back corners of its pads, from the staked
-   *  pad's top to the liquid pad's underside — what says the upper and lower tank of a column are one
-   *  subject, now that no wall stands behind them. Locked has one row and no posts. */
-  posts: { id: HolderGroup; from: Vec3; to: Vec3 }[];
   /** A PIPE RIDDEN BACKWARDS ALONG ANOTHER'S TUBE (user, 2026-12-06: "Instead of the in/out pipes for
    *  staking, use one pipe (it can just flow in two directions if needed)"): a container's lock and
    *  its unstake share ONE tube between its liquid and its staked tank — `lock.<tank>` is the pipe
@@ -109,10 +99,10 @@ export type PlantLayout = {
   /** THE SIGNS' PLACES: a group's or Locked's name, and each row's ("liquid" / "staked"), where the
    *  arrangement stands it. The view draws the text; it never works a place out for itself. */
   signs: { name: HolderGroup | "liquid" | "staked"; at: Vec3; align: "center" | "left" }[];
-  /** WHERE EACH TANK'S AND TERMINAL'S LABEL STANDS (the DOM words, `PlantLabels`): under the pad's
+  /** WHERE EACH TANK'S AND TERMINAL'S LABEL STANDS (the DOM words, `PlantLabels`): under the base's
    *  front edge in the wide plant, beside the tank in the tall one. */
   labels: Map<LabelId, Vec3>;
-  /** WHERE EACH TANK'S PANEL HANGS: the top centre of its tag under the pad's front edge (`TAG`), and
+  /** WHERE EACH TANK'S PANEL HANGS: the top centre of its tag under the base's front edge (`TAG`), and
    *  how tall the tags are in this arrangement (`tagH`). */
   tags: Map<PlantId, Vec3>;
   /** The tags' height in this arrangement, and their figures' size as a multiple of the wide plant's. */
@@ -128,20 +118,22 @@ export type PlantLayout = {
 export type PlantArrangement = "wide" | "tall";
 /** The arrangement a screen tier takes: the tall plant on a phone, the wide one everywhere else. */
 export const plantArrangement = (tier: "phone" | "tablet" | "desktop"): PlantArrangement => (tier === "phone" ? "tall" : "wide");
-/** How far under the lowest pad a foot sign's middle stands, and how far past a row's last pad its name starts. */
+/** How far under the lowest tag a foot sign's middle stands, and how far past a row's last base its name starts. */
 export const SIGN_PLACE = { drop: 1.0, gap: 0.5 } as const;
 /** EACH TANK'S PANEL (user, 2026-12-06: "add a front panel to each place to show the amount +
  *  percentage in 3d scene? Phone and normal mode" — on the base's front): a tag hanging from the
- *  front edge of the tank's pad, `h` tall (world), as wide as the tank. The foot signs stand under it.
+ *  front edge of the tank's base, `h` tall (world), as wide as the tank. The foot signs stand under it.
  *  ONE LINE, THE SHARE (same day: "make the font a bit smaller and don't show size because its on the
  *  container measurement already"), so the tag is one line tall. ON A PHONE TOO (same day: "add the %
  *  cards on the phone as well instead of the css/html text next to it"): there its figures stand
  *  `typeTall` × larger (at the tall plant's scale a 1.0 tag's stood ~6px) on a tag `hTall` tall, hung
- *  `gapTall` under the pad — the phone's camera is level, so on a row above it the far edge of the
- *  tank's base shows below the pad's front edge, and a tag hung flush took it across its figures. */
+ *  `gapTall` under the base — the phone's camera is level, so on a row above it the far edge of the
+ *  tank's base shows below its front edge, and a tag hung flush took it across its figures. */
 export const TAG = { h: 1.0, hTall: 1.2, typeTall: 1.5, gapTall: 0.8 } as const;
-/** The top centre of a tank's tag: under its pad's front edge. */
-const tagAt = (t: TankSlot): Vec3 => [t.x, t.y - SHELF.drop - SHELF.thick, t.z + t.d / 2 + SHELF.padZ];
+/** The front of a tank's base: where its tag hangs and its label stands. */
+const baseFront = (t: TankSlot): Vec3 => [t.x, t.y - TANK_BASE.h, t.z + (t.w / 2) * TANK_BASE.over];
+/** The top centre of a tank's tag: under its base's front edge. */
+const tagAt = baseFront;
 
 /** A tank's box: a ROUND vessel stands in it, so `w` and `d` are both its diameter (design round 1,
  *  user 2026-12-03). */
@@ -179,7 +171,7 @@ const DECK_Z = PLANT_Z;
  *  somewhere else, so it does not visually imply that its affected by either mints or fees"): the deck
  *  — Input, the mint header, the fee lanes, Output — spans only the holders the mint pays or whose
  *  fees leave, and the two groups that take no mint and pay no network fee stand right of the Output
- *  terminal with no pipe over them. They stay on shelves of their own (they hold liquid $DAG and may stake). */
+ *  terminal with no pipe over them. They keep columns of their own (they hold liquid $DAG and may stake). */
 /** THE WIDE PLANT STANDS ON ITS AXIS (user, 2026-12-06, Locked out of the scene: Locked stood at the
  *  right end, and without it the plant leaned left, Issued's clock under the explorer). Every x below
  *  is read off these tables, so one shift moves the whole plant; the camera keeps looking at x = 0. */
@@ -857,37 +849,25 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
     anchors.set(`valve.${g}`, [sx, valveY, PLANT_Z]);
   }
 
-  const pad = (id: ShelfId, of: Shelf["of"], y: number, x0: number, x1: number): Shelf => ({
-    id, of,
-    min: [x0 - w / 2 - SHELF.padX, y - SHELF.drop - SHELF.thick, PLANT_Z - d / 2 - SHELF.padZ],
-    max: [x1 + w / 2 + SHELF.padX, y - SHELF.drop, PLANT_Z + d / 2 + SHELF.padZ],
-  });
   const spanOf = (g: HolderGroup): [number, number] => (g === "team" ? [LIQ_X.treasury, LIQ_X.bridge] : [LIQ_X[g], LIQ_X[g]]);
-  const shelves: Shelf[] = [];
-  const posts: PlantLayout["posts"] = [];
+  // The signs: each group's name under its staked tags, centred on its tanks; each row's past its
+  // last base. Nothing is drawn under the tanks (`TANK_BASE`).
+  const rb = (w / 2) * TANK_BASE.over, front = PLANT_Z + rb;
+  const signs: PlantLayout["signs"] = [];
   for (const g of GROUPS) {
     const [x0, x1] = spanOf(g);
-    const liquid = pad("shelf.liquid", g, LIQ_Y, x0, x1), staked = pad("shelf.staked", g, STK_Y, x0, x1);
-    shelves.push(liquid, staked);
-    for (const x of [staked.min[0], staked.max[0]]) posts.push({ id: g, from: [x, staked.max[1], staked.min[2]], to: [x, liquid.min[1], liquid.min[2]] });
+    signs.push({ name: g, at: [(x0 + x1) / 2, STK_Y - TANK_BASE.h - TAG.h - SIGN_PLACE.drop, front], align: "center" });
   }
-  // The signs: each group's name under its staked pad's front edge, each row's past its last pad.
-  const front = shelves[0].max[2];
-  const floor = Math.min(...shelves.map((sh) => sh.min[1]));
-  const signs: PlantLayout["signs"] = [];
-  for (const sh of shelves) if (sh.id === "shelf.staked") signs.push({ name: sh.of, at: [(sh.min[0] + sh.max[0]) / 2, floor - TAG.h - SIGN_PLACE.drop, front], align: "center" });
-  for (const sh of shelves) {
-    if (shelves.some((o) => o.id === sh.id && o.max[0] > sh.max[0])) continue;
-    signs.push({ name: sh.id === "shelf.liquid" ? "liquid" : "staked", at: [sh.max[0] + SIGN_PLACE.gap, (sh.min[1] + sh.max[1]) / 2, front], align: "left" });
-  }
-  // A tank's label hangs under the FRONT EDGE of its pad (user, 2026-12-03); a terminal's clock under its port.
+  const lastX = Math.max(...Object.values<number>(LIQ_X)) + rb + SIGN_PLACE.gap;
+  signs.push({ name: "liquid", at: [lastX, LIQ_Y - TANK_BASE.h / 2, front], align: "left" });
+  signs.push({ name: "staked", at: [lastX, STK_Y - TANK_BASE.h / 2, front], align: "left" });
+  // A tank's label hangs under the FRONT EDGE of its base (user, 2026-12-03); a terminal's clock under its port.
   const labels: PlantLayout["labels"] = new Map();
-  for (const t of tanks) labels.set(t.id, [t.x, t.y - SHELF.drop - SHELF.thick, t.z + t.d / 2 + SHELF.padZ]);
+  for (const t of tanks) labels.set(t.id, baseFront(t));
   for (const t of terminals) labels.set(t.id, [t.at[0], t.at[1] - IO_PORT.r, t.at[2]]);
   return {
     arrangement: "wide", signs, labels, reverse, tags: new Map(tanks.map((t) => [t.id, tagAt(t)])), tagH: TAG.h, tagType: 1,
-    tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors, posts,
-    shelves,
+    tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },
       { plane: "staked", y: STK_Y, h },
@@ -1066,26 +1046,8 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
     anchors.set(`valve.${t}`, [TALL.off, ly, Z]);
   }
 
-  // A pad under every tank (none in Metagraphs' staked place, which the fee lines cross); two uprights join
-  // Team's four liquid pads (its staked pads mostly stand empty, and posts between empty pads drew boxes).
-  const pad = (id: ShelfId, of: Shelf["of"], cx: number, by: number): Shelf => ({
-    id, of,
-    min: [cx - w / 2 - SHELF.padX, by - SHELF.drop - SHELF.thick, Z - d / 2 - SHELF.padZ],
-    max: [cx + w / 2 + SHELF.padX, by - SHELF.drop, Z + d / 2 + SHELF.padZ],
-  });
-  const shelves: Shelf[] = [];
-  for (const t of TALL_ROWS) {
-    const g = bracketOf(`liq.${t}`) as HolderGroup;
-    shelves.push(pad("shelf.liquid", g, CL, base[t]));
-    if (g !== "metagraphs") shelves.push(pad("shelf.staked", g, CR, base[t]));
-  }
-  const posts: PlantLayout["posts"] = [];
-  const back = Z - d / 2 - SHELF.padZ;
-  for (const x of [CL - w / 2 - SHELF.padX, CL + w / 2 + SHELF.padX]) {
-    posts.push({ id: "team", from: [x, base.bridge - SHELF.drop, back], to: [x, base.treasury - SHELF.drop - SHELF.thick, back] });
-  }
   // The columns are named once, at their head; a tank's words stand beside it, outside the headers.
-  const front = Z + d / 2 + SHELF.padZ;
+  const front = Z + (w / 2) * TANK_BASE.over;
   const signs: PlantLayout["signs"] = [
     { name: "liquid", at: [CL, topY + TALL.signUp, front], align: "center" },
     { name: "staked", at: [CR, topY + TALL.signUp, front], align: "center" },
@@ -1096,11 +1058,11 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // The fees' clock stands left of the "Fees" sign, over the port.
   labels.set("io.out", [Rx, portY - r, Z]);
   return {
-    // Every tank's tag, its figures a size up and hung clear of the pad (`TAG`'s tall values); the rows
+    // Every tank's tag, its figures a size up and hung clear of the base (`TAG`'s tall values); the rows
     // stand far enough apart for it (`TALL.pitch`). Beside the tank only its name stands (`PlantLabels`).
     arrangement: "tall", signs, labels, reverse, tagH: TAG.hTall, tagType: TAG.typeTall,
     tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = tagAt(t); return [t.id, [at[0], at[1] - TAG.gapTall, at[2]]]; })),
-    tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors, posts, shelves,
+    tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors,
     scaleLines: [
       { plane: "liquid", y: base.treasury, h },
       { plane: "staked", y: base.treasury, h },
