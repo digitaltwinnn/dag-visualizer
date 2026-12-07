@@ -162,9 +162,10 @@ const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators"
 // frontal pose keeps x = 0, so every x below carries the shift that centres the whole between the rails.
 // One z for every plane. THE PLANT DRAWS NO TRANSFERS BETWEEN GROUPS (user, 2026-12-05: "remove the
 // transfer bus, focus on the mint / fees, it logical that it can move between groups no need to show
-// it"); a group's card still states them. The 3-unit gap between a staked
-// tank's top (5) and the liquid base (8) holds the valve and its readout.
-const LIQ_Y = 8, STK_Y = 0, PLANT_Z = 0, DECK_Y = 16, LANE_Y = 14.8;
+// it"); a group's card still states them. The 4-unit gap between a staked tank's top (4) and the
+// liquid base (8) holds the valve and the delegators' header, which stands clear of the staked tanks
+// under it (user, 2026-12-07: "it sits way to close" — the staked row came down one unit).
+const LIQ_Y = 8, STK_Y = -1, PLANT_Z = 0, DECK_Y = 16, LANE_Y = 14.8;
 const DECK_Z = PLANT_Z;
 /** THE COLUMNS' ORDER: Team (Treasury, Stardust, Team Foundation, Bridge), Community, Metagraphs —
  *  then, past Output, Exchanges. THE BRIDGE IS TEAM'S FOURTH CONTAINER (user, 2026-12-05: "The bridge
