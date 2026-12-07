@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inflationPercent, netInflation, windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, foldWindow, lastFeeAt, ratePerHour, settledWindow } from "./supplyWindow";
+import { inflationFigure, inflationPercent, netInflation, windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, foldWindow, lastFeeAt, ratePerHour, settledWindow } from "./supplyWindow";
 import type { SnapshotExact } from "./types";
 
 const ex = (ordinal: number, totalFee: number, blockFee: number[], mint?: number): SnapshotExact =>
@@ -144,6 +144,8 @@ describe("netInflation — the mint rule less the fees at the window's rate (202
     expect(inflationPercent(0.02)).toBe("Approx. 2% a year");
     expect(inflationPercent(0.01997)).toBe("Approx. 2% a year");
     expect(inflationPercent(0.0203)).toBe("Approx. 2% a year");
+    expect(inflationFigure(0.0187)).toBe("1.9%");
+    expect(inflationFigure(0.02)).toBe("2%");
   });
 });
 

@@ -172,7 +172,10 @@ export function netInflation(feesPerHour: number | null | undefined, ledgerSuppl
  *  none when that decimal is 0, "Approx. 2% a year" (user, 2026-12-07: "now that we say approx, go to 1
  *  digit and if that digit is 0 go to 0 digits"): a projection of the window's fee rate, rounded, so it
  *  says so. */
-export function inflationPercent(v: number): string {
+export const inflationPercent = (v: number): string => `Approx. ${inflationFigure(v)} a year`;
+/** The net inflation's FIGURE alone, "2%" / "1.9%" — the band's large number (user, 2026-12-07: "show
+ *  inflation also … otherwise, just a large number"), the card's title wraps it in words. */
+export function inflationFigure(v: number): string {
   const one = (v * 100).toFixed(1);
-  return `Approx. ${one.endsWith(".0") ? one.slice(0, -2) : one}% a year`;
+  return `${one.endsWith(".0") ? one.slice(0, -2) : one}%`;
 }

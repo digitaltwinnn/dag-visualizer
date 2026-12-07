@@ -1,6 +1,6 @@
 "use client";
 
-// THE SUPPLY VIEW'S BAND (2026-12-02): MINTED, BURNED, FEES ÷ MINT and SUPPLY, the totalizer over the
+// THE SUPPLY VIEW'S BAND (2026-12-02): MINTED, FEES, INFLATION (over FEES ÷ MINT, 2026-12-07) and SUPPLY, the totalizer over the
 // same live window the Input and output card reads (`useSupplyWindow`) and in the same words
 // (`burnSharePercent`, `compactDag`). Every window cell's aside names the window's start once, in the
 // reader's clock with its zone, so the band states one window. Rule 10: before the first exact read
@@ -20,7 +20,7 @@
 // amounts) and the ledger's cut — `byCount`, stable, so a tie keeps the deck's order.
 
 import { useMemo } from "react";
-import { BandCard, Donut, MicroBars, RatioBar, foldOther } from "@/components/vitals/bandParts";
+import { BandCard, Donut, MicroBars, foldOther } from "@/components/vitals/bandParts";
 import { StackedLead } from "@/components/vitals/viewCells";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
@@ -28,9 +28,9 @@ import { METAGRAPHS } from "@/src/engine/config";
 import { UNLISTED_FEE_LINE } from "@/src/engine/domain/plantLayout";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { feesByLine } from "@/src/data/supplyEvents";
-import type { MintClass } from "@/src/data/supplyFacts";
 import { sharePercent, stockPlanes } from "@/src/data/supplyStocks";
-import { burnShare, burnSharePercent, burnedOf, windowNote } from "@/src/data/supplyWindow";
+import type { MintClass } from "@/src/data/supplyFacts";
+import { burnedOf, inflationFigure, netInflation, ratePerHour, windowNote } from "@/src/data/supplyWindow";
 import { identityHudCss } from "@/src/palette/identity";
 import { compactDag } from "@/src/util/format";
 import { stampParts } from "@/src/util/localTime";
@@ -80,8 +80,12 @@ export default function SupplyCells({ accent }: { accent: string }) {
   // Each part's share of the ledger supply, high to low.
   const planeRows = planes && stocks ? byCount(PLANES.map((p) => ({ key: p.key, label: p.label, count: planes[p.key] / stocks.ledger }))) : null;
 
-  const share = landed ? burnShare(w) : null;
-  const sharePct = landed ? burnSharePercent(w) : null;
+  // THE NET INFLATION (user, 2026-12-07: "Instead of Fees divided by Mint vitals, show inflation also …
+  // otherwise, just a large number"): the Issued and removed card's own figure (`netInflation` — the 2%
+  // mint rule less the window's measured fee rate a year, over the ledger supply), as a large number.
+  // NO TRENDLINE: the store keeps past fees but no past supply and no mint per bucket, so a past point
+  // would divide old fees by today's supply — an approximation, which the user ruled out.
+  const inflation = useMemo(() => netInflation(ratePerHour(ticks, exact)?.burned, stocks?.ledger), [ticks, exact, stocks?.ledger]);
 
   // A read that failed: how many snapshots the figures are over, said beside the derived ones.
   const note = windowNote(w);
@@ -105,14 +109,13 @@ export default function SupplyCells({ accent }: { accent: string }) {
       >
         {landed ? <MicroBars accent={accent} labelW={64} rows={feeRows} fmt={compactDag} /> : state(READING)}
       </BandCard>
+      {/* Just "Approx." over the large figure (user, same day: "less text, just a 'Approx' with a large
+          2%"); the window's note says so only when a read failed, as a derived figure must. */}
       <BandCard
-        label="Fees ÷ mint"
-        lead={sharePct != null ? <StackedLead figure={sharePct} unit="of the mint" /> : undefined}
+        label="Inflation"
+        lead={inflation != null ? <StackedLead hero prefix="Approx." figure={inflationFigure(inflation)} note={note ?? undefined} /> : undefined}
       >
-        {sharePct != null ? <span className="flex flex-col justify-center gap-1 flex-1 min-w-0">
-            <RatioBar share={share} accent={accent} markLabel="100% = break-even" />
-            {note && <span className="text-label text-muted-foreground leading-none whitespace-nowrap">{note}</span>}
-          </span> : state(landed ? "Nothing minted yet" : READING)}
+        {inflation == null ? state(READING) : undefined}
       </BandCard>
       <BandCard
         label="Supply"

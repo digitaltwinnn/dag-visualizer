@@ -2567,8 +2567,13 @@ figures bare, a bound's word riding the row's tag. Every row opens the Holders c
 `hoverPlant`. The Holders pager and the ghost under Issued and removed step the SAME sorted list
 (`SiblingState.holders`, one list per level).
 
-**The band** (`vitals/SupplyCells.tsx`) holds four cells — MINTED, FEES, FEES ÷ MINT (with
-`RatioBar`, the break-even bar with a one-pixel minimum fill) and SUPPLY — over the same window as the
+**The band** (`vitals/SupplyCells.tsx`) holds four cells — MINTED, FEES, INFLATION and SUPPLY —
+INFLATION (user, 2026-12-07, over FEES ÷ MINT: "show inflation … can we show a trendline or not possible
+(data must be accurate, no approximation). Otherwise, just a large number", then "less text, just a
+'Approx' with a large 2%") is the Issued and removed card's `netInflation`, "Approx." over the large
+figure (`inflationFigure`) and nothing else but the window's note when a read failed. NO TRENDLINE: the
+store keeps past fees but no past supply and no mint per bucket, so a past point would divide old fees by
+today's supply. The cells run over the same window as the
 Issued and removed card, each aside naming the window's start once in the reader's clock; every cell's
 rows run HIGH TO LOW (user, 2026-12-07), a tie keeping the deck's order.
 
