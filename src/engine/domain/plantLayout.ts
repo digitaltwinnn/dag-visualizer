@@ -193,8 +193,10 @@ const DROP_X: Record<MintClass, number> = shifted({ protocol: -22.5, stardust: -
  *  we'll win some space and have less angled pipes"): Issued stands OVER the delegators' drop, which
  *  falls straight from its bottom through the mint header's tee to the staked row; Removed stands over
  *  the fees' COLLECTOR (`feeCollector`), whose tee points up into its bottom. `COLLECT_UP` is how far
- *  over the mint header the wide plant's collector runs, `NECK_UP` the tee's branch up to Removed. */
-const COLLECT_UP = 0.9, NECK_UP = 1.0;
+ *  over the mint header the wide plant's collector runs (3.2 since 2026-12-07, user: "the fee pipes are
+ *  quite short so animation is also short. Move the two circle up a bit"), `NECK_UP` the tee's branch
+ *  up to Removed. */
+const COLLECT_UP = 3.2, NECK_UP = 1.0;
 /** The fee lines' risers stand `FEE_DY` apart, closer only where that many will not fit inside
  *  `FEE_RISE` either side of their tank's centre (user, 2026-12-06: at 0.22 apart neighbouring
  *  risers' glass overlapped); the tall plant's lanes stack `FEE_DY` apart about their row's middle. */

@@ -942,7 +942,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   Removed is fed from below the same way (no side neck), its tee standing as the wide plant's does,
   between Community's riser (the transfers') and Metagraphs' with `TEE_CLEAR` either side, so the
   networks' risers keep one pitch with no gap inside the bundle (user, same day: "do it like you do it
-  for normal mode"); its clock stands BESIDE it like Issued's. Exchanges came in with Removed. A lower
+  for normal mode"); its clock stands BESIDE it like Issued's. In the wide plant the collector runs
+  well over the mint header (`COLLECT_UP`, user, same day: "the fee pipes are quite short so animation is
+  also short"), so the fee risers are long enough for their beads to read, and both circles rise with it. Exchanges came in with Removed. A lower
   resting camera (about 8°) was tried and turned down the same day; `FOCI.supply` keeps its pitch. Older
   passages below on the neck, the manifold and its tee describe the plant before this.
 - **NOTHING STANDS UNDER THE TANKS** (user, 2026-12-07: "Do we really need the plates and backwall? It
