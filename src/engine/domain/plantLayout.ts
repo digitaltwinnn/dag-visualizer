@@ -103,7 +103,7 @@ export type PlantLayout = {
    *  row/column relates to it?" → "try the hairline line"): one hairline per row along the FRONT EDGE of
    *  the floor its tanks' bases stand on (the plane the words and tags stand in, so the line meets its
    *  word at any camera pitch), from the first column to just short of the row's word.
-   *  The wide plant's alone: the tall one names its two columns at their heads. */
+   *  On the tall plant each COLUMN's head stands on one instead, as wide as the column. */
   rules: [Vec3, Vec3][];
   /** WHERE EACH TANK'S AND TERMINAL'S LABEL STANDS (the DOM words, `PlantLabels`): under the base's
    *  front edge in the wide plant, beside the tank in the tall one. */
@@ -890,14 +890,14 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
 }
 
 /** THE TALL PLANT'S MEASURES. `S` how far each column stands off the columns' middle, itself `off` right of the plant's axis, `pitch` one row to the
- *  next, `gap` the extra between two groups (1.2: the phone's level camera looks down on the low rows, so a tank's back rim rises into the plate over it), `head` how far outside the liquid column the mint header runs, `rise0`/`riseDX` how far outside the staked tanks the first fee riser stands and the risers' pitch. A pipe
+ *  next, `gap` the extra between two groups (1.2: the phone's level camera looks down on the low rows, so a tank's back rim rises into the plate over it), `head` how far outside the liquid column the mint header runs, `ruleUnder` how far under a column's word its rule runs, `rise0`/`riseDX` how far outside the staked tanks the first fee riser stands and the risers' pitch. A pipe
  *  meets a tank's SIDE here: `inAt` the height (× tank height) a mint drop or a stub enters at,
  *  `lock` the valve run's. Community's fee lines leave low on its right side, `feeBase`
  *  up and `feeStep` apart, and come down the channel `feeX0` off the tank and `feeDX` apart. */
 const TALL = {
   S: 4.4, off: -2.9, pitch: 7.8, gap: 1.2, head: 2.1, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.55,
   feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 1.8,
-  signUp: 1.2, portUp: 2.7, label: 0.5,
+  signUp: 1.2, ruleUnder: 0.6, portUp: 2.7, label: 0.5,
 } as const;
 /** The rows, top to bottom; Locked stands under them in the staked column. */
 const TALL_ROWS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "bridge", "community", "metagraphs", "exchanges"];
@@ -1066,6 +1066,11 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
     { name: "liquid", at: [CL, topY + TALL.signUp, front], align: "center" },
     { name: "staked", at: [CR, topY + TALL.signUp, front], align: "center" },
   ];
+  // Each column's head stands ON a rule as wide as its column (user, 2026-12-07: "what about phone?"),
+  // the wide plant's row rule turned to the tall plant's axis: the word over the line, its tanks under it.
+  const colHalf = (w / 2) * TANK_BASE.over;
+  const ruleY = topY + TALL.signUp - TALL.ruleUnder;
+  const rules: PlantLayout["rules"] = [CL, CR].map((x): [Vec3, Vec3] => [[x - colHalf, ruleY, front], [x + colHalf, ruleY, front]]);
   const labels: PlantLayout["labels"] = new Map();
   for (const t of tanks) labels.set(t.id, [t.plane === "liquid" ? Lx - TALL.label : riseMax + TALL.label, t.y + h / 2, Z]);
   labels.set("io.in", [Lx - r - TALL.label, portY, Z]);
@@ -1075,7 +1080,7 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   return {
     // Every tank's tag, its figures a size up and hung clear of the base (`TAG`'s tall values); the rows
     // stand far enough apart for it (`TALL.pitch`). Beside the tank only its name stands (`PlantLabels`).
-    arrangement: "tall", signs, rules: [], labels, reverse, tagH: TAG.hTall, tagType: TAG.typeTall,
+    arrangement: "tall", signs, rules, labels, reverse, tagH: TAG.hTall, tagType: TAG.typeTall,
     tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = tagAt(t); return [t.id, [at[0], at[1] - TAG.gapTall, at[2]]]; })),
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors,
     scaleLines: [

@@ -807,7 +807,17 @@ describe("the tall arrangement (a phone)", () => {
       expect(a[0]).toBeCloseTo(first, 9);
       expect(b[0]).toBeCloseTo(word.at[0] - RULE_GAP, 9);
     });
-    expect(T.rules).toEqual([]);
+    // The tall plant: each column's head stands on a rule as wide as its column, between the word and its top tank.
+    expect(T.rules).toHaveLength(2);
+    T.rules.forEach(([a, b], i) => {
+      const word = T.signs[i];
+      const col = T.tanks.filter((t) => t.plane === word.name);
+      expect((a[0] + b[0]) / 2).toBeCloseTo(word.at[0], 9);
+      expect(b[0] - a[0]).toBeCloseTo(col[0].w * TANK_BASE.over, 9);
+      expect(a[1]).toBe(b[1]);
+      expect(a[1]).toBeLessThan(word.at[1]);
+      expect(a[1]).toBeGreaterThan(Math.max(...col.map((t) => t.y + t.h)));
+    });
     for (const t of W.tanks) expect(W.labels.get(t.id)![1]).toBe(t.y - TANK_BASE.h);
   });
   it("each tank's panel hangs from its base's front edge, clear of the staked header; the tall plant's a size up", () => {
