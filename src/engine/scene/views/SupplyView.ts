@@ -126,7 +126,7 @@ export const PLANT_LOOK: Readonly<{
   rough: number; roughFrozen: number; coat: number; env: number; envPaper: number; metal: number; trimRough: number;
   fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
   cap: number; capLift: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
-  edge: number; scale: number; inset: number; plate: number;
+  edge: number; scale: number; rule: number; inset: number; plate: number;
   pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
   ring: number; shine: number; arrive: number;
@@ -137,7 +137,7 @@ export const PLANT_LOOK: Readonly<{
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
   cap: 0.55, capLift: 0.3, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
-  edge: 0.3, scale: 0.16, inset: 0.93, plate: 0.35,
+  edge: 0.3, scale: 0.16, rule: 0.3, inset: 0.93, plate: 0.35,
   // THE FOCUS LIGHTS THE VESSEL, NEVER ITS CONTENTS (user, 2026-12-06: "instead of highlighting the
   // contents of the container (gets too bright) highlight the container instead (outer rims etc)"):
   // `ring` what the rim hairlines, the base and the rim band gain at full focus (× their own level),
@@ -414,6 +414,9 @@ export class SupplyView implements SceneView {
   private _frames: Frame[] = [];
   /** The scale lines: their materials ride the FadeSet, built once per layout. */
   private _scale: THREE.Line[] = [];
+  /** The rows' rules (`PlantLayout.rules`): one hairline per row, in the words' ink. */
+  private readonly _ruleMat: THREE.LineBasicMaterial;
+  private _rules: THREE.Line[] = [];
   /** Each tank's measuring marks (a fixed pool, placed by `_placeScale`) with its base and height, in
    *  the tank's own frame. */
   private _scaleRows: { y: number; h: number; lines: THREE.Line[] }[] = [];
@@ -514,6 +517,8 @@ export class SupplyView implements SceneView {
     scene.add(this.group);
     this._scaleMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
     this._fades.register(this._scaleMat, PLANT_LOOK.scale);
+    this._ruleMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
+    this._fades.register(this._ruleMat, PLANT_LOOK.rule);
     // The marks' figures: mark i reads the same amount on every tank (one scale), so one texture per
     // mark serves them all; `_placeScale` writes the words when a reading lands.
     for (let i = 0; i < SCALE_MARKS_MAX; i++) {
@@ -664,6 +669,15 @@ export class SupplyView implements SceneView {
     }
     this._writePanels();
     for (const sg of this._signs) this.group.add(sg);
+    // THE ROWS' RULES: a hairline along each row's floor into its word; the bases stand over it.
+    for (const [a, b] of L.rules) {
+      const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)]); // event-time
+      this._geo.push(geo);
+      const rule = new THREE.Line(geo, this._ruleMat); // event-time
+      rule.renderOrder = 3;
+      this._rules.push(rule);
+      this.group.add(rule);
+    }
     for (const f of L.brackets) this._frames.push(this._buildFrame(f));
     for (const [id, path] of L.pipes) this._buildPipe(id, path);
     this._buildMachines(L);
@@ -1705,6 +1719,7 @@ export class SupplyView implements SceneView {
     // white); on paper they are ink and keep it all.
     const lit = light ? 1 : PLANT_LOOK.diffuse;
     this._scaleMat.color.setHex(ink);
+    this._ruleMat.color.setHex(labelInk(this._colors, "name"));
     for (const m of this._scaleTextMats) m.color.setHex(labelInk(this._colors, "name"));
     for (const t of this._tanks) {
       // The glass is the structure ink; its glint is the pale end of either ground, so on paper it
@@ -1771,6 +1786,8 @@ export class SupplyView implements SceneView {
       f.slab.removeFromParent();
     }
     for (const l of this._scale) l.removeFromParent();
+    for (const l of this._rules) l.removeFromParent();
+    this._rules = [];
     for (const sg of this._signs) disposeSign(sg);
     this._signs = [];
     this._panels.clear();
@@ -1806,6 +1823,7 @@ export class SupplyView implements SceneView {
     this._clear();
     this._beads.dispose();
     this._scaleMat.dispose();
+    this._ruleMat.dispose();
     for (const m of this._scaleTextMats) { m.map?.dispose(); m.dispose(); }
     this._slabMat.dispose();
     this.group.removeFromParent();

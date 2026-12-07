@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, FULL_AT, IO_PORT, SCALE_MARKS_MAX, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, lineTerminal, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, FITTING_R,
+  FILM_MIN, RULE_GAP, FULL_AT, IO_PORT, SCALE_MARKS_MAX, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, lineTerminal, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, FITTING_R,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -794,6 +794,20 @@ describe("the tall arrangement (a phone)", () => {
     }
     const last = Math.max(...W.tanks.map((t) => t.x + (t.w / 2) * TANK_BASE.over));
     for (const s of W.signs.slice(7)) expect(s.at[0]).toBe(last + SIGN_PLACE.gap);
+    // Each row's word stands ON its rule: a hairline along the floor its bases stand on, from the
+    // first column to just short of the word. The tall plant draws none.
+    expect(W.rules).toHaveLength(2);
+    const first = Math.min(...W.tanks.map((t) => t.x - (t.w / 2) * TANK_BASE.over));
+    W.rules.forEach(([a, b], i) => {
+      const word = W.signs[7 + i];
+      const row = W.tanks.filter((t) => t.plane === word.name);
+      expect(a[1]).toBe(row[0].y - TANK_BASE.h);
+      expect(b[1]).toBe(a[1]);
+      expect(word.at[1]).toBe(a[1]);
+      expect(a[0]).toBeCloseTo(first, 9);
+      expect(b[0]).toBeCloseTo(word.at[0] - RULE_GAP, 9);
+    });
+    expect(T.rules).toEqual([]);
     for (const t of W.tanks) expect(W.labels.get(t.id)![1]).toBe(t.y - TANK_BASE.h);
   });
   it("each tank's panel hangs from its base's front edge, clear of the staked header; the tall plant's a size up", () => {

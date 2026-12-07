@@ -952,7 +952,10 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   vessel stands on its own base (`plantLayout.TANK_BASE`, the one home for its size); its tag hangs from
   the base's front edge, each column's sign stands under its staked tags on its tanks — Team's four columns by their
   containers' names, never "Team" (user, 2026-12-07: "mention the separate container names (like on
-  phone)") — and
+  phone)") — each row's word stands at the end of a HAIRLINE RULE along the front edge of its row's floor
+  (`PlantLayout.rules`, the words' ink at `PLANT_LOOK.rule`; user, same day: "Liquid and staked are now
+  just text, how can we show the whole row/column relates to it?" → "try the hairline line"; the tags
+  hang from it; the wide plant's alone) — and
   "Liquid" / "Staked" stand past the last base. The columns' spacing says the groups; the staking pipe
   and the shared highlight join a column's two tanks. The next bullet describes the plant before this.
 - **A PAD stood under each group in each row, and two UPRIGHTS joined a group's pair** (user,

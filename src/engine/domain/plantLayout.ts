@@ -99,6 +99,12 @@ export type PlantLayout = {
   /** THE SIGNS' PLACES: a group's or Locked's name, and each row's ("liquid" / "staked"), where the
    *  arrangement stands it. The view draws the text; it never works a place out for itself. */
   signs: { name: HolderGroup | PartId | "liquid" | "staked"; at: Vec3; align: "center" | "left" }[];
+  /** THE ROWS' RULES (user, 2026-12-07: "Liquid and staked are now just text, how can we show the whole
+   *  row/column relates to it?" → "try the hairline line"): one hairline per row along the FRONT EDGE of
+   *  the floor its tanks' bases stand on (the plane the words and tags stand in, so the line meets its
+   *  word at any camera pitch), from the first column to just short of the row's word.
+   *  The wide plant's alone: the tall one names its two columns at their heads. */
+  rules: [Vec3, Vec3][];
   /** WHERE EACH TANK'S AND TERMINAL'S LABEL STANDS (the DOM words, `PlantLabels`): under the base's
    *  front edge in the wide plant, beside the tank in the tall one. */
   labels: Map<LabelId, Vec3>;
@@ -120,6 +126,8 @@ export type PlantArrangement = "wide" | "tall";
 export const plantArrangement = (tier: "phone" | "tablet" | "desktop"): PlantArrangement => (tier === "phone" ? "tall" : "wide");
 /** How far under the lowest tag a foot sign's middle stands, and how far past a row's last base its name starts. */
 export const SIGN_PLACE = { drop: 1.0, gap: 0.5 } as const;
+/** How far short of its row's word a rule stops (world units): air between the line and the letters. */
+export const RULE_GAP = 0.3;
 /** EACH TANK'S PANEL (user, 2026-12-06: "add a front panel to each place to show the amount +
  *  percentage in 3d scene? Phone and normal mode" — on the base's front): a tag hanging from the
  *  front edge of the tank's base, `h` tall (world), as wide as the tank. The foot signs stand under it.
@@ -860,14 +868,19 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
     else signs.push({ name: g, at: [LIQ_X[g as LiquidTank], signY, front], align: "center" });
   }
   const lastX = Math.max(...Object.values<number>(LIQ_X)) + rb + SIGN_PLACE.gap;
-  signs.push({ name: "liquid", at: [lastX, LIQ_Y - TANK_BASE.h / 2, front], align: "left" });
-  signs.push({ name: "staked", at: [lastX, STK_Y - TANK_BASE.h / 2, front], align: "left" });
+  // Each row's word stands ON its rule, the floor its bases stand on (`PlantLayout.rules`).
+  const firstX = Math.min(...Object.values<number>(LIQ_X)) - rb;
+  const rules: PlantLayout["rules"] = [];
+  for (const [name, y] of [["liquid", LIQ_Y - TANK_BASE.h], ["staked", STK_Y - TANK_BASE.h]] as const) {
+    signs.push({ name, at: [lastX, y, front], align: "left" });
+    rules.push([[firstX, y, front], [lastX - RULE_GAP, y, front]]);
+  }
   // A tank's label hangs under the FRONT EDGE of its base (user, 2026-12-03); a terminal's clock under its port.
   const labels: PlantLayout["labels"] = new Map();
   for (const t of tanks) labels.set(t.id, baseFront(t));
   for (const t of terminals) labels.set(t.id, [t.at[0], t.at[1] - IO_PORT.r, t.at[2]]);
   return {
-    arrangement: "wide", signs, labels, reverse, tags: new Map(tanks.map((t) => [t.id, tagAt(t)])), tagH: TAG.h, tagType: 1,
+    arrangement: "wide", signs, rules, labels, reverse, tags: new Map(tanks.map((t) => [t.id, tagAt(t)])), tagH: TAG.h, tagType: 1,
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },
@@ -1062,7 +1075,7 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   return {
     // Every tank's tag, its figures a size up and hung clear of the base (`TAG`'s tall values); the rows
     // stand far enough apart for it (`TALL.pitch`). Beside the tank only its name stands (`PlantLabels`).
-    arrangement: "tall", signs, labels, reverse, tagH: TAG.hTall, tagType: TAG.typeTall,
+    arrangement: "tall", signs, rules: [], labels, reverse, tagH: TAG.hTall, tagType: TAG.typeTall,
     tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = tagAt(t); return [t.id, [at[0], at[1] - TAG.gapTall, at[2]]]; })),
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors,
     scaleLines: [
