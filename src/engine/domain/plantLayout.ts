@@ -303,11 +303,14 @@ export function isBracketId(id: PlantId): id is BracketId {
 /** IS THIS ID A SUBJECT OF ITS OWN — one a click commits, a hover previews and a card holds? Every id
  *  but Team's bracket: TEAM IS NO HOLDER (user, 2026-12-07: "holders (=each individual container, no
  *  'team' grouping at all)") — its four containers are, each its own. The scene leaves Team's slab
- *  out of the pick list and the table answers its id with nothing. */
-export const isPlantSubject = (id: PlantId): boolean => id !== "team";
+ *  out of the pick list and the table answers its id with nothing. NOR IS LOCKED (user, 2026-12-07:
+ *  "No holder card for protocol (nothing to show on screen). Vitals is enough"): the protocol's locked
+ *  set stands nowhere in the scene, so it has no row, no card and no commit — the vitals' Supply cell
+ *  states it. */
+export const isPlantSubject = (id: PlantId): boolean => id !== "team" && id !== "locked";
 
 /** THE HOLDER THE RAIL'S HOLDERS CARD STANDS ON, read off the committed pair: a container (Team's part)
- *  else a group or Locked — never the deck, whose card is its own slot and whose lines are read there. */
+ *  else a group — never Locked or the deck, whose card is its own slot and whose lines are read there. */
 export function holderOf(bracket: BracketId | null, part: PartId | null): PlantId | null {
   if (bracket == null || bracket === "deck") return null;
   return part ?? (isPlantSubject(bracket) ? bracket : null);

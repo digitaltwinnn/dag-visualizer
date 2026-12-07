@@ -975,6 +975,17 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   fitting draws in its PIPE'S material (so it lights and fades with the line), so the fill is a `uFill`
   uniform raised around the fitting's own draw (`onBeforeRender` / `onAfterRender` with
   `uniformsNeedUpdate`; `SupplyView._fitting`), never a second material.
+- **The boxed card is the emphasis when nothing is committed** (user, 2026-12-07: "Inflation should also
+  highlight all tubes (works on card hover, but is lost after hover is gone)"; "Likewise, supply should
+  (only) highlight all containers"): boxing Issued and removed makes the deck the subject (every line
+  lit, unless a deck line is the commit); boxing the Supply card lights every tank and steps every pipe
+  and circle back (`setEmphasis`'s `allTanks`). The Engine reads `boxedCard` for it, as the callout does.
+- **Callouts fit beside the plant** (user, 2026-12-07: "check all callouts positions"): Issued and
+  removed's label stands on the Issued circle (the plant's left, room on its right; the deck's own anchor,
+  mid-line, put it under the right rail), and the holder framing stands the column left of the rail gap's
+  middle by `calloutPlacement.calloutRoomShift` of the MEASURED band (`ChromeBounds`), so the label fits on
+  its right (it ran 107px under the explorer). The leader is 56/78 app-wide (user: "make the callouts
+  shorter in most cases").
 - **On the phone every branch into a tank is ONE length** (user, 2026-12-07: "the length of the vertical
   pipe section from its mainline should be the same for the liquid and staking containers"; the wide
   plant was left as it is — "fine like this"): `TALL.stub` (1.15) is a mint drop's run from the header to
@@ -1091,9 +1102,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   off in the scene as a container": "leave the scene, its still shows in the supply vitals and we'll
   mention it in the cards as well once we do a design pass there"). It stood past Exchanges as a frozen
   tank with a padlock (`makeLockSign`, deleted); no pipe ever reached it, since the protocol moves
-  nothing in or out. It keeps its bracket, explorer row, card, reading and the vitals' Supply cell; in
-  the scene it has no tank, pad, sign or callout anchor (`calloutAnchor` finds no tank for it), so its
-  explorer row lights nothing. The wide plant is re-centred on its axis without it
+  nothing in or out. It keeps its bracket, reading and the vitals' Supply cell — and since 2026-12-07
+  nothing else (user: "No holder card for protocol (nothing to show on screen). Vitals is enough"): no
+  explorer row, card or commit (`isPlantSubject`). The wide plant is re-centred on its axis without it
   (`plantLayout.WIDE_SHIFT`, one shift on the x tables — the camera keeps looking at x = 0).
 - **The filter lights its line.** `feeLineOfNet` maps the committed network to its line and
   `feeLineDimmed` (both `plantLayout`, tested) says which pipes step back by the row's `dim`: only the

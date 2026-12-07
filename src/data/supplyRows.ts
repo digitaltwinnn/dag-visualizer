@@ -8,7 +8,7 @@
 // of its tanks' readings (`tankReadings`, the one source): a tank ABSENT from the readings is off the
 // stage and adds nothing; a liquid tank not read leaves the bracket without a share; a staked tank not
 // read leaves it a FLOOR of the tanks read; a floor or a ceiling on any tank carries into the sum.
-import { containerStakeOf, type BracketId, type PartId, type PlantId } from "@/src/engine/domain/plantLayout";
+import { containerStakeOf, isPlantSubject, type BracketId, type PartId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { bracketHoldings } from "./holderCards";
 import { PLANT_BRACKETS, plantPartsLevel } from "./ladderLevels";
 import type { TankReading } from "./supplyStocks";
@@ -55,9 +55,10 @@ export function containerShare(id: PartId, readings: Readings): BoundShare | nul
  *  explorer and vitals from high to low") by share; a row with no reading (no share) goes last, and
  *  ties and unread rows keep plant order. */
 export function supplyHolderRows(feeNets: readonly string[], readings: Readings): PlantRow[] {
+  // Only a subject is a row: Team is spelled as its containers, and Locked is none (`isPlantSubject`).
   const rows = PLANT_BRACKETS.flatMap((b) => {
     const parts = plantPartsLevel(b, feeNets);
     return parts.length ? parts.map((p) => row(p, containerShare(p, readings))) : [row(b, bracketShare(b, readings))];
-  });
+  }).filter((r) => isPlantSubject(r.id));
   return rows.map((r, i) => ({ r, i })).sort((a, b) => (b.r.share ?? -1) - (a.r.share ?? -1) || a.i - b.i).map((x) => x.r);
 }

@@ -2522,9 +2522,10 @@ MEASURED rate a year, over the ledger supply (`supplyWindow.netInflation` / `inf
 is the rule because a few minutes' window holds an epoch's mint whole or not at all). Its name until the
 fee rate and the supply are read; the body's "Mint against fees" says it in full, and the callout
 carries it as the title with "Issued N $DAG" and "Removed N $DAG" under it. **Holders** (slot `bracket`) is
-ONE card for any holder — a group, Locked, or one of Team's containers, each its own (`plantLayout.holderOf`;
-eyebrow "Holders", Locked's "Protocol"); Team is no subject (`isPlantSubject`: its slab picks nothing, its
-id commits nothing), a container's re-click releases, and the card's × releases the plant. **A mint or fee
+ONE card for any holder — a group or one of Team's containers, each its own (`plantLayout.holderOf`;
+eyebrow "Holders"); Team is no subject (`isPlantSubject`: its slab picks nothing, its id commits nothing),
+nor is Locked (user, 2026-12-07: "No holder card for protocol (nothing to show on screen). Vitals is
+enough" — no explorer row, no card; the vitals' Supply cell states it), a container's re-click releases, and the card's × releases the plant. **A mint or fee
 line opens Issued and removed** (user: "Open Issued and removed"): it commits under the deck, the scene
 lights it, and the card leads its body with the line's own section (its name, then `FlowBody`). There is
 no part card. The **Supply card** (`inspector/SupplyPane.tsx`, the plant read whole —

@@ -1433,6 +1433,9 @@ export class SupplyView implements SceneView {
   private _span: [number, number] = [0, 0];
   /** Which side of the deck the subject was taken on (`DeckSide`); null: the whole deck. */
   private _side: PlantSide | null = null;
+  /** THE SUPPLY CARD'S EMPHASIS (user, 2026-12-07: "supply should (only) highlight all containers"):
+   *  with no subject, every tank lit and every pipe and circle stepped back. */
+  private _allTanks = false;
 
   /** Where each label stands: a shown tank's readout over its top, a bracket's name at its foot
    *  (front edge, floor). The deck's two frames are one subject with one name, centred between
@@ -1474,8 +1477,15 @@ export class SupplyView implements SceneView {
       }
       if (!n) return false;
       v.set(x / n, y, z);
+    } else if (id === "deck") {
+      // ISSUED AND REMOVED STANDS ON ISSUED (user, 2026-12-07: "check all callouts positions"): the top
+      // of the Issued circle, at the plant's left, where the panel has room on its right. The deck's own
+      // anchor, the middle of the line, put it over the right rail.
+      const io = L.terminals.find((t) => t.id === "io.in");
+      if (!io) return false;
+      v.set(io.at[0], io.at[1] + IO_PORT.r, io.at[2]);
     } else {
-      if (id !== "deck" && !this._tanks.some((t) => t.id === id && t.shown)) return false;
+      if (!this._tanks.some((t) => t.id === id && t.shown)) return false;
       const a = L.anchors.get(id);
       if (!a) return false;
       v.set(a[0], a[1], a[2]);
@@ -1492,10 +1502,11 @@ export class SupplyView implements SceneView {
   /** The committed part (else bracket), the hovered one, and the network in view (the filter, or
    *  null/"all" for every network). Event-time. A network's own part of the plant is its fee line:
    *  under a filter it keeps full strength and the other fee lines step back. */
-  setEmphasis(sel: PlantId | null, hover: PlantId | null, filterNet: string | null, side: PlantSide | null = null): void {
+  setEmphasis(sel: PlantId | null, hover: PlantId | null, filterNet: string | null, side: PlantSide | null = null, allTanks = false): void {
     const subject = hover ?? sel;
     const line = feeLineOfNet(filterNet, this._feeNets);
-    if (subject === this._subject && line === this._filterLine && side === this._side) return;
+    if (subject === this._subject && line === this._filterLine && side === this._side && allTanks === this._allTanks) return;
+    this._allTanks = allTanks;
     this._subject = subject;
     this._side = side;
     this._filterLine = line;
@@ -1511,6 +1522,18 @@ export class SupplyView implements SceneView {
     // What survives of a unit that is not the subject's: the row's `back` is how far it steps back.
     const back = 1 - FOCUS_ROWS.supply.back;
     const sBracket = s == null ? null : isBracketId(s) ? s : bracketOf(s);
+    if (s == null && this._allTanks) {
+      for (const t of this._tanks) { t.presenceT = 1; t.focusT = 1; }
+      for (const f of this._frames) { f.presenceT = 1; f.focusT = 0; }
+      for (const p of this._pipes) { p.presenceT = back; p.focusT = 0; }
+      for (const m of this._machines) { m.presenceT = back; m.focusT = 0; }
+      for (const st of this._stubs) { st.lit = false; st.via = st.of; }
+      this._spotTank = null;
+      const off = 1 - FOCUS_ROWS.supply.dim;
+      for (const p of this._pipes) p.filterMul = feeLineDimmed(p.id, this._filterLine) ? off : 1;
+      this._dirty = true;
+      return;
+    }
     // A container is its liquid tank AND its stake: its group's staked tank is lit with it.
     for (const t of this._tanks) {
       const lit = s == null || tankOfSubject(t.id as PartId, s, side);

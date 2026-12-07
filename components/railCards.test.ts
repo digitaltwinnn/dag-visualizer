@@ -876,7 +876,6 @@ describe("the Supply view's lane", () => {
   it("the focus is the Supply card at rest, the plant commit's card once chosen", () => {
     expect(focusSlotId(details({ mode: "supply" }))).toBe("supply");
     expect(focusSlotId({ ...details({ mode: "supply", plantBracket: "team", plantPart: "liq.treasury" }), selStack: ["bracket"] })).toBe("bracket");
-    expect(focusSlotId({ ...details({ mode: "supply", plantBracket: "locked" }), selStack: ["bracket"] })).toBe("bracket");
   });
 });
 

@@ -475,14 +475,15 @@ describe("plantLayout", () => {
     expect(isBracketId("bridge" as PlantId)).toBe(false);
     for (const id of ["liq.treasury", "stk.treasury", "manifold", "drop.protocol", "fee.dor", "fee.transfers", "valve.bridge"] as const) expect(isBracketId(id)).toBe(false);
   });
-  it("Team is no holder: every id is a subject but Team's (2026-12-07)", () => {
+  it("Team is no holder, nor Locked: every id is a subject but theirs (2026-12-07)", () => {
     expect(isPlantSubject("team")).toBe(false);
-    for (const id of ["deck", "exchanges", "community", "metagraphs", "locked", "liq.treasury", "stk.bridge", "fee.dor"] as const) expect(isPlantSubject(id)).toBe(true);
+    expect(isPlantSubject("locked")).toBe(false);
+    for (const id of ["deck", "exchanges", "community", "metagraphs", "liq.treasury", "stk.bridge", "fee.dor"] as const) expect(isPlantSubject(id)).toBe(true);
   });
-  it("holderOf: a container, else a group or Locked — never the deck or its lines, never Team alone", () => {
+  it("holderOf: a container, else a group — never Locked, the deck or its lines, never Team alone", () => {
     expect(holderOf("team", "liq.foundation")).toBe("liq.foundation");
     expect(holderOf("community", null)).toBe("community");
-    expect(holderOf("locked", null)).toBe("locked");
+    expect(holderOf("locked", null)).toBeNull();
     expect(holderOf("team", null)).toBeNull();
     expect(holderOf("deck", null)).toBeNull();
     expect(holderOf("deck", "fee.dor")).toBeNull();

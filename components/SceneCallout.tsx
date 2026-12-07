@@ -145,6 +145,10 @@ interface CalloutModel {
     codes?: string[];
     /** A second measure of the same subject, on the right — a size beside a count. */
     chip?: string;
+    /** TWO PEERS, said alike (user, 2026-12-07: the Inflation callout "must treat 'issued' the same as
+     *  'removed' … better to use a | type of separator"): words, a muted bar, words — never a chip for
+     *  the second, which would rank it as a qualifier of the first. */
+    then?: string;
     /** THE READ IS IN FLIGHT (user, 2026-11-09: "instead of 'reading' in text can't we use the visual
      *  cue?"): the line draws the app's acquiring atom, `NodeStars`, where its words will land. */
     pending?: boolean;
@@ -282,6 +286,12 @@ function CalloutPanel({ m, className, onDismiss }: { m: CalloutModel; className?
           {/* The read in flight: the shared atom, one text line tall (2026-11-09). */}
           {m.lead.pending && <Resolving className={cn(m.lead.pendingFading && "animate-hold-fade-out motion-reduce:animate-none")} />}
           {m.lead.text && <span className="min-w-0 truncate">{m.lead.text}</span>}
+          {m.lead.then && (
+            <>
+              <span aria-hidden className="text-border">|</span>
+              <span className="min-w-0 truncate">{m.lead.then}</span>
+            </>
+          )}
           {(!!m.lead.codes?.length || !!m.lead.chip) && <span className="flex-1 min-w-3" />}
           {m.lead.codes && m.lead.codes.length > 0 && <RoleChips codes={m.lead.codes} />}
           {m.lead.chip && <QualifierChip className="tabular-nums min-w-[calc(6ch+12px)] justify-center">{m.lead.chip}</QualifierChip>}
@@ -752,7 +762,7 @@ export default function SceneCallout() {
         m = {
           ...head,
           ...(v != null ? { title: inflationPercent(v) } : {}),
-          lead: minted.state === "absent" ? { pending: true } : { text: `Issued ${say(minted)}`, chip: fees.state === "absent" ? undefined : `Removed ${say(fees)}` },
+          lead: minted.state === "absent" ? { pending: true } : { text: `Issued ${say(minted)}`, then: fees.state === "absent" ? undefined : `Removed ${say(fees)}` },
         };
       } else {
         const f = plantFigure(id, tankReadings(supply?.stocks ?? null, supply?.holders ?? null), true);

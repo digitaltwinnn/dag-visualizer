@@ -1197,8 +1197,8 @@ describe("plantSelectActions (a holder, the deck or a line on the Supply view's 
     expect(plantSelectActions("team", none)).toEqual([]);
     expect(plantSelectActions("team", { bracket: "team", part: "liq.treasury" })).toEqual([]);
   });
-  it("Locked is a bracket-rung subject with no parts", () => {
-    expect(plantSelectActions("locked", none)).toEqual([{ kind: "plant", bracket: "locked", part: null }]);
+  it("Locked commits nothing: it stands nowhere in the scene, the vitals state it (2026-12-07)", () => {
+    expect(plantSelectActions("locked", none)).toEqual([]);
   });
   it("a fee line and a drop are the deck's parts", () => {
     expect(plantSelectActions("fee.dor", none)).toEqual([{ kind: "plant", bracket: "deck", part: "fee.dor" }]);

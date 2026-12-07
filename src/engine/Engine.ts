@@ -46,6 +46,7 @@ import { globalPick, pickNetId, viewEntryActions } from "./domain/pickActions";
 import { viewNetwork } from "./domain/viewNetwork";
 import { ViewTransition, is3D, fleetFaded, fleetHolder, type FleetPlacement, type View3D } from "./domain/viewTransition";
 import { clearGapPx, gatherBand, railGapPx, railGapShiftPx, type GatherBand } from "./domain/gatherLayout";
+import { calloutRoomShift } from "./domain/calloutPlacement";
 import { LADDERS, LEVEL_CARRY, hasLevel, sceneShowsNode, type CohortSel, type CompositionSel, type FocusLevel, type SelectionSnapshot, type ResolverKey } from "./domain/focusLadder";
 import { compositionGroups, compositionKey, compositionRows, registerHasSubject } from "@/src/data/composition";
 import type { LedgerRegister } from "@/src/store/mode";
@@ -570,6 +571,10 @@ export class Engine {
   // The level camera's LENS SHIFT (viewPolicy.levelLens): the fit's px over the canvas height it was
   // solved for (`_lensFrac`), eased on the same clock as the others (`_lensShift`, px).
   private _lensFrac = 0;
+  /** THE HOLDER FRAMING'S ROOM FOR ITS CALLOUT (px, `calloutPlacement.calloutRoomShift`): how far the
+   *  framed column stands left of the gap's middle so the label fits on its right. 0 at the plant's
+   *  own pose; applied with the gap shift, so only where `viewPolicy.railGapCentre` reads. */
+  private _roomShift = 0;
   private _lensShift = 0;
   private _lensShiftApplied = 0;
   private _sheetShiftH = 0;
@@ -1193,10 +1198,19 @@ export class Engine {
         if (
           st.plantBracket !== prev.plantBracket || st.plantPart !== prev.plantPart || st.hoverPlant !== prev.hoverPlant ||
           st.plantSide !== prev.plantSide || st.hoverPlantSide !== prev.hoverPlantSide ||
-          st.hoverFilter !== prev.hoverFilter || viewNetwork(st) !== viewNetwork(prev)
+          st.hoverFilter !== prev.hoverFilter || viewNetwork(st) !== viewNetwork(prev) || st.boxedCard !== prev.boxedCard
         ) {
+          // THE BOXED INFLATION CARD LIGHTS THE DECK (user, 2026-12-07: "Inflation should also highlight
+          // all tubes (works on card hover, but is lost after hover is gone)"): the card always stands
+          // and boxing it commits no plant subject (it asks for the whole plant), so the deck is the
+          // subject while it is the boxed card — as its callout already reads it — unless a line of the
+          // deck is the commit, which keeps its own light.
+          const sel = st.boxedCard === "deck" && st.plantBracket !== "deck" ? "deck" : st.plantPart ?? st.plantBracket;
+          const selSide = sel === "deck" && st.plantBracket !== "deck" ? null : st.plantSide;
           // The deck's side is the hover's while the plant is hovered, else the commit's.
-          this.plant.setEmphasis(st.plantPart ?? st.plantBracket, st.hoverPlant ?? Engine._feeLineHover(st.hoverFilter), viewNetwork(st), st.hoverPlant != null ? st.hoverPlantSide : st.plantSide);
+          // THE BOXED SUPPLY CARD LIGHTS EVERY CONTAINER, and only those (user, same day: "Likewise, supply
+          // should (only) highlight all containers").
+          this.plant.setEmphasis(sel, st.hoverPlant ?? Engine._feeLineHover(st.hoverFilter), viewNetwork(st), st.hoverPlant != null ? st.hoverPlantSide : selSide, st.boxedCard === "supply" && sel == null);
           if ((st.plantBracket !== prev.plantBracket || st.plantPart !== prev.plantPart) && VIEW_POLICIES[st.mode].show.supplyPlant) {
             this._resolveFocus();
           }
@@ -2154,6 +2168,7 @@ export class Engine {
     // of fit, so the flight is `dolly: false`. The phone's tall plant keeps its tuned pose.
     supplyOverview: () => {
       const box = this._plantArrangement === "wide" ? this.plant.fitBox() : null;
+      this._roomShift = 0;
       if (!box) {
         this._lensFrac = 0;
         this.cam.focus(this._plantArrangement === "tall" ? "supplyTall" : "supply");
@@ -2175,6 +2190,10 @@ export class Engine {
       const holder = holderOf(st.plantBracket, st.plantPart);
       const box = holder ? this.plant.holderBox(holder) : null;
       if (!box) return false;
+      // The band the callout is placed in is the MEASURED one between the rails' inner edges
+      // (`ChromeBounds`, CalloutSync's own band) — narrower than `clearGapPx`, which counts the gutters.
+      const c = this._chrome.read();
+      this._roomShift = calloutRoomShift(Number.isFinite(c.railR) ? c.railR - c.railL : clearGapPx(window.innerWidth, this.railsHidden));
       this._fitPlant(box, HOLDER_FIT);
       return true;
     },
@@ -2536,7 +2555,7 @@ export class Engine {
       // THE RAIL GAP'S CENTRE (viewPolicy.railGapCentre, the Supply plant, 2026-12-07): the framing
       // centre moves sideways to the middle of the gap between the rails, eased with the same clock,
       // so the plant fitted to that gap (`cameraRig.plantFit`) stands in it.
-      const gapX = VIEW_POLICIES[this.mode].railGapCentre ? -railGapShiftPx(window.innerWidth, this.railsHidden) : 0;
+      const gapX = VIEW_POLICIES[this.mode].railGapCentre ? -railGapShiftPx(window.innerWidth, this.railsHidden) + this._roomShift : 0;
       const dx = gapX - this._gapShift;
       this._gapShift = this._reduceMotion.matches || Math.abs(dx) < 0.25 ? gapX : this._gapShift + dx * (1 - Math.exp(-SHEET_SHIFT_K * dt));
       // THE LEVEL CAMERA'S LENS SHIFT (viewPolicy.levelLens, the Supply plant, 2026-12-07): the plant's

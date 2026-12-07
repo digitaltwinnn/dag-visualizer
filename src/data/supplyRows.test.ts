@@ -11,18 +11,20 @@ const none = tankReadings(null);
 
 describe("the supply explorer's rows", () => {
   it("the explorer's one list is the holders, Team spelled as its containers; no Input and output, no transfers", () => {
-    const flat = PLANT_BRACKETS.flatMap((b) => (plantPartsLevel(b, ["n1"]).length ? [...plantPartsLevel(b, ["n1"])] : [b]));
+    const flat = PLANT_BRACKETS.filter((b) => b !== "locked").flatMap((b) => (plantPartsLevel(b, ["n1"]).length ? [...plantPartsLevel(b, ["n1"])] : [b]));
     for (const r of [read, none]) {
       const ids = supplyHolderRows(["n1"], r).map((x) => x.id);
       expect([...ids].sort()).toEqual([...flat].sort());
       expect(ids).not.toContain("team");
+      expect(ids).not.toContain("locked");
       expect(ids).not.toContain("deck");
       expect(ids).not.toContain("bus");
     }
     expect(flat.slice(0, 4)).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge"]);
   });
   it("sorts high to low by share (2026-12-07); a row with no reading goes last, and ties keep plant order", () => {
-    const flat = PLANT_BRACKETS.flatMap((b) => (plantPartsLevel(b, []).length ? [...plantPartsLevel(b, [])] : [b]));
+    // Locked is no row (2026-12-07: "No holder card for protocol … Vitals is enough").
+    const flat = PLANT_BRACKETS.filter((b) => b !== "locked").flatMap((b) => (plantPartsLevel(b, []).length ? [...plantPartsLevel(b, [])] : [b]));
     // No readings: every share null, so plant order stands.
     expect(supplyHolderRows([], none).map((x) => x.id)).toEqual(flat);
     const rows = supplyHolderRows([], read);
@@ -35,7 +37,7 @@ describe("the supply explorer's rows", () => {
   it("a row with a reading states its share; one without states none, never 0", () => {
     const rows = new Map(supplyHolderRows([], read).map((r) => [r.id, r.share]));
     expect(rows.get("community")).toBeCloseTo(0.9, 9);
-    expect(rows.get("locked")).toBeCloseTo(0.1, 9);
+    expect(rows.has("locked")).toBe(false);
     for (const id of ["liq.treasury", "exchanges", "metagraphs"] as const) expect(rows.get(id)).toBeNull();
     for (const r of supplyHolderRows([], none)) expect(r.share).toBeNull();
   });
@@ -66,8 +68,9 @@ describe("the supply explorer's rows", () => {
     expect(bracketShare("team", r)!.share).toBeCloseTo(0.04, 9); // 10 + 5 liquid, 25 staked
     expect(bracketShare("exchanges", r)!.share).toBeCloseTo(0.1, 9); // a staked plate adds 0
     expect(bracketShare("community", r)!.share).toBeCloseTo((600 - 115 + 300 - 25) / 1000, 9);
-    const all = supplyHolderRows([], r).reduce((a, x) => a + (x.share ?? 0), 0);
-    expect(all).toBeCloseTo(1, 9); // every $DAG once
+    // Every $DAG once: the rows and Locked (the vitals' alone) make the whole ledger.
+    const all = supplyHolderRows([], r).reduce((a, x) => a + (x.share ?? 0), 0) + bracketShare("locked", r)!.share;
+    expect(all).toBeCloseTo(1, 9);
     // Labels unavailable: Exchanges' tanks are off the stage, so the bracket states no share.
     const folded = tankReadings(big, partitionHolders(big, wallets, false));
     expect(bracketShare("exchanges", folded)).toBeNull();

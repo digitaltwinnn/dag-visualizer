@@ -4,6 +4,8 @@ import {
   CALLOUT_OFF_X,
   CALLOUT_OFF_Y,
   CALLOUT_REACH_X,
+  CALLOUT_ROOM_PAD,
+  calloutRoomShift,
   CALLOUT_W,
   CALLOUT_H,
   CALLOUT_REACH_Y,
@@ -45,7 +47,7 @@ describe("callout standoff", () => {
   it("the standoff is the approved pair, on the 1.4 slope the leader was tuned at", () => {
     // The stylesheet reads it as `--co-off-x/y` (SceneCallout writes the variables), so this pins
     // the VALUE the user approved (2026-10-25: "a bit shorter" than 100/140) and its slope.
-    expect([CALLOUT_OFF_X, CALLOUT_OFF_Y]).toEqual([84, 118]);
+    expect([CALLOUT_OFF_X, CALLOUT_OFF_Y]).toEqual([56, 78]);
     expect(CALLOUT_OFF_Y / CALLOUT_OFF_X).toBeCloseTo(1.4, 1);
   });
 });
@@ -154,7 +156,7 @@ describe("calloutHangs — the second Snapshots label, below-left of its bar", (
 
   it("declines when the strip is too short, so the caller stands the label where it always stood", () => {
     // A 780px-high window: the band rides up and the floor's bar sits close above it.
-    expect(calloutHangs(BAR.x, 520, DESKTOP.l, DESKTOP.r, 650)).toBe(false);
+    expect(calloutHangs(BAR.x, 650 - CALLOUT_HANG_REACH_Y + 1, DESKTOP.l, DESKTOP.r, 650)).toBe(false);
   });
 
   it("declines when the panel would run off the band's left edge", () => {
@@ -204,6 +206,20 @@ describe("calloutPhoneName — the phone label is the subject's name beside its 
     expect(name(195, BOTTOM + 1).show).toBe(false);
     expect(name(-5).show).toBe(false);
     expect(calloutPhoneName(195, 300, 200, 200, TOP, BOTTOM, NW).show).toBe(false);
+  });
+});
+
+describe("calloutRoomShift", () => {
+  it("moves a subject centred in the gap left just far enough that its panel fits on the right", () => {
+    const gap = 528, shift = calloutRoomShift(gap);
+    expect(shift).toBeGreaterThan(0);
+    // The anchor, centred less the shift, leaves the reach and the pad before the right edge.
+    expect(gap / 2 - shift + CALLOUT_REACH_X + CALLOUT_ROOM_PAD).toBeCloseTo(gap);
+    expect(calloutPlacement(gap / 2 - shift, 400, 0, gap, 0)).toMatchObject({ show: true, flip: false });
+  });
+  it("is 0 where the gap already holds the panel beside a centred subject, and never past a third of a narrow gap", () => {
+    expect(calloutRoomShift(2 * (CALLOUT_REACH_X + CALLOUT_ROOM_PAD) + 40)).toBe(0);
+    expect(calloutRoomShift(300)).toBeCloseTo(100);
   });
 });
 
