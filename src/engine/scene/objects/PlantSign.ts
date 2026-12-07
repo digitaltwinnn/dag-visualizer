@@ -16,9 +16,35 @@ export const wordInk = (colors: SceneColors): number => colors.muted;
 const SS = 2;
 const W = 512 * SS, H = 64 * SS;
 
+/** THE STAKED ROW'S LOCK (user, 2026-12-07, option B in the companion over a lock on each staked
+ *  tank: "go with the lock by the label"): lucide's `lock`, the app's one glyph set, drawn in the sign's
+ *  own ink just before its word, so the row reads as locked up once, however many tanks stake. Its box
+ *  and the gap after it, in canvas pixels. */
+const LOCK_PX = 22 * SS, LOCK_GAP = 10 * SS;
+/** How far a leading glyph pushes a sign's word, in world units at the sign's `height`. */
+export const signLead = (height: number): number => ((LOCK_PX + LOCK_GAP) / H) * height;
+
+/** Lucide's `lock` (24-unit box, 2-unit stroke) at `x`, vertically centred. */
+function drawLock(ctx: CanvasRenderingContext2D, x: number): void {
+  const k = LOCK_PX / 24;
+  ctx.save();
+  ctx.translate(x, H / 2 - LOCK_PX / 2);
+  ctx.scale(k, k);
+  ctx.strokeStyle = "rgba(255,255,255,1)";
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.roundRect(3, 11, 18, 11, 2);
+  ctx.stroke();
+  ctx.stroke(new Path2D("M7 11V7a5 5 0 0 1 10 0v4"));
+  ctx.restore();
+}
+
 /** One sign: `text` in capitals, `height` world units tall (the plane; the letters stand about half
- *  of it), with `x` its centre or its left edge. */
-export function makeSign(colors: SceneColors, text: string, x: number, y: number, z: number, height: number, align: "left" | "center"): THREE.Mesh {
+ *  of it), with `x` its centre or its left edge; `lead` a glyph standing just before the word (a left
+ *  sign's word moves right by `signLead`, a centred sign centres the pair). */
+export function makeSign(colors: SceneColors, text: string, x: number, y: number, z: number, height: number, align: "left" | "center", lead?: "lock"): THREE.Mesh {
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
@@ -26,10 +52,14 @@ export function makeSign(colors: SceneColors, text: string, x: number, y: number
   ctx.font = `400 ${24 * SS}px system-ui, -apple-system, sans-serif`;
   // The HUD's caps tracking, where the canvas supports it.
   (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${3 * SS}px`;
-  ctx.textAlign = align;
   ctx.textBaseline = "middle";
   ctx.fillStyle = "rgba(255,255,255,1)";
-  ctx.fillText(text.toUpperCase(), align === "center" ? W / 2 : 0, H / 2);
+  const word = text.toUpperCase();
+  const pad = lead ? LOCK_PX + LOCK_GAP : 0;
+  const start = align === "center" ? (W - (ctx.measureText(word).width + pad)) / 2 : 0;
+  if (lead) drawLock(ctx, start);
+  ctx.textAlign = "left";
+  ctx.fillText(word, start + pad, H / 2);
   const tex = new THREE.CanvasTexture(c);
   tex.minFilter = THREE.LinearFilter;
   tex.colorSpace = THREE.SRGBColorSpace;

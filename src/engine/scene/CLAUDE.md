@@ -1002,7 +1002,10 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   hang from it; on the phone each column's head stands on a rule as wide as its column instead, user:
   "what about phone?") — and
   "Liquid" / "Staked" stand past the last base. The columns' spacing says the groups; the staking pipe
-  and the shared highlight join a column's two tanks. The next bullet describes the plant before this.
+  and the shared highlight join a column's two tanks. **The Staked word wears lucide's lock** (user,
+  2026-12-07, option B: "go with the lock by the label") — drawn into the same sign texture before the
+  word (`PlantSign.makeSign`'s `lead: "lock"`, centred with the word on the tall plant's column head),
+  never a lock per tank; `signLead` widens the fit box by it. The next bullet describes the plant before this.
 - **A PAD stood under each group in each row, and two UPRIGHTS joined a group's pair** (user,
   2026-12-05: option D in the companion, over the long shelves and the back walls — "I'm not sure
   about showing the actual shelves and backpanels"). `plantLayout.shelves` is one slab per group per

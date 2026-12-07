@@ -5,7 +5,6 @@ import { Empty, Fact, FactGroup, Lead } from "@/components/inspector/parts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER, CARD_TAB_PANEL } from "@/components/cabinetTabs";
 import CountTabLabel from "@/components/CountTabLabel";
-import RecordsDoor from "@/components/inspector/RecordsDoor";
 import { NodeStars } from "@/components/state/StateAtoms";
 import { cn } from "@/lib/utils";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
@@ -26,7 +25,8 @@ import { compactDag } from "@/src/util/format";
 // TABS, the cards' counted tabs (`CABINET_COUNT_TAB`) with the AMOUNT where a count would be: Issued (the
 // epochs' mint by the protocol's split), Removed (the store's fees by network, the fee lines' own listed
 // / unlisted split, and the transfers), Net (the comparison and the inflation). The live window's
-// figures stay the scene's and the vitals' Minted and Fees.
+// figures drive the scene's beads alone. No records door (user, 2026-12-07: "Remove 'snapshot record'
+// from inflation card").
 //
 // Rule 10: until the reading and the ledger have landed the card is acquiring (the stars), never a 0;
 // hours the store did not fully read make the fees a floor, said with the count read; a measured zero
@@ -120,7 +120,6 @@ export default function DeckBody() {
           </TabsContent>
         </div>
       </Tabs>
-      <RecordsDoor subject={null} span={{ fromMs: m.from.ts, toMs: m.to.ts, label: "last 30 days" }} />
     </>
   );
 }

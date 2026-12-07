@@ -7,7 +7,6 @@ import { KIND_MARK_CLASS, SUPPLY_ICON } from "@/components/icons";
 import { BreakdownRows } from "@/components/inspector/AnchoredTags";
 import { Fact, FactGroup } from "@/components/inspector/parts";
 import { NodeStars } from "@/components/state/StateAtoms";
-import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { stockPlanes, supplyTitle } from "@/src/data/supplyStocks";
 import { compactDag } from "@/src/util/format";
@@ -21,15 +20,11 @@ import { compactDag } from "@/src/util/format";
 // 2026-12-07: "clean information, no large texts … consistency with other view cards and re-use"):
 //   · the split by stock — Liquid, Staked, Locked — as the card table every breakdown uses
 //     (`BreakdownRows`): a share bar of the ledger and the amount (`stockPlanes`, the plant's own cut);
-//   · when it was read (`Stamp`) — and, when the ledger figure was read more than two minutes apart
-//     from the rest (it is asked at most every 10 minutes, `app/api/supply/delegatedStakes.ts`), when
-//     that was too, so a held figure never reads as this minute's.
+// No read time (user, 2026-12-07: "remove the 'read' dates at the bottom of the card") — the supply
+// is stable and rounded, as on the vital.
 // The mint rule is the Issued and removed card's.
 // Before the first reading lands every figure is the stars (rule 10, never a number). The net over
 // the live window is the Input and output card's, reached by the rail's step, not named here.
-
-/** Past this apart, the ledger figure's own read time is stated beside the stocks'. */
-const APART_MS = 2 * 60_000;
 
 export default function SupplyPane({ collapsed, onToggle }: { collapsed?: boolean; onToggle?: () => void }) {
   const stocks = useSupplyStocks("Supply card")?.stocks ?? null;
@@ -70,12 +65,6 @@ export default function SupplyPane({ collapsed, onToggle }: { collapsed?: boolea
               <Fact label="Locked">{stars}</Fact>
             </FactGroup>
           )}
-          <FactGroup className="mt-2.5">
-            <Fact label="Read">{read ? <Stamp ms={read.at} seconds /> : stars}</Fact>
-            {read && Math.abs(read.at - read.ledgerAt) > APART_MS && (
-              <Fact label="Ledger read"><Stamp ms={read.ledgerAt} seconds /></Fact>
-            )}
-          </FactGroup>
         </div>
       )}
       <PulseEdge pulseKey={pulseKey} rail="right" off={collapsed} />

@@ -106,12 +106,16 @@ export default function SupplyCells({ accent }: { accent: string }) {
             a row per part (user, 2026-12-05: "a bar/donut chart to save horizontal space"). */}
         {planeRows ? <MicroBars accent={accent} labelW={48} rows={planeRows} fmt={sharePercent} /> : state(READING)}
       </BandCard>
-      {/* The large figure (user, same day: "Inflation 'approx' remove that text") over its unit, "a year"
-          (user, same day: "to avoid confusion"), as the other cells' figures stand over theirs; under it
+      {/* The large figure (user, same day: "Inflation 'approx' remove that text") with "a year" BESIDE it
+          (user, same day: "to avoid confusion", then "not under but next to it"); under it
           what it rests on (user, same day: "mention underneath based on 30 day issuance"). */}
       <BandCard
         label="Inflation"
-        lead={inflation != null ? <StackedLead hero figure={inflationFigure(inflation)} unit="a year" note={INFLATION_BASIS} /> : undefined}
+        lead={inflation != null ? <StackedLead
+          hero
+          figure={<span className="inline-flex items-baseline gap-1.5">{inflationFigure(inflation)}<span className="font-sans text-body font-normal text-muted-foreground">a year</span></span>}
+          note={INFLATION_BASIS}
+        /> : undefined}
       >
         {inflation == null ? state(READING) : undefined}
       </BandCard>

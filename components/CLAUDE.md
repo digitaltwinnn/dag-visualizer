@@ -2534,8 +2534,8 @@ AMOUNT in the count's place (`CountTabLabel` takes a written figure) — Issued 
 Epoch pace and Issued a year), Removed (the fees by fee line — each listed fee network, the unlisted
 networks as one, the transfers — and "Hours read N of 720, so at least …" only when the store did not
 cover every hour), Net (issued − removed, removed ÷ issued, the inflation), each panel the shared
-`BreakdownRows`; the foot is the Snapshot records door over the span. The fee sentence and the mint rule left the card. **The Supply card
-is design 1A**: the stock split as `BreakdownRows` (share bar, amount) and its read time. **Holders** (slot `bracket`) is
+`BreakdownRows`; no records door (user, 2026-12-07). The fee sentence and the mint rule left the card. **The Supply card
+is design 1A**: the stock split as `BreakdownRows` (share bar, amount) (no read time — user, 2026-12-07). **Holders** (slot `bracket`) is
 ONE card for any holder — a group or one of Team's containers, each its own (`plantLayout.holderOf`;
 eyebrow "Holders"). **Its body is design 3A** (user, 2026-12-07; `supplyCards/VesselBody.tsx`): the share
 of the supply is the head's chip (`HolderShare` in `aside`), then Owns and ONE SPLIT BAR of Liquid and Staked
@@ -2591,8 +2591,8 @@ figures bare, a bound's word riding the row's tag. Every row opens the Holders c
 **The band** (`vitals/SupplyCells.tsx`) holds four cells — SUPPLY, INFLATION, MINTED and FEES (user,
 2026-12-07). INFLATION (over FEES ÷ MINT: "show inflation … (data must be accurate, no approximation).
 Otherwise, just a large number") is the Issued and removed card's `monthInflation` as the large figure
-(`inflationFigure`) over its unit, "a year" (user, same day: "to avoid confusion"), and "Based on
-30-day issuance" under that. NO TRENDLINE: the store keeps past fees but no
+(`inflationFigure`) with "a year" beside it (user, same day: "to avoid confusion", "not under but next to
+it"), and "Based on 30-day issuance" under them. NO TRENDLINE: the store keeps past fees but no
 past supply and no mint per bucket, so a past point would divide old fees by today's supply. **MINTED and
 FEES are the LAST 30 DAYS too** (user, same day: "Vitals's minted and fees also based on the 30 days (use
 the live figures only for live animations)"): the card's reading, the mint by recipient

@@ -92,7 +92,7 @@ import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
 import { joinBloom } from "../SceneContext";
-import { disposeSign, makeLiveSign, makePanel, makeSign, setPanelText, setSignText, retintSign, wordInk } from "../objects/PlantSign";
+import { disposeSign, makeLiveSign, makePanel, makeSign, setPanelText, setSignText, retintSign, signLead, wordInk } from "../objects/PlantSign";
 import { panelWords, type TankReading } from "@/src/data/supplyStocks";
 import { plantSceneName } from "@/src/data/plantNames";
 import { compactNumber } from "@/src/util/format";
@@ -679,7 +679,8 @@ export class SupplyView implements SceneView {
     // Locked is named like the groups (user, 2026-12-05). Furniture: never picked, never emphasised.
     for (const sg of L.signs) {
       const text = sg.name === "liquid" ? "Liquid" : sg.name === "staked" ? "Staked" : plantSceneName(sg.name);
-      this._signs.push(makeSign(this._colors, text, sg.at[0], sg.at[1], sg.at[2], SIGN.h, sg.align));
+      // The staked row's word wears the lock (user, 2026-12-07, option B: "go with the lock by the label").
+      this._signs.push(makeSign(this._colors, text, sg.at[0], sg.at[1], sg.at[2], SIGN.h, sg.align, sg.name === "staked" ? "lock" : undefined));
     }
     // EACH TANK'S PANEL hangs from its pad's front edge (`PlantLayout.tags`): its share.
     for (const t of L.tanks) {
@@ -1397,7 +1398,7 @@ export class SupplyView implements SceneView {
       take(t.at[0] + half, top, t.at[2]);
     }
     for (const sg of L.signs) {
-      if (sg.align === "left") take(sg.at[0] + FIT_WORDS.row, sg.at[1], sg.at[2]);
+      if (sg.align === "left") take(sg.at[0] + FIT_WORDS.row + (sg.name === "staked" ? signLead(SIGN.h) : 0), sg.at[1], sg.at[2]);
       else take(sg.at[0], sg.at[1] - SIGN.h / 4, sg.at[2]);
     }
     return { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] };
