@@ -975,6 +975,12 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   fitting draws in its PIPE'S material (so it lights and fades with the line), so the fill is a `uFill`
   uniform raised around the fitting's own draw (`onBeforeRender` / `onAfterRender` with
   `uniformsNeedUpdate`; `SupplyView._fitting`), never a second material.
+- **On the phone every branch into a tank is ONE length** (user, 2026-12-07: "the length of the vertical
+  pipe section from its mainline should be the same for the liquid and staking containers"; the wide
+  plant was left as it is — "fine like this"): `TALL.stub` (1.15) is a mint drop's run from the header to
+  the liquid tank's side and a stub's from the delegators' channel to the staked tank's side, both
+  measured to the side the level camera sees (a staked stub runs on behind it into the round wall). The
+  mint header and Issued moved in to it (was 2.1 out).
 - **NOTHING STANDS UNDER THE TANKS** (user, 2026-12-07: "Do we really need the plates and backwall? It
   looks distracting at times"): the pads, the uprights and the faint panes between them are gone. Each
   vessel stands on its own base (`plantLayout.TANK_BASE`, the one home for its size); its tag hangs from

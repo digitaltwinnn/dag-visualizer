@@ -937,6 +937,21 @@ describe("the deck's two sides", () => {
 });
 
 describe("elbowSplit", () => {
+  it("on the phone every branch from a mainline into a tank is ONE length, liquid and staked alike", () => {
+    const L = layoutPlant(["dor"], "tall");
+    const lens: number[] = [];
+    for (const c of ["protocol", "stardust", "validators"] as const) {
+      const p = L.pipes.get(`drop.${c}`)!;
+      lens.push(p.at(-1)![0] - p.at(-2)![0]);
+    }
+    // Each measured to the tank's side as the level camera sees it (a staked stub runs on behind it).
+    for (const s of L.stubs) if (s.serves.length === 1 && s.run[0][1] === s.run[1][1]) {
+      const t = L.tanks.find((k) => k.id === s.serves[0])!;
+      lens.push(t.x - t.w / 2 - s.run[0][0]);
+    }
+    expect(lens.length).toBeGreaterThan(5);
+    for (const l of lens) expect(l).toBeCloseTo(lens[0]);
+  });
   it("the path's LAST leg may be all elbow: no straight run is left after it", () => {
     const { runs, elbows } = elbowSplit([[0, 0, 0], [0, 5, 0], [ELBOW_REACH, 5, 0]], ELBOW_REACH);
     expect(elbows).toHaveLength(1);

@@ -928,12 +928,12 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
 }
 
 /** THE TALL PLANT'S MEASURES. `S` how far each column stands off the columns' middle, itself `off` right of the plant's axis, `pitch` one row to the
- *  next, `gap` the extra between two groups (1.2: the phone's level camera looks down on the low rows, so a tank's back rim rises into the plate over it), `head` how far outside the liquid column the mint header runs, `ruleUnder` how far under a column's word its rule runs, `rise0`/`riseDX` how far outside the staked tanks the first fee riser stands and the risers' pitch. A pipe
+ *  next, `gap` the extra between two groups (1.2: the phone's level camera looks down on the low rows, so a tank's back rim rises into the plate over it), `stub` the length of EVERY level branch from a mainline into a tank's wall — a mint drop off the header outside the liquid column, a stub off the delegators' channel into a staked tank — one length on both sides (user, 2026-12-07: "the length of the vertical pipe section from its mainline should be the same for the liquid and staking containers"), `ruleUnder` how far under a column's word its rule runs, `rise0`/`riseDX` how far outside the staked tanks the first fee riser stands and the risers' pitch. A pipe
  *  meets a tank's SIDE here: `inAt` the height (× tank height) a mint drop or a stub enters at,
  *  `lock` the valve run's. Community's fee lines leave low on its right side, `feeBase`
  *  up and `feeStep` apart, and come down the channel `feeX0` off the tank and `feeDX` apart. */
 const TALL = {
-  S: 4.4, off: -2.9, pitch: 7.8, gap: 1.2, head: 2.1, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.55,
+  S: 4.4, off: -2.9, pitch: 7.8, gap: 1.2, stub: 1.15, inAt: 0.75, stubAt: 0.88, lock: 0.55,
   feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 1.8,
   signUp: 1.2, ruleUnder: 0.6, portUp: 2.7, label: 0.5,
 } as const;
@@ -953,7 +953,7 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   const { w, h, d } = TANK_SIZE, r = IO_PORT.r, Z = PLANT_Z;
   // The columns stand `off` right of the middle: the liquid tanks' names are the long ones, on the left.
   const CL = TALL.off - TALL.S, CR = TALL.off + TALL.S, xl = CL - w / 2, xr = CL + w / 2, sl = CR - w / 2, sr = CR + w / 2;
-  const Lx = xl - TALL.head;
+  const Lx = xl - TALL.stub;
   // THE FEE LINES RISE APART AND MEET ONLY AT THE COLLECTOR (user, 2026-12-06: "converge the
   // metagraph fee pipes just before they enter the fee circle"; 2026-12-07: "Removed can also start
   // from a vertical pipe instead of horizontal on phone"): one riser per lane outside the staked
@@ -1028,8 +1028,10 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // a stub into each staked tank's side. Cut at every stub; a bead parts there, one into each staked
   // tank that stands. The right-hand side is the fees' (below).
   const stubY = (t: LiquidTank) => base[t] + h * TALL.stubAt;
-  const hx = sl - TALL.stubOff, hz = Z + STAKED_HEADER_DZ;
   const stubEnd = CR - Math.sqrt((w / 2) ** 2 - STAKED_HEADER_DZ ** 2); // the round wall, at the header's depth
+  // Measured to the tank's SIDE as seen (`sl`), as a mint drop is to the liquid tank's: the stub runs
+  // on behind it into the round wall, but what reads is the length from the channel to the tank.
+  const hx = sl - TALL.stub, hz = Z + STAKED_HEADER_DZ;
   const delegators: Vec3[] = [[Lx + r, portY, Z], [hx, portY, Z], [hx, portY, hz], [hx, stubY(TALL_ROWS[0]), hz]];
   pipes.set("drop.delegators", delegators);
   const stubs: PlantLayout["stubs"] = [];
