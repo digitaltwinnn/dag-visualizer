@@ -13,7 +13,7 @@ import { cardKindOf, feeNetOf, holderOf, type PlantId } from "@/src/engine/domai
 import { QualifierChip, SectionLabel } from "@/components/inspector/parts";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { inflationPercent, netInflation, secondsPerEpoch } from "@/src/data/supplyWindow";
+import { INFLATION_BASIS, inflationPercent, netInflation, secondsPerEpoch } from "@/src/data/supplyWindow";
 import { networkMark } from "@/components/explorer/nodeRow";
 import { useStore } from "@/src/store/store";
 import { UNOWNED_HUE } from "@/src/data/hoverSubject";
@@ -44,6 +44,13 @@ function DeckTitle() {
   const supply = useSupplyStocks("Issued and removed card");
   const v = netInflation(rates?.burned, supply?.stocks.ledger, secondsPerEpoch(supply?.pace));
   return <>{v != null ? inflationPercent(v) : plantName("deck")}</>;
+}
+
+/** What the deck's title rests on, once it states the inflation. */
+function DeckBasis() {
+  const { rates } = useSupplyWindow("Issued and removed card");
+  const supply = useSupplyStocks("Issued and removed card");
+  return netInflation(rates?.burned, supply?.stocks.ledger, secondsPerEpoch(supply?.pace)) != null ? <>{INFLATION_BASIS}</> : null;
 }
 
 export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { slot: "deck" | "bracket"; onClose?: () => void; collapsed?: boolean; onToggle?: () => void }) {
@@ -85,6 +92,8 @@ export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { 
           </span>
         }
         titleKey={id}
+        // Under the deck's title, what the inflation rests on (user, 2026-12-07).
+        subtitle={kind === "deck" ? <DeckBasis /> : undefined}
         // A holder's share of the supply is its head chip (design 3A, user 2026-12-07).
         aside={kind !== "deck" && id !== "manifold" ? <QualifierChip><HolderShare id={id} /></QualifierChip> : undefined}
         onClose={onClose}

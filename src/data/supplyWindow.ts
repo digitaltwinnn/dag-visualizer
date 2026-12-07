@@ -233,6 +233,10 @@ export function netInflation(feesPerHour: number | null | undefined, ledgerSuppl
   return mint - (feesPerHour * HOURS_PER_YEAR) / ledgerSupply;
 }
 
+/** What the net inflation rests on, said under it on the vital and the card (user, 2026-12-07: "mention
+ *  underneath based on 30 day issuance (or similar wording)"). */
+export const INFLATION_BASIS = "Based on 30-day issuance";
+
 /** The net inflation written as the card states it, a title: "Approx. 1.9% a year" — ONE decimal, and
  *  none when that decimal is 0, "Approx. 2% a year" (user, 2026-12-07: "now that we say approx, go to 1
  *  digit and if that digit is 0 go to 0 digits"): a projection of the window's fee rate, rounded, so it

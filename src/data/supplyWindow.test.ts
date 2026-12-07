@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inflationFigure, inflationPercent, isEpochPace, mintRate, netInflation, paceDays, secondsPerEpoch, windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, epochSpan, foldSpan, foldWindow, lastFeeAt, settledWindow, spanRates } from "./supplyWindow";
+import { INFLATION_BASIS, inflationFigure, inflationPercent, isEpochPace, mintRate, netInflation, paceDays, secondsPerEpoch, windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, epochSpan, foldSpan, foldWindow, lastFeeAt, settledWindow, spanRates } from "./supplyWindow";
 import type { SnapshotExact } from "./types";
 
 const ex = (ordinal: number, totalFee: number, blockFee: number[], mint?: number): SnapshotExact =>
@@ -196,6 +196,7 @@ describe("netInflation — the mint at the measured pace less the fees at the wi
     expect(inflationPercent(0.0203)).toBe("Approx. 2% a year");
     expect(inflationFigure(0.0187)).toBe("1.9%");
     expect(inflationFigure(0.02)).toBe("2%");
+    expect(INFLATION_BASIS).toBe("Based on 30-day issuance");
   });
 });
 

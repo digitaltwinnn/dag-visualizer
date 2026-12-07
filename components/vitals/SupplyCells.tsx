@@ -30,7 +30,7 @@ import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { feesByLine } from "@/src/data/supplyEvents";
 import { sharePercent, stockPlanes } from "@/src/data/supplyStocks";
 import type { MintClass } from "@/src/data/supplyFacts";
-import { burnedOf, inflationFigure, netInflation, secondsPerEpoch, windowNote } from "@/src/data/supplyWindow";
+import { INFLATION_BASIS, burnedOf, inflationFigure, netInflation, secondsPerEpoch, windowNote } from "@/src/data/supplyWindow";
 import { identityHudCss } from "@/src/palette/identity";
 import { compactDag } from "@/src/util/format";
 import { stampParts } from "@/src/util/localTime";
@@ -98,28 +98,7 @@ export default function SupplyCells({ accent }: { accent: string }) {
 
   return (
     <>
-      <BandCard
-        label="Minted"
-        aside={since}
-        lead={<StackedLead figure={compactDag(w.minted)} unit="$DAG" empty={!landed} />}
-      >
-        {landed ? <MicroBars accent={accent} labelW={64} rows={mintRows} fmt={compactDag} /> : state(READING)}
-      </BandCard>
-      <BandCard
-        label="Fees"
-        aside={since}
-        lead={<StackedLead figure={compactDag(burnedOf(w))} unit="$DAG" empty={!landed} />}
-      >
-        {landed ? <MicroBars accent={accent} labelW={64} rows={feeRows} fmt={compactDag} /> : state(READING)}
-      </BandCard>
-      {/* Just "Approx." over the large figure (user, same day: "less text, just a 'Approx' with a large
-          2%"); the window's note says so only when a read failed, as a derived figure must. */}
-      <BandCard
-        label="Inflation"
-        lead={inflation != null ? <StackedLead hero prefix="Approx." figure={inflationFigure(inflation)} note={note ?? undefined} /> : undefined}
-      >
-        {inflation == null ? state(READING) : undefined}
-      </BandCard>
+      {/* Supply, then Inflation, then Minted and Fees (user, 2026-12-07). */}
       <BandCard
         label="Supply"
         aside={at ? `${at.time} ${at.zone}` : undefined}
@@ -133,6 +112,29 @@ export default function SupplyCells({ accent }: { accent: string }) {
         {/* The ledger cut once, as the other bands' share cards say it: the ring beside the figure,
             a row per part (user, 2026-12-05: "a bar/donut chart to save horizontal space"). */}
         {planeRows ? <MicroBars accent={accent} labelW={48} rows={planeRows} fmt={sharePercent} /> : state(READING)}
+      </BandCard>
+      {/* Just "Approx." over the large figure (user, same day: "less text, just a 'Approx' with a large
+          2%"); under it what it rests on (user, same day: "mention underneath based on 30 day issuance"), or
+          the window's note when a read failed, as a derived figure must. */}
+      <BandCard
+        label="Inflation"
+        lead={inflation != null ? <StackedLead hero prefix="Approx." figure={inflationFigure(inflation)} note={note ?? INFLATION_BASIS} /> : undefined}
+      >
+        {inflation == null ? state(READING) : undefined}
+      </BandCard>
+      <BandCard
+        label="Minted"
+        aside={since}
+        lead={<StackedLead figure={compactDag(w.minted)} unit="$DAG" empty={!landed} />}
+      >
+        {landed ? <MicroBars accent={accent} labelW={64} rows={mintRows} fmt={compactDag} /> : state(READING)}
+      </BandCard>
+      <BandCard
+        label="Fees"
+        aside={since}
+        lead={<StackedLead figure={compactDag(burnedOf(w))} unit="$DAG" empty={!landed} />}
+      >
+        {landed ? <MicroBars accent={accent} labelW={64} rows={feeRows} fmt={compactDag} /> : state(READING)}
       </BandCard>
     </>
   );
