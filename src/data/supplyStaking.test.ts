@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MIN_EPOCH_SPAN, epochClock, epochProgress, etaWords, nextPayouts, windowEpochs } from "./supplyStaking";
+import { MIN_EPOCH_SPAN, epochClock, epochProgress, windowEpochs } from "./supplyStaking";
 import type { SnapshotExact, StakingRead } from "./types";
-import type { Unbonding } from "./unbonding";
 
 // The real staking globals' values (app/api/snapshot/fixtures): 7465851 locks 17,805 $DAG from
 // DAG8natv…, 7465860 delegates it to node c9c4e6d1…, 7457171 starts DAG0bNEy…'s withdrawal.
@@ -24,11 +23,6 @@ const TICKS = [
   { ordinal: 7465851, ts: T0 + 2 * 3_600_000 },
   { ordinal: 7465860, ts: T0 + 3 * 3_600_000 },
   { ordinal: 7465860, ts: T0 + 3 * 3_600_000 },
-];
-const QUEUE: Unbonding[] = [
-  { source: WITHDRAWER, principal: 12_400, rewards: 300, endEpoch: 2_979_633 + 27_914, acceptedOrdinal: 7457170 },
-  { source: STAKER, principal: 1_000, rewards: 50, endEpoch: 2_981_000 },
-  { source: "DAGsoon", principal: 5, rewards: 1, endEpoch: 2_981_110 },
 ];
 
 describe("the window's epochs", () => {
@@ -57,23 +51,6 @@ describe("the window's epochs", () => {
     expect(at(8).secondsPerEpoch).toBeCloseTo(180, 9);
     expect(at(MIN_EPOCH_SPAN).secondsPerEpoch).toBeNull();
     expect(at(1).secondsPerEpoch).toBeNull();
-  });
-});
-
-describe("the coming payouts", () => {
-  it("lists the next ones after the current epoch, soonest first, timed by the measured epoch", () => {
-    const next = nextPayouts(QUEUE, 2_981_107, 60, 2);
-    expect(next).toEqual([
-      { source: "DAGsoon", endEpoch: 2_981_110, amount: 6, inMs: 3 * 60_000 },
-      { source: WITHDRAWER, endEpoch: 2_979_633 + 27_914, amount: 12_700, inMs: (2_979_633 + 27_914 - 2_981_107) * 60_000 },
-    ]);
-    expect(nextPayouts(QUEUE, 2_981_107, null)[0]!.inMs).toBeNull();
-  });
-  it("words the wait in hours under two days, else days", () => {
-    expect(etaWords(30 * 60_000)).toBe("under an hour");
-    expect(etaWords(3_600_000)).toBe("1 hour");
-    expect(etaWords(5 * 3_600_000)).toBe("5 hours");
-    expect(etaWords(20 * 86_400_000)).toBe("20 days");
   });
 });
 

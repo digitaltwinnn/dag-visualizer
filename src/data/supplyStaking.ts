@@ -1,8 +1,9 @@
 import type { SnapshotExact } from "@/src/data/types";
-import type { Unbonding } from "@/src/data/unbonding";
 
 // THE STAKING CLOCK (Supply view, 2026-12-03): the live window's epochs — the epoch now and its
-// measured length — and the unbonding queue's next payouts they time. Pure. The same window as every
+// measured length — which time Issued's epoch clock. Pure. (The unbonding queue's next payouts they
+// timed left the Holders card on 2026-12-07 — user: "Remove the 'next to unstake' section entirely
+// (users can go to dagscan.io …, my focus is on 3d viz)".) The same window as every
 // other Supply card (`components/useSupplyWindow.ts` is the one derivation): a tick is counted once, a
 // tick whose read has not landed adds nothing. (The window's per-group staking lines left the Holders
 // card on 2026-12-07 — user: "Remove 'live window' and related staking activity" — and their fold
@@ -76,36 +77,4 @@ export function epochClock(
 export function epochProgress(c: EpochClock, now: number): number | null {
   if (c.since == null || c.secondsPerEpoch == null || !(c.secondsPerEpoch > 0)) return null;
   return Math.min(1, Math.max(0, (now - c.since) / (c.secondsPerEpoch * 1000)));
-}
-
-/** One coming payout: its end epoch, what it releases, and how long until then in ms (null when the
- *  epoch's length is not measured — the card then states the end epoch). */
-export type ComingPayout = { source: string; endEpoch: number; amount: number; inMs: number | null };
-
-/** The queue's next `n` payouts after `epochNow`, soonest first. */
-export function nextPayouts(queue: readonly Unbonding[], epochNow: number | null, secondsPerEpoch: number | null, n = 3): ComingPayout[] {
-  const after = epochNow ?? -Infinity;
-  return queue
-    .filter((u) => u.endEpoch > after)
-    .sort((a, b) => a.endEpoch - b.endEpoch)
-    .slice(0, n)
-    .map((u) => ({
-      source: u.source,
-      endEpoch: u.endEpoch,
-      amount: u.principal + u.rewards,
-      inMs: epochNow != null && secondsPerEpoch != null ? (u.endEpoch - epochNow) * secondsPerEpoch * 1000 : null,
-    }));
-}
-
-const HOUR = 3_600_000;
-/** How long until a payout, in words, units spelled out (user, 2026-12-07: "≈ in 32 h" looked "very
- *  ugly"): "5 hours" under two days, else "3 days"; under an hour "under an hour". An estimate at the
- *  measured epoch pace — the table's column head says "In about". */
-export function etaWords(ms: number): string {
-  if (ms < HOUR) return "under an hour";
-  if (ms < 48 * HOUR) {
-    const h = Math.round(ms / HOUR);
-    return `${h} ${h === 1 ? "hour" : "hours"}`;
-  }
-  return `${Math.round(ms / (24 * HOUR))} days`;
 }

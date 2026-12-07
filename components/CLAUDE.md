@@ -2546,11 +2546,11 @@ the staking "are unrelated to be both tabs next to each other") — the holder's
 ADDRESSES under its share instead, `communityAddresses`); the Bridge's wallets are followed by its CHAINS, "Base, Ink, Ethereum", as
 Constellation's bridge docs list them (`config.BRIDGE_CHAINS`, with each chain's $DAG contract; user, 2026-12-07), then Staking, headed by the amount staked (a measured
 zero says "None staked" and the wallets read; on Community, whose staked tank is a remainder, the unstake queue
-stands in its place, written as a SUM — Principal, + Rewards, ruled off, = Waiting to unstake — then Withdrawals (no
-"Community's share" — "always 100% … not to show the user") (user, 2026-12-07: the rows "all look the same"; "don't repeat the same visual … as
-for addresses": the holding's Liquid/Staked split bar is `SplitBar`, the queue is not), and its next payouts are a
-card table — In ("32 hours") · Wallet · $DAG, the column as wide as its rows; the window's staking events left the card, user
-2026-12-07: "Remove 'live window' and related staking activity"). A section with nothing
+stands in its place, written as a SUM — Principal, + Issued rewards, ruled off, = Waiting to unstake — then
+Withdrawals (no "Community's share" — "always 100% … not to show the user") (user, 2026-12-07: the rows "all look
+the same"; "don't repeat the same visual … as for addresses": the holding's Liquid/Staked split bar is `SplitBar`,
+the queue is not). No next payouts and no live window's staking (user, same day: "Remove the 'next to unstake'
+section entirely (users can go to dagscan.io which provides much better insights, my focus is on 3d viz)"). A section with nothing
 to hold is left out; DAGScan is named ONCE, at the card's foot, as its website ("Source dagscan.io",
 `SourceCredit` — "just once at the bottom"; no credit inside a section); the explaining sentences left the card. Team is no subject (`isPlantSubject`: its slab picks nothing, its id commits nothing),
 nor is Locked (user, 2026-12-07: "No holder card for protocol (nothing to show on screen). Vitals is

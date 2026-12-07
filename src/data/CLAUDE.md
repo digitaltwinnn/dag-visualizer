@@ -375,9 +375,9 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   event); inside one group it is "moved within" and draws nothing; into a locked wallet it is `toLocked`;
   with no placement nothing is classified, never a Community guess.
 - **Staking** (`supplyStaking.ts`; `unbonding.ts`): the live window's epochs and their measured length,
-  which time the unbonding queue's next payouts on Community's card (the window's per-group staking
-  lines left the Holders card with their fold, user 2026-12-07: "Remove 'live window' and related
-  staking activity"). A withdrawal's amount is never in the snapshot — it is the
+  which time Issued's epoch clock (the window's per-group staking lines left the Holders card with
+  their fold, user 2026-12-07: "Remove 'live window' and related staking activity", and the queue's
+  next payouts the same day: "users can go to dagscan.io … my focus is on 3d viz"). A withdrawal's amount is never in the snapshot — it is the
   unbonding queue's, matched by `withdrawalAmount` on source AND a STRICT ordinal (the queue entry's
   `acceptedOrdinal` is the carrying global − 1, verified from ONE real sample), else "amount not known";
   an entry with no ordinal beside a sibling that carries a different one matches nothing. What was PAID is the
