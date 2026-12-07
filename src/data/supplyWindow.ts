@@ -168,7 +168,11 @@ export function netInflation(feesPerHour: number | null | undefined, ledgerSuppl
   return MINT_RATE - (feesPerHour * HOURS_PER_YEAR) / ledgerSupply;
 }
 
-/** The net inflation written as the card states it, a title: "Approx. 1.99% a year" — two decimals
- *  (user, 2026-12-07: "2 decimals", then "or better, say 'approx'"): a projection of the window's fee
- *  rate, rounded, so it says so; a fee rate under half a hundredth of a percent reads as "2.00%". */
-export const inflationPercent = (v: number): string => `Approx. ${(v * 100).toFixed(2)}% a year`;
+/** The net inflation written as the card states it, a title: "Approx. 1.9% a year" — ONE decimal, and
+ *  none when that decimal is 0, "Approx. 2% a year" (user, 2026-12-07: "now that we say approx, go to 1
+ *  digit and if that digit is 0 go to 0 digits"): a projection of the window's fee rate, rounded, so it
+ *  says so. */
+export function inflationPercent(v: number): string {
+  const one = (v * 100).toFixed(1);
+  return `Approx. ${one.endsWith(".0") ? one.slice(0, -2) : one}% a year`;
+}

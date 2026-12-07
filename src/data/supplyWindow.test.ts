@@ -140,8 +140,10 @@ describe("netInflation — the mint rule less the fees at the window's rate (202
     expect(netInflation(100, 4e9)).toBeCloseTo(0.02 - 876_600 / 4e9, 12);
   });
   it("is written to two decimals, said to be approximate", () => {
-    expect(inflationPercent(0.01987)).toBe("Approx. 1.99% a year");
-    expect(inflationPercent(0.02)).toBe("Approx. 2.00% a year");
+    expect(inflationPercent(0.0187)).toBe("Approx. 1.9% a year");
+    expect(inflationPercent(0.02)).toBe("Approx. 2% a year");
+    expect(inflationPercent(0.01997)).toBe("Approx. 2% a year");
+    expect(inflationPercent(0.0203)).toBe("Approx. 2% a year");
   });
 });
 

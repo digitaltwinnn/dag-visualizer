@@ -854,13 +854,14 @@ describe("the Supply view's lane", () => {
     expect(card("bracket").hint).toBe("Click one in the plant.");
     expect(card("node").hint).toBeNull();
   });
-  it("the Supply card's head has no eyebrow, so folded it reads as one row naming \"Supply\" once", () => {
-    // The folded-entry grammar is slot + name on one row; a head with no eyebrow (the AI card's) is its
-    // marked title alone. An eyebrow "Supply" over the title "Supply" said the word twice.
+  it("the Supply card's head says \"Supply\" once: the eyebrow names it, the title is the figure", () => {
+    // User, 2026-12-07: "make it cyan (like all other eyebrows) and for title say 4.x Billion $DAG". The
+    // eyebrow carries the word; the title is the ledger supply, "Ledger supply" until the first reading,
+    // so the head never says "Supply" over "Supply".
     const src = readFileSync("components/inspector/SupplyPane.tsx", "utf8");
     const head = src.slice(src.indexOf("<CardHead"), src.indexOf("/>", src.indexOf("titleKey=")));
-    expect(head).not.toMatch(/\beyebrow=/);
-    expect(head.match(/>Supply</g) ?? []).toHaveLength(1);
+    expect(head).toMatch(/\beyebrow="Supply"/);
+    expect(head).toMatch(/supplyTitle\(read\.ledger\) : "Ledger supply"/);
   });
   it("the plant's ghosts stand only in the view that draws the plant", () => {
     for (const mode of ["hyper", "geo", "ledger", "trend"] as const) {

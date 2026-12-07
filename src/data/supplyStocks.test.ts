@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOLDER_TANKS, READ_TANKS, boundWords, isSupplyStocks, newerStocks, panelWords, sharePercent, stockPlanes, tankReadings, type SupplyStocks } from "./supplyStocks";
+import { HOLDER_TANKS, READ_TANKS, boundWords, isSupplyStocks, newerStocks, panelWords, sharePercent, stockPlanes, supplyTitle, tankReadings, type SupplyStocks } from "./supplyStocks";
 import { partitionHolders, type WalletReading } from "./holderGroups";
 
 const S: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, locked: 0.084e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
@@ -168,6 +168,13 @@ describe("tankReadings with the holder groups", () => {
     const r = tankReadings(null, H);
     expect([...r.keys()]).toEqual([...HOLDER_TANKS]);
     for (const v of r.values()) expect(v).toBeNull();
+  });
+});
+
+describe("supplyTitle", () => {
+  it("spells the ledger supply in billions to one decimal, millions under a billion", () => {
+    expect(supplyTitle(4_312_000_000)).toBe("4.3 Billion $DAG");
+    expect(supplyTitle(950_000_000)).toBe("950.0 Million $DAG");
   });
 });
 

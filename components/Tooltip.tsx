@@ -9,7 +9,7 @@ import { nodeName, useNodeNames } from "@/components/useNodeNames";
 import { SCENE_GLASS } from "@/components/selection";
 import { TickerChip } from "@/components/inspector/parts";
 import { SceneMark, type SceneMarkSpec } from "@/components/SceneMark";
-import { PART_ICON, iconForPick, iconForPlant } from "@/components/icons";
+import { HOLDER_ICON, iconForPick, iconForPlant } from "@/components/icons";
 import { metagraphById } from "@/src/data/network";
 import type { HoverSubject } from "@/src/data/hoverSubject";
 import { useFeedRead } from "@/components/useFeedRead";
@@ -126,8 +126,8 @@ function markOf(h: HoverSubject, liveLogo: string | undefined): SceneMarkSpec {
     case "country":
       return { icon: iconForPick("country"), hue: h.color };
     case "plant":
-      // The mark its card wears: a bracket's frame, a part's tank.
-      return { icon: h.plant ? iconForPlant(h.plant) : PART_ICON, hue: h.color };
+      // The mark the card it opens wears: a holder's gem, the inflation badge for the deck and its lines.
+      return { icon: h.plant ? iconForPlant(h.plant) : HOLDER_ICON, hue: h.color };
     case "snapshot":
     default:
       return { icon: iconForPick("snapshot"), hue: h.color };

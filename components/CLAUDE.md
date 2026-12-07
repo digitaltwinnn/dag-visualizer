@@ -2515,9 +2515,9 @@ seam and corner rules select on the same markers the thread measures:
 **One lane, one box, THREE CARDS** (user, 2026-12-07: "Cards; supply (ok), flow (ok, rename to 'issued
 and removed'), holders (=each individual container, no 'team' grouping at all)"). The rail's lane is
 `notes` · `supply` · `deck` · `bracket` (`components/railCards.ts`). **Issued and removed** (slot `deck`)
-always stands; its eyebrow is "Inflation" and its TITLE IS THE NET INFLATION — "Approx. 2.00% a year"
+always stands; its eyebrow is "Inflation" and its TITLE IS THE NET INFLATION — "Approx. 2% a year"
 (user, same day: "what about inflation, then the issued vs removed can show a percentage (2% minus the
-fees distributed)", then "2 decimals", "say 'approx'"): the 2% mint RULE less the fees at the window's
+fees distributed)", then "say 'approx'", then "go to 1 digit and if that digit is 0 go to 0 digits"): the 2% mint RULE less the fees at the window's
 MEASURED rate a year, over the ledger supply (`supplyWindow.netInflation` / `inflationPercent`; the mint
 is the rule because a few minutes' window holds an epoch's mint whole or not at all). Its name until the
 fee rate and the supply are read; the body's "Mint against fees" says it in full, and the callout
@@ -2528,11 +2528,16 @@ id commits nothing), a container's re-click releases, and the card's × releases
 line opens Issued and removed** (user: "Open Issued and removed"): it commits under the deck, the scene
 lights it, and the card leads its body with the line's own section (its name, then `FlowBody`). There is
 no part card. The **Supply card** (`inspector/SupplyPane.tsx`, the plant read whole —
-the ledger supply split into Liquid, Staked and Locked) is the lane's REST (`LANE_REST.supply`) and the
+the ledger supply split into Liquid, Staked and Locked; eyebrow "Supply", TITLE THE FIGURE, "4.0 Billion
+$DAG" — `supplyStocks.supplyTitle`, "Ledger supply" until read; user, same day) is the lane's REST (`LANE_REST.supply`) and the
 view is ENTERED on it, a carried node and its ancestors folded to entries (`entryRestOf`,
 `overridesOnViewEntry`; a view with an AI note is entered on the note instead — `railCollapse.test.ts`).
 A committed holder takes the box and the Supply card rests as an entry above it; the plant's address pair
-is in the selection key, so a commit is a new moment and the pins drop.
+is in the selection key, so a commit is a new moment and the pins drop. **The marks** (`icons.tsx`, same
+day): the Supply card the coins (the $DAG amount's own mark), Issued and removed and its lines the gauge
+(a rate — user: "Inflation says something about a rate"), every holder the gem (user: "for holders, use
+a diamond icon"); `iconForPlant` is the one map, so the card, the rail entry, the callout and the hover
+card agree.
 
 **Three bodies, one reading.** `PlantPartPane` keys the bracket and part cards by `cardKindOf`:
 `supplyCards/VesselBody` (a bracket, tank or Locked), `FlowBody` (a drop, a fee line, a valve pair, the

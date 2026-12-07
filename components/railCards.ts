@@ -3,7 +3,7 @@ import { ledgerCardNetwork } from "@/src/engine/domain/tickNet";
 import { pickNetId, blockInPlace } from "@/src/engine/domain/pickActions";
 import { cardNetwork } from "@/src/engine/domain/trendStack";
 import type { TickNetSel } from "@/src/data/types";
-import { AI_NOTES_ICON, BLOCK_ICON, BRACKET_ICON, EXPLORE_ICON, INSTANT_ICON, RANGE_ICON, SUBMITTERS_ICON, SUPPLY_ICON, iconForPick } from "@/components/icons";
+import { AI_NOTES_ICON, BLOCK_ICON, EXPLORE_ICON, HOLDER_ICON, INFLATION_ICON, INSTANT_ICON, RANGE_ICON, SUBMITTERS_ICON, SUPPLY_ICON, iconForPick } from "@/components/icons";
 import { hoverKeyOf } from "@/src/data/hoverSubject";
 import type { Mode } from "@/src/store/store";
 import { VIEW_POLICIES, drawsDataBlocks, readsBlockWindow, registerOf } from "@/src/engine/domain/viewPolicy";
@@ -751,7 +751,7 @@ export function detailsCards(s: RailManifestState): RailCard[] {
   const deck: RailCard = {
     id: "deck",
     kind: "deck",
-    icon: BRACKET_ICON,
+    icon: INFLATION_ICON,
     subjectKey: "deck",
     present: laneHolds(s, "deck"),
     hint: null,
@@ -763,7 +763,7 @@ export function detailsCards(s: RailManifestState): RailCard[] {
   const bracket: RailCard = {
     id: "bracket",
     kind: "bracket",
-    icon: BRACKET_ICON,
+    icon: HOLDER_ICON,
     subjectKey: held,
     present: held != null,
     hint: bracketHint(s),

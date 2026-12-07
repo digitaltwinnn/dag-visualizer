@@ -36,8 +36,7 @@ import {
   Network,
   Clock,
   Users,
-  Group,
-  Cylinder,
+  Gem,
   type LucideIcon,
   Minus,
   Plus,
@@ -45,7 +44,7 @@ import {
 import type { NotableKind, NoteChangeKind } from "@/src/data/noteTypes";
 import type { Mode } from "@/src/store/store";
 import type { PickDescriptor } from "@/src/data/types";
-import { isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
+import { bracketOf, isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 import type { TrendMetric } from "@/src/store/store";
 import type { HyperMeasure } from "@/src/data/hyperMeasure";
 import type { SupplyMeasure } from "@/src/data/supplyMeasure";
@@ -110,14 +109,18 @@ export const METASNAP_ICON: LucideIcon = Boxes;
 // snapshot's, Boxes the metagraph snapshot's, and both stand in the same rail.
 export const BLOCK_ICON: LucideIcon = Blocks;
 
-/** THE SUPPLY VIEW'S CARDS (2026-12-02): the view's own top card wears the view's gauge, a BRACKET of
- *  the plant the group mark (a frame around what it holds), a PART the tank. */
-export const SUPPLY_ICON: LucideIcon = Gauge;
-export const BRACKET_ICON: LucideIcon = Group;
-export const PART_ICON: LucideIcon = Cylinder;
-/** A plant subject's mark — its card's, wherever it is shown (the card head, the hover card). */
+/** THE SUPPLY VIEW'S CARDS (2026-12-02; marks 2026-12-07): the Supply card, titled by the $DAG in the
+ *  ledger, wears the coins — the $DAG amount's own mark (the explorer's "$DAG" measure); Issued and
+ *  removed and its lines the gauge, a rate (user: "Inflation says something about a rate, what about the
+ *  icon used by supply already? Supply mentions $DAG so maybe something related to currency there"); a
+ *  HOLDER — a group, Locked or one of Team's containers, liquid or staked — the gem (user: "for holders,
+ *  use a diamond icon"). */
+export const SUPPLY_ICON: LucideIcon = Coins;
+export const HOLDER_ICON: LucideIcon = Gem;
+export const INFLATION_ICON: LucideIcon = Gauge;
+/** A plant subject's mark — the card it opens, wherever it is shown (the card head, the hover card). */
 export function iconForPlant(id: PlantId): LucideIcon {
-  return isBracketId(id) ? BRACKET_ICON : PART_ICON;
+  return id === "deck" || (!isBracketId(id) && bracketOf(id) === "deck") ? INFLATION_ICON : HOLDER_ICON;
 }
 
 /** THE SNAPSHOTS VIEW'S THREE REGISTERS, one mark each (the register switch on the scene): Metagraph

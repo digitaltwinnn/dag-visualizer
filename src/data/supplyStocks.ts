@@ -180,6 +180,12 @@ export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | nul
   return out;
 }
 
+/** THE SUPPLY CARD'S TITLE (user, 2026-12-07: "for title say 4.x Billion $DAG"): the ledger supply
+ *  spelled in billions to one decimal — millions under a billion, so a small figure never reads "0.0". */
+export function supplyTitle(ledger: number): string {
+  return ledger >= 1e9 ? `${(ledger / 1e9).toFixed(1)} Billion $DAG` : `${(ledger / 1e6).toFixed(1)} Million $DAG`;
+}
+
 /** A share of the ledger supply in words, to one decimal ("72.4%") — the plant's readouts and the
  *  rail's cards state a share the same way. */
 export function sharePercent(share: number): string {

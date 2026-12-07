@@ -9,12 +9,14 @@ import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { MINT_RATE, MINT_SINCE } from "@/src/data/supplyFacts";
-import { sharePercent, stockPlanes } from "@/src/data/supplyStocks";
+import { sharePercent, stockPlanes, supplyTitle } from "@/src/data/supplyStocks";
 import { compactDag } from "@/src/util/format";
 
 // THE SUPPLY CARD (2026-12-02): the Supply view's own top card, the plant read whole — a slot with no
 // rung that always stands in the view's lane. The head wears the AI card's grammar, not a subject
-// card's: no eyebrow (an eyebrow "Supply" over the title "Supply" said one word twice), the view's
+// card's: the eyebrow "Supply" in the eyebrows' own cyan, and the TITLE IS THE FIGURE — "4.3 Billion
+// $DAG", the ledger supply (user, 2026-12-07: "make it cyan (like all other eyebrows) and for title say
+// 4.x Billion $DAG"; `supplyStocks.supplyTitle`), "Ledger supply" until the first reading lands (never "Supply" under "Supply"); the view's
 // gauge as its mark. The body is what is TRUE today, from the latest stock reading:
 //   · the ledger supply as the section's total, then the split by stock — Liquid, Staked, Locked —
 //     each with its share of the ledger and its amount (`stockPlanes`, the plant's own cut);
@@ -44,10 +46,11 @@ export default function SupplyPane({ collapsed, onToggle }: { collapsed?: boolea
   return (
     <RailPane entry={collapsed}>
       <CardHead
+        eyebrow="Supply"
         title={
           <span className="inline-flex min-w-0 items-center gap-2">
             <SUPPLY_ICON aria-hidden className={cn(KIND_MARK_CLASS, "text-[var(--primary)]")} />
-            <span className="truncate">Supply</span>
+            <span className="truncate">{read ? supplyTitle(read.ledger) : "Ledger supply"}</span>
           </span>
         }
         titleKey="supply"

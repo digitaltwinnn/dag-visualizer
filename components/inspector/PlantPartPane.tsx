@@ -24,7 +24,7 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 // Locked or one of Team's containers (`holderOf`). The head is the subject's mark (`iconForPlant`, the
 // hover card's too) and its name (`plantName`, the plant's one home for its words) — but THE DECK'S
 // TITLE IS THE NET INFLATION (user, same day: "what about inflation, then the issued vs removed can show a
-// percentage (2% minus the fees distributed)"): "1.997% a year" under the eyebrow "Inflation"
+// percentage (2% minus the fees distributed)"): "Approx. 2% a year" under the eyebrow "Inflation"
 // (`netInflation`), its name until the fee rate and the supply are read. The body is
 // the card's kind (`cardKindOf`): the deck's, or a vessel (a group, or a container: its liquid tank and
 // its stake together). A MINT OR FEE LINE held under the deck opens this card (user, same day: "Open
