@@ -2,23 +2,17 @@
 
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { CABINET_COUNT_TAB, CABINET_LIST, CABINET_TRIGGER, CARD_TAB_PANEL } from "@/components/cabinetTabs";
-import CountTabLabel from "@/components/CountTabLabel";
-import { Empty, Fact, FactGroup } from "@/components/inspector/parts";
+import { Empty, Fact, FactGroup, SectionLabel } from "@/components/inspector/parts";
 import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { TransferWindowSection } from "@/components/inspector/supplyCards/TransferParts";
 import ManifoldBody from "@/components/inspector/supplyCards/ManifoldBody";
 import { StakedTankStaking } from "@/components/inspector/supplyCards/StakingParts";
-import { useSupplyTransfers } from "@/components/useSupplyTransfers";
-import { MintShare, TeamSentList } from "@/components/inspector/supplyCards/TeamSent";
-import { LABEL_CREDITED, LabelTable, LabelsCredit, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
+import { MintShare } from "@/components/inspector/supplyCards/TeamSent";
+import { LABEL_CREDITED, LabelTable, SourceCredit, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
 import { bracketHoldings, bracketTanks, groupStakeAt, groupStaked, exchangeRows, metagraphRows, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type Unread } from "@/src/data/holderCards";
 import { communityAddresses, type HolderPartition } from "@/src/data/holderGroups";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
-import { bracketFlow, flowTotal } from "@/src/data/supplyTransfers";
 import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
 import { containerStakeOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import { compactDag } from "@/src/util/format";
@@ -28,17 +22,15 @@ import { compactDag } from "@/src/util/format";
 // body for any holder the plant commits: a group (Exchanges, Metagraphs, Community) or one of Team's
 // containers (Treasury, Stardust Collective, Team Foundation, Bridge). What it OWNS is the head's chip
 // (`HolderAmount`, beside the title — user, 2026-12-07: "next to the title mention the amount"). Then:
-//   · its SHARE of the supply, and the holding cut into Liquid and Staked as ONE SPLIT BAR with its legend — the plant's
-//     two levels, read as one row;
-//   · THREE VALUE TABS, the cards' counted tabs (`CABINET_COUNT_TAB`, the Issued and removed card's
-//     species): the holder's OWN TABLE (Exchanges by exchange, Metagraphs by network, a container's
-//     wallets, Community's labelled-not-grouped wallets), headed by its row count; TRANSFERS over the
-//     live window, headed by the net flow; STAKING, headed by the amount staked — its standing stake,
-//     the window's staking events and, on Community, the unbonding queue. A tab with nothing to hold
-//     is left out;
-//   · the DAGScan credit in the foot — and on Community, whose ADDRESSES stand under its share (DAGScan's
-//     holder count less every address a group or Locked holds, `communityAddresses`; it lists no
-//     wallets — user, 2026-12-07: "ignore the lattice treasury"), the count's credit too.
+//   · its SHARE of the supply, and the holding cut into Liquid and Staked as ONE SPLIT BAR with its
+//     legend — the plant's two levels, read as one row (Community adds its ADDRESSES under the share:
+//     DAGScan's holder count less every address a group or Locked holds, `communityAddresses`);
+//   · STACKED, NO TABS (user, 2026-12-07: Transfers "remove the tab"; the list and the staking "are
+//     unrelated to be both tabs next to each other"): the holder's OWN LIST under its own heading
+//     (Exchanges by exchange, Metagraphs by network, a container's wallets; Community lists none —
+//     "ignore the lattice treasury"), then STAKING, headed by the amount staked — its standing stake,
+//     the window's staking events and, on Community, the unbonding queue;
+//   · DAGScan named ONCE, at the foot, as its website (`SourceCredit` — "just once at the bottom").
 // Every amount comes from `tankReadings`, the one reading the plant's levels, labels and explorer rows
 // are drawn from, and every breakdown from the one partition (`src/data/holderCards.ts`), so the card
 // and the scene can never disagree. Rule 10, in four states: a reading not landed is the stars; a tank
@@ -51,7 +43,6 @@ const NOT_READ = "Not read yet";
 const HOLDER_GROUPS: ReadonlySet<string> = new Set<HolderGroup>(["exchanges", "metagraphs", "community"]);
 const stars = <NodeStars count={3} />;
 const dag = (v: number) => `${compactDag(v)} $DAG`;
-const signed = (v: number): string => `${v > 0 ? "+" : v < 0 ? "−" : ""}${compactDag(Math.abs(v))}`;
 
 /** The parts that rest on DAGScan's labels alone: with the labels unavailable they are off the stage,
  *  and their cards say why. */
@@ -205,7 +196,6 @@ function plateOf(group: HolderGroup, readings: Readings): boolean | undefined {
 export default function VesselBody({ id }: { id: PlantId }) {
   const supply = useSupplyStocks("Vessel card", id !== "manifold");
   const holders = supply?.holders ?? null;
-  const transfers = useSupplyTransfers("Vessel card", holders);
   if (id === "manifold") return <ManifoldBody />;
   const readings = tankReadings(supply?.stocks ?? null, holders);
   const credit = holders?.labelsOk === true && LABEL_CREDITED.has(id);
@@ -215,82 +205,62 @@ export default function VesselBody({ id }: { id: PlantId }) {
   const tank = group ? null : (id.slice(id.indexOf(".") + 1) as LiquidTank);
   const listed = group ? bracketTanks(group).some((t) => readings.has(t)) : readings.has(id);
 
-  // THE HOLDER'S OWN TABLE: its rows and the tab's name.
+  // THE HOLDER'S OWN LIST, under its own heading.
   const own = ownTable(group, tank, holders, listed);
-  // TRANSFERS over the live window: its liquid tanks' in and out; the head figure is the net.
-  const busTanks: readonly LiquidTank[] = group
-    ? bracketTanks(group).filter((t) => t.slice(0, 4) === "liq.").map((t) => t.slice(4) as LiquidTank)
-    : [tank!];
-  const flow = transfers && transfers !== "labels" && transfers.read > 0 && transfers.since != null ? bracketFlow(transfers, busTanks) : null;
-  const net = flow ? flowTotal(flow.in) - flowTotal(flow.out) : null;
-  const team = tank === "treasury" || tank === "stardust" || tank === "foundation";
   // STAKING: a group's staked tank, or a container's own wallets' stake.
   const plate = group ? plateOf(group, readings) : undefined;
   const ownStake = tank ? containerStakeOf(id) : null;
   const ownRead = ownStake ? readings.get(ownStake) : undefined;
   const staking = group ? plate !== undefined : ownStake != null;
-  const tabs = [
-    own && { id: "own", name: own.name, figure: own.count as number | string | null },
-    { id: "transfers", name: "Transfers", figure: net != null ? signed(net) : null },
-    staking && { id: "staking", name: "Staking", figure: h.staked.amount != null ? compactDag(h.staked.amount) : null },
-  ].filter((t): t is { id: string; name: string; figure: number | string | null } => !!t);
 
   const walletsAt = holders?.holdersAt ?? null;
   const dated = walletsAt != null && supply != null && supply.stocks.at - walletsAt > HOLDERS_STALE_MS;
   return (
     <>
       <HoldingTop h={h} facts={group === "community" ? <CommunityFacts holders={holders} /> : undefined} />
-      {/* Keyed on the first tab too: a table that lands after the first render opens on it. */}
-      <Tabs key={`${id}:${tabs[0]!.id}`} defaultValue={tabs[0]!.id} className="mt-3 gap-0">
-        <TabsList variant="line" className={CABINET_LIST} aria-label="This holder's wallets, transfers and staking">
-          {tabs.map((t) => (
-            <TabsTrigger key={t.id} value={t.id} className={cn(CABINET_TRIGGER, CABINET_COUNT_TAB)}>
-              <CountTabLabel count={t.figure} name={t.name} />
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <div className={CARD_TAB_PANEL}>
-          {own && <TabsContent value="own">{own.body}</TabsContent>}
-          <TabsContent value="transfers">
-            <TransferWindowSection w={transfers} tanks={busTanks} within={group ?? undefined} bare />
-            {team && holders && <TeamSentList tank={tank as "treasury" | "stardust" | "foundation"} holders={holders} />}
-          </TabsContent>
-          {staking && (
-            <TabsContent value="staking">
-              {group && holders && <GroupStake group={group} holders={holders} plate={plate === true} />}
-              {tank && ownStake && <ContainerStake tank={tank} holders={holders} />}
-              {group ? (
-                <StakedTankStaking group={group} holders={holders} plate={plate === true} labels={false} />
-              ) : (
-                <StakedTankStaking group="team" tank={tank!} holders={holders} plate={ownRead != null && ownRead.amount === 0 && !ownRead.floor} labels={false} />
-              )}
-            </TabsContent>
-          )}
-        </div>
-      </Tabs>
+      {/* STACKED, NO TABS (user, 2026-12-07, over the counted tabs: Transfers "remove the tab", and the
+          list and the staking "are unrelated to be both tabs next to each other"): the holder's own list
+          under its own heading, then its staking. */}
+      {own}
+      {staking && (
+        <>
+          <SectionLabel label="Staking" total={h.staked.amount != null ? dag(h.staked.amount) : undefined} className="mt-4" />
+          <div className="mt-1.5">
+            {group && holders && <GroupStake group={group} holders={holders} plate={plate === true} />}
+            {tank && ownStake && <ContainerStake tank={tank} holders={holders} />}
+            {group ? (
+              <StakedTankStaking group={group} holders={holders} plate={plate === true} />
+            ) : (
+              <StakedTankStaking group="team" tank={tank!} holders={holders} plate={ownRead != null && ownRead.amount === 0 && !ownRead.floor} />
+            )}
+          </div>
+        </>
+      )}
       {dated && (
         <FactGroup className="mt-2.5">
           <Fact label="Wallets read"><Stamp ms={walletsAt} /></Fact>
         </FactGroup>
       )}
-      {credit && <LabelsCredit addresses={group === "community"} />}
+      {credit && <SourceCredit />}
     </>
   );
 }
 
-/** The holder's own table, as a tab: its name, its row count and its body. Null where it holds none. */
+/** The holder's own list, under its own heading (the tables' section label, with "at least" when a
+ *  balance in it was not read): Exchanges by exchange, Metagraphs by network, a container's wallets.
+ *  Null where it holds none. */
 function ownTable(
   group: HolderGroup | null, tank: LiquidTank | null, holders: HolderPartition | null, listed: boolean,
-): { name: string; count: number; body: ReactNode } | null {
+): ReactNode {
   if (!holders || !listed) return null;
   if (group === "exchanges") {
     if (!holders.labelsOk) return null;
     const rows = exchangeRows(holders);
-    return rows.length ? { name: "Exchanges", count: rows.length, body: <LabelTable rows={rows} label="By exchange" name="Exchange" bare /> } : null;
+    return rows.length ? <LabelTable rows={rows} label="By exchange" name="Exchange" /> : null;
   }
   if (group === "metagraphs") {
     const rows = metagraphRows(holders);
-    return rows.length ? { name: "Networks", count: rows.length, body: <MetagraphTable rows={rows} bare /> } : null;
+    return rows.length ? <MetagraphTable rows={rows} /> : null;
   }
   // Community lists no wallets (user, 2026-12-07: "ignore the lattice treasury … Instead, can we show
   // the number of addresses perhaps?"): its addresses are counted at the top (`CommunityFacts`).
@@ -298,17 +268,12 @@ function ownTable(
   if (!tank) return null;
   const rows = tankWallets(holders, tank);
   if (!rows.length) return null;
-  const mint = tank === "treasury" || tank === "stardust" ? <MintShare tank={tank} /> : null;
-  return {
-    name: "Wallets",
-    count: rows.length,
-    body: (
-      <>
-        <WalletTable rows={rows} bare />
-        {mint}
-      </>
-    ),
-  };
+  return (
+    <>
+      <WalletTable rows={rows} />
+      {(tank === "treasury" || tank === "stardust") && <MintShare tank={tank} />}
+    </>
+  );
 }
 
 /** A group's standing stake: principal, accruing and unstaking (Community's is a remainder, said by its

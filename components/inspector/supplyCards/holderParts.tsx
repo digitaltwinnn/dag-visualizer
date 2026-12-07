@@ -109,8 +109,9 @@ export const LABEL_CREDITED: ReadonlySet<string> = new Set([
   "valve.foundation", "valve.exchanges", "valve.bridge", "valve.community",
 ]);
 
-/** "DAGScan" as a link to its site (user, 2026-12-07: "provide a link to dagscan instead of plain
- *  text"), in the link language — the accent and the ExternalLink glyph, the dossier's site row's. */
+/** DAGScan's site as a link, written as its website (user, 2026-12-07: "provide a link to dagscan instead
+ *  of plain text" → "mention the link as a website, not just its name"): the domain, as the dossier's
+ *  Site row writes one, in the link language — the accent and the ExternalLink glyph. */
 export function DagscanLink() {
   return (
     <a
@@ -119,19 +120,19 @@ export function DagscanLink() {
       rel="noopener noreferrer"
       className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline focus-visible:underline"
     >
-      DAGScan
+      {DAGSCAN_SITE.replace(/^https?:\/\//, "")}
       <ExternalLink aria-hidden className="size-3" />
     </a>
   );
 }
 
-/** The credit every DAGScan-derived group card carries (the spec's "Labels: DAGScan"), and the
- *  address count's where the card states one (Community). */
-export function LabelsCredit({ addresses = false }: { addresses?: boolean }) {
+/** DAGScan's credit, ONCE at the foot of a holder card that rests on it — its labels, Community's
+ *  address count, the unbonding queue (user, 2026-12-07: "don't show in tabs and just once at the
+ *  bottom of the card"). */
+export function SourceCredit() {
   return (
     <Foot>
-      <FootRow label="Labels" value={<DagscanLink />} mono={false} />
-      {addresses && <FootRow label="Addresses" value={<DagscanLink />} mono={false} />}
+      <FootRow label="Source" value={<DagscanLink />} mono={false} />
     </Foot>
   );
 }

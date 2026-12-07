@@ -1,8 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Empty, Fact, FactGroup, Foot, FootRow, SectionLabel } from "@/components/inspector/parts";
-import { DagscanLink, Note } from "@/components/inspector/supplyCards/holderParts";
+import { Empty, Fact, FactGroup, SectionLabel } from "@/components/inspector/parts";
+import { Note } from "@/components/inspector/supplyCards/holderParts";
 import { NoSignalDot, NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { nodeName, useNodeNames } from "@/components/useNodeNames";
@@ -11,7 +11,7 @@ import { unbondingByGroup, type UnbondingFigure } from "@/src/data/holderCards";
 import type { HolderPartition } from "@/src/data/holderGroups";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import { boundWords } from "@/src/data/supplyStocks";
-import { etaWords, nextPayouts, stakingIdle, usesQueue, type GroupStaking, type StakingWindow } from "@/src/data/supplyStaking";
+import { etaWords, nextPayouts, stakingIdle, type GroupStaking, type StakingWindow } from "@/src/data/supplyStaking";
 import { windowNote } from "@/src/data/supplyWindow";
 import { unbondingTotals, type Unbonding } from "@/src/data/unbonding";
 import { compactDag, midHash } from "@/src/util/format";
@@ -25,10 +25,8 @@ import { compactDag, midHash } from "@/src/util/format";
 // withdrawal's amount is the queue's. A line at zero is omitted; all zero is one sentence with the
 // window's start.
 //
-// THE CREDITS RIDE THE SECTION, so a card cannot state a DAGScan-derived figure without them: "Queue:
-// DAGScan" wherever a figure came from the unbonding queue (a withdrawal's amount, the queue
-// section — `usesQueue`), "Labels: DAGScan" where the card's group rests on DAGScan's labels (the
-// caller's `labels`, from `holderParts.LABEL_CREDITED`). One foot, last in the card.
+// NO CREDITS IN A SECTION (user, 2026-12-07: "DAGscan link appears 3x, don't show in tabs and just once
+// at the bottom of the card"): the Holders card names DAGScan once, at its foot (`SourceCredit`).
 
 /** The by-validator list's length before "and N more". */
 const TOP_VALIDATORS = 5;
@@ -80,38 +78,26 @@ function StakingLines({ g }: { g: GroupStaking }) {
   );
 }
 
-/** The DAGScan credits a staking section carries, in one foot. */
-function StakingCredits({ queue, labels }: { queue: boolean; labels: boolean }) {
-  if (!queue && !labels) return null;
-  return (
-    <Foot>
-      {queue && <FootRow label="Queue" value={<DagscanLink />} mono={false} />}
-      {labels && <FootRow label="Labels" value={<DagscanLink />} mono={false} />}
-    </Foot>
-  );
-}
-
 /** THE WINDOW'S STAKING FOR ONE GROUP, under a heading, then `after` (the queue section) and the credit
  *  foot. `idle` is the sentence for an all-zero window ("No staking activity since", "Idle since");
  *  `tank` reads one container's own lines in place of its group's;
  *  `quiet` leaves the window unsaid unless it holds something (the plate's card keeps its own words);
- *  `queueShown` says `after` states the queue's figures; `labels` that the group rests on DAGScan's labels. */
+ */
 export function StakingWindowSection({
-  w, group, tank, idle = "No staking activity since", quiet = false, after, queueShown = false, labels = false,
+  w, group, tank, idle = "No staking activity since", quiet = false, after,
 }: {
   w: StakingWindow | "labels" | null; group: HolderGroup; tank?: LiquidTank; idle?: string; quiet?: boolean;
-  after?: ReactNode; queueShown?: boolean; labels?: boolean;
+  after?: ReactNode;
 }) {
-  const label = "Staking over the live window";
+  // Under the card's "Staking" heading, so the window is all it names (user, 2026-12-07, stacked sections).
+  const label = "Live window";
   let body: ReactNode = null;
-  let fromQueue = queueShown;
   if (w === "labels") body = quiet ? null : <FactGroup className="mt-2.5"><Fact label={label}>{UNAVAILABLE}</Fact></FactGroup>;
   else if (w == null) body = quiet ? null : <FactGroup className="mt-2.5"><Fact label={label}><Empty why="Wallets not read yet" /></Fact></FactGroup>;
   else if (w.read === 0 || w.since == null) body = quiet ? null : <FactGroup className="mt-2.5"><Fact label={label}><NodeStars count={3} /></Fact></FactGroup>;
   else {
     const g = tank ? w.byTank[tank] : w.byGroup[group];
     const still = stakingIdle(g);
-    fromQueue ||= usesQueue(g);
     const note = windowNote(w);
     if (!(still && quiet)) {
       body = (
@@ -131,7 +117,6 @@ export function StakingWindowSection({
     <>
       {body}
       {after}
-      <StakingCredits queue={fromQueue} labels={labels} />
     </>
   );
 }
@@ -185,13 +170,12 @@ export function UnbondingQueue({ queue, epochNow, secondsPerEpoch, community }: 
 }
 
 /** A staked tank's or a plate's staking section: the window's lines and, on Community staked, the
- *  unbonding queue, then the credits. The hook holds the global, exact and unbonding-queue feeds in
- *  the card's name. */
-export function StakedTankStaking({ group, tank, holders, plate, labels }: { group: HolderGroup; tank?: LiquidTank; holders: HolderPartition | null; plate: boolean; labels: boolean }) {
+ *  unbonding queue. The hook holds the global, exact and unbonding-queue feeds in the card's name. */
+export function StakedTankStaking({ group, tank, holders, plate }: { group: HolderGroup; tank?: LiquidTank; holders: HolderPartition | null; plate: boolean }) {
   const { w, epochs, queue } = useSupplyStaking("Vessel card", holders);
   const community = group === "community";
   const queueSection = community ? (
     <UnbondingQueue queue={queue} epochNow={epochs.now} secondsPerEpoch={epochs.secondsPerEpoch} community={holders ? unbondingByGroup(holders, queue).community : null} />
   ) : undefined;
-  return <StakingWindowSection w={w} group={group} tank={tank} quiet={plate} after={queueSection} queueShown={community && queue != null} labels={labels} />;
+  return <StakingWindowSection w={w} group={group} tank={tank} quiet={plate} after={queueSection} />;
 }

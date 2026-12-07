@@ -2540,12 +2540,13 @@ ONE card for any holder — a group or one of Team's containers, each its own (`
 eyebrow "Holders"). **Its body is design 3A** (user, 2026-12-07; `supplyCards/VesselBody.tsx`): what it
 owns is the head's chip (`HolderAmount` in `aside`; user, 2026-12-07: "next to the title mention the
 amount"), then its Share of supply and ONE SPLIT BAR of Liquid and Staked
-with its legend, then the same value tabs as Issued and removed — the holder's own table (Exchanges /
-Networks / Wallets; Community lists none — user, 2026-12-07: "ignore the lattice treasury" — and states its
-ADDRESSES under its share instead, `communityAddresses`, credited "Addresses: DAGScan"), headed by its row count; Transfers, headed by the window's
-net flow, signed; Staking, headed by the amount staked (a measured zero says "None staked" and the
-wallets read). A tab with nothing to hold is left out; the DAGScan credit is the card's foot; the
-explaining sentences left the card. Team is no subject (`isPlantSubject`: its slab picks nothing, its id commits nothing),
+with its legend, then STACKED SECTIONS, NO TABS (user, 2026-12-07: Transfers "remove the tab"; the list and
+the staking "are unrelated to be both tabs next to each other") — the holder's own list under its own heading
+(By exchange / By network / Wallets; Community lists none — "ignore the lattice treasury" — and states its
+ADDRESSES under its share instead, `communityAddresses`), then Staking, headed by the amount staked (a measured
+zero says "None staked" and the wallets read; the window's events under "Live window"). A section with nothing
+to hold is left out; DAGScan is named ONCE, at the card's foot, as its website ("Source dagscan.io",
+`SourceCredit` — "just once at the bottom"; no credit inside a section); the explaining sentences left the card. Team is no subject (`isPlantSubject`: its slab picks nothing, its id commits nothing),
 nor is Locked (user, 2026-12-07: "No holder card for protocol (nothing to show on screen). Vitals is
 enough" — no explorer row, no card; the vitals' Supply cell states it), a container's re-click releases, and the card's × releases the plant. **A mint or fee
 line opens Issued and removed** (user: "Open Issued and removed"): it commits under the deck, the scene
