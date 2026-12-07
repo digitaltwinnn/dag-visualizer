@@ -967,6 +967,12 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   it ends in an ELBOW and the collector starts where that elbow ends (`ELBOW_REACH`, `elbowed`: open
   there, capped at Removed) instead of butting into a capped stub; `elbowSplit` lets a path's LAST leg be
   all elbow for it. A payer-less network's Community riser stands clear of that elbow (`FEE_COM_OFF`).
+- **ONE BEAD SPEED PER PLANT, from a 3-second fee trip** (user, 2026-12-07: the fee beads "take a long
+  time to enter on phone while on normal they are a bit too quick, because the tubes are placed
+  differently" → "Yes, 3sec"): `setLayout` sets the flow's pace (`beads.feePace`, `BeadFlow.setPace`) so a
+  bead runs the plant's LONGEST fee ride (a Community variant left out) in `FEE_TRIP_S`, every pipe at
+  that one speed, the pitch scaled so the time between beads holds. Measured: the wide plant ~15.5 units
+  (the transfers' line) → ~5.1/s, from a fixed 8; the tall plant ~69 → ~23/s.
 - **A fee line does NOT glow while a bead rides it** (user, 2026-12-07, the same day it was added:
   "its too much"): the bead is the event; the tube lights only for emphasis.
 - **A fitting holds a little more fill than its pipe** (user, 2026-12-07: "give the connecting elements

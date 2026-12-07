@@ -2543,7 +2543,7 @@ amount"), then its Share of supply and ONE SPLIT BAR of Liquid and Staked
 with its legend, then STACKED SECTIONS, NO TABS (user, 2026-12-07: Transfers "remove the tab"; the list and
 the staking "are unrelated to be both tabs next to each other") — the holder's own list under its own heading
 (By exchange / By network / Wallets; Community lists none — "ignore the lattice treasury" — and states its
-ADDRESSES under its share instead, `communityAddresses`); the Bridge's wallets are followed by its CHAINS, "Base, Ink, Ethereum", as
+ADDRESSES under its share instead, `communityAddresses`); the Bridge's wallets are followed by its CHAINS, "Base, Ink" (Constellation's bridge docs, Ethereum's community wDAG left out), as
 Constellation's bridge docs list them (`config.BRIDGE_CHAINS`, with each chain's $DAG contract; user, 2026-12-07), then Staking, headed by the amount staked (a measured
 zero says "None staked" and the wallets read; on Community, whose staked tank is a remainder, the unstake queue
 stands in its place, written as a SUM — Principal, + Issued rewards, ruled off, = Waiting to unstake — then

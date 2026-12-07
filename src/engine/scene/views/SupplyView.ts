@@ -80,7 +80,7 @@
 import * as THREE from "three";
 import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
-import { BeadFlow } from "../../domain/beads";
+import { BeadFlow, feePace } from "../../domain/beads";
 import {
   FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
@@ -706,6 +706,14 @@ export class SupplyView implements SceneView {
     }
     for (const f of L.brackets) this._frames.push(this._buildFrame(f));
     for (const [id, path] of L.pipes) this._buildPipe(id, path);
+    // One bead speed for this plant, set so the LONGEST fee ride takes `FEE_TRIP_S` (`feePace`): the
+    // tall plant's fee lines run far longer than the wide one's, so one fixed speed crawled on a phone.
+    let longestFee = 0;
+    // A payer-less network's Community variant is drawn only while its owner wallet is unread, so it
+    // does not set the pace.
+    for (const [id, unit] of this._pipeBy) if (unit.fee && !isCommunityLine(id)) longestFee = Math.max(longestFee, unit.len);
+    const pace = feePace(longestFee, BEAD_LOOK);
+    this._flow.setPace(pace.pitch, pace.speed);
     this._buildMachines(L);
 
     // The MEASURING MARKS: one per round step of $DAG (`scaleMarks`), drawn ON each vessel's glass as a short

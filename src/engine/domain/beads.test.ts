@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BeadFlow } from "./beads";
+import { BeadFlow, FEE_TRIP_S, feePace } from "./beads";
 
 type Probe = { [k: string]: unknown };
 const collect = (f: BeadFlow) => {
@@ -165,5 +165,28 @@ describe("BeadFlow", () => {
     expect(total).toBe(80);
     for (let i = 0; i < 2000; i++) f.step(0.1);
     expect(f.live + f.queued).toBe(0);
+  });
+});
+
+describe("the fee trip", () => {
+  it("runs the longest fee line in FEE_TRIP_S, the gap between beads unchanged", () => {
+    expect(FEE_TRIP_S).toBe(3);
+    const p = feePace(24, { pitch: 0.7, speed: 8 });
+    expect(p.speed).toBeCloseTo(8, 10);
+    expect(p.pitch / p.speed).toBeCloseTo(0.7 / 8, 10);
+    const long = feePace(48, { pitch: 0.7, speed: 8 });
+    expect(long.speed).toBeCloseTo(16, 10);
+    expect(long.pitch).toBeCloseTo(1.4, 10);
+  });
+  it("keeps the base pace with no fee line", () => {
+    expect(feePace(0, { pitch: 0.7, speed: 8 })).toEqual({ pitch: 0.7, speed: 8 });
+  });
+  it("re-paces a flow in flight", () => {
+    const f = new BeadFlow(16, 0.5, 2);
+    f.release("lock.bridge", 1, 10);
+    f.step(1);
+    f.setPace(1, 4);
+    f.step(1);
+    expect(collect(f)[0].t * 10).toBeCloseTo(6, 10);
   });
 });

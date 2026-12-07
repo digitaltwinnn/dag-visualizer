@@ -20,8 +20,8 @@ import type { RideId } from "./plantLayout";
 
 export class BeadFlow {
   private readonly capacity: number;
-  private readonly pitch: number;
-  private readonly speed: number;
+  private pitch: number;
+  private speed: number;
   private now = 0;
 
   // Pool, one entry per slot.
@@ -119,6 +119,13 @@ export class BeadFlow {
     this.fill();
   }
 
+  /** Re-pace the flow (event time — a layout change): every bead, in flight or waiting, rides at the new
+   *  speed, and a pipe admits the next bead one new pitch behind the last. */
+  setPace(pitch: number, speed: number): void {
+    this.pitch = pitch;
+    this.speed = speed;
+  }
+
   /** Advance the clock; free beads that reached the end; hand freed slots to the queue. */
   step(dt: number): void {
     if (!(dt > 0)) return;
@@ -207,4 +214,20 @@ export class BeadFlow {
     this.pDt = nDt;
     this.pHead = 0;
   }
+}
+
+/** THE FEE TRIP (user, 2026-12-07: the fee beads "take a long time to enter on phone while on normal
+ *  they are a bit too quick, because the tubes are placed differently" → "Yes, 3sec"): a bead takes
+ *  `FEE_TRIP_S` seconds over the LONGEST fee line of the plant on screen. Still ONE speed on every pipe
+ *  of that plant (a bead is an event, so no pipe runs faster than another); the wide plant and the tall
+ *  one each get their own. */
+export const FEE_TRIP_S = 3;
+
+/** The plant's pace: the speed that runs its longest fee ride in `FEE_TRIP_S`, and the pitch that keeps
+ *  the time between two beads what `pitch / speed` gives at the base pace — so a train reads the same
+ *  however fast it rides. A plant with no fee line keeps the base pace. */
+export function feePace(longestFee: number, base: { pitch: number; speed: number }): { pitch: number; speed: number } {
+  if (!(longestFee > 0)) return { pitch: base.pitch, speed: base.speed };
+  const speed = longestFee / FEE_TRIP_S;
+  return { speed, pitch: (base.pitch / base.speed) * speed };
 }

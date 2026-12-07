@@ -108,11 +108,13 @@ export default function SupplyCells({ accent }: { accent: string }) {
       </BandCard>
       {/* The large figure (user, same day: "Inflation 'approx' remove that text") with "a year" BESIDE it
           (user, same day: "to avoid confusion", then "not under but next to it"); under it
-          what it rests on (user, same day: "mention underneath based on 30 day issuance"). */}
+          what it rests on (user, same day: "mention underneath based on 30 day issuance"), both lines
+          centred as one block (user, same day: "add 'based on' to the same centered block"). */}
       <BandCard
         label="Inflation"
         lead={inflation != null ? <StackedLead
           hero
+          centred
           figure={<span className="inline-flex items-baseline gap-1.5">{inflationFigure(inflation)}<span className="font-sans text-body font-normal text-muted-foreground">a year</span></span>}
           note={INFLATION_BASIS}
         /> : undefined}
