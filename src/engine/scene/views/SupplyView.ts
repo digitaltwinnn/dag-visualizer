@@ -1373,6 +1373,28 @@ export class SupplyView implements SceneView {
     return { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] };
   }
 
+  /** THE BOX THE CAMERA FITS FOR A HOLDER (user, 2026-12-07: "when we navigate holders, focus the camera
+   *  on the container"; layout data, rule 6): ACROSS, the holder's standing tanks — a container's liquid
+   *  tank and its stake, a group's, the tanks its emphasis lights (`tankOfSubject`); UP, both rows' whole
+   *  height, every standing tank's, so every holder is framed at one zoom (a holder with no stake is not
+   *  brought closer) and stepping holder to holder slides along the plant. Null for a holder with
+   *  nothing on the stage (Locked), or before a layout. */
+  holderBox(holder: PlantId): { min: Vec3; max: Vec3 } | null {
+    if (!this._layout) return null;
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    let n = 0;
+    for (const t of this._tanks) {
+      if (!t.shown) continue;
+      const s = t.slot, rb = (s.w / 2) * TANK_BASE.over;
+      min[1] = Math.min(min[1], s.y - TANK_BASE.h); max[1] = Math.max(max[1], s.y + s.h);
+      if (!tankOfSubject(t.id as PartId, holder)) continue;
+      min[0] = Math.min(min[0], s.x - rb); min[2] = Math.min(min[2], s.z - rb);
+      max[0] = Math.max(max[0], s.x + rb); max[2] = Math.max(max[2], s.z + rb);
+      n++;
+    }
+    return n > 0 ? { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] } : null;
+  }
+
   /** The plant's own height, floor to the tallest tank's top (layout data): what a vertical pan of
    *  the camera stays inside. */
   heightSpan(): readonly [number, number] {

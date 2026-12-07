@@ -457,10 +457,14 @@ describe("ladderLevelOfSlot — the inverse read (which RUNG does a slot stand f
     expect(ladderLevelOfSlot("metaSnap")).toBeNull();
     expect(ladderLevelOfSlot("block")).toBeNull();
     expect(ladderLevelOfSlot("tool")).toBeNull();
-    // The Supply view's top card is the view itself, read whole: no rung, no pose of its own.
-    expect(ladderLevelOfSlot("supply")).toBeNull();
+
     // …and the AI notes card, which tops the lane without being a subject: opening it asks no pose.
     expect(ladderLevelOfSlot("notes")).toBeNull();
+  });
+  it("the Supply lane's whole-plant cards frame the resting rung when boxed — the camera follows the card (2026-12-07)", () => {
+    expect(ladderLevelOfSlot("supply")).toBe("all");
+    expect(ladderLevelOfSlot("deck")).toBe("all");
+    expect(ladderLevelOfSlot("bracket")).toBe("bracket");
   });
   it("every lane slot either names a rung or is a known non-rung slot", () => {
     for (const view of ["geo", "hyper", "ledger", "trend", "supply"] as const)

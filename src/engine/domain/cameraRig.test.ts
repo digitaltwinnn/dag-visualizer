@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { FOCUS_LEAN } from "./trendStack";
-import { FOCI, hubFraming, HUB_CLOSE, geoFraming, REST_ASPECT, aspectFit, easeInOutQuad, CAM_ZOOM, dollyBack, RAILS_HIDDEN_DOLLY, railsLean, restOrbit, restPitch, nodeFraming, cohortFraming, isSamePose, nudgeMix, NUDGE_AMP, NUDGE_DUR, NUDGE_SAME, closeness, CLOSE_FAR_ALT, CLOSE_NEAR_ALT, NODE_RAISE, orbitLerp, clampPose, trendFocusPush, TREND_FOCUS_PUSH, trendFit, panRise, plantFit, PLANT_FIT, PLANT_RISE } from "./cameraRig";
+import { FOCI, hubFraming, HUB_CLOSE, geoFraming, REST_ASPECT, aspectFit, easeInOutQuad, CAM_ZOOM, dollyBack, RAILS_HIDDEN_DOLLY, railsLean, restOrbit, restPitch, nodeFraming, cohortFraming, isSamePose, nudgeMix, NUDGE_AMP, NUDGE_DUR, NUDGE_SAME, closeness, CLOSE_FAR_ALT, CLOSE_NEAR_ALT, NODE_RAISE, orbitLerp, clampPose, trendFocusPush, TREND_FOCUS_PUSH, trendFit, panRise, plantFit, PLANT_FIT, PLANT_RISE, HOLDER_FIT } from "./cameraRig";
 
 // NO Snapshots framing is pinned here, because the view HAS none: it owns one pose, `FOCI.ledger`,
 // and every rung stands on it (the commit tilt became that pose, user 2026-11-01). Five framings
@@ -683,6 +683,17 @@ describe("plantFit — the Supply plant's resting distance, fitted to the rail g
     const at = (bandW: number) => { const pos = new THREE.Vector3(), tgt = new THREE.Vector3(); plantFit(f.pos, f.target, box, fov, bandW, 700, viewH, pos, tgt); return pos.distanceTo(tgt); };
     expect(at(500)).toBeGreaterThan(at(700));
     expect(at(700)).toBeGreaterThan(at(1400));
+  });
+  it("a HOLDER is fitted at HOLDER_FIT, short of the plant's share, so its neighbours stay in the frame (2026-12-07)", () => {
+    expect(HOLDER_FIT).toBeLessThan(PLANT_FIT);
+    const tank = { min: [-6, -1, -2], max: [-2, 13, 2] };
+    const pos = new THREE.Vector3(), tgt = new THREE.Vector3();
+    plantFit(f.pos, f.target, tank, fov, 600, 700, viewH, pos, tgt, HOLDER_FIT);
+    expect(tgt.x).toBeCloseTo(-4); // aimed at the holder, on the plant's own heading
+    expect(pos.y).toBe(tgt.y);
+    const full = new THREE.Vector3(), ft = new THREE.Vector3();
+    plantFit(f.pos, f.target, tank, fov, 600, 700, viewH, full, ft);
+    expect(pos.distanceTo(tgt)).toBeGreaterThan(full.distanceTo(ft));
   });
   it("is safe in place (outPos === pos)", () => {
     const pos = f.pos.clone(), tgt = f.target.clone();

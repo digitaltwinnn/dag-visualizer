@@ -539,18 +539,23 @@ export function trendFit(pos: THREE.Vector3, target: THREE.Vector3, distance: nu
 // the target, which is what this decides — and the rails-hidden lean is here as the band's width.
 // ⚠️ LAYOUT DATA (rule 6): the box is the layout's (`SupplyView.fitBox`), never a rendered transform.
 export const PLANT_FIT = 0.94;
+/** A HOLDER'S SHARE OF THE BAND (user, 2026-12-07: "when we navigate holders, focus the camera on the
+ *  container"): the same fit over the holder's column, both rows high (`SupplyView.holderBox`), short of
+ *  the band so the columns either side stay in the frame and say where in the plant it stands. */
+export const HOLDER_FIT = 0.7;
 /** HOW HIGH OVER THE PLANT'S MIDDLE THE CAMERA STANDS, per unit of its distance: the view from above
  *  the tuned pose had (~15°, user 2026-12-07: "I don't like the lower angle" of ~8°), kept by a level
  *  camera and a lens shift. */
 export const PLANT_RISE = 14.1 / 52.5;
 /** Stand the camera LEVEL on `pos`→`target`'s heading, `PLANT_RISE` over the box's middle per unit
  *  of distance, facing the box's middle (x; the target's z), at the distance where the box spans
- *  `PLANT_FIT` of the band (`bandW` × `bandH` px, the canvas `viewH` px tall, the lens `fovDeg`
+ *  `fit` (`PLANT_FIT` by default) of the band (`bandW` × `bandH` px, the canvas `viewH` px tall, the lens `fovDeg`
  *  vertical). Writes `outPos` and `outTarget` (level with the camera) and returns the LENS SHIFT, in
  *  px down, that centres the box vertically. */
 export function plantFit(
   pos: THREE.Vector3, target: THREE.Vector3, box: { min: readonly number[]; max: readonly number[] },
   fovDeg: number, bandW: number, bandH: number, viewH: number, outPos: THREE.Vector3, outTarget: THREE.Vector3,
+  fit: number = PLANT_FIT,
 ): number {
   const hx = pos.x - target.x, hz = pos.z - target.z, hd = Math.hypot(hx, hz);
   if (!(hd > 1e-6)) { outPos.copy(pos); outTarget.copy(target); return 0; }
@@ -558,7 +563,7 @@ export function plantFit(
   const bx = hx / hd, bz = hz / hd; // the horizontal backward axis; right = (bz, 0, −bx), up = +y
   const tx = (box.min[0] + box.max[0]) / 2, ty = (box.min[1] + box.max[1]) / 2, tz = target.z;
   const s = Math.max(1, viewH) / (2 * Math.tan((fovDeg * Math.PI) / 360));
-  const spanW = PLANT_FIT * Math.max(1, bandW), spanH = PLANT_FIT * Math.max(1, bandH);
+  const spanW = fit * Math.max(1, bandW), spanH = fit * Math.max(1, bandH);
   // The box's projected extent from a camera `d` back: [minX, maxX, minY, maxY] px, null if behind.
   const ext = (d: number): [number, number, number, number] | null => {
     const cx = tx + bx * d, cy = ty + rise * d, cz = tz + bz * d;

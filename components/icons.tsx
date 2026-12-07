@@ -68,7 +68,7 @@ export const VIEW_ICONS: Record<Mode, LucideIcon> = {
   // that offers the measured history (the bar's view switch, the footer) wears this.
   trend: ChartSpline,
   // The supply view: a gauge reading how much there is (the spec's default mark, final in Phase 2).
-  supply: Gauge,
+  supply: Coins,
   // The one consolidated placeholder view: a dashed circle — not yet formed, the same dashed
   // grammar the Blueprint wireframes speak. The coming features' own marks (Radar,
   // ArrowLeftRight, HandCoins) moved into the Blueprint gallery that previews them.

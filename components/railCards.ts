@@ -64,8 +64,13 @@ export function ladderLevelOfSlot(id: string): FocusLevel | null {
   for (const [level, slot] of Object.entries(LADDER_SLOT)) {
     if (slot === id) return level as FocusLevel;
   }
-  return null;
+  return WHOLE_SLOT[id] ?? null;
 }
+/** THE CARDS THAT STAND FOR THE WHOLE VIEW and frame its resting rung when boxed (user, 2026-12-07:
+ *  "camera movement should follow the card rung"): the Supply lane's Supply card and Issued and removed
+ *  are the plant read whole, so boxing either over a holder's card takes the camera back to the plant,
+ *  and boxing Holders again frames the holder. Not rungs of their own: no deselect step, no ghost. */
+const WHOLE_SLOT: Readonly<Record<string, FocusLevel>> = { supply: "all", deck: "all" };
 
 /** The FACTS-RAIL DISPLAY LANE per view, coarsest→finest, top-down.
  *

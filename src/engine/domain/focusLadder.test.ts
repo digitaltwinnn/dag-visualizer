@@ -17,9 +17,9 @@ describe("focusLadder — the per-view rung tables (spec 2026-07-18)", () => {
     expect(LADDERS.ledger.map((r) => r.level)).toEqual(["network", "all"]);
   });
 
-  it("supply's ladder runs bracket → all — one plant rung, one pose, no node rung (2026-12-07)", () => {
+  it("supply's ladder runs bracket → all — one plant rung, no node rung; the holder framed, the rest the plant (2026-12-07)", () => {
     expect(LADDERS.supply.map((r) => r.level)).toEqual(["bracket", "all"]);
-    expect(new Set(LADDERS.supply.map((r) => r.resolver))).toEqual(new Set(["supplyOverview"]));
+    expect(LADDERS.supply.map((r) => r.resolver)).toEqual(["supplyHolder", "supplyOverview"]);
   });
 
   it("active() truth table — supply", () => {

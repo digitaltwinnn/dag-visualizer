@@ -42,7 +42,7 @@ export type ResolverKey =
   | "geoNode" | "geoCohort" | "geoCountry" | "geoNetwork" | "geoOverview"
   | "hyperNode" | "hyperComposition" | "hyperNetwork" | "hyperOverview"
   | "ledgerNetwork" | "ledgerOverview"
-  | "trendNetwork" | "trendOverview" | "supplyOverview";
+  | "trendNetwork" | "trendOverview" | "supplyOverview" | "supplyHolder";
 
 export interface Rung {
   level: FocusLevel;
@@ -90,13 +90,14 @@ export const LADDERS: Record<View3D, Rung[]> = {
     { level: "all",     active: () => true,                resolver: "trendOverview" },
   ],
   // The supply ladder: ONE plant rung over the resting plant (the holder, or the deck — a line held
-  // under the deck lights in the scene and is read on the deck's card). The plant has ONE
-  // pose (camera principle 2), so every rung resolves to it and a commit is answered by the same-pose
-  // nudge; the rungs still drive the deselect stepping, the carry policy and the rail's lane. NO NODE
+  // under the deck lights in the scene and is read on the deck's card). THE CAMERA FOLLOWS THE RUNG
+  // (user, 2026-12-07: "camera movement should follow the card rung. When we navigate holders, focus
+  // the camera on the container"): a holder is framed on its own tanks (`supplyHolder`), and the deck,
+  // a line or a holder with nothing on the stage (Locked) falls through to the plant's pose. NO NODE
   // RUNG (user, 2026-12-04: "Metagraph and node are not relevant in this view"): a carried node holds
   // its selection and is shown nowhere here, the Snapshots view's rule.
   supply: [
-    { level: "bracket", active: (s) => s.plantBracket != null,  resolver: "supplyOverview" },
+    { level: "bracket", active: (s) => s.plantBracket != null,  resolver: "supplyHolder" },
     { level: "all",     active: () => true,                     resolver: "supplyOverview" },
   ],
 };

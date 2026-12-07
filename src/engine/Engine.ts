@@ -37,7 +37,7 @@ import { liveArrivals } from "./domain/arrivals";
 import { BRIEFING_COVER, BRIEFING_PACE, BRIEFING_RELEASE_MS, BRIEFING_SETTLE_MS, liftSettling } from "./domain/briefing";
 import { SHEET_SHIFT_K, chromeShiftPx, sheetShiftPx, stripShiftPx } from "./domain/sheetShift";
 import { ChromeBounds } from "./ChromeBounds";
-import { FOCI, nodeFraming, cohortFraming, trendFocusPush, trendFit, panRise, plantFit } from "./domain/cameraRig";
+import { FOCI, HOLDER_FIT, PLANT_FIT, nodeFraming, cohortFraming, trendFocusPush, trendFit, panRise, plantFit } from "./domain/cameraRig";
 import { elevationCap, isDrag, orbitAbout, orbitAllowed, orbitAngles } from "./domain/subjectOrbit";
 import { countryFraming } from "./domain/countryShape";
 import { R as GEO_R, LAND_H } from "./domain/geoLayout";
@@ -59,7 +59,7 @@ import { CalloutSync, type CalloutState } from "./CalloutSync";
 import { Picking } from "./Picking";
 import { TrendStackSync, type TrendStackState } from "./TrendStackSync";
 import { PlantLabelSync, type PlantLabelRect } from "./PlantLabelSync";
-import { feeLineOfNet, plantArrangement, type LabelId, type PlantArrangement, type PlantId } from "./domain/plantLayout";
+import { feeLineOfNet, holderOf, plantArrangement, type LabelId, type PlantArrangement, type PlantId } from "./domain/plantLayout";
 import { tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
 import { payerlessNets, supplyEvents } from "@/src/data/supplyEvents";
@@ -2159,17 +2159,39 @@ export class Engine {
         this.cam.focus(this._plantArrangement === "tall" ? "supplyTall" : "supply");
         return true;
       }
-      const el = this.ctx.renderer.domElement;
-      const h = el.clientHeight || window.innerHeight;
-      const c = this._chrome.read();
-      const bandH = Math.max(1, (c.bandOn ? c.bandTop : h) - c.top);
-      const f = FOCI.supply;
-      this._lensFrac = plantFit(f.pos, f.target, box, this.ctx.camera.fov, clearGapPx(window.innerWidth, this.railsHidden), bandH, h, this.cam.out.pos, this.cam.out.target) / h;
-      this.cam.tweenTo(this.cam.out.pos, this.cam.out.target, false);
+      this._fitPlant(box, PLANT_FIT);
+      return true;
+    },
+    // THE HOLDER RUNG FRAMES THE HOLDER (user, 2026-12-07: "camera movement should follow the card rung.
+    // When we navigate holders, focus the camera on the container"): the plant's own fit, over the
+    // holder's standing tanks (`SupplyView.holderBox`, layout data) at `HOLDER_FIT` of the band — the
+    // same level camera and heading, so stepping holder to holder slides along the plant. The deck, a
+    // line and a holder with nothing on the stage (Locked) answer false and fall through to the plant's
+    // pose. The phone's tall plant keeps its one tuned pose (a level, pitch-locked camera the finger
+    // slides), so it falls through too.
+    supplyHolder: () => {
+      if (this._plantArrangement !== "wide") return false;
+      const st = useStore.getState();
+      const holder = holderOf(st.plantBracket, st.plantPart);
+      const box = holder ? this.plant.holderBox(holder) : null;
+      if (!box) return false;
+      this._fitPlant(box, HOLDER_FIT);
       return true;
     },
   };
 
+
+  /** Fly the wide plant's level camera to fit `box` at `fit` of the band between the rails and the bars
+   *  (`cameraRig.plantFit`), with the lens shift it returns. History's species of fit: `dolly: false`. */
+  private _fitPlant(box: { min: readonly number[]; max: readonly number[] }, fit: number): void {
+    const el = this.ctx.renderer.domElement;
+    const h = el.clientHeight || window.innerHeight;
+    const c = this._chrome.read();
+    const bandH = Math.max(1, (c.bandOn ? c.bandTop : h) - c.top);
+    const f = FOCI.supply;
+    this._lensFrac = plantFit(f.pos, f.target, box, this.ctx.camera.fov, clearGapPx(window.innerWidth, this.railsHidden), bandH, h, this.cam.out.pos, this.cam.out.target, fit) / h;
+    this.cam.tweenTo(this.cam.out.pos, this.cam.out.target, false);
+  }
 
   // Resolve the camera for the CURRENT selection state by walking the current view's ladder  // (domain/focusLadder.LADDERS) — the one entry point every selection-driven camera flight
   // goes through (a filter/country/cohort/layer/inspect change, a view switch, a transition
