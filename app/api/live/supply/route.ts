@@ -3,6 +3,8 @@ import { partitionHolders, type HolderPartition } from "@/src/data/holderGroups"
 import type { SupplyStocks } from "@/src/data/supplyStocks";
 import { sampledIds } from "@/src/net/lineage";
 import { delegatedStakes } from "../../supply/delegatedStakes";
+import { readEpochPace } from "../../supply/pace";
+import type { EpochPace } from "@/src/data/supplyWindow";
 import { servedStakes, storedStakes, type StoredStakes } from "../../supply/stakeSample";
 import { StocksHold, readStocks } from "../../supply/stocks";
 import { readHolderWallets, withStakes } from "../../supply/wallets";
@@ -89,6 +91,20 @@ async function stakesNow(): Promise<StoredStakes> {
   return lastStakes;
 }
 
+/** THE EPOCH PACE (`supply/pace.ts`): two block-explorer reads an hour per instance, the last pace held
+ *  when a read fails or runs past the answer's budget, null only before one has landed here. It never
+ *  throws. */
+const PACE_MS = 3_600_000;
+let lastPace: EpochPace | null = null;
+async function paceNow(): Promise<EpochPace | null> {
+  try {
+    lastPace = (await memo("supply-pace", PACE_MS, () => readEpochPace(getJson))).value;
+  } catch (e) {
+    console.error("live/supply: the epoch pace was not read; serving the last one", e instanceof Error ? e.message : e);
+  }
+  return lastPace;
+}
+
 /** The instance's last complete stocks reading. */
 const hold = new StocksHold();
 
@@ -102,6 +118,8 @@ export async function GET() {
   await hold.recall(); // a cold instance's last reading, from the data cache (once)
   // The stored stake set, and the sampler's refusal with it: a path that refused the sampler is shut
   // for this instance's ledger read too.
+  // The pace waits no longer than the holder pass; a read past it lands for the next answer.
+  const paceRead = within(paceNow(), HOLDER_BUDGET_MS).then((p) => p ?? lastPace, () => lastPace);
   const stakesRead = stakesNow().then((s) => { if (s.refusedAt != null) delegatedStakes.holdFrom(s.refusedAt); return s; });
   await stakesRead;
   let fresh: { value: SupplyStocks; ageMs: number } | null = null;
@@ -115,7 +133,7 @@ export async function GET() {
   if (!stocks) {
     return NextResponse.json({ error: "live feed unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
-  const [used, stakes] = await Promise.all([passFor(pass, deadline), stakesRead]);
+  const [used, stakes, pace] = await Promise.all([passFor(pass, deadline), stakesRead, paceRead]);
   let holders: HolderPartition | null = null;
   if (used) {
     const r = used.value;
@@ -129,5 +147,5 @@ export async function GET() {
   // The memo's age dates this pass's reading; a held one is dated by its own `at` (the client reads
   // both, and never reports a held reading as fresh).
   const memoAgeMs = fresh && fresh.value.at === stocks.at ? fresh.ageMs : Math.max(0, Date.now() - stocks.at);
-  return NextResponse.json({ stocks, holders, limits, memoAgeMs }, { headers: { "Cache-Control": cacheControl(WINDOW) } });
+  return NextResponse.json({ stocks, holders, limits, pace, memoAgeMs }, { headers: { "Cache-Control": cacheControl(WINDOW) } });
 }

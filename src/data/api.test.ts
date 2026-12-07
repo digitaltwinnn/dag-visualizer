@@ -389,6 +389,18 @@ describe("NetworkData supply feed", () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
+  it("carries the epoch pace, keeps the newer one, and keeps it through an answer without one", async () => {
+    const stocks = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 0, total: 3.9e9, circulated: 2.9e9, at: 0 };
+    const pace = (toTs: number) => ({ from: { ordinal: 1, epoch: 10, ts: 1_000 }, to: { ordinal: 7, epoch: 11, ts: toTs } });
+    const answers: unknown[] = [pace(70_000), pace(60_000), undefined, { from: 1 }];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ stocks, holders: null, pace: answers.shift(), memoAgeMs: 0 }))));
+    const nd = new NetworkData();
+    for (let i = 0; i < 4; i++) {
+      await nd._fetchSupply();
+      expect(nd.supply()?.pace).toEqual(pace(70_000));
+    }
+    vi.unstubAllGlobals();
+  });
   it("carries the holder groups beside the stocks; a malformed partition reads as none", async () => {
     const stocks = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 0, total: 3.9e9, circulated: 2.9e9, at: 0 };
     const holders = partitionHolders(stocks, [], true);

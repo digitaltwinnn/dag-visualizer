@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inflationFigure, inflationPercent, netInflation, windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, epochSpan, foldSpan, foldWindow, lastFeeAt, settledWindow, spanRates } from "./supplyWindow";
+import { inflationFigure, inflationPercent, isEpochPace, mintRate, netInflation, paceDays, secondsPerEpoch, windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, epochSpan, foldSpan, foldWindow, lastFeeAt, settledWindow, spanRates } from "./supplyWindow";
 import type { SnapshotExact } from "./types";
 
 const ex = (ordinal: number, totalFee: number, blockFee: number[], mint?: number): SnapshotExact =>
@@ -149,18 +149,45 @@ describe("windowAmount", () => {
   });
 });
 
-describe("netInflation — the mint rule less the fees at the window's rate (2026-12-07)", () => {
-  it("is null without a fee rate or a supply (rule 10)", () => {
-    expect(netInflation(null, 4e9)).toBeNull();
-    expect(netInflation(14, null)).toBeNull();
-    expect(netInflation(14, 0)).toBeNull();
+// The rule's own pace: 8,766 hours a year over 485,502 epochs, ~65.0 seconds an epoch.
+const RULE_S = (8766 * 3600) / 485_502;
+const mark = (ordinal: number, epoch: number, ts: number) => ({ ordinal, epoch, ts });
+
+describe("the epoch pace — two globals a month apart (2026-12-07)", () => {
+  const pace = { from: mark(7_260_288, 1_000_000, Date.UTC(2026, 10, 7)), to: mark(7_510_288, 1_041_667, Date.UTC(2026, 11, 7)) };
+  it("accepts two marks only when the later one is later in ordinal, epoch and time", () => {
+    expect(isEpochPace(pace)).toBe(true);
+    expect(isEpochPace({ from: pace.to, to: pace.from })).toBe(false);
+    expect(isEpochPace({ from: pace.from, to: { ...pace.to, epoch: pace.from.epoch } })).toBe(false);
+    expect(isEpochPace({ from: pace.from })).toBe(false);
+    expect(isEpochPace(null)).toBe(false);
   });
-  it("is the 2% rule with no fees", () => {
-    expect(netInflation(0, 4e9)).toBeCloseTo(0.02, 12);
+  it("measures the seconds an epoch takes over the span, and the span in days", () => {
+    expect(secondsPerEpoch(pace)).toBeCloseTo((30 * 86_400) / 41_667, 9);
+    expect(secondsPerEpoch(null)).toBeNull();
+    expect(paceDays(pace)).toBe(30);
+  });
+  it("issues the rule's 2% at the rule's pace, and more when epochs run faster", () => {
+    expect(mintRate(RULE_S)).toBeCloseTo(0.02, 12);
+    expect(mintRate(RULE_S / 1.1)).toBeCloseTo(0.022, 12);
+    expect(mintRate(null)).toBeNull();
+    expect(mintRate(0)).toBeNull();
+  });
+});
+
+describe("netInflation — the mint at the measured pace less the fees at the window's rate (2026-12-07)", () => {
+  it("is null without a pace, a fee rate or a supply (rule 10)", () => {
+    expect(netInflation(14, 4e9, null)).toBeNull();
+    expect(netInflation(null, 4e9, RULE_S)).toBeNull();
+    expect(netInflation(14, null, RULE_S)).toBeNull();
+    expect(netInflation(14, 0, RULE_S)).toBeNull();
+  });
+  it("is the 2% rule with no fees at the rule's pace", () => {
+    expect(netInflation(0, 4e9, RULE_S)).toBeCloseTo(0.02, 12);
   });
   it("takes the fees a year off as a share of the same supply", () => {
     // 100 $DAG an hour over 8,766 hours is 876,600 $DAG, 0.0219% of 4B.
-    expect(netInflation(100, 4e9)).toBeCloseTo(0.02 - 876_600 / 4e9, 12);
+    expect(netInflation(100, 4e9, RULE_S)).toBeCloseTo(0.02 - 876_600 / 4e9, 12);
   });
   it("is written to two decimals, said to be approximate", () => {
     expect(inflationPercent(0.0187)).toBe("Approx. 1.9% a year");

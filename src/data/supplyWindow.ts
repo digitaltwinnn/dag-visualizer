@@ -1,4 +1,4 @@
-import { MINT_RATE, type MintClass } from "@/src/data/supplyFacts";
+import { EPOCHS_PER_YEAR, MINT_RATE, type MintClass } from "@/src/data/supplyFacts";
 import type { SnapshotExact } from "@/src/data/types";
 
 // THE SUPPLY VIEW'S WINDOW TOTALS: minted, burned and net over the live window's exact reads. Pure.
@@ -185,15 +185,52 @@ export function windowAmount(amount: number | null | undefined, t: Pick<SupplyWi
 /** Hours in a year, the Julian year (365.25 days) — the unit a per-hour rate is stated a year in. */
 const HOURS_PER_YEAR = 8766;
 
+/** One global snapshot's place in time: its ordinal, its epoch (`epochProgress`) and its timestamp (ms). */
+export type EpochMark = { ordinal: number; epoch: number; ts: number };
+/** THE EPOCH PACE (user, 2026-12-07: "so its more than 2% inflation?" → "yes"): two global snapshots
+ *  about 30 days apart, read from the block explorer by the supply route (`app/api/supply/pace.ts`). */
+export type EpochPace = { from: EpochMark; to: EpochMark };
+
+const isMark = (x: unknown): x is EpochMark => {
+  const o = x && typeof x === "object" ? (x as Record<string, unknown>) : null;
+  return !!o && [o.ordinal, o.epoch, o.ts].every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0);
+};
+/** A well-formed pace: both marks, the later one later in ordinal, epoch and time. */
+export function isEpochPace(x: unknown): x is EpochPace {
+  const o = x && typeof x === "object" ? (x as Record<string, unknown>) : null;
+  return !!o && isMark(o.from) && isMark(o.to) && o.to.ordinal > o.from.ordinal && o.to.epoch > o.from.epoch && o.to.ts > o.from.ts;
+}
+
+/** The MEASURED seconds an epoch takes over the pace's span; null with no pace (rule 10). */
+export function secondsPerEpoch(p: EpochPace | null | undefined): number | null {
+  if (!p || !isEpochPace(p)) return null;
+  return (p.to.ts - p.from.ts) / 1000 / (p.to.epoch - p.from.epoch);
+}
+
+/** The pace's span in whole days, as the card states it ("the last 30 days"). */
+export function paceDays(p: EpochPace): number {
+  return Math.round((p.to.ts - p.from.ts) / 86_400_000);
+}
+
+/** THE MINT A YEAR, as a share of the supply, at a measured epoch pace. The protocol mints
+ *  `MINT_RATE * supply / EPOCHS_PER_YEAR` every epoch — 2% a year only if an epoch takes the 65 seconds
+ *  `EPOCHS_PER_YEAR` assumes. A faster network fits more epochs in a calendar year and issues more. */
+export function mintRate(secPerEpoch: number | null | undefined): number | null {
+  if (secPerEpoch == null || !(secPerEpoch > 0) || !Number.isFinite(secPerEpoch)) return null;
+  return (MINT_RATE * (HOURS_PER_YEAR * 3600)) / secPerEpoch / EPOCHS_PER_YEAR;
+}
+
 /** THE NET INFLATION, the Issued and removed card's title (user, 2026-12-07: "what about inflation, then
- *  the issued vs removed can show a percentage (2% minus the fees distributed)"): the protocol's mint
- *  rule, `MINT_RATE` a year of the supply, less the fees at the live window's rate as a share of the
- *  same supply a year. The mint is the RULE (paid once an epoch, a few minutes' window holds it whole or
- *  not at all, so its measured rate is no annual reading); the fees are MEASURED. Null with no fee rate
- *  (fewer than two landed reads) or no supply read (rule 10). */
-export function netInflation(feesPerHour: number | null | undefined, ledgerSupply: number | null | undefined): number | null {
-  if (feesPerHour == null || !Number.isFinite(feesPerHour) || ledgerSupply == null || !(ledgerSupply > 0)) return null;
-  return MINT_RATE - (feesPerHour * HOURS_PER_YEAR) / ledgerSupply;
+ *  the issued vs removed can show a percentage (2% minus the fees distributed)"): the mint a year at the
+ *  MEASURED 30-day epoch pace (`mintRate` — the rule's 2% assumes a pace the network does not keep;
+ *  user, same day, "so its more than 2% inflation?" → "yes"), less the fees at the live window's rate as
+ *  a share of the same supply a year. A few minutes' window holds the mint whole or not at all, so the
+ *  mint is read over a month; the fees are the window's. Null with no pace, no fee rate (fewer than two
+ *  landed reads) or no supply read (rule 10). */
+export function netInflation(feesPerHour: number | null | undefined, ledgerSupply: number | null | undefined, secPerEpoch: number | null | undefined): number | null {
+  const mint = mintRate(secPerEpoch);
+  if (mint == null || feesPerHour == null || !Number.isFinite(feesPerHour) || ledgerSupply == null || !(ledgerSupply > 0)) return null;
+  return mint - (feesPerHour * HOURS_PER_YEAR) / ledgerSupply;
 }
 
 /** The net inflation written as the card states it, a title: "Approx. 1.9% a year" — ONE decimal, and

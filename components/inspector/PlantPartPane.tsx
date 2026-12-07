@@ -13,7 +13,7 @@ import { cardKindOf, feeNetOf, holderOf, type PlantId } from "@/src/engine/domai
 import { QualifierChip, SectionLabel } from "@/components/inspector/parts";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { inflationPercent, netInflation } from "@/src/data/supplyWindow";
+import { inflationPercent, netInflation, secondsPerEpoch } from "@/src/data/supplyWindow";
 import { networkMark } from "@/components/explorer/nodeRow";
 import { useStore } from "@/src/store/store";
 import { UNOWNED_HUE } from "@/src/data/hoverSubject";
@@ -36,12 +36,13 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 // except a held FEE LINE, which IS its network: the deck card then also pairs on `hoverFilter` for that
 // network, in the network's own hue.
 
-/** The deck's title: the net inflation a year, the mint rule less the fees at the window's rate
- *  (`netInflation`), else its name while the rate or the supply is still being read. */
+/** The deck's title: the net inflation a year, the mint at the measured 30-day epoch pace less the fees
+ *  at the window's rate (`netInflation`), else its name while the pace, the rate or the supply is still
+ *  being read. */
 function DeckTitle() {
   const { rates } = useSupplyWindow("Issued and removed card");
-  const ledger = useSupplyStocks("Issued and removed card")?.stocks.ledger;
-  const v = netInflation(rates?.burned, ledger);
+  const supply = useSupplyStocks("Issued and removed card");
+  const v = netInflation(rates?.burned, supply?.stocks.ledger, secondsPerEpoch(supply?.pace));
   return <>{v != null ? inflationPercent(v) : plantName("deck")}</>;
 }
 

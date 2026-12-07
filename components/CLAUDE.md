@@ -2517,10 +2517,13 @@ and removed'), holders (=each individual container, no 'team' grouping at all)")
 `notes` · `supply` · `deck` · `bracket` (`components/railCards.ts`). **Issued and removed** (slot `deck`)
 always stands; its eyebrow is "Inflation" and its TITLE IS THE NET INFLATION — "Approx. 2% a year"
 (user, same day: "what about inflation, then the issued vs removed can show a percentage (2% minus the
-fees distributed)", then "say 'approx'", then "go to 1 digit and if that digit is 0 go to 0 digits"): the 2% mint RULE less the fees at the window's
-MEASURED rate a year, over the ledger supply (`supplyWindow.netInflation` / `inflationPercent`; the mint
-is the rule because a few minutes' window holds an epoch's mint whole or not at all). Its name until the
-fee rate and the supply are read; the body's Net tab says it in full, and the callout
+fees distributed)", then "say 'approx'", then "go to 1 digit and if that digit is 0 go to 0 digits"): the mint a year at the
+network's MEASURED 30-day epoch pace (`supplyWindow.mintRate`; user, same day, "so its more than 2% inflation?"
+→ "yes": the rule's 2% assumes 65 seconds an epoch) less the fees at the window's MEASURED rate a year, over
+the ledger supply (`supplyWindow.netInflation` / `inflationPercent`; the mint is read over a month because a
+few minutes' window holds an epoch's mint whole or not at all). Its name until the pace, the fee rate and
+the supply are read; the body's Net tab works it — Epoch pace ("60.2 seconds, last 30 days"), Issued a year
+("2.16% of the supply"), Inflation — and the callout
 carries it as the title with "Issued N $DAG" and "Removed N $DAG" under it. **Its body is design 2B**
 (user, 2026-12-07, in the brainstorming companion: "since x PM should be in the section below … dont count
 the events, [put] the value in the tab header … combine the tab and section above"): "Since <time>" with

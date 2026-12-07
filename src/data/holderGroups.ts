@@ -26,6 +26,7 @@
 //     bridge and Team Foundation fold back into Community, and the reader leaves their tanks off the
 //     stage. The team's protocol-named tanks and the Metagraphs tank still stand.
 import type { HolderGroup, LiquidTank } from "./supplyFacts";
+import type { EpochPace } from "./supplyWindow";
 import { LOCKED_ADDRESSES, STRANDED_STARDUST, TEAM_WALLETS } from "./supplyFacts";
 import { stockPlanes, type SupplyStocks } from "./supplyStocks";
 
@@ -130,7 +131,9 @@ export type HolderPartition = {
 
 /** What the supply feed answers: the stocks, and the holder groups cut from them (null while the
  *  holder reads have not landed or failed wholesale — the plant then stands as `READ_TANKS`). */
-export type SupplyReading = { stocks: SupplyStocks; holders: HolderPartition | null };
+/** `pace`: the 30-day epoch pace the net inflation is annualised at (`supplyWindow.EpochPace`), absent
+ *  until the route has served one. */
+export type SupplyReading = { stocks: SupplyStocks; holders: HolderPartition | null; pace?: EpochPace };
 
 /** What the reads add beside the wallets: every metagraph wallet by role, and the networks whose
  *  record could not be read. */

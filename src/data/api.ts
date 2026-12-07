@@ -6,6 +6,7 @@
 import { dataTime } from "./liveAge";
 import { isHolderPartition, repartition, type SupplyReading } from "./holderGroups";
 import { isSupplyStocks, newerStocks } from "./supplyStocks";
+import { isEpochPace } from "./supplyWindow";
 import type { Unbonding } from "./unbonding";
 import { META_CATCHUP_MAX, chainNeedsCatchUp, chainToRecord, globalsToAppend, missedGlobals, nextCatchUpLimit } from "./liveMerge";
 import type { LiveAnswer } from "@/src/data/types";
@@ -527,8 +528,13 @@ export class NetworkData {
         if (newerH) holders = stocks === s ? h : repartition(stocks, h);
         else if (!stocksMoved || !prevH) holders = prevH;
         else holders = sameAgeH && stocks === s ? h : repartition(stocks, prevH);
-        if (stocksMoved || holders !== prevH) {
-          this._supply = { stocks, holders };
+        // The epoch pace rides beside them (`supplyWindow.EpochPace`): a well-formed one replaces the
+        // held one when it is newer, else the held one stays.
+        const pj: unknown = json?.pace;
+        const prevP = prev?.pace;
+        const pace = isEpochPace(pj) && (!prevP || pj.to.ts > prevP.to.ts) ? pj : prevP;
+        if (stocksMoved || holders !== prevH || pace !== prevP) {
+          this._supply = pace ? { stocks, holders, pace } : { stocks, holders };
           this._emit("supply", this._supply);
         }
         // Dated by the reading's own time, never by "now": a held reading ages, and the pulse strip's

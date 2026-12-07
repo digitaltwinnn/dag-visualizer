@@ -87,7 +87,7 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 import { plantFigure } from "@/src/data/plantFigures";
 import { plantKind, plantName } from "@/src/data/plantNames";
 import { tankReadings } from "@/src/data/supplyStocks";
-import { burnedOf, inflationPercent, netInflation, windowAmount } from "@/src/data/supplyWindow";
+import { burnedOf, inflationPercent, netInflation, secondsPerEpoch, windowAmount } from "@/src/data/supplyWindow";
 import { compactDag } from "@/src/util/format";
 import { holderOf } from "@/src/engine/domain/plantLayout";
 
@@ -754,7 +754,7 @@ export default function SceneCallout() {
       if (id === "deck") {
         // Issued and removed: the card's own title, the net inflation (`netInflation`), and under it
         // what the window issued and removed; until the window settles it wears its name and reads.
-        const v = netInflation(plantWin.rates?.burned, supply?.stocks.ledger);
+        const v = netInflation(plantWin.rates?.burned, supply?.stocks.ledger, secondsPerEpoch(supply?.pace));
         const minted = windowAmount(plantWindow.minted, plantWindow), fees = windowAmount(burnedOf(plantWindow), plantWindow);
         const say = (a: typeof minted) => (a.state === "amount" ? `${compactDag(a.amount)} $DAG` : "0 $DAG");
         m = {

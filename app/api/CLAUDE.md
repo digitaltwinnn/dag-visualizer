@@ -431,7 +431,12 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   answers with it re-partitioned against the stocks served and dated (`holdersAt`); `holders: null` only
   when no pass has ever landed on the instance, and the client keeps its last partition through a null.
   The answer carries `limits` — `{ ledgerAt, stakeAt, breakerOpenUntil | null }` — so the path's
-  condition is visible.
+  condition is visible. **And `pace`** (2026-12-07, `supply/pace.ts`): the newest global snapshot and the
+  one 250,000 ordinals before it (~30 days), each `{ ordinal, epoch, ts }` from the BLOCK EXPLORER
+  (`epochProgress`, `timestamp`) — two reads an hour per instance under its own memo, waiting no longer
+  than the holder budget, the last pace held on a failure, `null` before one has landed. The net
+  inflation annualises the mint from it (`supplyWindow.mintRate`): the protocol mints per EPOCH, and
+  measured epochs run ~60 s against the 65 s its 485,502-a-year assumes. Never L0.
   ⚠️ **L0's `/delegated-stakes/*` is rate-limited BY PATH at its CDN, and the limit is UNKNOWN — do not
   probe it.** Measured twice: on 2026-12-02 ~30 per-wallet stake reads every ~55 s drew a CloudFront
   403 "Request blocked" on the whole path, `rewards-info` included, while `/dag/total-supply` and

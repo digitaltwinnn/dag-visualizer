@@ -14,8 +14,8 @@ import { cn } from "@/lib/utils";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantRowName } from "@/src/data/plantNames";
 import { feesByLine } from "@/src/data/supplyEvents";
-import { MINT_RATE, type MintClass } from "@/src/data/supplyFacts";
-import { burnSharePercent, burnedOf, inflationPercent, netInflation, windowNote } from "@/src/data/supplyWindow";
+import type { MintClass } from "@/src/data/supplyFacts";
+import { burnSharePercent, burnedOf, inflationPercent, mintRate, netInflation, paceDays, secondsPerEpoch, windowNote } from "@/src/data/supplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { UNLISTED_FEE_LINE, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { identityHudCss } from "@/src/palette/identity";
@@ -57,7 +57,11 @@ function Door({ win, since }: { win: Win; since: number }) {
 
 export default function DeckBody() {
   const win = useSupplyWindow("Issued and removed card");
-  const ledger = useSupplyStocks("Issued and removed card")?.stocks.ledger;
+  const supply = useSupplyStocks("Issued and removed card");
+  const ledger = supply?.stocks.ledger;
+  const pace = supply?.pace;
+  const spe = secondsPerEpoch(pace);
+  const mintYear = mintRate(spe);
   const { ticks, exact, w, rates, epochs } = win;
   const lines = useMemo(() => feesByLine(ticks, exact, { feeNets: PLANT_FEE_NETS }), [ticks, exact]);
   if (w.read === 0 || w.since == null) {
@@ -68,7 +72,7 @@ export default function DeckBody() {
       </FactGroup>
     );
   }
-  const inflation = netInflation(rates?.burned, ledger);
+  const inflation = netInflation(rates?.burned, ledger, spe);
   const burned = burnedOf(w);
   const share = burnSharePercent(w);
   const mintRows = CLASSES.map((c) => ({ id: c.cls, label: c.to, hue: "var(--primary)", n: w.mintedByClass[c.cls] })).sort((a, b) => b.n - a.n);
@@ -123,10 +127,14 @@ export default function DeckBody() {
             <FactGroup>
               <Fact label="Issued − removed">{dag(w.net)}</Fact>
               <Fact label="Removed ÷ issued">{share ?? <Empty why="Nothing issued yet" />}</Fact>
-              {/* The card's title, said in full once (user, 2026-12-07: "2% minus the fees distributed"). */}
-              <Fact label="Inflation">
-                {inflation != null ? `${inflationPercent(inflation)}: the ${MINT_RATE * 100}% mint, less the fees at this rate` : <Empty why="Fee rate or supply not read yet" />}
+              {/* The card's title, worked once (user, 2026-12-07: "2% minus the fees distributed", then "so
+                  its more than 2% inflation?" → "yes"): the mint a year at the network's MEASURED epoch
+                  pace, then the title, less the fees at the window's rate. */}
+              <Fact label="Epoch pace">
+                {pace && spe != null ? `${spe.toFixed(1)} seconds, last ${paceDays(pace)} days` : <Empty why="Not read yet" />}
               </Fact>
+              <Fact label="Issued a year">{mintYear != null ? `${(mintYear * 100).toFixed(2)}% of the supply` : <Empty why="Not read yet" />}</Fact>
+              <Fact label="Inflation">{inflation != null ? inflationPercent(inflation) : <Empty why="Not read yet" />}</Fact>
             </FactGroup>
           </TabsContent>
         </div>

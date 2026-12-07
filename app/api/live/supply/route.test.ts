@@ -119,6 +119,25 @@ describe("/api/live/supply", () => {
     expect(body.stocks.ledger).toBe(4.04e9);
     expect(body.holders).toBeNull();
   });
+  it("serves the epoch pace beside the stocks, and none before a read has landed", async () => {
+    const base = upstream();
+    const snap = (ordinal: number, epochProgress: number, timestamp: string) => new Response(JSON.stringify({ data: { ordinal, epochProgress, timestamp } }));
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      const path = new URL(u).pathname;
+      if (path === "/global-snapshots/latest") return snap(7_510_288, 1_083_000, "2026-12-07T19:00:00Z");
+      if (path === "/global-snapshots/7260288") return snap(7_260_288, 1_041_333, "2026-11-07T19:00:00Z");
+      return base(u);
+    }));
+    const body = await (await GET()).json();
+    expect(body.pace).toEqual({
+      from: { ordinal: 7_260_288, epoch: 1_041_333, ts: Date.parse("2026-11-07T19:00:00Z") },
+      to: { ordinal: 7_510_288, epoch: 1_083_000, ts: Date.parse("2026-12-07T19:00:00Z") },
+    });
+    vi.resetModules();
+    ({ GET } = await import("./route"));
+    vi.stubGlobal("fetch", upstream());
+    expect((await (await GET()).json()).pace).toBeNull();
+  });
   it("answers holders null only when no pass has ever landed here, and lets the slow pass land", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("fetch", upstream({ slowMs: 10_000 }));
