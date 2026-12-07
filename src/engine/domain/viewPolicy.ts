@@ -543,8 +543,11 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     minCamDist: 12,
     minCamAlt: null,
     minPolarAngle: 0.25,
-    maxPolarAngle: Math.PI / 2, // the resting camera is LEVEL (`levelLens`)
-    azimuthSpan: 1.1,
+    // The resting camera is LEVEL (`levelLens`); off a phone the orbit is looser (user, 2026-12-07: "on
+    // normal mode, i should be able to move the scene cam around more freely"): ~26° under level and
+    // ~83° to either side, still never round the back or under the plant.
+    maxPolarAngle: Math.PI / 2 + 0.45,
+    azimuthSpan: 1.45,
     pitchLocked: true,
     railGapCentre: true,
     levelLens: true,

@@ -921,7 +921,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   disc and its rind (`sloshes` injects it into the stock materials). Only the SLOPE moves: the
   surface's mean height is the measured level throughout (rule 10), the slope is held inside the base
   and the rim, and reduced motion stands it level (`setStill`). The view's orbit is limited to match
-  (`viewPolicy.maxPolarAngle` / `azimuthSpan`: never under the floor, never round the back), held by
+  (`viewPolicy.maxPolarAngle` / `azimuthSpan`: never round the back; off a phone ~26° under level and ~83° to either side, user 2026-12-07: "i should be able to move the scene cam around more freely"), held by
   the Engine only while no flight or transition runs.
 - **EVERY PIPE AND LINE IS AXIS-ALIGNED, ON SCREEN TOO** (user, 2026-12-07: "check all tubes and lines on
   normal and mobile, ensure they are perfectly horizontal or vertical"): the layouts' every segment is
