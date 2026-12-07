@@ -49,7 +49,7 @@ import { blockReadOf } from "@/src/data/blockReads";
 import { getBlockWindow, onBlockWindow } from "@/src/data/pastWindow";
 import { REGISTER_MEASURES, dataUpdatesOf } from "@/src/data/ledgerMeasure";
 import { carriesData } from "@/src/engine/domain/dataMark";
-import { calloutSubject, type CalloutSubject } from "@/src/engine/domain/calloutSubjects";
+import { calloutSubject, plantCalloutSubject, type CalloutSubject } from "@/src/engine/domain/calloutSubjects";
 import { REGISTER_ICONS } from "@/components/icons";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
 import { blockLead } from "@/components/inspector/blockLead";
@@ -89,7 +89,7 @@ import { plantKind, plantName } from "@/src/data/plantNames";
 import { tankReadings } from "@/src/data/supplyStocks";
 import { burnedOf, inflationPercent, netInflation, ratePerHour, windowAmount } from "@/src/data/supplyWindow";
 import { compactDag } from "@/src/util/format";
-import { holderOf, type PlantId } from "@/src/engine/domain/plantLayout";
+import { holderOf } from "@/src/engine/domain/plantLayout";
 
 // The panel's standoff from the anchor lives in `src/engine/domain/calloutPlacement.ts`, with the
 // reach thresholds derived from it and the placement rules that read them. It used to be a local
@@ -365,14 +365,15 @@ export default function SceneCallout() {
   // the callout mirrors it. Inspector publishes the boxed slot; the Engine's anchor resolvers
   // apply the SAME preference, so label and anchor step up and down together.
   const boxedCard = useStore((s) => s.boxedCard);
-  // THE SUPPLY PLANT'S SUBJECT is the boxed card's (user, 2026-12-04: "a callout relates to the active
-  // card … if rung is not active it has no callout"): a container, a group of holders, or Input and
-  // output. Its feeds are held only while the plant's view shows the scene.
+  // THE SUPPLY PLANT'S SUBJECT is the boxed card's, and with no subject card open the committed one's
+  // (user, 2026-12-07, over 2026-12-04's "if rung is not active it has no callout": a fold changes the
+  // rail only, the rule every view keeps — `calloutSubjects.plantCalloutSubject`): a container, a group
+  // of holders, or Issued and removed. Its feeds are held only while the plant's view shows the scene.
   const plantOn = VIEW_POLICIES[mode].show.supplyPlant && section === "scene";
   const plantPart = useStore((s) => s.plantPart);
   const plantBracket = useStore((s) => s.plantBracket);
   const supply = useSupplyStocks("SceneCallout", plantOn);
-  const plantWin = useSupplyWindow("SceneCallout", plantOn && boxedCard === "deck");
+  const plantWin = useSupplyWindow("SceneCallout", plantOn && (boxedCard === "deck" || plantBracket === "deck"));
   const plantWindow = plantWin.w;
   // The global tick's aside is its AGE, ticking (user, 2026-08-15 — "same as card"):
   // The card's two states mirrored as a label — `live · Xs` with the beating dot while
@@ -746,11 +747,8 @@ export default function SceneCallout() {
       : null;
     if (m && subject) m = { ...m, kind: subject };
   } else if (plantOn) {
-    // The boxed card's subject, and no other: the rail's `deck` and holder (`bracket`) slots.
-    const id: PlantId | null =
-      boxedCard === "bracket" ? holderOf(plantBracket, plantPart)
-      : boxedCard === "deck" ? "deck"
-      : null;
+    // The box leads, and a fold keeps the committed subject's label (`plantCalloutSubject`, every view's rule).
+    const id = plantCalloutSubject(boxedCard, plantBracket === "deck" ? "deck" : holderOf(plantBracket, plantPart));
     if (id) {
       const head = { key: `plant|${id}`, eyebrow: plantKind(id), title: plantName(id), ring: UNOWNED_HUE, mark: { icon: iconForPlant(id), hue: UNOWNED_HUE } };
       if (id === "deck") {

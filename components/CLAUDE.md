@@ -2624,6 +2624,15 @@ hued ticker, the anchor ring and the `.edge-spine`). The design rules the test c
   the same state that renders the box), exactly as the camera answers it; the component picks the
   MODEL and the Engine the ANCHOR from one mirrored preference, falling through to the finest
   committed rung.
+- **A fold changes the rail and nothing else, in every view** (user, 2026-12-07: "Folding still keeps
+  the callout? What is most logical? We need to ensure this behaves consistently across all views").
+  The SELECTION decides what the scene shows — emphasis, camera, label — and the box only which rung
+  of it they point at; the − folds a card, the × releases. So with no subject card open the label
+  stays on what is still committed (Hypergraph's node or network, Geography's node, provider or
+  country, Snapshots' register rest subject, Supply's holder or deck), and only a card with nothing
+  committed behind it (Supply's Issued and removed opened on its own) takes its label with it. Supply
+  joined the rule that day (`calloutSubjects.plantCalloutSubject`, tested), over 2026-12-04's "if rung
+  is not active it has no callout".
 - **The Blocks register stands ONE callout, the block's** (D3, user 2026-11-07: "In blocks, no
   snapshot callout but a block callout"). `#callout` names the Block card's subject — the live
   newest block or the pinned one — at the block's own place in the chamber (the live global is not

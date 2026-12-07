@@ -1,4 +1,5 @@
 import type { LedgerRegister } from "@/src/store/mode";
+import type { PlantId } from "./plantLayout";
 import { drawsDataBlocks, readsBlockWindow } from "./viewPolicy";
 
 // WHICH SUBJECT THE SNAPSHOTS VIEW LABELS ON THE SCENE (2026-11-07, user: the Data block "has no
@@ -49,4 +50,17 @@ export function calloutSubject(i: CalloutSubjectInput): CalloutSubject {
   // No subject card open: the register's rest card, then the nearest rung that stands.
   if (inBlocks) return i.hasBlock ? "block" : i.hasMetaSnap ? "metaSnap" : i.lane ? "lane" : null;
   return global ?? (i.hasMetaSnap ? "metaSnap" : i.lane ? "lane" : null);
+}
+
+// WHICH SUBJECT THE SUPPLY VIEW LABELS (2026-12-07, user: "Folding still keeps the callout? What is most
+// logical? We need to ensure this behaves consistently across all views"). The rule every view keeps:
+// the SELECTION decides what the scene shows (its emphasis, its camera, its label), the BOX only which
+// rung of it they point at, and folding a card changes the rail and nothing else — the × is what
+// releases. So the open card leads, and with no subject card open (folded, or the Gate AI or Supply
+// card is the box) the label stays on what is still committed: a holder, or the deck when a mint or fee
+// line was clicked. The Issued and removed card with nothing committed behind it is a slot, not a
+// selection, so it labels only while it is the box; the Supply card is the whole plant and labels nothing.
+/** The plant subject the scene labels: `committed` is the selection (`holderOf`, or "deck"). */
+export function plantCalloutSubject(boxedCard: string | null, committed: PlantId | null): PlantId | null {
+  return boxedCard === "deck" ? "deck" : committed;
 }
