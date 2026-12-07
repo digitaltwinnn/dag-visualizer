@@ -2531,7 +2531,7 @@ The live window drives the scene's beads alone; the band reads the same 30 days.
 the events, [put] the value in the tab header … combine the tab and section above"), over the 30 days:
 "Last 30 days" with the span's epochs as the chip, then THREE VALUE TABS — the cards' counted tabs with the
 AMOUNT in the count's place (`CountTabLabel` takes a written figure) — Issued (the mint by destination, then
-Epoch pace and Issued a year), Removed (the fees by fee line — each listed fee network, the unlisted
+Epoch pace; no "Issued a year", the head states the inflation — user, 2026-12-07), Removed (the fees by fee line — each listed fee network, the unlisted
 networks as one, the transfers — and "Hours read N of 720, so at least …" only when the store did not
 cover every hour), Net (issued − removed, removed ÷ issued, the inflation), each panel the shared
 `BreakdownRows`; no records door (user, 2026-12-07). The fee sentence and the mint rule left the card. **The Supply card

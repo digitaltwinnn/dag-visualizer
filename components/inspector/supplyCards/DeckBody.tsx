@@ -11,7 +11,7 @@ import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantRowName } from "@/src/data/plantNames";
 import type { MintClass } from "@/src/data/supplyFacts";
 import { monthEpochs, monthFeeLines, monthInflation, monthIssued, monthIssuedBy, monthRemoved, type MonthRead } from "@/src/data/supplyMonth";
-import { inflationPercent, mintRate, paceDays, secondsPerEpoch } from "@/src/data/supplyWindow";
+import { inflationPercent, paceDays, secondsPerEpoch } from "@/src/data/supplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { UNLISTED_FEE_LINE, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { identityHudCss } from "@/src/palette/identity";
@@ -25,7 +25,8 @@ import { compactDag } from "@/src/util/format";
 // TABS, the cards' counted tabs (`CABINET_COUNT_TAB`) with the AMOUNT where a count would be: Issued (the
 // epochs' mint by the protocol's split), Removed (the store's fees by network, the fee lines' own listed
 // / unlisted split, and the transfers), Net (the comparison and the inflation). The live window's
-// figures drive the scene's beads alone. No records door (user, 2026-12-07: "Remove 'snapshot record'
+// figures drive the scene's beads alone. No "Issued a year" row: the head states the inflation (user,
+// 2026-12-07). No records door (user, 2026-12-07: "Remove 'snapshot record'
 // from inflation card").
 //
 // Rule 10: until the reading and the ledger have landed the card is acquiring (the stars), never a 0;
@@ -73,7 +74,6 @@ export default function DeckBody() {
   const mintRows = CLASSES.map((c) => ({ id: c.cls, label: c.to, hue: "var(--primary)", n: by[c.cls] })).sort((a, b) => b.n - a.n);
   const burnRows = feeRows(m);
   const spe = secondsPerEpoch(m);
-  const yearly = mintRate(spe);
   const inflation = monthInflation(m, ledger);
   const tabs = [
     { id: "issued", name: "Issued", figure: compactDag(issued) },
@@ -96,7 +96,6 @@ export default function DeckBody() {
             <BreakdownRows rows={mintRows} denom={issued} focusId={null} head={{ name: "To", figure: "$DAG" }} format={compactDag} />
             <FactGroup className="mt-2">
               <Fact label="Epoch pace">{spe != null ? `${spe.toFixed(1)} seconds` : <Empty why="Not read yet" />}</Fact>
-              <Fact label="Issued a year">{yearly != null ? `${pct(yearly)} of the supply` : <Empty why="Not read yet" />}</Fact>
             </FactGroup>
           </TabsContent>
           <TabsContent value="removed">
