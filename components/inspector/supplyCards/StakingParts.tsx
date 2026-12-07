@@ -1,6 +1,6 @@
 "use client";
 
-import { CARD_TABLE, CUT_ROW, Fact, FactGroup, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth } from "@/components/inspector/parts";
+import { CARD_TABLE, CUT_ROW, Fact, FactGroup, SectionLabel, TABLE_FIG, TABLE_HEAD, TABLE_ROW, figWidth, nameWidth } from "@/components/inspector/parts";
 import { NoSignalDot } from "@/components/state/StateAtoms";
 import { useSupplyStaking } from "@/components/useSupplyStaking";
 import { cn } from "@/lib/utils";
@@ -31,9 +31,13 @@ const NO_QUEUE = (
   </span>
 );
 
-/** When a payout releases: "32 hours" (under the head "In about") while the epoch's length is
+/** When a payout releases: "32 hours" (under the head "In"; "In about" made the column wider than
+ *  its rows, user 2026-12-07: "too wide for the contents") while the epoch's length is
  *  measured, else its epoch. */
 const whenOf = (p: ComingPayout): string => (p.inMs != null ? etaWords(p.inMs) : `at epoch ${p.endEpoch.toLocaleString()}`);
+
+/** The table head's type (`TABLE_HEAD`'s own size, set on the words rather than the grid). */
+const HEAD_TYPE = "[font-size:calc(var(--text-label)*0.86)]";
 
 /** The next payouts as the cards' table: when (the estimate in words), the wallet, the amount. */
 function NextPayouts({ next }: { next: readonly ComingPayout[] }) {
@@ -41,12 +45,19 @@ function NextPayouts({ next }: { next: readonly ComingPayout[] }) {
   return (
     <>
       <SectionLabel label="Next to unstake" className="mt-3" />
-      <div className={cn(CARD_TABLE, "mt-1.5")} style={{ ...figWidth(next.map((p) => compactDag(p.amount)), "$DAG"), ...nameWidth([...whens, "In about"], 2) }}>
-        <TableHead name="In about" mark="Wallet" figure="$DAG" />
+      <div className={cn(CARD_TABLE, "mt-1.5")} style={{ ...figWidth(next.map((p) => compactDag(p.amount)), "$DAG"), ...nameWidth(whens) }}>
+        {/* The wallet column reads LEFT, beside the time it pays out at — right-aligned it left a gap the
+            width of the card between the two (user, 2026-12-07: the column "too wide for the contents"). */}
+        {/* The grid keeps the rows' type size, so its `ch`-sized columns match theirs; only the words shrink. */}
+        <div aria-hidden className={cn(CUT_ROW, TABLE_HEAD)} style={{ fontSize: "inherit" }}>
+          <span className={cn(HEAD_TYPE, "min-w-0 truncate")}>In</span>
+          <span className={cn(HEAD_TYPE, "min-w-0 truncate")}>Wallet</span>
+          <span className={cn(HEAD_TYPE, "justify-self-end whitespace-nowrap text-right")}>$DAG</span>
+        </div>
         {next.map((p, i) => (
           <div key={`${p.source}-${p.endEpoch}-${i}`} className={cn(CUT_ROW, TABLE_ROW)}>
             <span className="min-w-0 truncate text-foreground">{whens[i]}</span>
-            <span className="min-w-0 truncate text-right font-mono text-foreground-dim">{midHash(p.source, 8)}</span>
+            <span className="min-w-0 truncate font-mono text-foreground-dim">{midHash(p.source, 8)}</span>
             <span className={cn(TABLE_FIG, "whitespace-nowrap text-foreground")}>{compactDag(p.amount)}</span>
           </div>
         ))}
@@ -73,7 +84,7 @@ function QueueSum({ principal, rewards }: { principal: number; rewards: number }
   return (
     <div className="mt-1.5">
       <SumLine label="Principal" amount={principal} />
-      <SumLine op="+" label="Rewards" amount={rewards} />
+      <SumLine op="+" label="Issued rewards" amount={rewards} />
       <SumLine op="=" label="Waiting to unstake" amount={principal + rewards} total />
     </div>
   );
