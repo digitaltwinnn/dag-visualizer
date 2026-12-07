@@ -13,7 +13,7 @@ import { cardKindOf, feeNetOf, holderOf, type PlantId } from "@/src/engine/domai
 import { SectionLabel } from "@/components/inspector/parts";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { inflationPercent, netInflation, ratePerHour } from "@/src/data/supplyWindow";
+import { inflationPercent, netInflation } from "@/src/data/supplyWindow";
 import { networkMark } from "@/components/explorer/nodeRow";
 import { useStore } from "@/src/store/store";
 import { UNOWNED_HUE } from "@/src/data/hoverSubject";
@@ -39,9 +39,9 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 /** The deck's title: the net inflation a year, the mint rule less the fees at the window's rate
  *  (`netInflation`), else its name while the rate or the supply is still being read. */
 function DeckTitle() {
-  const { ticks, exact } = useSupplyWindow("Issued and removed card");
+  const { rates } = useSupplyWindow("Issued and removed card");
   const ledger = useSupplyStocks("Issued and removed card")?.stocks.ledger;
-  const v = netInflation(ratePerHour(ticks, exact)?.burned, ledger);
+  const v = netInflation(rates?.burned, ledger);
   return <>{v != null ? inflationPercent(v) : plantName("deck")}</>;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inflationFigure, inflationPercent, netInflation, windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, foldWindow, lastFeeAt, ratePerHour, settledWindow } from "./supplyWindow";
+import { inflationFigure, inflationPercent, netInflation, windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, epochSpan, foldSpan, foldWindow, lastFeeAt, settledWindow, spanRates } from "./supplyWindow";
 import type { SnapshotExact } from "./types";
 
 const ex = (ordinal: number, totalFee: number, blockFee: number[], mint?: number): SnapshotExact =>
@@ -82,24 +82,47 @@ describe("burnSharePercent", () => {
   });
 });
 
-describe("ratePerHour", () => {
+describe("epochSpan, foldSpan and spanRates — the window is whole epochs", () => {
   const H = 3_600_000;
-  it("leaves the oldest read out: its amounts arrived before the span begins", () => {
-    // Two reads an hour apart, each minting 100: one hour holds one read's mint, 100 per hour.
-    const ticks = [{ ordinal: 1, ts: 0 }, { ordinal: 2, ts: H }];
-    const exact = { 1: ex(1, 1e8, [], 100), 2: ex(2, 2e8, [0.5], 100) };
-    const r = ratePerHour(ticks, exact)!;
-    expect(r.minted).toBeCloseTo(100, 8);
-    expect(r.burned).toBeCloseTo(2.5, 8);
+  // A mint every third global (ordinals 2, 5, 8), a fee in every one; each global 20 minutes apart.
+  const withEpoch = (e: SnapshotExact, epoch: number) => ({ ...e, epoch }) as SnapshotExact;
+  const ticks = Array.from({ length: 9 }, (_, i) => ({ ordinal: i + 1, ts: (i * H) / 3 }));
+  const exact: Record<number, SnapshotExact> = {};
+  for (const t of ticks) {
+    const mint = t.ordinal % 3 === 2 ? 30 : undefined;
+    exact[t.ordinal] = withEpoch(ex(t.ordinal, 1e8, [], mint), Math.floor((t.ordinal + 1) / 3));
+  }
+  it("opens on the oldest mint (left out), closes on the newest (kept): whole epochs, same globals for both", () => {
+    const s = epochSpan(ticks, exact)!;
+    expect(s.from.ordinal).toBe(2);
+    expect(s.to.ordinal).toBe(8);
+    expect(s.ticks.map((t) => t.ordinal)).toEqual([3, 4, 5, 6, 7, 8]);
+    expect(s.epochs).toBe(2);
+    const w = foldSpan(s, exact);
+    // Two mints (5 and 8), six globals' fees, dated from the span's opening.
+    expect(w.minted).toBeCloseTo(60, 8);
+    expect(burnedOf(w)).toBeCloseTo(6, 8);
+    expect(w.since).toBe(ticks[1]!.ts);
+    // Two hours from `from` to `to`: 30 minted and 3 burned an hour.
+    const r = spanRates(s, w)!;
+    expect(r.minted).toBeCloseTo(30, 8);
+    expect(r.burned).toBeCloseTo(3, 8);
   });
-  it("is no reading with fewer than two landed reads or a zero span", () => {
-    expect(ratePerHour([{ ordinal: 1, ts: 0 }, { ordinal: 2, ts: H }], { 1: ex(1, 0, [], 10) })).toBeNull();
-    expect(ratePerHour([{ ordinal: 1, ts: 5 }, { ordinal: 2, ts: 5 }], { 1: ex(1, 0, []), 2: ex(2, 0, []) })).toBeNull();
+  it("where the window starts does not change the mint it holds: one global more or less, the same epochs", () => {
+    const a = foldSpan(epochSpan(ticks, exact)!, exact);
+    const b = foldSpan(epochSpan(ticks.slice(1), exact)!, exact);
+    const c = foldSpan(epochSpan(ticks.slice(0, 8), exact)!, exact);
+    expect(a.minted).toBe(b.minted);
+    expect(a.minted).toBe(c.minted);
   });
-  it("counts each tick once and ignores unread ticks", () => {
-    const ticks = [{ ordinal: 2, ts: 2 * H }, { ordinal: 1, ts: 0 }, { ordinal: 2, ts: 2 * H }, { ordinal: 3, ts: 3 * H }];
-    const r = ratePerHour(ticks, { 1: ex(1, 0, [], 50), 2: ex(2, 0, [], 100) })!;
-    expect(r.minted).toBeCloseTo(50, 8);
+  it("counts epochs by the reads' own epoch numbers, else by the mints; counts each tick once", () => {
+    const noEpoch: Record<number, SnapshotExact> = { 2: ex(2, 0, [], 30), 5: ex(5, 0, [], 30), 8: ex(8, 0, [], 30) };
+    expect(epochSpan([...ticks, ticks[4]!], noEpoch)!.epochs).toBe(2);
+    expect(epochSpan([...ticks, ticks[4]!], noEpoch)!.ticks.filter((t) => t.ordinal === 5)).toHaveLength(1);
+  });
+  it("is no span before a second mint has landed (no whole epoch yet), and no rate over a zero span", () => {
+    expect(epochSpan(ticks.slice(0, 4), exact)).toBeNull();
+    expect(spanRates({ from: { ts: 5 }, to: { ts: 5 } }, { minted: 1, burned: { snapshots: 0, transfers: 0 } })).toBeNull();
   });
 });
 

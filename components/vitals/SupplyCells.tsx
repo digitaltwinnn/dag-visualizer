@@ -30,7 +30,7 @@ import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { feesByLine } from "@/src/data/supplyEvents";
 import { sharePercent, stockPlanes } from "@/src/data/supplyStocks";
 import type { MintClass } from "@/src/data/supplyFacts";
-import { burnedOf, inflationFigure, netInflation, ratePerHour, windowNote } from "@/src/data/supplyWindow";
+import { burnedOf, inflationFigure, netInflation, windowNote } from "@/src/data/supplyWindow";
 import { identityHudCss } from "@/src/palette/identity";
 import { compactDag } from "@/src/util/format";
 import { stampParts } from "@/src/util/localTime";
@@ -58,7 +58,7 @@ const byCount = <T extends { count: number }>(rows: readonly T[]): T[] => [...ro
 const state = (text: string) => <span className="flex items-center self-stretch text-label text-muted-foreground">{text}</span>;
 
 export default function SupplyCells({ accent }: { accent: string }) {
-  const { ticks, exact, w } = useSupplyWindow("SupplyCells");
+  const { ticks, exact, w, rates } = useSupplyWindow("SupplyCells");
   const stocks = useSupplyStocks("SupplyCells")?.stocks ?? null;
 
   const landed = w.read > 0 && w.since != null;
@@ -85,7 +85,7 @@ export default function SupplyCells({ accent }: { accent: string }) {
   // mint rule less the window's measured fee rate a year, over the ledger supply), as a large number.
   // NO TRENDLINE: the store keeps past fees but no past supply and no mint per bucket, so a past point
   // would divide old fees by today's supply — an approximation, which the user ruled out.
-  const inflation = useMemo(() => netInflation(ratePerHour(ticks, exact)?.burned, stocks?.ledger), [ticks, exact, stocks?.ledger]);
+  const inflation = useMemo(() => netInflation(rates?.burned, stocks?.ledger), [rates?.burned, stocks?.ledger]);
 
   // A read that failed: how many snapshots the figures are over, said beside the derived ones.
   const note = windowNote(w);

@@ -116,28 +116,56 @@ export function burnSharePercent(t: Pick<SupplyWindowTotals, "minted" | "burned"
   return `${Number(pct.toPrecision(2)).toLocaleString("en-US", { maximumSignificantDigits: 2 })}%`;
 }
 
-/** THE WINDOW'S RATES PER HOUR, minted and burned, over the LANDED reads. A read's amounts are what
- *  arrived since the global before it, so the span from the oldest landed read to the newest holds
- *  every read but the oldest: the oldest read's amounts are left out of the numerator (counting them
- *  over that span overstated the rate — doubled it at two reads). Null with fewer than two landed
- *  reads or a zero span: no span, no rate (rule 10). */
-export function ratePerHour(
-  ticks: readonly { ordinal: number; ts: number }[],
+/** THE WINDOW IS WHOLE EPOCHS (user, 2026-12-07: "we need to ensure that the comparison is valid and take
+ *  into account they operate at different cadences"). The mint is paid ONCE AN EPOCH, on the first global
+ *  of the next epoch (measured live: every sixth global, the same amount each time); fees arrive in nearly
+ *  every global. A window cut at arbitrary globals holds a varying number of mints — 8 or 9 in a
+ *  50-global window, the Issued figure off by an eighth from where it started — so a mint set against the
+ *  fees over it compared unlike things. The span is therefore cut at the mints: it OPENS on the oldest
+ *  mint-carrying read (`from`, whose own amounts arrived before the span and are left out) and CLOSES on
+ *  the newest (`to`, included), so it holds whole epochs, each with its one mint, and the fees of exactly
+ *  the same globals. `ticks` are the span's own globals, oldest first. `epochs` counts them by the reads'
+ *  own epoch numbers where both ends carry one (a missed read inside the span cannot shift it), else by
+ *  the mints. Null with fewer than two mint-carrying reads: no whole epoch yet (rule 10 — acquiring). */
+export type EpochSpan<T> = { from: T; to: T; ticks: T[]; epochs: number };
+export function epochSpan<T extends { ordinal: number; ts: number }>(
+  ticks: readonly T[],
   exact: Readonly<Record<number, SnapshotExact>>,
-): { minted: number; burned: number } | null {
+): EpochSpan<T> | null {
   const seen = new Set<number>();
-  const landed: { ordinal: number; ts: number }[] = [];
-  for (const t of ticks) {
-    if (seen.has(t.ordinal) || !exact[t.ordinal]) continue;
+  const sorted: T[] = [];
+  for (const t of [...ticks].sort((a, b) => a.ordinal - b.ordinal)) {
+    if (seen.has(t.ordinal)) continue;
     seen.add(t.ordinal);
-    landed.push(t);
+    sorted.push(t);
   }
-  if (landed.length < 2) return null;
-  landed.sort((a, b) => a.ts - b.ts);
-  const hours = (landed[landed.length - 1]!.ts - landed[0]!.ts) / 3_600_000;
+  const mints = sorted.filter((t) => exact[t.ordinal]?.mint);
+  if (mints.length < 2) return null;
+  const from = mints[0]!, to = mints[mints.length - 1]!;
+  const ef = exact[from.ordinal]?.epoch, et = exact[to.ordinal]?.epoch;
+  return {
+    from,
+    to,
+    ticks: sorted.filter((t) => t.ordinal > from.ordinal && t.ordinal <= to.ordinal),
+    epochs: ef != null && et != null ? et - ef : mints.length - 1,
+  };
+}
+
+/** THE SPAN'S TOTALS: `foldWindow` over its own globals, dated from the span's opening (`from`'s time —
+ *  the first global folded arrived after it). */
+export function foldSpan(span: EpochSpan<{ ordinal: number; ts: number }>, exact: Readonly<Record<number, SnapshotExact>>): SupplyWindowTotals {
+  return { ...foldWindow(span.ticks, exact), since: span.from.ts };
+}
+
+/** THE SPAN'S RATES PER HOUR, minted and burned: its totals over its own length, `from` to `to`. Null
+ *  over a zero span (rule 10). */
+export function spanRates(
+  span: Pick<EpochSpan<{ ts: number }>, "from" | "to">,
+  w: Pick<SupplyWindowTotals, "minted" | "burned">,
+): { minted: number; burned: number } | null {
+  const hours = (span.to.ts - span.from.ts) / 3_600_000;
   if (!(hours > 0)) return null;
-  const after = foldWindow(landed.slice(1), exact);
-  return { minted: after.minted / hours, burned: burnedOf(after) / hours };
+  return { minted: w.minted / hours, burned: burnedOf(w) / hours };
 }
 
 /** ONE LINE'S OR ONE CLASS'S AMOUNT OVER THE WINDOW, as a card states it: no read landed yet is

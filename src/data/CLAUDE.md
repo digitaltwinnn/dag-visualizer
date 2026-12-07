@@ -347,7 +347,13 @@ The Supply view's reads, each a pure module with its colocated test (the server 
 - **The live window** (`supplyWindow.ts`): `foldWindow` over the buffered globals and their exact reads
   gives minted (total and by class), burned (snapshot fees and transfer fees) and net; **`useSupplyWindow`
   (`components/`) is the one derivation** the deck card, the band, the fee and drop cards and the staking
-  card all read. SUMS over reads that did not all land are floors (`complete`); a quantity DERIVED from
+  card all read. **The window is WHOLE EPOCHS** (user, 2026-12-07: "ensure that the comparison
+  is valid and take into account they operate at different cadences"): the mint lands once an epoch, on
+  the first global of the next (measured: every sixth global, 166 $DAG), the fees in nearly every global,
+  so a window cut anywhere held 8 or 9 mints against the same fees. `epochSpan` cuts it at the mints —
+  open on the oldest mint-carrying read (its amounts left out: they arrived before the span), closed on
+  the newest — and `foldSpan` / `spanRates` give the totals, the "since" and the rates over that one span,
+  so every surface compares the mint and the fees over the same globals. No span before a second mint. SUMS over reads that did not all land are floors (`complete`); a quantity DERIVED from
   two sums is bare with `windowNote`'s "N of M snapshots read". `windowAmount` is the card wording's one
   rule for an absent, zero or floor amount.
 - **Events** (`supplyEvents.ts`): what a global's exact read releases on the plant's pipes — the mint on

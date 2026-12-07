@@ -12,7 +12,7 @@ import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantRowName } from "@/src/data/plantNames";
 import { feesByLine } from "@/src/data/supplyEvents";
 import { MINT_RATE, MINT_SPLIT, type MintClass } from "@/src/data/supplyFacts";
-import { burnSharePercent, burnedOf, inflationPercent, netInflation, ratePerHour, windowNote } from "@/src/data/supplyWindow";
+import { burnSharePercent, burnedOf, inflationPercent, netInflation, windowNote } from "@/src/data/supplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { UNLISTED_FEE_LINE, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { identityHudCss } from "@/src/palette/identity";
@@ -44,9 +44,10 @@ const stars = <NodeStars count={3} />;
 const rate = (v: number | undefined) => (v != null ? `${compactDag(v)} $DAG per hour` : <Empty why="One read, no span yet" />);
 
 type Win = ReturnType<typeof useSupplyWindow>;
-/** The window's start, once, at the card's top; and the door onto the same span's records. */
-const Since = ({ ms }: { ms: number }) => (
-  <Lead>
+/** The window's start, once, at the card's top, with the WHOLE EPOCHS it holds as the chip (the span
+ *  the mint and the fees are both measured over, `epochSpan`); and the door onto the same span's records. */
+const Since = ({ ms, epochs }: { ms: number; epochs: number | null }) => (
+  <Lead aside={epochs != null ? `${epochs} ${epochs === 1 ? "epoch" : "epochs"}` : undefined}>
     Since <Stamp ms={ms} />
   </Lead>
 );
@@ -60,7 +61,7 @@ function Door({ win, since }: { win: Win; since: number }) {
 export default function DeckBody() {
   const win = useSupplyWindow("Input and output card");
   const ledger = useSupplyStocks("Input and output card")?.stocks.ledger;
-  const { ticks, exact, w } = win;
+  const { ticks, exact, w, rates, epochs } = win;
   const lines = useMemo(() => feesByLine(ticks, exact, { feeNets: PLANT_FEE_NETS }), [ticks, exact]);
   if (w.read === 0 || w.since == null) {
     return (
@@ -70,7 +71,6 @@ export default function DeckBody() {
       </FactGroup>
     );
   }
-  const rates = ratePerHour(ticks, exact);
   const inflation = netInflation(rates?.burned, ledger);
   // THE TABLE'S FIGURES ARE BARE AMOUNTS, the unit in the column head.
   const splitFigs = CLASSES.map((c) => compactDag(w.mintedByClass[c.cls]));
@@ -85,7 +85,7 @@ export default function DeckBody() {
   const note = windowNote(w);
   return (
     <>
-      <Since ms={w.since} />
+      <Since ms={w.since} epochs={epochs} />
       {note && (
         <FactGroup className="mt-1.5">
           <Fact label="Read">{note}</Fact>
