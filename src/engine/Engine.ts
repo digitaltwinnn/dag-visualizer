@@ -37,7 +37,7 @@ import { liveArrivals } from "./domain/arrivals";
 import { BRIEFING_COVER, BRIEFING_PACE, BRIEFING_RELEASE_MS, BRIEFING_SETTLE_MS, liftSettling } from "./domain/briefing";
 import { SHEET_SHIFT_K, chromeShiftPx, sheetShiftPx, stripShiftPx } from "./domain/sheetShift";
 import { ChromeBounds } from "./ChromeBounds";
-import { FOCI, nodeFraming, cohortFraming, trendFocusPush, trendFit, panRise } from "./domain/cameraRig";
+import { FOCI, nodeFraming, cohortFraming, trendFocusPush, trendFit, panRise, plantFit } from "./domain/cameraRig";
 import { elevationCap, isDrag, orbitAbout, orbitAllowed, orbitAngles } from "./domain/subjectOrbit";
 import { countryFraming } from "./domain/countryShape";
 import { R as GEO_R, LAND_H } from "./domain/geoLayout";
@@ -564,6 +564,9 @@ export class Engine {
     return c.bandOn ? chromeShiftPx(c.top, window.innerHeight - c.bandTop) : stripShiftPx(c.strip, window.innerHeight);
   }
   private _sheetShiftW = 0;
+  /** The framing centre's sideways shift into the rail gap (px), eased, and the value last applied. */
+  private _gapShift = 0;
+  private _gapShiftApplied = 0;
   private _sheetShiftH = 0;
   /** The Briefing's lift on a phone: standing, and until when it outlives the tour (`BRIEFING_RELEASE_MS`). */
   private _lifting = false;
@@ -2139,9 +2142,24 @@ export class Engine {
       this.cam.tweenTo(this.cam.out.pos, this.cam.out.target, false);
       return true;
     },
-    // The supply plant has ONE pose; `focus` takes the same-pose nudge, as the other views do.
+    // The supply plant has ONE pose; a commit on it takes the same-pose nudge, as the other views do.
+    // THE WIDE PLANT IS FITTED (user, 2026-12-07: "fit the plant"): `FOCI.supply`'s axis, at the
+    // distance where the plant's box (`SupplyView.fitBox`, layout data) spans its share of the gap
+    // between the rails and of the band between the bars (`cameraRig.plantFit`) — History's species
+    // of fit, so the flight is `dolly: false`. The phone's tall plant keeps its tuned pose.
     supplyOverview: () => {
-      this.cam.focus(this._plantArrangement === "tall" ? "supplyTall" : "supply");
+      const box = this._plantArrangement === "wide" ? this.plant.fitBox() : null;
+      if (!box) {
+        this.cam.focus(this._plantArrangement === "tall" ? "supplyTall" : "supply");
+        return true;
+      }
+      const el = this.ctx.renderer.domElement;
+      const h = el.clientHeight || window.innerHeight;
+      const c = this._chrome.read();
+      const bandH = Math.max(1, (c.bandOn ? c.bandTop : h) - c.top);
+      const f = FOCI.supply;
+      plantFit(f.pos, f.target, box, this.ctx.camera.fov, railGapPx(window.innerWidth, this.railsHidden), bandH, h, this.cam.out.pos, this.cam.out.target);
+      this.cam.tweenTo(this.cam.out.pos, this.cam.out.target, false);
       return true;
     },
   };
@@ -2487,11 +2505,18 @@ export class Engine {
             : Math.abs(d) < 0.25
               ? target
               : this._sheetShift + d * (1 - Math.exp(-SHEET_SHIFT_K * dt));
-      if (this._sheetShift !== this._sheetShiftApplied || w !== this._sheetShiftW || h !== this._sheetShiftH) {
+      // THE RAIL GAP'S CENTRE (viewPolicy.railGapCentre, the Supply plant, 2026-12-07): the framing
+      // centre moves sideways to the middle of the gap between the rails, eased with the same clock,
+      // so the plant fitted to that gap (`cameraRig.plantFit`) stands in it.
+      const gapX = VIEW_POLICIES[this.mode].railGapCentre ? -railGapShiftPx(window.innerWidth, this.railsHidden) : 0;
+      const dx = gapX - this._gapShift;
+      this._gapShift = this._reduceMotion.matches || Math.abs(dx) < 0.25 ? gapX : this._gapShift + dx * (1 - Math.exp(-SHEET_SHIFT_K * dt));
+      if (this._sheetShift !== this._sheetShiftApplied || this._gapShift !== this._gapShiftApplied || w !== this._sheetShiftW || h !== this._sheetShiftH) {
         const cam = this.ctx.camera;
-        if (this._sheetShift === 0) cam.clearViewOffset();
-        else cam.setViewOffset(w, h, 0, this._sheetShift, w, h);
+        if (this._sheetShift === 0 && this._gapShift === 0) cam.clearViewOffset();
+        else cam.setViewOffset(w, h, this._gapShift, this._sheetShift, w, h);
         this._sheetShiftApplied = this._sheetShift;
+        this._gapShiftApplied = this._gapShift;
         this._sheetShiftW = w;
         this._sheetShiftH = h;
       }

@@ -923,6 +923,13 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   and the rim, and reduced motion stands it level (`setStill`). The view's orbit is limited to match
   (`viewPolicy.maxPolarAngle` / `azimuthSpan`: never under the floor, never round the back), held by
   the Engine only while no flight or transition runs.
+- **THE WIDE PLANT IS FITTED TO THE RAIL GAP** (user, 2026-12-07: "fit the plant"; it ran under the
+  explorer at 1268px): the resting pose keeps `FOCI.supply`'s axis, and `cameraRig.plantFit` solves the
+  distance at which the plant's box (`SupplyView.fitBox` — tanks on their bases, the circles with their
+  words, the signs; layout data) spans `PLANT_FIT` of the gap between the rails (`railGapPx`, the whole
+  width on a tablet) and of the band between the bars, aimed at the box's middle height — History's
+  species of fit, flown `dolly: false`. `viewPolicy.railGapCentre` moves the framing centre sideways to
+  the gap's middle (a projection offset beside the sheet shift). The phone's tall plant keeps `supplyTall`.
 - **THE PIPES LEAVE THE CIRCLES DOWNWARD in the wide plant** (user, 2026-12-07: "if the pipes move down
   from the circles we'll win some space and have less angled pipes"): Issued stands over the delegators'
   drop — a FEED falls from its bottom to the mint header, the drop carries straight on down, and the

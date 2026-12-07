@@ -81,6 +81,11 @@ export interface ViewPolicy {
   // drag's vertical travel slides the camera along the plant's height (`cameraRig.panRise`) instead
   // of tilting it.
   pitchLocked: boolean;
+  // Does the framing centre stand in the GAP BETWEEN THE RAILS rather than the canvas's middle
+  // (user, 2026-12-07: "fit the plant" — the Supply plant ran under the explorer)? A horizontal
+  // projection offset (`gatherLayout.railGapShiftPx`), so no pose changes; only where the rails are
+  // inline columns. The plant's resting distance is fitted to the same gap (`cameraRig.plantFit`).
+  railGapCentre: boolean;
   // Does a pointer drag ORBIT the camera here? The stock controls everywhere but History
   // (user, 2026-09-26: "disable camera control, maybe keep zoom only, and always keep the trend
   // cards fixed in their implied 3D position — let the clicking of a background card do the
@@ -262,6 +267,7 @@ const FLAT: ViewPolicy = {
   maxPolarAngle: Math.PI - 0.25,
   azimuthSpan: null,
   pitchLocked: false,
+  railGapCentre: false,
   rotate: true,
   dragOrbitsSubject: false,
   metagraphCard: "filter",
@@ -322,6 +328,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     maxPolarAngle: Math.PI - 0.25,
     azimuthSpan: null,
     pitchLocked: false,
+    railGapCentre: false,
     // so hyper shares the overview pose with the other views and never needs the pole-crossing relax
     rotate: true,
     dragOrbitsSubject: false,
@@ -369,6 +376,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     maxPolarAngle: Math.PI - 0.25,
     azimuthSpan: null,
     pitchLocked: false,
+    railGapCentre: false,
     rotate: false, // the drag orbits the subject (next line); two movers would fight
     dragOrbitsSubject: true,
     metagraphCard: "node",
@@ -423,6 +431,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     maxPolarAngle: Math.PI - 0.25,
     azimuthSpan: null,
     pitchLocked: false,
+    railGapCentre: false,
     rotate: true,
     dragOrbitsSubject: false,
     metagraphCard: "tickNet",
@@ -476,6 +485,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     maxPolarAngle: Math.PI - 0.25,
     azimuthSpan: null,
     pitchLocked: false,
+    railGapCentre: false,
     rotate: false,
     dragOrbitsSubject: false,
     metagraphCard: "plane",
@@ -526,6 +536,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     maxPolarAngle: Math.PI / 2 - 0.06,
     azimuthSpan: 1.1,
     pitchLocked: true,
+    railGapCentre: true,
     rotate: true,
     dragOrbitsSubject: false,
     metagraphCard: "filter", // the Supply lane holds no Metagraph card (user, 2026-12-04)

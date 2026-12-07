@@ -90,9 +90,9 @@ export const FOCI = {
   // view altogether (`viewPolicy.rotate`, same day), so what the pivot serves now is the ZOOM: a
   // wheel or a pinch dollies toward the target, and the target is the card being read.
   trend: { pos: new THREE.Vector3(0, 2.5, 54), target: new THREE.Vector3(0, -0.5, 0) },
-  // The supply plant's resting pose, tuned with both rails shown (2026-12-04): the whole plant, its
-  // Issued and Removed terminals and their clocks included, stands between the rails at 1700px wide,
-  // and the target sits at the plant's middle height so it is centred over the vitals band.
+  // The supply plant's resting AXIS (tuned 2026-12-04): its pitch and aim. Its DISTANCE and target
+  // height are the fit's since 2026-12-07 (`plantFit`: the plant's box spans its share of the gap
+  // between the rails at every width); this pose itself is flown only before a layout exists.
   supply: { pos: new THREE.Vector3(0, 21.1, 52.5), target: new THREE.Vector3(0, 7, 0) },
   // The same view's ONE state-keyed variation (camera principle 2): the TALL plant a phone stands
   // (`plantLayout.plantArrangement`), seen nearly flat-on so its rows keep one scale top to bottom.
@@ -516,6 +516,55 @@ export function trendFit(pos: THREE.Vector3, target: THREE.Vector3, distance: nu
   const d = _out.length();
   if (d > 1e-6) outPos.copy(target).addScaledVector(_out, distance / d);
   else outPos.copy(pos);
+}
+// ---- the PLANT'S FIT (2026-12-07) ---------------------------------------------------------
+// The Supply plant's resting pose is History's species: ONE number decides how far back the camera
+// stands, and it is the one at which the subject fills its share of the free band (user, 2026-12-07:
+// "fit the plant" — tuned at 1700px, the plant ran under the explorer at 1268). The subject is a 3D
+// box, not a card, so the distance is SOLVED: the box's eight corners are projected through the
+// pose's own axis and lens, and the camera stands where the farthest-reaching corner touches
+// `PLANT_FIT` of the band, horizontally (the gap between the rails, `gatherLayout.railGapPx`) and
+// vertically (the band between the top bar and the vitals band). The target is the box's middle on
+// the pose's own vertical, so the plant centres in the band; the pitch and the aim stay the pose's.
+// Flown with `dolly: false`, like History's fit: the three global levers scale (pos − target) about
+// the target, which is what this decides — and the rails-hidden lean is here as the band's width.
+// ⚠️ LAYOUT DATA (rule 6): the box is the layout's (`SupplyView.fitBox`), never a rendered transform.
+export const PLANT_FIT = 0.94;
+/** Place the camera on `pos`→`target`'s axis, aimed at the box's middle height on the target's
+ *  vertical, at the distance where the box spans `PLANT_FIT` of the band (`bandW` × `bandH` px, the
+ *  canvas `viewH` px tall, the lens `fovDeg` vertical). Writes `outPos` and `outTarget`. */
+export function plantFit(
+  pos: THREE.Vector3, target: THREE.Vector3, box: { min: readonly number[]; max: readonly number[] },
+  fovDeg: number, bandW: number, bandH: number, viewH: number, outPos: THREE.Vector3, outTarget: THREE.Vector3,
+): void {
+  _out.subVectors(pos, target);
+  const d0 = _out.length();
+  if (!(d0 > 1e-6)) { outPos.copy(pos); outTarget.copy(target); return; }
+  _out.divideScalar(d0); // the backward axis
+  const tx = target.x, ty = (box.min[1] + box.max[1]) / 2, tz = target.z;
+  // The camera's basis: forward −back, right = forward × up, up' = right × forward.
+  const fx = -_out.x, fy = -_out.y, fz = -_out.z;
+  let rx = fy * _up.z - fz * _up.y, ry = fz * _up.x - fx * _up.z, rz = fx * _up.y - fy * _up.x;
+  const rl = Math.hypot(rx, ry, rz) || 1;
+  rx /= rl; ry /= rl; rz /= rl;
+  const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+  const s = Math.max(1, viewH) / (2 * Math.tan((fovDeg * Math.PI) / 360));
+  const halfW = (PLANT_FIT * Math.max(1, bandW)) / 2, halfH = (PLANT_FIT * Math.max(1, bandH)) / 2;
+  const fits = (d: number): boolean => {
+    const cx = tx + _out.x * d, cy = ty + _out.y * d, cz = tz + _out.z * d;
+    for (let i = 0; i < 8; i++) {
+      const vx = (i & 1 ? box.max[0] : box.min[0]) - cx, vy = (i & 2 ? box.max[1] : box.min[1]) - cy, vz = (i & 4 ? box.max[2] : box.min[2]) - cz;
+      const z = vx * fx + vy * fy + vz * fz;
+      if (z <= 0.1) return false;
+      if (Math.abs(((vx * rx + vy * ry + vz * rz) / z) * s) > halfW || Math.abs(((vx * ux + vy * uy + vz * uz) / z) * s) > halfH) return false;
+    }
+    return true;
+  };
+  let lo = 1, hi = 4096;
+  if (fits(lo)) hi = lo;
+  else for (let k = 0; k < 48 && hi - lo > 1e-3; k++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
+  outTarget.set(tx, ty, tz);
+  outPos.set(tx + _out.x * hi, ty + _out.y * hi, tz + _out.z * hi);
 }
 /** Lean the settled trends pose in toward a focused plane. `depth` is `trendStack.focusDepth()`;
  *  0 means no focus and writes `pos` through unchanged. Safe with `outPos === pos`. */

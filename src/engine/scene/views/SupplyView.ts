@@ -235,6 +235,9 @@ const EASE_EPS = 0.002;
 /** The signs: the plane's height (the capitals stand about half of it), how far a group's name hangs
  *  under the staked shelf, how far a shelf's name stands off its right end, and their strength. */
 const SIGN: Readonly<{ h: number; op: number }> = { h: 1.5, op: 0.9 };
+/** The widest reading of the words the camera fits (`fitBox`), world units: half a clock's line
+ *  ("epoch 2,988,112", centred over its circle) and a row's name ("Staked", left-aligned). */
+const FIT_WORDS: Readonly<{ clockHalf: number; row: number }> = { clockHalf: 3.2, row: 2.5 };
 /** The pick slab under a bracket: how thick it stands off the frame's floor (world units). */
 const SLAB_H = 0.25;
 
@@ -1302,6 +1305,38 @@ export class SupplyView implements SceneView {
     t.unb.visible = band > 0;
     t.unb.scale.y = Math.max(band, 1e-4);
     t.unb.position.y = h - band;
+  }
+
+  /** THE BOX THE CAMERA FITS (`cameraRig.plantFit`; layout data, rule 6): the tanks on their bases,
+   *  the two circles with their names and clocks over them, the group signs under the tanks and the
+   *  rows' names past the last base. A sign's words are narrower than its plane, so the clocks and
+   *  the row names reach their widest readings (`FIT_WORDS`), not their canvases. Null before a layout. */
+  fitBox(): { min: Vec3; max: Vec3 } | null {
+    const L = this._layout;
+    if (!L || L.tanks.length === 0) return null;
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    const take = (x: number, y: number, z: number) => {
+      min[0] = Math.min(min[0], x); min[1] = Math.min(min[1], y); min[2] = Math.min(min[2], z);
+      max[0] = Math.max(max[0], x); max[1] = Math.max(max[1], y); max[2] = Math.max(max[2], z);
+    };
+    for (const t of L.tanks) {
+      const rb = (t.w / 2) * TANK_BASE.over;
+      take(t.x - rb, t.y - TANK_BASE.h, t.z - rb);
+      take(t.x + rb, t.y + t.h, t.z + rb);
+    }
+    const r = IO_PORT.r;
+    for (const t of L.terminals) {
+      const nameY = t.at[1] + r + PORT.signGap + PORT.signH / 2;
+      const top = nameY + PORT.signH / 4 + PORT.clockOver + PORT.clockH / 2;
+      const half = Math.max(r, FIT_WORDS.clockHalf);
+      take(t.at[0] - half, t.at[1] - r, t.at[2]);
+      take(t.at[0] + half, top, t.at[2]);
+    }
+    for (const sg of L.signs) {
+      if (sg.align === "left") take(sg.at[0] + FIT_WORDS.row, sg.at[1], sg.at[2]);
+      else take(sg.at[0], sg.at[1] - SIGN.h / 4, sg.at[2]);
+    }
+    return { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] };
   }
 
   /** The plant's own height, floor to the tallest tank's top (layout data): what a vertical pan of
