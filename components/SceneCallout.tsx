@@ -87,9 +87,9 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 import { plantFigure } from "@/src/data/plantFigures";
 import { plantKind, plantName } from "@/src/data/plantNames";
 import { tankReadings } from "@/src/data/supplyStocks";
-import { burnedOf, windowAmount } from "@/src/data/supplyWindow";
+import { deckTitle } from "@/src/data/supplyWindow";
 import { compactDag } from "@/src/util/format";
-import type { PlantId } from "@/src/engine/domain/plantLayout";
+import { holderOf, type PlantId } from "@/src/engine/domain/plantLayout";
 
 // The panel's standoff from the anchor lives in `src/engine/domain/calloutPlacement.ts`, with the
 // reach thresholds derived from it and the placement rules that read them. It used to be a local
@@ -735,22 +735,18 @@ export default function SceneCallout() {
       : null;
     if (m && subject) m = { ...m, kind: subject };
   } else if (plantOn) {
-    // The boxed card's subject, and no other: the rail's `deck`, `bracket` and `part` slots.
+    // The boxed card's subject, and no other: the rail's `deck` and holder (`bracket`) slots.
     const id: PlantId | null =
-      boxedCard === "part" ? plantPart
-      : boxedCard === "bracket" ? (plantBracket !== "deck" ? plantBracket : null)
+      boxedCard === "bracket" ? holderOf(plantBracket, plantPart)
       : boxedCard === "deck" ? "deck"
       : null;
     if (id) {
       const head = { key: `plant|${id}`, eyebrow: plantKind(id), title: plantName(id), ring: UNOWNED_HUE, mark: { icon: iconForPlant(id), hue: UNOWNED_HUE } };
       if (id === "deck") {
-        // Input and output: what the live window minted and what it paid in fees.
-        const minted = windowAmount(plantWindow.minted, plantWindow), fees = windowAmount(burnedOf(plantWindow), plantWindow);
-        const say = (a: typeof minted) => (a.state === "amount" ? `${compactDag(a.amount)} $DAG` : "0 $DAG");
-        m = {
-          ...head,
-          lead: minted.state === "absent" ? { pending: true } : { text: `Minted ${say(minted)}`, chip: fees.state === "absent" ? undefined : `Fees ${say(fees)}` },
-        };
+        // Issued and removed: the card's own title, the window's figures (`deckTitle`) — so the label
+        // has no lead to repeat them; until the window settles it wears its name and reads.
+        const title = deckTitle(plantWindow, compactDag);
+        m = title ? { ...head, title } : { ...head, lead: { pending: true } };
       } else {
         const f = plantFigure(id, tankReadings(supply?.stocks ?? null, supply?.holders ?? null), true);
         // A subject off the stage (no reading source) has no anchor and no label.

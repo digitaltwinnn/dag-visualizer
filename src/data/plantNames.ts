@@ -4,7 +4,7 @@
 // never an id or an instrument code. Pure: the catalog is static data.
 import { METAGRAPHS } from "@/src/engine/config";
 import type { HolderGroup } from "@/src/data/supplyFacts";
-import { UNLISTED_FEE_LINE, bracketOf, isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
+import { UNLISTED_FEE_LINE, isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 
 const GROUP_NAMES: Readonly<Record<HolderGroup, string>> = {
   team: "Team",
@@ -59,8 +59,8 @@ export function plantName(id: PlantId, netName: (netId: string) => string = cata
 }
 
 /** WHAT KIND OF THING A SUBJECT IS, in a reader's words — its card's eyebrow (user, 2026-12-04: "use
- *  external words", for the plant's own "Bracket" and "Part"). A holder group is "Holders"; a
- *  container is named by the group it belongs to ("Team" over Treasury); a mint line and the
+ *  external words", for the plant's own "Bracket" and "Part"). A holder group is "Holders", and so is a
+ *  container (user, 2026-12-07: "no 'team' grouping at all" — it wore "Team" until then); a mint line and the
  *  validators belong to the Mint, a fee line to the Fees (user, 2026-12-05: "Mint and Fees", for
  *  "Input" and "Output"); the deck and the transfers are flows. */
 export function plantKind(id: PlantId): string {
@@ -68,7 +68,7 @@ export function plantKind(id: PlantId): string {
   if (id === "locked") return "Protocol";
   if (isBracketId(id)) return "Holders";
   const family = familyOf(id);
-  if (family === "liq") return GROUP_NAMES[bracketOf(id) as HolderGroup];
+  if (family === "liq") return "Holders";
   if (family === "stk") return "Staked";
   if (family === "valve") return "Staking";
   if (family === "fee") return "Fees";

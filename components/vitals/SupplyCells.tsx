@@ -15,6 +15,9 @@
 // (`feesByLine`, the fee lines' own split); Supply draws the ledger's cut into Liquid, Staked and
 // Locked as the other bands' share cards do — the ring beside the figure, a row per part (user, 2026-12-05).
 // Transfers' fee row stands only when the window holds one (user, same day). The per-hour rates are the Input and output card's alone.
+// EVERY CELL'S ROWS RUN HIGH TO LOW (user, 2026-12-07: "Sort the explorer and vitals from high to low"):
+// the mint's recipients, the fees' payers (the folded rest and the transfers placed by their own
+// amounts) and the ledger's cut — `byCount`, stable, so a tie keeps the deck's order.
 
 import { useMemo } from "react";
 import { BandCard, Donut, MicroBars, RatioBar, foldOther } from "@/components/vitals/bandParts";
@@ -50,6 +53,8 @@ const PLANES = [
 ] as const;
 
 const READING = "reading…";
+/** High to low, stable: a tie keeps the order it came in. */
+const byCount = <T extends { count: number }>(rows: readonly T[]): T[] => [...rows].sort((a, b) => b.count - a.count);
 const state = (text: string) => <span className="flex items-center self-stretch text-label text-muted-foreground">{text}</span>;
 
 export default function SupplyCells({ accent }: { accent: string }) {
@@ -68,12 +73,12 @@ export default function SupplyCells({ accent }: { accent: string }) {
       .filter((r) => r.count > 0)
       .sort((x, y) => y.count - x.count);
     const transfers = row("fee.transfers", "Transfers");
-    return transfers.count > 0 ? [...foldOther(nets, FEE_NET_ROWS), transfers] : foldOther(nets, FEE_NET_ROWS);
+    return byCount(transfers.count > 0 ? [...foldOther(nets, FEE_NET_ROWS), transfers] : foldOther(nets, FEE_NET_ROWS));
   }, [lines]);
-  const mintRows = MINT_ROWS.map((m) => ({ key: m.cls, label: m.label, count: w.mintedByClass[m.cls] }));
+  const mintRows = byCount(MINT_ROWS.map((m) => ({ key: m.cls, label: m.label, count: w.mintedByClass[m.cls] })));
   const planes = stocks ? stockPlanes(stocks) : null;
-  // Each part's share of the ledger supply, in the plant's order top to bottom.
-  const planeRows = planes && stocks ? PLANES.map((p) => ({ key: p.key, label: p.label, count: planes[p.key] / stocks.ledger })) : null;
+  // Each part's share of the ledger supply, high to low.
+  const planeRows = planes && stocks ? byCount(PLANES.map((p) => ({ key: p.key, label: p.label, count: planes[p.key] / stocks.ledger }))) : null;
 
   const share = landed ? burnShare(w) : null;
   const sharePct = landed ? burnSharePercent(w) : null;

@@ -71,8 +71,7 @@ describe("motionHint", () => {
   });
 
   it("a plant commit frames its rung; a release shows the whole plant", () => {
-    expect(motionHint({ kind: "plant", level: "part" }, "supply", NAMES)).toBe("Framing the part");
-    expect(motionHint({ kind: "plant", level: "bracket" }, "supply", NAMES)).toBe("Framing the bracket");
+    expect(motionHint({ kind: "plant", level: "bracket" }, "supply", NAMES)).toBe("Framing the selection");
     expect(motionHint({ kind: "plant", level: null }, "supply", NAMES)).toBe("Showing the whole plant");
   });
 

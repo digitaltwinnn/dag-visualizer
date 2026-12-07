@@ -1170,7 +1170,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   busy and they often overlap"). A tank's label hangs under the FRONT EDGE of its shelf (below the
   tank, clear of the pipes and the deck's title) and states its AMOUNT alone — its level already draws
   the share, and a measured zero says nothing at rest. The column's name and its share (muted) stand
-  at the bracket's foot, under the staked row's amounts; the deck carries no name in the scene (user, 2026-12-04) — its Input and Output terminals name it; one card and one explorer row, "Input and output", cover both (the `deck` bracket). A committed container lights its liquid tank and its group's staked tank (`containerStakeOf`). Team's
+  at the bracket's foot, under the staked row's amounts; the deck carries no name in the scene (user, 2026-12-04) — its Input and Output terminals name it; one card and one explorer row, "Input and output", cover both (the `deck` bracket). A committed container lights its liquid tank and its group's staked tank (`containerStakeOf`). **Team's slab picks nothing** (user, 2026-12-07: "no 'team' grouping at all"): `isPlantSubject` keeps it out of the pick list, so only its containers answer the pointer. **The staked row stands a unit lower** (`plantLayout` `STK_Y` −1, same day: the delegators' header "sits way to close" to the staked tanks): the header keeps y 5.45, ~1.45 clear of the tanks under it. Team's
   liquid tanks are said short on the scene (`plantNames.plantSceneName`: "Stardust", "Foundation"; the
   cards keep the full names). The hovered or committed tank — or every tank of a hovered or committed
   bracket — states the whole line, name, amount and share.

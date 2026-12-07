@@ -32,6 +32,7 @@ import { openRailCard } from "@/components/railOpen";
 import { useLadderFocus } from "@/components/useLadderFocus";
 import { useTrayActives } from "@/components/useTrayActives";
 import { blockClearActions, countryClearActions, cohortToggleActions, compositionToggleActions, metaSnapClearActions, snapshotClearActions, dataBlockClearActions, plantClearActions } from "@/src/engine/domain/pickActions";
+import { holderOf } from "@/src/engine/domain/plantLayout";
 import { CountryTitle, CountryAside, CountryCard, ProviderTitle, ProviderCard, ProviderAside, CompositionTitle, CompositionCard, CompositionAside } from "@/components/inspector/cards";
 import MetaSnapPaneView from "@/components/inspector/MetaSnapPane";
 import BlockPaneView from "@/components/inspector/BlockPane";
@@ -355,7 +356,7 @@ function useStableHandlers() {
 const GHOST_EYEBROW: Record<string, string> = {
   context: "Metagraph", country: "Country", cohort: "Provider", composition: "Composition", node: "Node", snap: "Global snapshot",
   metaSnap: "Metagraph snapshot", block: "Transaction block", dataBlock: "Data block", range: "Range", submitters: "Data submitters", instant: "Moment",
-  bracket: "Holders", part: "Tank or pipe",
+  bracket: "Holders",
 };
 /** An EMPTY RUNG, drawn as a card like every other (user, 2026-10-04 — option A of
  *  `docs/superpowers/design/2026-10-04-ghost-cards`, with "like any other card it can be expanded
@@ -782,17 +783,14 @@ export default function Inspector() {
     dataBlock: dataBlock ? (
       <DataBlockPane key="dataBlock" onClose={stable("close:dataBlock", () => applyClickActions(dataBlockClearActions({ dataBlock: useStore.getState().dataBlock })))} {...cx("dataBlock")} />
     ) : null,
-    // THE SUPPLY VIEW'S CARDS (2026-12-02): the view's own top card, the plant read whole (always
-    // standing in its lane, no ×), then a committed bracket and part. Their × goes through the table
-    // (`plantClearActions`): a part's steps back to its bracket, a bracket's releases the plant.
+    // THE SUPPLY VIEW'S CARDS (2026-12-02; three since 2026-12-07): the view's own top card, the plant
+    // read whole, and Issued and removed (both always standing, no ×), then the committed HOLDER — a
+    // group, Locked or one of Team's containers (`holderOf`). Its × releases the plant through the
+    // table (`plantClearActions`). A mint or fee line held under the deck is read on the deck's card.
     supply: <SupplyPane key="supply" {...cx("supply")} />,
-    // Input and output: its own slot above the holders, always standing, no ×.
     deck: <PlantPartPane key="deck" slot="deck" {...cx("deck")} />,
-    bracket: plantBracket && plantBracket !== "deck" ? (
-      <PlantPartPane key="bracket" slot="bracket" onClose={stable("close:bracket", () => applyClickActions(plantClearActions("bracket", { bracket: plantBracket, part: plantPart })))} {...cx("bracket")} />
-    ) : null,
-    part: plantPart ? (
-      <PlantPartPane key="part" slot="part" onClose={stable("close:part", () => applyClickActions(plantClearActions("part", { bracket: plantBracket, part: plantPart })))} {...cx("part")} />
+    bracket: holderOf(plantBracket, plantPart) ? (
+      <PlantPartPane key="bracket" slot="bracket" onClose={stable("close:bracket", () => applyClickActions(plantClearActions()))} {...cx("bracket")} />
     ) : null,
     // The AI notes card: the lane's top slot, no rung, no ×, no ghost — it renders while the
     // manifest says a note stands.

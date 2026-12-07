@@ -15,6 +15,7 @@ import { rangeBuckets } from "@/src/data/trendWindow";
 import { PLANT_BRACKETS, cohortsLevel, countriesLevel, countryNodes, networksLevel, nodesByCountry, plantPartsLevel, tickNetworksLevel } from "@/src/data/ladderLevels";
 import { plantName } from "@/src/data/plantNames";
 import type { ChannelSnapRow, GlobalSnapshot, MetaInfo, NodeRow, PickDescriptor } from "@/src/data/types";
+import type { PlantId } from "@/src/engine/domain/plantLayout";
 
 // ---------------------------------------------------------------------------
 // Fixtures — realistic shapes, cast where the full interface carries scene baggage.
@@ -704,40 +705,46 @@ describe("one list per level — the rail steps the explorer's own lists", () =>
     const set = siblingSet("metaSnap", ledger({ filter: "ded", snap: snapPick, exactRows: rows, metaSnap: cur }))!;
     expect(set.items.map((i) => i.label)).toEqual(["100", "101", "102"]);
   });
-  // THE SUPPLY VIEW (2026-12-02): the Supply card's ghost opens the first bracket in plant order, the
-  // bracket card's ghost its first part, and the two pagers step those same lists.
+  // THE SUPPLY VIEW (2026-12-02; one holder rung since 2026-12-07): the ghost under Issued and removed
+  // opens the first holder of the explorer's list, and the Holders pager steps that same list — every
+  // Team container its own step, Team never one.
   const plant = (over: Partial<SiblingState>) => base({ mode: "supply", feeNets: ["n1", "n2"], ...over });
-  it("supply: the ghost under Input and output opens the first group of holders, the holders pager steps them in plant order", () => {
+  const flat = PLANT_BRACKETS.flatMap((b): PlantId[] => (plantPartsLevel(b, ["n1", "n2"]).length ? [...plantPartsLevel(b, ["n1", "n2"])] : [b]));
+  it("supply: with no sorted list given, the ghost and the pager step the holders in plant order, Team spelled as its containers", () => {
     const s = plant({});
     expect(childStep("supply", s)).toBeNull();
-    // The deck is no holder: never stepped, and its card carries no pager.
-    expect(PLANT_BRACKETS).not.toContain("deck");
+    expect(flat).not.toContain("team");
+    expect(flat).not.toContain("deck");
+    // The deck is no holder: its card carries no pager, nor does a line held under it.
     expect(siblingSet("bracket", plant({ plantBracket: "deck" }))).toBeNull();
-    expect(childStep("deck", s)).toEqual({ key: PLANT_BRACKETS[0], label: plantName(PLANT_BRACKETS[0]!), actions: plantSelectActions(PLANT_BRACKETS[0]!, { bracket: null, part: null }) });
+    expect(siblingSet("bracket", plant({ plantBracket: "deck", plantPart: "fee.n1" }))).toBeNull();
+    expect(childStep("deck", s)).toEqual({ key: flat[0], label: plantName(flat[0]!), actions: plantSelectActions(flat[0]!, { bracket: null, part: null }) });
     const set = siblingSet("bracket", plant({ plantBracket: "exchanges" }))!;
-    expect(set.items.map((i) => i.key)).toEqual([...PLANT_BRACKETS]);
-    expect(set.index).toBe(PLANT_BRACKETS.indexOf("exchanges"));
-    expect(set.items.map((i) => i.label)).toEqual(PLANT_BRACKETS.map((b) => plantName(b)));
-    // A step selects the other bracket alone, through the table.
-    expect(set.items[1]!.actions).toEqual(plantSelectActions(PLANT_BRACKETS[1]!, { bracket: "exchanges", part: null }));
+    expect(set.items.map((i) => i.key)).toEqual(flat);
+    expect(set.index).toBe(flat.indexOf("exchanges"));
+    expect(set.items.map((i) => i.label)).toEqual(flat.map((b) => plantName(b)));
+    // A container is a step of its own, committed through the table.
+    const onTeam = siblingSet("bracket", plant({ plantBracket: "team", plantPart: "liq.stardust" }))!;
+    expect(onTeam.index).toBe(flat.indexOf("liq.stardust"));
+    expect(onTeam.items[flat.indexOf("liq.treasury")]!.actions).toEqual([{ kind: "plant", bracket: "team", part: "liq.treasury" }]);
   });
-  it("supply: a bracket's ghost opens its first part, the part pager steps the bracket's parts", () => {
-    expect(childStep("bracket", plant({ plantBracket: "team" }))!.actions).toEqual([{ kind: "plant", bracket: "team", part: "liq.treasury" }]);
-    const deck = siblingSet("part", plant({ plantBracket: "deck", plantPart: "fee.n2" }))!;
-    expect(deck.items.map((i) => i.key)).toEqual([...plantPartsLevel("deck", ["n1", "n2"])]);
-    expect(deck.items[deck.index]!.key).toBe("fee.n2");
-    expect(deck.parentLabel).toBe(plantName("deck"));
+  it("supply: the ghost and the pager step the explorer's own sorted list when given (one list per level)", () => {
+    const top: PlantId[] = ["community", "exchanges", "liq.bridge"];
+    const holders: PlantId[] = [...top, ...flat.filter((h) => !top.includes(h))];
+    expect(childStep("deck", plant({ holders }))!.key).toBe("community");
+    const set = siblingSet("bracket", plant({ holders, plantBracket: "team", plantPart: "liq.bridge" }))!;
+    expect(set.items.map((i) => i.key)).toEqual(holders);
+    expect(set.index).toBe(2);
   });
-  it("supply: Locked holds no parts — no ghost step, and no pager on a lone subject", () => {
+  it("supply: a holder is the lane's last rung — no ghost step under it", () => {
     expect(childStep("bracket", plant({ plantBracket: "locked" }))).toBeNull();
-    expect(childStep("bracket", plant({}))).toBeNull();
-    expect(siblingSet("part", plant({ plantBracket: "team" }))).toBeNull();
+    expect(childStep("bracket", plant({ plantBracket: "team", plantPart: "liq.treasury" }))).toBeNull();
   });
   it("every parent with a child step is covered above or by the per-rung tests", () => {
     // A tripwire: a new CHILD_OF entry must earn a one-list assertion here.
     const pairs = Object.entries(CHILD_OF).flatMap(([mode, m]) => Object.keys(m ?? {}).map((k) => `${mode}:${k}`));
     expect(pairs.sort()).toEqual(
-      ["geo:context", "geo:country", "geo:cohort", "hyper:context", "hyper:composition", "ledger:snap", "trend:range", "trend:submitters", "supply:deck", "supply:bracket"].sort(),
+      ["geo:context", "geo:country", "geo:cohort", "hyper:context", "hyper:composition", "ledger:snap", "trend:range", "trend:submitters", "supply:deck"].sort(),
     );
   });
 });

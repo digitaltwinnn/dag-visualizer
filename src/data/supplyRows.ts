@@ -49,12 +49,15 @@ export function containerShare(id: PartId, readings: Readings): BoundShare | nul
 }
 
 /** THE EXPLORER'S ONE LIST (user, 2026-12-07: "do the same for the explorer" — the plant names Team's
- *  containers, not "Team"): the holders in plant order, a group with containers of its own (Team)
- *  SPELLED AS THEM, in the layout's order, each with its liquid and its stake; every other group, and
- *  Locked, one row. The same ids the rail's ladder holds, flattened: no second level. */
+ *  containers, not "Team"): the holders, a group with containers of its own (Team) SPELLED AS THEM,
+ *  each with its liquid and its stake; every other group, and Locked, one row. The same ids the rail's
+ *  ghost and pager step, flattened: no second level. SORTED HIGH TO LOW (user, same day: "Sort the
+ *  explorer and vitals from high to low") by share; a row with no reading (no share) goes last, and
+ *  ties and unread rows keep plant order. */
 export function supplyHolderRows(feeNets: readonly string[], readings: Readings): PlantRow[] {
-  return PLANT_BRACKETS.flatMap((b) => {
+  const rows = PLANT_BRACKETS.flatMap((b) => {
     const parts = plantPartsLevel(b, feeNets);
     return parts.length ? parts.map((p) => row(p, containerShare(p, readings))) : [row(b, bracketShare(b, readings))];
   });
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => (b.r.share ?? -1) - (a.r.share ?? -1) || a.i - b.i).map((x) => x.r);
 }

@@ -14,17 +14,17 @@ import { supplyHolderRows, type PlantRow } from "@/src/data/supplyRows";
 import { compactDag } from "@/src/util/format";
 import { sharePercent, tankReadings } from "@/src/data/supplyStocks";
 import { plantSelectActions } from "@/src/engine/domain/pickActions";
-import { isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
+import { holderOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import { applyClickActions } from "@/src/store/applyClickActions";
 import { useStore } from "@/src/store/store";
 
 // THE SUPPLY VIEW'S EXPLORER — a DESCRIPTION for the one `Explorer` component (read
 // `components/explorer/Explorer.tsx`). HOLDERS ONLY (user, 2026-12-04: "Input and output should not be
 // in the subject of the explorer, focus on the holders only"): ONE level, each group of holders and
-// Locked, with Team SPELLED AS ITS FOUR CONTAINERS (user, 2026-12-07: "do the same for the explorer" —
+// Locked, sorted high to low (user, 2026-12-07; `supplyRows.supplyHolderRows`), with Team SPELLED AS ITS FOUR CONTAINERS (user, 2026-12-07: "do the same for the explorer" —
 // the plant names Treasury, Stardust, Foundation and Bridge, never "Team"), each container's row its
-// liquid and its stake together. A container row commits Team and the container, as a click on its
-// tank does. Input and output, its lines and the transfers are the scene's and the rail's, never a row.
+// liquid and its stake together. A container row commits the container, as a click on its tank does,
+// and opens the one Holders card. Input and output, its lines and the transfers are the scene's and the rail's, never a row.
 // Membership and order are `ladderLevels`' (the same lists the rail's ghost and pager step, via
 // `src/data/supplyRows.ts`); this file only dresses a row. The open level is READ FROM THE STORE
 // (`plantBracket` / `plantPart`), so a click on a tank, a row here and a card all land the same level,
@@ -54,9 +54,11 @@ export default function SupplyExplore() {
   const measure = { options: SUPPLY_MEASURE_OPTIONS, value: supplyMeasure, onPick: (id: string) => setSupplyMeasure(id as SupplyMeasure) };
   const readings = useMemo(() => tankReadings(supply?.stocks ?? null, supply?.holders ?? null), [supply]);
   const current = { bracket: plantBracket, part: plantPart };
+  const holder = holderOf(plantBracket, plantPart);
   const dress = (r: PlantRow): ExplorerRowSpec => {
-    const rung = isBracketId(r.id) ? "bracket" : "part";
-    const on = rung === "bracket" ? plantBracket === r.id : plantPart === r.id;
+    // Every row is a holder, on the one Holders card (a container is a holder of its own, 2026-12-07).
+    const rung = "bracket";
+    const on = holder === r.id;
     const hue = UNOWNED_HUE;
     const plantPair = subjectPairing<PlantId>(hoverPlant, r.id, setHoverPlant, hue);
     return {

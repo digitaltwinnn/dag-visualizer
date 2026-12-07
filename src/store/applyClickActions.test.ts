@@ -395,27 +395,26 @@ describe("readerCommits", () => {
 // ranks the finest of them in the recency stack so its card is the box.
 describe("plant action", () => {
   beforeEach(() => useStore.setState({ mode: "supply", plantBracket: null, plantPart: null, selStack: [] }));
-  it("a plant action writes both fields and bumps the part slot", () => {
+  it("a plant action writes both fields and ranks the plant's one slot", () => {
     const before = useStore.getState();
     applyClickActions([{ kind: "plant", bracket: "team", part: "liq.treasury" }]);
     const st = useStore.getState();
     expect(st.plantBracket).toBe("team");
     expect(st.plantPart).toBe("liq.treasury");
-    expect(st.selStack[0]).toBe("part");
-    expect(st.filter).toBe(before.filter);
-    expect(st.motionCause).toEqual({ kind: "plant", level: "part" });
-  });
-  it("a step back to the bracket drops the part and ranks the bracket", () => {
-    applyClickActions([{ kind: "plant", bracket: "team", part: "liq.treasury" }]);
-    applyClickActions([{ kind: "plant", bracket: "team", part: null }]);
-    const st = useStore.getState();
-    expect(st.plantPart).toBeNull();
-    expect(st.plantBracket).toBe("team");
     expect(st.selStack[0]).toBe("bracket");
-    expect(st.selStack).not.toContain("part");
+    expect(st.filter).toBe(before.filter);
     expect(st.motionCause).toEqual({ kind: "plant", level: "bracket" });
   });
-  it("a release drops both fields and both slots", () => {
+  it("a line stepped back to the deck keeps the deck ranked", () => {
+    applyClickActions([{ kind: "plant", bracket: "deck", part: "fee.dor" }]);
+    applyClickActions([{ kind: "plant", bracket: "deck", part: null }]);
+    const st = useStore.getState();
+    expect(st.plantPart).toBeNull();
+    expect(st.plantBracket).toBe("deck");
+    expect(st.selStack[0]).toBe("bracket");
+    expect(st.motionCause).toEqual({ kind: "plant", level: "bracket" });
+  });
+  it("a release drops both fields and the slot", () => {
     applyClickActions([{ kind: "plant", bracket: "exchanges", part: null }]);
     applyClickActions([{ kind: "plant", bracket: "exchanges", part: "stk.exchanges" }]);
     applyClickActions([{ kind: "plant", bracket: null, part: null }]);

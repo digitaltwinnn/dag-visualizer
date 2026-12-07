@@ -7,9 +7,11 @@
 import type { View3D } from "./viewTransition";
 import type { BracketId, PartId } from "./plantLayout";
 
-// `bracket` and `part` are the Supply view's plant (2026-12-02): a bracket of the plant, and a tank
-// or pipe inside one.
-export type FocusLevel = "node" | "cohort" | "composition" | "country" | "network" | "bracket" | "part" | "all";
+// `bracket` is the Supply view's plant (2026-12-02): one holder — a group, Locked, or one of Team's
+// containers — or the deck. ONE rung (user, 2026-12-07: "holders (=each individual container, no
+// 'team' grouping at all)"): a container is a holder of its own, never a part inside Team, and a
+// mint or fee line is the deck's own, lit in the scene and read on the deck's card.
+export type FocusLevel = "node" | "cohort" | "composition" | "country" | "network" | "bracket" | "all";
 
 // The committed cohort (city × provider) selection — geo-only, country-scoped. Matches
 // GeoExplore's cohort key fields; internal name stays `cohort`, user-facing copy says
@@ -87,13 +89,13 @@ export const LADDERS: Record<View3D, Rung[]> = {
     { level: "network", active: (s) => s.filter !== "all", resolver: "trendNetwork" },
     { level: "all",     active: () => true,                resolver: "trendOverview" },
   ],
-  // The supply ladder: the plant's PART inside its BRACKET, over the resting plant. The plant has ONE
+  // The supply ladder: ONE plant rung over the resting plant (the holder, or the deck — a line held
+  // under the deck lights in the scene and is read on the deck's card). The plant has ONE
   // pose (camera principle 2), so every rung resolves to it and a commit is answered by the same-pose
   // nudge; the rungs still drive the deselect stepping, the carry policy and the rail's lane. NO NODE
   // RUNG (user, 2026-12-04: "Metagraph and node are not relevant in this view"): a carried node holds
   // its selection and is shown nowhere here, the Snapshots view's rule.
   supply: [
-    { level: "part",    active: (s) => s.plantPart != null,     resolver: "supplyOverview" },
     { level: "bracket", active: (s) => s.plantBracket != null,  resolver: "supplyOverview" },
     { level: "all",     active: () => true,                     resolver: "supplyOverview" },
   ],
@@ -108,9 +110,8 @@ export const LEVEL_CARRY: Record<Exclude<FocusLevel, "all">, "always" | "view-sc
   cohort: "view-scoped",
   composition: "view-scoped",
   country: "view-scoped",
-  // The plant exists in the Supply view alone; leaving clears both (the store's `setMode`).
+  // The plant exists in the Supply view alone; leaving clears it (the store's `setMode`).
   bracket: "view-scoped",
-  part: "view-scoped",
 };
 
 // The levels FINER than `level` in this view's ladder — the deselect-stepping data

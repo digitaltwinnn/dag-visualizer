@@ -3,7 +3,7 @@ import { ledgerCardNetwork } from "@/src/engine/domain/tickNet";
 import { pickNetId, blockInPlace } from "@/src/engine/domain/pickActions";
 import { cardNetwork } from "@/src/engine/domain/trendStack";
 import type { TickNetSel } from "@/src/data/types";
-import { AI_NOTES_ICON, BLOCK_ICON, BRACKET_ICON, EXPLORE_ICON, INSTANT_ICON, PART_ICON, RANGE_ICON, SUBMITTERS_ICON, SUPPLY_ICON, iconForPick } from "@/components/icons";
+import { AI_NOTES_ICON, BLOCK_ICON, BRACKET_ICON, EXPLORE_ICON, INSTANT_ICON, RANGE_ICON, SUBMITTERS_ICON, SUPPLY_ICON, iconForPick } from "@/components/icons";
 import { hoverKeyOf } from "@/src/data/hoverSubject";
 import type { Mode } from "@/src/store/store";
 import { VIEW_POLICIES, drawsDataBlocks, readsBlockWindow, registerOf } from "@/src/engine/domain/viewPolicy";
@@ -14,7 +14,7 @@ import { REGISTER_REST, REGISTER_SEAT } from "@/src/store/mode";
 // LADDERS is plain DATA (the domain focus-ladder rung tables) — importing it keeps this module
 // data-only; CohortSel rides along type-only (the store mirrors the same import).
 import { type FocusLevel, type CohortSel, type CompositionSel } from "@/src/engine/domain/focusLadder";
-import { cardPartsOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
+import { holderOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
 // The ONE "is this Mode one of the 3D views" predicate, from the module that owns the type it
 // narrows to (convention 8). It is pure arithmetic over a string, so it keeps this module
 // data-only exactly as LADDERS does — and hand-rolling it here is the deny-list growth convention
@@ -37,7 +37,7 @@ import { is3D } from "@/src/engine/domain/viewTransition";
 // Hue + active-flag stay with the tray builders (per-rail presentation), not here.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
-export type RailCardKind = "tool" | "context" | "range" | "submitters" | "instant" | "metaSnap" | "block" | "dataBlock" | "country" | "cohort" | "composition" | "node" | "snap" | "notes" | "supply" | "deck" | "bracket" | "part";
+export type RailCardKind = "tool" | "context" | "range" | "submitters" | "instant" | "metaSnap" | "block" | "dataBlock" | "country" | "cohort" | "composition" | "node" | "snap" | "notes" | "supply" | "deck" | "bracket";
 
 // ── The rail LADDER lane (Inspector's descent spine, variant-A redesign 2026-07-19) ──────────
 // Which facts-rail slot stands for each FOCUS-LADDER rung. The lane's ORDER lives in
@@ -55,7 +55,6 @@ const LADDER_SLOT: Partial<Record<FocusLevel, string>> = {
   composition: "composition",
   node: "node",
   bracket: "bracket",
-  part: "part",
 };
 // The inverse read of the table above: which ladder RUNG does this slot stand for (null = the slot
 // is not a rung — the ledger's two snapshot slots, About, the tool card). The camera's "frame the
@@ -147,13 +146,14 @@ const DISPLAY_LANE: Partial<Record<Mode, readonly string[]>> = {
   // THE SUPPLY VIEW (2026-12-02): the view's own card on top — the plant read whole, a slot with no
   // rung that always stands — then INPUT AND OUTPUT, which always stands too (user, 2026-12-04: "group
   // of holders should be a rung below input and output" — what comes in and goes out is read first,
-  // who holds it under that), then the plant's two rungs coarse→fine: a group of holders (or Locked,
-  // or the transfers), then a container or a line. A mint or fee line's card is the deck's own part:
-  // it stands in the last slot with the holders' ghost under it. NO METAGRAPH AND NO NODE CARD (user, 2026-12-04:
-  // "not relevant in this view"): a fee line names its network on its own card, the Validators card
+  // who holds it under that), then the plant's ONE rung: the HOLDER — a group, Locked, or one of Team's
+  // containers, each its own (user, 2026-12-07: "no 'team' grouping at all"). A mint or fee line held
+  // under the deck is read on the deck's card (same day: "Open Issued and removed"), so the lane holds
+  // no card for it. NO METAGRAPH AND NO NODE CARD (user, 2026-12-04:
+  // "not relevant in this view"): a fee line names its network on the deck's card, the Validators line
   // names its recipients, and a carried node or filter keeps its selection for the views that show it.
   // THE GATE AI NOTE leads the lane like every noted view's (2026-12-05): one note for the whole plant.
-  supply: ["notes", "supply", "deck", "bracket", "part"],
+  supply: ["notes", "supply", "deck", "bracket"],
 };
 
 export function ladderSlotIds(mode: Mode): string[] {
@@ -505,17 +505,10 @@ function dataBlockHint(s: RailManifestState): string | null {
 /** Does the view on screen hold this slot in its lane? The plant's ghosts invite only where the
  *  plant is drawn, and the lane is where a view says so — never a `mode` compare. */
 const laneHolds = (s: Pick<RailManifestState, "mode">, id: string): boolean => (DISPLAY_LANE[s.mode] ?? []).includes(id);
-// The Supply view's two rungs (2026-12-02). The bracket's gesture names no bracket — its eyebrow
-// does (rule 1) — so it says "one", the house device; the part names the objects it is made of and
-// the bracket that holds them, the containment the lane shows.
+// The Supply view's holder rung (2026-12-02; one rung since 2026-12-07). Its gesture names no holder —
+// its eyebrow does (rule 1) — so it says "one", the house device.
 function bracketHint(s: RailManifestState): string | null {
   return laneHolds(s, "bracket") ? `${CLICK(s)} one in the plant.` : null;
-}
-function partHint(s: RailManifestState): string | null {
-  // A committed group that is one container (or Locked, the transfers) holds nothing finer: no ghost.
-  // (The deck's own lines are named by the ghost as pipes, so it keeps its invitation.)
-  if (s.plantBracket != null && s.plantBracket !== "deck" && cardPartsOf(s.plantBracket, []).length === 0) return null;
-  return laneHolds(s, "part") ? `${CLICK(s)} a Team tank, or a pipe.` : null;
 }
 
 // RIGHT rail (Details): FIXED slots in a stable order — the Context dossier, then country,
@@ -763,7 +756,10 @@ export function detailsCards(s: RailManifestState): RailCard[] {
     present: laneHolds(s, "deck"),
     hint: null,
   };
-  const held = s.plantBracket != null && s.plantBracket !== "deck" ? s.plantBracket : null;
+  // The HOLDER: a group, Locked or one of Team's containers — each its own (user, 2026-12-07: "holders
+  // (=each individual container, no 'team' grouping at all)"). A line held under the deck is the deck
+  // card's, so it holds no card here.
+  const held = holderOf(s.plantBracket ?? null, s.plantPart ?? null);
   const bracket: RailCard = {
     id: "bracket",
     kind: "bracket",
@@ -771,14 +767,6 @@ export function detailsCards(s: RailManifestState): RailCard[] {
     subjectKey: held,
     present: held != null,
     hint: bracketHint(s),
-  };
-  const part: RailCard = {
-    id: "part",
-    kind: "part",
-    icon: PART_ICON,
-    subjectKey: s.plantPart ?? null,
-    present: s.plantPart != null,
-    hint: partHint(s),
   };
   // THE AI NOTES CARD (2026-10-27) — written context about the view's subject, not a subject of
   // its own: the TOP slot of the lane (R57), no ladder rung, no ghost (an absent note is no card
@@ -804,7 +792,7 @@ export function detailsCards(s: RailManifestState): RailCard[] {
   // running off the rail). The SELECTION IS UNTOUCHED, the placeholder views' own rule above: this
   // only stops the view speaking for it, so going back restores the card in place.
   const lane = ladderSlotIds(s.mode);
-  const cards = [notes, snap, context, range, submitters, instant, country, cohort, composition, metaSnap, block, dataBlock, supply, deck, bracket, part, node].map((c) =>
+  const cards = [notes, snap, context, range, submitters, instant, country, cohort, composition, metaSnap, block, dataBlock, supply, deck, bracket, node].map((c) =>
     // …and it does not invite there either: a slot outside the lane has no ghost.
     !lane.includes(c.id) && (c.present || c.hint != null) ? { ...c, present: false, hint: null } : c,
   );

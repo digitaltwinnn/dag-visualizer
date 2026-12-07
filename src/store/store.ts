@@ -53,7 +53,7 @@ export type MotionCause =
   | { kind: "block"; on: boolean }
   | { kind: "dataBlock"; on: boolean }
   // The Supply view's plant: the finest rung the commit left standing (null = released).
-  | { kind: "plant"; level: "bracket" | "part" | null }
+  | { kind: "plant"; level: "bracket" | null }
   | { kind: "country"; cc: string | null }
   | { kind: "cohort"; on: boolean }
   | { kind: "composition"; on: boolean }
@@ -74,7 +74,7 @@ export type { BlockSel, DataBlockSel } from "@/src/data/types";
 export type TrendMetric = "snapshots" | "globals" | "blocks" | "fees" | "kb" | "nodes" | "continuity" | "transfers";
 
 // One slot in the right-rail card stack (extend with future card types — e.g. "tx").
-export type SelSlot = "network" | "node" | "snap" | "metaSnap" | "block" | "dataBlock" | "country" | "cohort" | "composition" | "range" | "instant" | "bracket" | "part";
+export type SelSlot = "network" | "node" | "snap" | "metaSnap" | "block" | "dataBlock" | "country" | "cohort" | "composition" | "range" | "instant" | "bracket";
 
 // Move `slot` to the FRONT of the recency stack when it becomes active, or drop it when cleared.
 //
@@ -819,7 +819,7 @@ export const useStore = create<AppState>((set) => ({
       // The block leaves with its view, and its recency rank with it (the way `setBlock(null)` drops
       // it) — the focus patch reads the stack it is handed, so it is handed the stack without it.
       // …and so does the Supply view's plant, which exists in that view alone (LEVEL_CARRY view-scoped).
-      const selStack = (["block", "dataBlock", "bracket", "part"] as const).reduce((st, slot) => bumpStack(st, slot, false), s.selStack);
+      const selStack = (["block", "dataBlock", "bracket"] as const).reduce((st, slot) => bumpStack(st, slot, false), s.selStack);
       return { ...nav, block: null, dataBlock: null, hoverBlock: null, hoverDataBlock: null, hoverSubmitter: null, plantBracket: null, plantPart: null, plantSide: null, hoverPlant: null, hoverPlantSide: null, trendRotation: 0, trendScroll: 0, ...focusPatch({ ...s, selStack }, entryFocus(VIEW_POLICIES[mode].entryPlane, s.filter), false) };
     }),
   // Opening a doc also SURFACES THE SCENE POSE: the overlay sits at z-8, under the raw layer's
@@ -1094,17 +1094,16 @@ export const useStore = create<AppState>((set) => ({
       selStack: !dataBlock ? s.selStack.filter((x) => x !== "dataBlock") : s.selStack,
     })),
   setHoverBlock: (hoverBlock) => set({ hoverBlock }),
-  // The plant's two rungs in one write: the finest committed one ranks (its card is the box), a part
-  // released drops its slot, and a release drops both.
+  // The plant's one rung, written as its address pair (a container is Team's part, a line the deck's):
+  // a commit ranks its slot (the holder's card, or the deck's for the deck and its lines), a release
+  // drops it.
   setPlant: (plantBracket, plantPart, side = null) =>
     set((s) => ({
       plantBracket,
       plantPart,
       // A deck side stands on the deck alone; the staked half on any holder subject.
       plantSide: plantBracket == null ? null : isHolderSide(side) ? (plantBracket === "deck" ? null : side) : plantBracket === "deck" && plantPart == null ? side : null,
-      selStack: plantPart
-        ? bumpStack(s.selStack, "part", true)
-        : bumpStack(bumpStack(s.selStack, "part", false), "bracket", plantBracket != null),
+      selStack: bumpStack(s.selStack, "bracket", plantBracket != null),
     })),
   setHoverPlant: (hoverPlant, side = null) => set({ hoverPlant, hoverPlantSide: hoverPlant == null || side == null ? null : isHolderSide(side) !== (hoverPlant === "deck") ? side : null }),
   setHoverDataBlock: (hoverDataBlock) => set({ hoverDataBlock }),

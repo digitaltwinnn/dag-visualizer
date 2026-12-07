@@ -16,6 +16,9 @@ import { tickInStory, tickLocked } from "@/src/data/ledgerStory";
 import { POLL } from "@/src/engine/config";
 import type { RailCardKind } from "@/components/railCards";
 import { useFeedRead } from "@/components/useFeedRead";
+import { useSupplyStocks } from "@/components/useSupplyStocks";
+import { supplyHolderRows } from "@/src/data/supplyRows";
+import { tankReadings } from "@/src/data/supplyStocks";
 
 const EMPTY_SNAPS: never[] = []; // stable ref — the non-snap slots' tick placeholder
 
@@ -61,6 +64,14 @@ export function useSiblingState(slot: RailCardKind | null): SiblingState {
   const trendWindow = useStore((s) => s.trendWindow);
   const plantBracket = useStore((s) => s.plantBracket);
   const plantPart = useStore((s) => s.plantPart);
+  // THE HOLDERS, the explorer's own sorted list (one list per level): read only where a plant slot
+  // asks — the deck's ghost opens its first, the Holders card's pager steps it.
+  const plantSlot = slot === "deck" || slot === "bracket";
+  const supply = useSupplyStocks("Holders pager", plantSlot);
+  const holders = useMemo(
+    () => (plantSlot ? supplyHolderRows(PLANT_FEE_NETS, tankReadings(supply?.stocks ?? null, supply?.holders ?? null)).map((r) => r.id) : undefined),
+    [plantSlot, supply],
+  );
   // The global chain's window — the SAME buffer and cap the vitals band plots, so the plank and the
   // bars step the same sequence. Only the SNAP slot reads it (review find, 2026-09-11: with the feed
   // as a plain dep, every poll re-derived every card) — and only the snap slot SUBSCRIBES: the next ghost reads this hook from Inspector itself, and a
@@ -145,6 +156,7 @@ export function useSiblingState(slot: RailCardKind | null): SiblingState {
       plantBracket,
       plantPart,
       feeNets: PLANT_FEE_NETS,
+      holders,
     };
-  }, [slot, mode, filter, country, cohort, composition, inspect, snap, tickNet, railNet, metaSnap, block, selNodes, metaList, nodeNames, leaderboard, snapshotExact, ledgerRegister, blockWin, dataBlock, following, snapsForTicks, source, geoMeasure, hyperMeasure, allNodes, trendRange, trendCursorMs, trendWindow, plantBracket, plantPart]);
+  }, [slot, mode, filter, country, cohort, composition, inspect, snap, tickNet, railNet, metaSnap, block, selNodes, metaList, nodeNames, leaderboard, snapshotExact, ledgerRegister, blockWin, dataBlock, following, snapsForTicks, source, geoMeasure, hyperMeasure, allNodes, trendRange, trendCursorMs, trendWindow, plantBracket, plantPart, holders]);
 }

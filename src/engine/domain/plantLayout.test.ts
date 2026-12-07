@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, RULE_GAP, FULL_AT, IO_PORT, SCALE_MARKS_MAX, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, lineTerminal, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, FITTING_R,
+  FILM_MIN, RULE_GAP, FULL_AT, IO_PORT, SCALE_MARKS_MAX, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, lineTerminal, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, FITTING_R,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -458,6 +458,19 @@ describe("plantLayout", () => {
     for (const id of ["deck", "team", "exchanges", "metagraphs", "community", "locked"] as const) expect(isBracketId(id)).toBe(true);
     expect(isBracketId("bridge" as PlantId)).toBe(false);
     for (const id of ["liq.treasury", "stk.treasury", "manifold", "drop.protocol", "fee.dor", "fee.transfers", "valve.bridge"] as const) expect(isBracketId(id)).toBe(false);
+  });
+  it("Team is no holder: every id is a subject but Team's (2026-12-07)", () => {
+    expect(isPlantSubject("team")).toBe(false);
+    for (const id of ["deck", "exchanges", "community", "metagraphs", "locked", "liq.treasury", "stk.bridge", "fee.dor"] as const) expect(isPlantSubject(id)).toBe(true);
+  });
+  it("holderOf: a container, else a group or Locked — never the deck or its lines, never Team alone", () => {
+    expect(holderOf("team", "liq.foundation")).toBe("liq.foundation");
+    expect(holderOf("community", null)).toBe("community");
+    expect(holderOf("locked", null)).toBe("locked");
+    expect(holderOf("team", null)).toBeNull();
+    expect(holderOf("deck", null)).toBeNull();
+    expect(holderOf("deck", "fee.dor")).toBeNull();
+    expect(holderOf(null, null)).toBeNull();
   });
 });
 

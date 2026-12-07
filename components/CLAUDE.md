@@ -2512,14 +2512,23 @@ seam and corner rules select on the same markers the thread measures:
 
 ## The Supply view's lane and cards (2026-12-02)
 
-**One lane, one box.** The rail's lane is `supply` · `bracket` · `part` · `context` · `node`
-(`components/railCards.ts`): the **Supply card** (`inspector/SupplyPane.tsx`, the plant read whole —
+**One lane, one box, THREE CARDS** (user, 2026-12-07: "Cards; supply (ok), flow (ok, rename to 'issued
+and removed'), holders (=each individual container, no 'team' grouping at all)"). The rail's lane is
+`notes` · `supply` · `deck` · `bracket` (`components/railCards.ts`). **Issued and removed** (slot `deck`)
+always stands; its eyebrow is one word, "Flow", and its TITLE IS ITS FIGURES — "1.3K issued, 1.93
+removed" (`supplyWindow.deckTitle`; user: "What about the fee and mint as title, and one-word for the
+eyebrow"), its name until the window settles; the callout says the same. **Holders** (slot `bracket`) is
+ONE card for any holder — a group, Locked, or one of Team's containers, each its own (`plantLayout.holderOf`;
+eyebrow "Holders", Locked's "Protocol"); Team is no subject (`isPlantSubject`: its slab picks nothing, its
+id commits nothing), a container's re-click releases, and the card's × releases the plant. **A mint or fee
+line opens Issued and removed** (user: "Open Issued and removed"): it commits under the deck, the scene
+lights it, and the card leads its body with the line's own section (its name, then `FlowBody`). There is
+no part card. The **Supply card** (`inspector/SupplyPane.tsx`, the plant read whole —
 the ledger supply split into Liquid, Staked and Locked) is the lane's REST (`LANE_REST.supply`) and the
 view is ENTERED on it, a carried node and its ancestors folded to entries (`entryRestOf`,
 `overridesOnViewEntry`; a view with an AI note is entered on the note instead — `railCollapse.test.ts`).
-A committed bracket or part takes the box and the Supply card rests as an entry above it; the plant's two
-rungs are in the selection key, so a commit is a new moment and the pins drop. The Supply view has no AI
-note card yet (`aiNotes: false`).
+A committed holder takes the box and the Supply card rests as an entry above it; the plant's address pair
+is in the selection key, so a commit is a new moment and the pins drop.
 
 **Three bodies, one reading.** `PlantPartPane` keys the bracket and part cards by `cardKindOf`:
 `supplyCards/VesselBody` (a bracket, tank or Locked), `FlowBody` (a drop, a fee line, a valve pair, the
@@ -2542,14 +2551,17 @@ a statement ("None staked", "Nothing burned since <time>"), never an omission.
 DAGScan" and "Queue: DAGScan" (`supplyCards/holderParts`' `LABEL_CREDITED`); Community's staked tank and
 valve carry the labels credit because Community is defined by what the labels did not name.
 
-**The explorer** (`SupplyExplore.tsx`, a description for the one `Explorer`): two levels, the plant's own
-ladder — "Brackets", and under an opened bracket its parts; ONE measure (Share of the ledger supply, no
-control), figures bare, a bound's word ("at least", "at most") riding the row's tag. A fee line row pairs
-on `hoverPlant` and `hoverFilter` (it is a network); the rest on `hoverPlant` only.
+**The explorer** (`SupplyExplore.tsx`, a description for the one `Explorer`): ONE level, the holders, Team
+spelled as its containers, SORTED HIGH TO LOW (user, 2026-12-07: "Sort the explorer and vitals from high
+to low"; `supplyRows.supplyHolderRows`, a row with no reading last); the measure is Share or Amount,
+figures bare, a bound's word riding the row's tag. Every row opens the Holders card and pairs on
+`hoverPlant`. The Holders pager and the ghost under Issued and removed step the SAME sorted list
+(`SiblingState.holders`, one list per level).
 
-**The band** (`vitals/SupplyCells.tsx`) holds four cells — MINTED, BURNED, FEES ÷ MINT (with
+**The band** (`vitals/SupplyCells.tsx`) holds four cells — MINTED, FEES, FEES ÷ MINT (with
 `RatioBar`, the break-even bar with a one-pixel minimum fill) and SUPPLY — over the same window as the
-Input and output card, each aside naming the window's start once in the reader's clock.
+Issued and removed card, each aside naming the window's start once in the reader's clock; every cell's
+rows run HIGH TO LOW (user, 2026-12-07), a tie keeping the deck's order.
 
 **RAW** (`datasection/SupplyRecordsTable.tsx`, `src/data/supplyRecords.ts`) lists the window's records —
 rewards, fee payments, cross-bracket transfers, staking events — GROUPED BY GLOBAL. The lane has no

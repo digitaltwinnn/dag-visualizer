@@ -87,8 +87,8 @@ describe("plantSceneName — a part's short name on the scene", () => {
     expect(plantKind("team")).toBe("Holders");
     expect(plantKind("locked")).toBe("Protocol");
     expect(plantKind("deck")).toBe("Flow");
-    // A container wears its group's name.
-    expect(plantKind("liq.treasury")).toBe("Team");
+    // A container is a holder of its own, never Team's (2026-12-07).
+    expect(plantKind("liq.treasury")).toBe("Holders");
     expect(plantKind("stk.community")).toBe("Staked");
     expect(plantKind("valve.treasury")).toBe("Staking");
     expect(plantKind("drop.protocol")).toBe("Mint");

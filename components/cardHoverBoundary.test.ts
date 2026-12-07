@@ -55,16 +55,15 @@ describe("a subject card hovers its own subject", () => {
     const channels = pairedChannels(readFileSync("components/inspector/DataBlockPane.tsx", "utf8"));
     expect(channels).toEqual(["hoverDataBlock", "hoverSubmitter"]);
   });
-  it("the bracket and part cards pair on hoverPlant, each for its own slot's committed id; a fee line also on its network", () => {
+  it("the holder and deck cards pair on hoverPlant, each for its own slot's subject; a held fee line also on its network", () => {
     const src = readFileSync("components/inspector/PlantPartPane.tsx", "utf8");
     expect(pairedChannels(src)).toEqual(["hoverPlant", "hoverFilter"]);
-    // The network pairing is the fee line's alone: keyed on `feeNetOf(id)`, and only when it names one.
-    expect(src).toMatch(/const net = feeNetOf\(id\)/);
+    // The network pairing is the held fee line's alone: keyed on `feeNetOf(line)`, and only when it names one.
+    expect(src).toMatch(/const net = line \? feeNetOf\(line\) : null/);
     expect(src).toMatch(/subjectPairing<string>\(hoverFilter, net,/);
-    // The one pairing keys on the slot's own subject: the bracket card on the bracket, the part card on the part.
-    expect(src).toMatch(/const held = useStore\(\(s\) => \(slot === "bracket" \? s\.plantBracket : s\.plantPart\)\)/);
-    // …and the Input and output card, in its own slot, on the deck.
-    expect(src).toMatch(/const id: PlantId \| null = slot === "deck" \? "deck" : held/);
+    // The one plant pairing keys on the slot's own subject: the deck, or the committed holder (a
+    // Team container on itself, never on Team — `holderOf`).
+    expect(src).toMatch(/const id: PlantId \| null = slot === "deck" \? "deck" : holderOf\(bracket, part\)/);
     expect(src).toMatch(/subjectPairing<PlantId>\(hoverPlant, id,/);
     expect(pairedChannels(readFileSync("components/inspector/SupplyPane.tsx", "utf8"))).toEqual([]);
   });

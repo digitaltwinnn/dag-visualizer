@@ -248,14 +248,15 @@ The design rules behind the table, which the tests pin but don't explain:
   replaced committed the next card as the FOCUS, and the focus re-deal slid the old front back one
   slot, which read as a shuffle (user: "counterintuitive"). A standing focus is released through
   the table first, so the focus and the rotation never fight over slot one.
-- **The Supply plant's selection is two rungs under one table** (2026-12-02): `plantSelectActions` /
-  `plantClearActions` in `pickActions.ts` emit ONE `plant` action (`{ bracket, part }`, written together
-  — a part never stands without its bracket, and null/null is the release) and
-  `applyClickActions` applies it. A click on a bracket commits it (the same one again releases); a click
-  on a part commits its bracket and the part, the same part again steps back to the bracket; Locked
-  is a bracket-rung subject with no parts. `plantLayout.ts` is the ONE home of the plant's ids,
+- **The Supply plant's selection is ONE rung under one table** (2026-12-02; one rung since 2026-12-07, user:
+  "no 'team' grouping at all"): `plantSelectActions` / `plantClearActions` in `pickActions.ts` emit ONE
+  `plant` action (`{ bracket, part }`, the plant's ADDRESS pair written together — a Team container is
+  stored as Team's part, a line as the deck's, and null/null is the release) and `applyClickActions`
+  applies it. A holder (a group, Locked, a Team container) commits and its re-click releases; Team's own
+  id commits nothing (`isPlantSubject`); a mint or fee line commits under the deck and its re-click steps
+  back to the deck; the rail reads the holder through `holderOf`. `plantLayout.ts` is the ONE home of the plant's ids,
   paths and pure rules (`bracketOf`, `partsOf`, `cardKindOf`, `levelOf`, `pipeSubject`, `feeLineOfNet`,
-  `feeLineDimmed`), and the ladder is part → bracket → all (no node rung, user 2026-12-04; only a part with a card commits — `cardPartOf`: a Team container or a deck line, any other tank or valve is its group) with ONE pose (`FOCI.supply`, camera
+  `feeLineDimmed`), and the ladder is bracket → all (no node rung, user 2026-12-04; only a part with a card commits — `cardPartOf`: a Team container or a deck line, any other tank or valve is its group) with ONE pose (`FOCI.supply`, camera
   principle 2); a carried node holds as in the other views. `beads.ts` is the bead simulation, pure
   (`BeadFlow`: one uniform bead per event). `selectionBoundary.test.ts` holds every writer to the table.
 - **New click/select semantics go in the table with a test**, their effects in the executor, never

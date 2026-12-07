@@ -22,7 +22,7 @@ import { hasLevel, type CohortSel, type CompositionSel } from "./focusLadder";
 import { is3D } from "./viewTransition";
 import { UNLISTED_KEY } from "./ledgerBands";
 import { VIEW_POLICIES, drawsDataBlocks, readsBlockWindow } from "./viewPolicy";
-import { bracketOf, cardPartOf, isBracketId, isHolderSide, type BracketId, type PartId, type PlantSide, type PlantId } from "./plantLayout";
+import { bracketOf, cardPartOf, isBracketId, isHolderSide, isPlantSubject, type BracketId, type PartId, type PlantSide, type PlantId } from "./plantLayout";
 
 export type ClickAction =
   | { kind: "filter"; id: string }                                             // commit the network filter
@@ -849,17 +849,19 @@ export function followToggleActions(
   return out;
 }
 
-/** A CLICK ON THE SUPPLY VIEW'S PLANT (2026-12-02) — a bracket, or a tank or pipe inside one. The
- *  full-ancestry rule: a part commits its bracket with it, so a deselect steps back predictably. A
- *  re-click steps back ONE rung (the committed part → its bracket, the bracket alone → released);
- *  a click on the bracket of a held part steps UP to the bracket, never past it (the country's rule,
- *  2026-11-03). ONLY A PART WITH A CARD IS COMMITTED (`cardPartOf`, user 2026-12-04): a Team
- *  container, a mint line, the validators' stop, a fee line. Any other tank or a valve is its group —
- *  the group is one container, liquid and staked together — and commits as the bracket does. Locked
- *  is a bracket-rung subject with no parts. Nothing in the plant
- *  writes the filter: a fee line is its network's pipe, read, never a lens. One builder for the
- *  scene and the explorer's rows alike. */
+/** A CLICK ON THE SUPPLY VIEW'S PLANT (2026-12-02) — a holder, the deck, or a line on it. ONE RUNG
+ *  (user, 2026-12-07: "holders (=each individual container, no 'team' grouping at all)"): a group, Locked
+ *  or one of Team's containers is a holder of its own, and a re-click on it releases. A container is
+ *  still stored as Team's part (`bracket: "team"`, `part: "liq.X"`), the plant's own address, but Team's
+ *  id commits nothing (`isPlantSubject`). ONLY A PART WITH A CARD IS COMMITTED (`cardPartOf`, user
+ *  2026-12-04): a Team container, a mint line, the validators' stop, a fee line. Any other tank or a
+ *  valve is its group — the group is one container, liquid and staked together. A mint or fee line
+ *  commits under the deck and is read on the deck's card (user, 2026-12-07: "Open Issued and removed"),
+ *  the same line again steps back to the deck. Nothing in the plant writes the filter: a fee line is
+ *  its network's pipe, read, never a lens. One builder for the scene and the explorer's rows alike. */
 export function plantSelectActions(id: PlantId, current: { bracket: BracketId | null; part: PartId | null; side?: PlantSide | null }, side: PlantSide | null = null): ClickAction[] {
+  // Team is no holder (`isPlantSubject`): its id commits nothing.
+  if (!isPlantSubject(id)) return [];
   const part = cardPartOf(id);
   if (part == null) {
     const bracket = isBracketId(id) ? id : bracketOf(id);
@@ -869,18 +871,21 @@ export function plantSelectActions(id: PlantId, current: { bracket: BracketId | 
     const release = current.bracket === bracket && current.part == null && (current.side ?? null) === at;
     return [{ kind: "plant", bracket: release ? null : bracket, part: null, ...(at != null && !release ? { side: at } : {}) }];
   }
-  // A container's staked half (or its staking pipe) rides its commit the same way: the same half again
-  // steps up to the bracket, the other half keeps the container and moves the light.
-  const half = isHolderSide(side) && bracketOf(part) !== "deck" ? side : null;
+  // A container's staked half (or its staking pipe) rides its commit the same way: the other half keeps
+  // the container and moves the light. The same container and half again RELEASES — a container is a
+  // holder of its own, with no Team above it to step back to (user, 2026-12-07) — while the same deck
+  // line again steps back to the deck, whose card it is read on.
+  const deck = bracketOf(part) === "deck";
+  const half = isHolderSide(side) && !deck ? side : null;
   const same = current.part === part && (current.side ?? null) === half;
+  if (same && !deck) return [{ kind: "plant", bracket: null, part: null }];
   return [{ kind: "plant", bracket: bracketOf(part), part: same ? null : part, ...(half != null && !same ? { side: half } : {}) }];
 }
 
-/** THE PLANT CARDS' × (2026-12-02): the part card's steps back to its bracket, the bracket card's
- *  releases the plant whole — a part held under it goes too, as every coarser card's × releases what
- *  hangs under it. A × is a release, never the re-click toggle (which steps UP from a held part). */
-export function plantClearActions(rung: "bracket" | "part", current: { bracket: BracketId | null; part: PartId | null }): ClickAction[] {
-  return [{ kind: "plant", bracket: rung === "part" ? current.bracket : null, part: null }];
+/** THE HOLDERS CARD'S × (2026-12-02; one card since 2026-12-07): releases the plant whole. A × is a
+ *  release, never the re-click toggle. The deck's card stands always and has none. */
+export function plantClearActions(): ClickAction[] {
+  return [{ kind: "plant", bracket: null, part: null }];
 }
 
 export function clickActions(input: {

@@ -1157,17 +1157,22 @@ describe("no Snapshots builder releases the node (a carried node holds)", () => 
   });
 });
 
-// THE SUPPLY VIEW'S PLANT (2026-12-02): a bracket and the part inside it are the view's two rungs.
-// A part commits its bracket with it (full ancestry), a re-click steps back one rung, and nothing
-// in the plant writes the filter — a fee line is a network's pipe, read, never a lens.
-describe("plantSelectActions (a bracket or a part of the Supply view's plant)", () => {
+// THE SUPPLY VIEW'S PLANT (2026-12-02; one rung since 2026-12-07): a holder — a group, Locked or one
+// of Team's containers — or the deck and a line on it. A container is stored as Team's part, but Team
+// is no holder: its id commits nothing, and a container's re-click releases. Nothing in the plant
+// writes the filter — a fee line is a network's pipe, read, never a lens.
+describe("plantSelectActions (a holder, the deck or a line on the Supply view's plant)", () => {
   const none = { bracket: null, part: null };
   it("a part commits itself and its bracket", () => {
     expect(plantSelectActions("liq.treasury", none)).toEqual([{ kind: "plant", bracket: "team", part: "liq.treasury" }]);
   });
-  it("re-clicking the committed part steps back to its bracket", () => {
+  it("re-clicking a committed container releases: no Team above it to step back to (2026-12-07)", () => {
     expect(plantSelectActions("liq.treasury", { bracket: "team", part: "liq.treasury" }))
-      .toEqual([{ kind: "plant", bracket: "team", part: null }]);
+      .toEqual([{ kind: "plant", bracket: null, part: null }]);
+  });
+  it("re-clicking a committed line steps back to the deck, whose card it is read on", () => {
+    expect(plantSelectActions("fee.dor", { bracket: "deck", part: "fee.dor" }))
+      .toEqual([{ kind: "plant", bracket: "deck", part: null }]);
   });
   it("another part replaces the committed one, its own bracket with it", () => {
     expect(plantSelectActions("liq.stardust", { bracket: "team", part: "liq.treasury" }))
@@ -1188,8 +1193,9 @@ describe("plantSelectActions (a bracket or a part of the Supply view's plant)", 
     expect(plantSelectActions("exchanges", none)).toEqual([{ kind: "plant", bracket: "exchanges", part: null }]);
     expect(plantSelectActions("exchanges", { bracket: "exchanges", part: null })).toEqual([{ kind: "plant", bracket: null, part: null }]);
   });
-  it("a click on the bracket of a held part steps up to the bracket, never releases it", () => {
-    expect(plantSelectActions("team", { bracket: "team", part: "liq.treasury" })).toEqual([{ kind: "plant", bracket: "team", part: null }]);
+  it("Team is no holder: its id commits nothing, whatever is held", () => {
+    expect(plantSelectActions("team", none)).toEqual([]);
+    expect(plantSelectActions("team", { bracket: "team", part: "liq.treasury" })).toEqual([]);
   });
   it("Locked is a bracket-rung subject with no parts", () => {
     expect(plantSelectActions("locked", none)).toEqual([{ kind: "plant", bracket: "locked", part: null }]);
@@ -1203,31 +1209,24 @@ describe("plantSelectActions (a bracket or a part of the Supply view's plant)", 
     expect(a).toEqual([{ kind: "plant", bracket: "deck", part: "fee.dor" }]);
     expect(a.some((x) => x.kind === "filter")).toBe(false);
   });
-  it("the scene click reads the committed plant from `current`, so a re-click steps back like the builder", () => {
+  it("the scene click reads the committed plant from `current`, so a re-click releases like the builder", () => {
     const a = clickActions({ mode: "supply", pick: { kind: "plant", id: "liq.treasury" }, countryCc: null, current: { ...state(), plantBracket: "team", plantPart: "liq.treasury" } });
-    expect(a).toEqual([{ kind: "plant", bracket: "team", part: null }]);
+    expect(a).toEqual([{ kind: "plant", bracket: null, part: null }]);
   });
   it("a plant pick commits nothing in a view whose ladder has no plant rung (the table gates itself)", () => {
     for (const mode of ["hyper", "geo", "ledger", "trend", "soon"] as const)
       expect(clickActions({ mode, pick: { kind: "plant", id: "team" }, countryCc: null, current: state() })).toEqual([]);
   });
-  it("the plant's deselect stepping is the ladder's: a bracket's finer level is the part", () => {
-    expect(finerLevels("supply", "bracket")).toEqual(["part"]);
+  it("the plant is one rung: nothing finer than a holder", () => {
+    expect(finerLevels("supply", "bracket")).toEqual([]);
   });
 });
 
-// THE PLANT CARDS' × (2026-12-02): a part's × steps back to its bracket; a bracket's × releases the
-// plant whole, a part under it included — the rail's own release, never a re-click's toggle.
-describe("plantClearActions (the bracket and part cards' ×)", () => {
-  it("a part's × steps back to its bracket", () => {
-    expect(plantClearActions("part", { bracket: "team", part: "liq.treasury" })).toEqual([{ kind: "plant", bracket: "team", part: null }]);
-  });
-  it("a bracket's × releases the plant, with a part held below it too", () => {
-    expect(plantClearActions("bracket", { bracket: "team", part: null })).toEqual([{ kind: "plant", bracket: null, part: null }]);
-    expect(plantClearActions("bracket", { bracket: "team", part: "liq.treasury" })).toEqual([{ kind: "plant", bracket: null, part: null }]);
-  });
-  it("a part's × with no part held releases nothing it cannot see: the bracket stays", () => {
-    expect(plantClearActions("part", { bracket: "locked", part: null })).toEqual([{ kind: "plant", bracket: "locked", part: null }]);
+// THE HOLDERS CARD'S × (one card since 2026-12-07): releases the plant whole — the rail's own release,
+// never a re-click's toggle.
+describe("plantClearActions (the Holders card's ×)", () => {
+  it("releases the plant", () => {
+    expect(plantClearActions()).toEqual([{ kind: "plant", bracket: null, part: null }]);
   });
 });
 
@@ -1243,7 +1242,7 @@ describe("the deck's side rides its commit", () => {
     expect(plantSelectActions("liq.community", { bracket: "community", part: null, side: "staked" })).toEqual([{ kind: "plant", bracket: "community", part: null }]);
     // A Team container's staked half rides its part the same way.
     expect(plantSelectActions("stk.treasury", { bracket: "team", part: null }, "staked")).toEqual([{ kind: "plant", bracket: "team", part: "liq.treasury", side: "staked" }]);
-    expect(plantSelectActions("stk.treasury", { bracket: "team", part: "liq.treasury", side: "staked" }, "staked")).toEqual([{ kind: "plant", bracket: "team", part: null }]);
+    expect(plantSelectActions("stk.treasury", { bracket: "team", part: "liq.treasury", side: "staked" }, "staked")).toEqual([{ kind: "plant", bracket: null, part: null }]);
     // The staked side means nothing on the deck.
     expect(plantSelectActions("deck", { bracket: null, part: null }, "staked")).toEqual([{ kind: "plant", bracket: "deck", part: null }]);
     // A staking pipe's side rides the commit the same way.

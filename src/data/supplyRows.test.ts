@@ -10,16 +10,27 @@ const read = tankReadings(stocks);
 const none = tankReadings(null);
 
 describe("the supply explorer's rows", () => {
-  it("the explorer's one list is the holders in plant order, Team spelled as its containers; no Input and output, no transfers", () => {
+  it("the explorer's one list is the holders, Team spelled as its containers; no Input and output, no transfers", () => {
     const flat = PLANT_BRACKETS.flatMap((b) => (plantPartsLevel(b, ["n1"]).length ? [...plantPartsLevel(b, ["n1"])] : [b]));
     for (const r of [read, none]) {
       const ids = supplyHolderRows(["n1"], r).map((x) => x.id);
-      expect(ids).toEqual(flat);
+      expect([...ids].sort()).toEqual([...flat].sort());
       expect(ids).not.toContain("team");
       expect(ids).not.toContain("deck");
       expect(ids).not.toContain("bus");
     }
     expect(flat.slice(0, 4)).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge"]);
+  });
+  it("sorts high to low by share (2026-12-07); a row with no reading goes last, and ties keep plant order", () => {
+    const flat = PLANT_BRACKETS.flatMap((b) => (plantPartsLevel(b, []).length ? [...plantPartsLevel(b, [])] : [b]));
+    // No readings: every share null, so plant order stands.
+    expect(supplyHolderRows([], none).map((x) => x.id)).toEqual(flat);
+    const rows = supplyHolderRows([], read);
+    const shares = rows.map((r) => r.share);
+    const known = shares.filter((v): v is number => v != null);
+    expect(known).toEqual([...known].sort((a, b) => b - a));
+    expect(shares.slice(known.length).every((v) => v == null)).toBe(true);
+    expect(rows[0]!.id).toBe("community");
   });
   it("a row with a reading states its share; one without states none, never 0", () => {
     const rows = new Map(supplyHolderRows([], read).map((r) => [r.id, r.share]));

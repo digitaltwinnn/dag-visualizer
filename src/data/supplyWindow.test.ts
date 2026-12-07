@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, foldWindow, lastFeeAt, ratePerHour, settledWindow } from "./supplyWindow";
+import { deckTitle, windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, foldWindow, lastFeeAt, ratePerHour, settledWindow } from "./supplyWindow";
 import type { SnapshotExact } from "./types";
 
 const ex = (ordinal: number, totalFee: number, blockFee: number[], mint?: number): SnapshotExact =>
@@ -123,6 +123,19 @@ describe("windowAmount", () => {
   });
   it("is the amount otherwise", () => {
     expect(windowAmount(3, t)).toEqual({ state: "amount", amount: 3 });
+  });
+});
+
+describe("deckTitle — the mint and the fees as the Issued and removed card's title (2026-12-07)", () => {
+  const c = (v: number) => v.toFixed(1);
+  it("is null until the window has settled (rule 10)", () => {
+    expect(deckTitle({ since: null, read: 0, minted: 0, burned: { snapshots: 0, transfers: 0 } }, c)).toBeNull();
+  });
+  it("names the mint issued and the fees removed, in the terminals' words", () => {
+    expect(deckTitle({ since: 1, read: 3, minted: 1300, burned: { snapshots: 1.5, transfers: 0.25 } }, c)).toBe("1300.0 issued, 1.8 removed");
+  });
+  it("states a measured zero as 0", () => {
+    expect(deckTitle({ since: 1, read: 3, minted: 0, burned: { snapshots: 0, transfers: 0 } }, c)).toBe("0 issued, 0 removed");
   });
 });
 

@@ -153,3 +153,15 @@ export function windowAmount(amount: number | null | undefined, t: Pick<SupplyWi
   if (amount === 0) return { state: "zero", since: t.since };
   return { state: "amount", amount };
 }
+
+/** THE ISSUED AND REMOVED CARD'S TITLE (user, 2026-12-07: "What about the fee and mint as title, and
+ *  one-word for the eyebrow" — every other card's title is its subject's id or figure): the window's
+ *  mint and its fees, in the terminals' own words, "1.3K issued, 1.78 removed". Null until the window
+ *  has settled (rule 10: never a 0 for a read not landed) — the card then wears its name. The unit is
+ *  the body's; a measured zero is a 0. */
+export function deckTitle(t: Pick<SupplyWindowTotals, "since" | "read" | "minted" | "burned">, compact: (v: number) => string): string | null {
+  const minted = windowAmount(t.minted, t), fees = windowAmount(burnedOf(t), t);
+  if (minted.state === "absent" || fees.state === "absent") return null;
+  const fig = (a: WindowAmount) => (a.state === "amount" ? compact(a.amount) : "0");
+  return `${fig(minted)} issued, ${fig(fees)} removed`;
+}

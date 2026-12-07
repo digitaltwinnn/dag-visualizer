@@ -392,11 +392,10 @@ describe("the Supply view: the rest card yields the box to a committed rung", ()
     expect(openBoxes(s)).toEqual(["bracket"]);
     expect(isCollapsed(s, "supply")).toBe(true);
   });
-  it("a committed part is the box; the Supply and bracket cards are entries", () => {
-    const s = rail(supply({ plantBracket: "community", plantPart: "liq.community" }), {}, ["part", "bracket"]);
-    expect(openBoxes(s)).toEqual(["part"]);
+  it("a committed Team container is the one holder box; the Supply card is an entry", () => {
+    const s = rail(supply({ plantBracket: "team", plantPart: "liq.treasury" }), {}, ["bracket"]);
+    expect(openBoxes(s)).toEqual(["bracket"]);
     expect(isCollapsed(s, "supply")).toBe(true);
-    expect(isCollapsed(s, "bracket")).toBe(true);
   });
   it("a plant commit is a new selection moment, and so is each step to another bracket or part", () => {
     const rest = keyOf({});
@@ -407,16 +406,16 @@ describe("the Supply view: the rest card yields the box to a committed rung", ()
     expect(keyOf({ plantBracket: "team" })).not.toBe(bracket);
     expect(keyOf({ plantBracket: "community", plantPart: "stk.community" })).not.toBe(part);
   });
-  it("entered with the Supply card pinned open, a part commit drops the pin and lands on one box (the live check)", () => {
+  it("entered with the Supply card pinned open, a container commit drops the pin and lands on one box (the live check)", () => {
     // The view entry while no note stands (none written yet) pins the present subject: the Supply card open.
     const entered = apply({}, overridesOnViewEntry(rail(supply())));
     expect(entered).toEqual({ supply: false, deck: true });
-    const held = supply({ plantBracket: "community", plantPart: "liq.community" });
+    const held = supply({ plantBracket: "team", plantPart: "liq.treasury" });
     // The failure: the pin kept, two boxes.
-    expect(openBoxes(rail(held, entered, ["part", "bracket"]))).toEqual(["supply", "part"]);
+    expect(openBoxes(rail(held, entered, ["bracket"]))).toEqual(["supply", "bracket"]);
     // The commit is a new moment (the key moved), so the pins drop and the auto rule governs.
     const dropped = apply(entered, overridesOnSelection({ overrides: entered }));
-    expect(openBoxes(rail(held, dropped, ["part", "bracket"]))).toEqual(["part"]);
+    expect(openBoxes(rail(held, dropped, ["bracket"]))).toEqual(["bracket"]);
   });
   it("a node carried in from another view enters on the Supply card, and its cards do not stand", () => {
     const m = supply({ inspect: nodePick, filter: "dor" });

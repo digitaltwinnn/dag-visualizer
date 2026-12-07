@@ -82,7 +82,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, FITTING_R, IO_PORT, isHolderSide, rideEnd, elbowSplit, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, FITTING_R, IO_PORT, isHolderSide, rideEnd, elbowSplit, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -759,7 +759,8 @@ export class SupplyView implements SceneView {
     slab.visible = false;
     slab.userData.pick = { kind: "plant", id: f.id, side: f.side } satisfies PickDescriptor;
     this.group.add(slab);
-    this._pickables.push(slab);
+    // Team's slab picks nothing (`isPlantSubject`: Team is no holder, its containers are).
+    if (isPlantSubject(f.id)) this._pickables.push(slab);
     return { id: f.id, bracket: f.id, slab, presence: 1, presenceT: 1, focus: 0, focusT: 0 };
   }
 
@@ -1042,7 +1043,7 @@ export class SupplyView implements SceneView {
   private _syncPickables(): void {
     this._pickables.length = 0;
     for (const t of this._tanks) if (t.shown) this._pickables.push(t.shell);
-    for (const f of this._frames) this._pickables.push(f.slab);
+    for (const f of this._frames) if (isPlantSubject(f.id)) this._pickables.push(f.slab);
     for (const p of this._pipes) if (p.on) for (const x of p.proxies) this._pickables.push(x);
     for (const st of this._stubs) if (st.proxy && st.tube.visible) this._pickables.push(st.proxy);
     for (const m of this._machines) this._pickables.push(m.mesh);

@@ -183,8 +183,8 @@ function motionCauseOf(actions: readonly ClickAction[]): MotionCause | null {
       case "trendFocus": return { kind: "focus", id: a.id };
       // A cursor step moves no scene — the planes' line and the card answer it.
       case "trendCursor": return null;
-      // The plant's finest rung the commit leaves standing: the part, else its bracket, else none.
-      case "plant": return { kind: "plant", level: a.part ? "part" : a.bracket ? "bracket" : null };
+      // The plant's one rung: standing, or released.
+      case "plant": return { kind: "plant", level: a.bracket ? "bracket" : null };
     }
   }
   return null;
