@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Empty, Fact, FactGroup, Foot, FootRow, SectionLabel } from "@/components/inspector/parts";
-import { Note } from "@/components/inspector/supplyCards/holderParts";
+import { DagscanLink, Note } from "@/components/inspector/supplyCards/holderParts";
 import { NoSignalDot, NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { nodeName, useNodeNames } from "@/components/useNodeNames";
@@ -85,8 +85,8 @@ function StakingCredits({ queue, labels }: { queue: boolean; labels: boolean }) 
   if (!queue && !labels) return null;
   return (
     <Foot>
-      {queue && <FootRow label="Queue" value="DAGScan" mono={false} />}
-      {labels && <FootRow label="Labels" value="DAGScan" mono={false} />}
+      {queue && <FootRow label="Queue" value={<DagscanLink />} mono={false} />}
+      {labels && <FootRow label="Labels" value={<DagscanLink />} mono={false} />}
     </Foot>
   );
 }

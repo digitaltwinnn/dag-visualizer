@@ -31,6 +31,8 @@ export const HOSTS: Hosts = {
 /** DAGScan's public API (a community explorer, third-party): the wallet labels the Supply view's
  *  holder groups read. Labels only — every balance is read from `HOSTS.be`. */
 export const DAGSCAN_API = "https://api.dagscan.io";
+/** DAGScan's site, which the cards that credit its labels and queue link to. */
+export const DAGSCAN_SITE = "https://dagscan.io";
 
 // The STATIC mirror of the structural colour tokens in app/globals.css (`:root`). These three values
 // equal --primary / --core / --background respectively.

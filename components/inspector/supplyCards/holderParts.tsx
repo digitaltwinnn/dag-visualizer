@@ -1,10 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { ExternalLink } from "lucide-react";
 import { CARD_TABLE, CUT_ROW, Empty, Foot, FootRow, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth, shareWords } from "@/components/inspector/parts";
 import { networkMark } from "@/components/explorer/nodeRow";
 import { cn } from "@/lib/utils";
 import type { Figure, LabelRow, MetagraphRow, WalletRow } from "@/src/data/holderCards";
+import { DAGSCAN_SITE } from "@/src/engine/config";
 import { compactDag, midHash } from "@/src/util/format";
 
 // THE HOLDER CARDS' PARTS (2026-12-02): the tables and the credit the Vessel card's holder sections
@@ -107,11 +109,27 @@ export const LABEL_CREDITED: ReadonlySet<string> = new Set([
   "valve.foundation", "valve.exchanges", "valve.bridge", "valve.community",
 ]);
 
+/** "DAGScan" as a link to its site (user, 2026-12-07: "provide a link to dagscan instead of plain
+ *  text"), in the link language — the accent and the ExternalLink glyph, the dossier's site row's. */
+export function DagscanLink() {
+  return (
+    <a
+      href={DAGSCAN_SITE}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline focus-visible:underline"
+    >
+      DAGScan
+      <ExternalLink aria-hidden className="size-3" />
+    </a>
+  );
+}
+
 /** The credit every DAGScan-derived group card carries (the spec's "Labels: DAGScan"). */
 export function LabelsCredit() {
   return (
     <Foot>
-      <FootRow label="Labels" value="DAGScan" mono={false} />
+      <FootRow label="Labels" value={<DagscanLink />} mono={false} />
     </Foot>
   );
 }
