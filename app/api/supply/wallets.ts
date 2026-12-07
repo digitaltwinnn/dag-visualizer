@@ -19,7 +19,7 @@
 // The STAKE is read apart, by the sampler alone (`stakeSample.ts`): never in the balance pass.
 import { unstable_cache } from "next/cache";
 import { HOSTS } from "@/src/engine/config";
-import { groupOf, type MetagraphWallet, type WalletReading } from "@/src/data/holderGroups";
+import { groupOf, type HolderCount, type MetagraphWallet, type WalletReading } from "@/src/data/holderGroups";
 import { LOCKED_ADDRESSES, TEAM_WALLETS } from "@/src/data/supplyFacts";
 import type { StakeReading } from "./delegatedStakes";
 import type { GetJson } from "./stocks";
@@ -162,7 +162,7 @@ async function readSeeds(netIds: readonly string[], getJson: GetJson) {
     readLabels(getJson).catch((e) => { console.error("supply/labels: unavailable", e); return null; }),
     readMetagraphWallets(netIds, getJson),
   ]);
-  return { seeds: walletSeeds(labels, metas.wallets), labelsOk: labels != null, metas };
+  return { seeds: walletSeeds(labels?.labels ?? null, metas.wallets), labelsOk: labels != null, holderCount: labels?.holders ?? null, metas };
 }
 
 /** The stake queue alone, for the sampler: the wallets whose stake a staked tank counts, in the
@@ -178,9 +178,9 @@ export async function readStakeWanted(netIds: readonly string[], getJson: GetJso
 export async function readHolderWallets(
   netIds: readonly string[],
   getJson: GetJson,
-): Promise<{ wallets: WalletReading[]; labelsOk: boolean; metagraphs: MetagraphWallet[]; unreadNets: string[]; stakeWanted: string[] }> {
-  const { seeds, labelsOk, metas } = await readSeeds(netIds, getJson);
+): Promise<{ wallets: WalletReading[]; labelsOk: boolean; holderCount: HolderCount | null; metagraphs: MetagraphWallet[]; unreadNets: string[]; stakeWanted: string[] }> {
+  const { seeds, labelsOk, holderCount, metas } = await readSeeds(netIds, getJson);
   const wallets = await readWallets(seeds, getJson);
   if (!wallets.some((w) => w.liquid != null)) throw new Error("supply/wallets: no balance read");
-  return { wallets, labelsOk, metagraphs: metas.wallets, unreadNets: metas.unread, stakeWanted: stakeWanted(seeds) };
+  return { wallets, labelsOk, holderCount, metagraphs: metas.wallets, unreadNets: metas.unread, stakeWanted: stakeWanted(seeds) };
 }

@@ -93,6 +93,10 @@ const LIQUID_TANKS: readonly LiquidTank[] = ["treasury", "stardust", "foundation
 const zeros = <K extends string>(keys: readonly K[]): Record<K, number> =>
   Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
 
+/** DAGScan's count of the addresses holding $DAG (`count`, frozen ones left out) and of the frozen
+ *  holders it leaves out (`frozen`) — read with the labels (`app/api/supply/labels.ts`). */
+export type HolderCount = { count: number; frozen: number };
+
 /** The stocks cut into the plant's tanks. Amounts in $DAG. */
 export type HolderPartition = {
   liquid: Record<LiquidTank, number>;
@@ -127,6 +131,9 @@ export type HolderPartition = {
   unreadNets: string[];
   /** Some read did not land: a tank, or Locked, is a floor or unknown. */
   partial: boolean;
+  /** DAGScan's holder count, read with the labels; null when unread, absent from a body served
+   *  before it was carried (read as null). */
+  holderCount?: HolderCount | null;
 };
 
 /** What the supply feed answers: the stocks, and the holder groups cut from them (null while the
@@ -137,7 +144,7 @@ export type SupplyReading = { stocks: SupplyStocks; holders: HolderPartition | n
 
 /** What the reads add beside the wallets: every metagraph wallet by role, and the networks whose
  *  record could not be read. */
-export type MetagraphReads = { metagraphs?: readonly MetagraphWallet[]; unreadNets?: readonly string[]; at?: number | null };
+export type MetagraphReads = { metagraphs?: readonly MetagraphWallet[]; unreadNets?: readonly string[]; at?: number | null; holderCount?: HolderCount | null };
 
 /** Cut the stocks into the tanks, every $DAG once (see the header for the rules). */
 export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletReading[], labelsOk: boolean, reads: MetagraphReads = {}): HolderPartition {
@@ -213,7 +220,46 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
     metagraphs: reads.metagraphs ? [...reads.metagraphs] : [...metas.values()],
     unreadNets: [...(reads.unreadNets ?? [])],
     partial: unread.wallets > 0 || noKey == null || frozen == null || (reads.unreadNets?.length ?? 0) > 0,
+    holderCount: reads.holderCount ?? null,
   };
+}
+
+/** Does this wallet hold any $DAG — liquid or staked? Null when a part that would decide it was not read. */
+function holds(w: WalletReading): boolean | null {
+  if (w.liquid == null) return null;
+  if (w.liquid > 0) return true;
+  const stake = [w.staked, w.accrued, w.unbonding];
+  if (stake.some((v) => v != null && v > 0)) return true;
+  return stake.some((v) => v == null) ? null : false;
+}
+
+/** COMMUNITY'S ADDRESSES (user, 2026-12-07: "can we show the number of addresses perhaps?"): DAGScan's
+ *  holder count less every address it counts that a group or Locked holds — a group's wallet that
+ *  holds $DAG (a LABELLED one always: DAGScan's own search returned it as a holder), and the locked
+ *  wallets holding $DAG — by balance, their stake is never read — past the frozen ones DAGScan
+ *  already leaves out (on 2026-12-07 five locked wallets held, and DAGScan left out five). A wallet whose holding was
+ *  not read, and that no label vouches for, could be either: the count is then `atMost`. Null without
+ *  the count, or with the labels unavailable (Community is then not cut from the named groups). */
+export function communityAddresses(h: HolderPartition): { count: number; atMost: boolean } | null {
+  const hc = h.holderCount;
+  if (!hc || !h.labelsOk) return null;
+  const metas = new Map<string, MetagraphWallet>();
+  for (const w of h.wallets) if (w.meta) metas.set(w.address, w.meta);
+  let named = 0, locked = 0, atMost = false;
+  for (const w of h.wallets) {
+    const at = groupOf(w.address, w.label, metas);
+    if (!at) {
+      // A locked wallet's stake is never read (it is no tank's): its balance decides.
+      if (w.liquid == null) atMost = true;
+      else if (w.liquid > 0) locked++;
+      continue;
+    }
+    const has = holds(w);
+    if (at.group === "community") continue;
+    if (has === true || (has == null && w.label)) named++;
+    else if (has == null) atMost = true;
+  }
+  return { count: Math.max(0, hc.count - named - Math.max(0, locked - hc.frozen)), atMost };
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => v != null && typeof v === "object";
@@ -239,7 +285,7 @@ export function isHolderPartition(v: unknown): v is HolderPartition {
 /** The partition's wallets cut again against fresher stocks — how a reading of the wallets that is
  *  older than the stocks is kept (the remainders follow the stocks; the named tanks keep their read). */
 export function repartition(stocks: SupplyStocks, h: HolderPartition): HolderPartition {
-  return partitionHolders(stocks, h.wallets, h.labelsOk, { metagraphs: h.metagraphs, unreadNets: h.unreadNets, at: h.holdersAt });
+  return partitionHolders(stocks, h.wallets, h.labelsOk, { metagraphs: h.metagraphs, unreadNets: h.unreadNets, at: h.holdersAt, holderCount: h.holderCount ?? null });
 }
 
 /** An exchange as DAGScan names it, less the word "Exchange" ("Kucoin Exchange" → "Kucoin"). */

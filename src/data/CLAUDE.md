@@ -343,7 +343,11 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   staking wallet → its one DAGScan label (Exchanges; Team Foundation and Bridge, both Team's containers — the bridge by the user's statement, 2026-12-05) → Community, the REMAINDER,
   so every $DAG is counted once. A wallet whose read failed is left out and counted `unread`, so its tank
   is a floor; a tank none of whose wallets was read is not read; with the labels unavailable no label is
-  trusted and those tanks fold into Community and leave the stage.
+  trusted and those tanks fold into Community and leave the stage. **Community's ADDRESSES**
+  (`communityAddresses`, user 2026-12-07): DAGScan's holder count (frozen wallets left out) less every
+  group wallet that holds $DAG (a labelled one always — DAGScan's search returned it as a holder) and
+  the locked wallets holding $DAG, by balance, past DAGScan's frozen ones; an unread, unlabelled
+  group wallet makes it "at most". 30,165 on 2026-12-07.
 - **The live window** (`supplyWindow.ts`): `foldWindow` over the buffered globals and their exact reads
   gives minted (total and by class), burned (snapshot fees and transfer fees) and net; **`useSupplyWindow`
   (`components/`) is the one derivation** the deck card, the band, the fee and drop cards and the staking

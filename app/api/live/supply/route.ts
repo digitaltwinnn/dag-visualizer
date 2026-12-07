@@ -140,7 +140,7 @@ export async function GET() {
   if (used) {
     const r = used.value;
     try {
-      holders = partitionHolders(stocks, withStakes(r.wallets, r.stakeWanted, servedStakes(stakes)), r.labelsOk, { metagraphs: r.metagraphs, unreadNets: r.unreadNets, at: used.at });
+      holders = partitionHolders(stocks, withStakes(r.wallets, r.stakeWanted, servedStakes(stakes)), r.labelsOk, { metagraphs: r.metagraphs, unreadNets: r.unreadNets, at: used.at, holderCount: r.holderCount ?? null });
     } catch (e) {
       console.error("live/supply: holder partition failed", e);
     }

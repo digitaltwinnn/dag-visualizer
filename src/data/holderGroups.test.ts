@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LOCKED_ADDRESSES, STRANDED_STARDUST } from "./supplyFacts";
 import { stockPlanes, type SupplyStocks } from "./supplyStocks";
 import {
-  LABEL_GROUPS, exchangeName, feeDiscount, groupOf, isHolderPartition, partitionHolders, repartition,
+  LABEL_GROUPS, communityAddresses, exchangeName, feeDiscount, groupOf, isHolderPartition, partitionHolders, repartition,
   type MetagraphWallet, type WalletReading,
 } from "./holderGroups";
 
@@ -236,5 +236,38 @@ describe("the vocabulary the cards state", () => {
     expect(feeDiscount(0)).toBe(0);
     expect(feeDiscount(5e6)).toBeCloseTo(0.5, 9);
     expect(feeDiscount(15e6)).toBeCloseTo(0.75, 9);
+  });
+});
+
+describe("communityAddresses — DAGScan's holder count less every address a group or Locked holds", () => {
+  // Eleven group wallets hold $DAG (two Treasury, two Stardust, Team Foundation, two exchanges, two
+  // bridge wallets, two metagraph wallets); Lattice Treasury is Community's own; all seven locked hold.
+  const HC = { count: 30_202, frozen: 7 };
+  const cut = (wallets: readonly WalletReading[], holderCount = HC, labelsOk = true) =>
+    communityAddresses(partitionHolders(STOCKS, wallets, labelsOk, { metagraphs: [...META.values()], holderCount }));
+  it("takes the group wallets that hold $DAG off the count, never Community's own labelled one", () => {
+    expect(cut(WALLETS)).toEqual({ count: 30_202 - 11, atMost: false });
+  });
+  it("takes the locked wallets past DAGScan's frozen ones off too, by balance alone", () => {
+    expect(cut(WALLETS, { count: 30_202, frozen: 5 })).toEqual({ count: 30_202 - 11 - 2, atMost: false });
+    const twoEmpty = WALLETS.map((x) => (x.address === FROZEN_SIX[0] || x.address === FROZEN_SIX[1] ? { ...x, liquid: 0 } : x));
+    expect(cut(twoEmpty, { count: 30_202, frozen: 5 })).toEqual({ count: 30_202 - 11, atMost: false });
+  });
+  it("leaves a group wallet holding nothing in the count — DAGScan does not count it", () => {
+    const empty = WALLETS.map((x) => (x.address === DOR_OWNER ? w(DOR_OWNER, null, 0, [0, 0, 0], META.get(DOR_OWNER)!) : x));
+    expect(cut(empty)).toEqual({ count: 30_202 - 10, atMost: false });
+  });
+  it("counts an unread labelled wallet as held (DAGScan returned it), and an unread unlabelled one makes the count at most", () => {
+    const unreadLabel = WALLETS.map((x) => (x.label === "Gate Exchange" ? { ...x, liquid: null } : x));
+    expect(cut(unreadLabel)).toEqual({ count: 30_202 - 11, atMost: false });
+    const unreadMeta = WALLETS.map((x) => (x.address === DOR_OWNER ? { ...x, liquid: null } : x));
+    expect(cut(unreadMeta)).toEqual({ count: 30_202 - 10, atMost: true });
+  });
+  it("is no count without DAGScan's figure or with its labels unavailable, and repartition keeps it", () => {
+    expect(communityAddresses(partitionHolders(STOCKS, WALLETS, true))).toBeNull();
+    expect(cut(WALLETS, HC, false)).toBeNull();
+    const p = partitionHolders(STOCKS, WALLETS, true, { holderCount: HC });
+    expect(p.holderCount).toEqual(HC);
+    expect(repartition(STOCKS, p).holderCount).toEqual(HC);
   });
 });

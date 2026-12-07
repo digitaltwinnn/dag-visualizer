@@ -408,8 +408,9 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
 - **`/api/live/supply`** (2026-12-02) is the Supply view's stocks and holder groups (`app/api/supply/`):
   the stocks (`/dag/total-supply` and `/dag/circulated-supply` on every pass, under the shared feed's
   memo and a 60 s poll's edge window; the ledger figure from `rewards-info`, below) and beside them the
-  holder partition — DAGScan's labels (a day's `unstable_cache`; a label search past its page cap
-  throws, never a partial group), each listed network's owner and staking wallet (a day), every grouped
+  holder partition — DAGScan's labels (a day's `unstable_cache`, key `supply-labels-v2`; a label search
+  past its page cap throws, never a partial group; the same read keeps its pages' `holderCount` and
+  `frozenHolders`, carried as the partition's `holderCount` for Community's address count — 2026-12-07), each listed network's owner and staking wallet (a day), every grouped
   wallet's balance from the block explorer (~50 wallets, 8 in flight, its own memo as long as the edge
   window, 6.5 s budget from the request's start). **The view stays up on its last reading** (2026-12-03):
   a pass that cannot complete is answered 200 with the last COMPLETE stocks reading the instance holds

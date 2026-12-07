@@ -14,10 +14,17 @@
 // terms below; on 2026-12-02 they found 10 exchange wallets, 3 bridge wallets, 7 "Team Foundation",
 // the two "Treasury" and two "Stardust Collective" team wallets and "Lattice Treasury".
 //
+// THE HOLDER COUNT (user, 2026-12-07: "can we show the number of addresses perhaps?"): every page
+// also carries `holderCount` (the addresses holding $DAG, frozen ones left out — 30,202 on 2026-12-07)
+// and `frozenHolders` (5; `includeFrozen=true` answers 30,207, so the stranded Stardust address is one
+// of them). The read keeps the first page's pair; `holderGroups.communityAddresses` turns it into
+// Community's count. A page without it is no count, never a failed read.
+//
 // ALL OR NOTHING: a search that fails would silently fold its group into Community, so any failed or
 // malformed read throws (nothing is cached) and the caller reads the labels as unavailable.
 import { unstable_cache } from "next/cache";
 import { DAGSCAN_API } from "@/src/engine/config";
+import type { HolderCount } from "@/src/data/holderGroups";
 import { LOCKED_ADDRESSES } from "@/src/data/supplyFacts";
 import type { GetJson } from "./stocks";
 
@@ -30,23 +37,33 @@ const MAX_PAGES = 5;
 const DAY_S = 86_400;
 
 export type WalletLabel = { address: string; label: string };
+/** One labels read: the labelled wallets and, when the pages stated it, the holder count. */
+export type LabelRead = { labels: WalletLabel[]; holders: HolderCount | null };
 
-type Page = { matchCount: number | null; holders: { address?: unknown; label?: unknown; frozen?: unknown }[] };
+type Page = { matchCount: number | null; count: HolderCount | null; holders: { address?: unknown; label?: unknown; frozen?: unknown }[] };
+
+const whole = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
 
 function page(j: unknown): Page {
   const o = j && typeof j === "object" ? (j as Record<string, unknown>) : null;
   if (!o || !Array.isArray(o.holders)) throw new Error("dagscan: no holders list");
-  return { matchCount: typeof o.matchCount === "number" ? o.matchCount : null, holders: o.holders as Page["holders"] };
+  return {
+    matchCount: typeof o.matchCount === "number" ? o.matchCount : null,
+    count: whole(o.holderCount) && whole(o.frozenHolders) ? { count: o.holderCount, frozen: o.frozenHolders } : null,
+    holders: o.holders as Page["holders"],
+  };
 }
 
 /** Every labelled wallet the searches find, frozen and locked wallets excluded, one label per
  *  address (the first seen; a second, different one is logged). Uncached: `readLabels` caches it. */
-export async function fetchLabels(getJson: GetJson, host: string = DAGSCAN_API): Promise<WalletLabel[]> {
+export async function fetchLabels(getJson: GetJson, host: string = DAGSCAN_API): Promise<LabelRead> {
   const locked = new Set(LOCKED_ADDRESSES);
+  let count: HolderCount | null = null;
   const pages = await Promise.all(LABEL_QUERIES.map(async (q) => {
     const out: Page["holders"] = [];
     for (let i = 0; i < MAX_PAGES; i++) {
       const p = page(await getJson(`${host}/wallets?q=${encodeURIComponent(q)}${out.length ? `&offset=${out.length}` : ""}`));
+      count ??= p.count;
       out.push(...p.holders);
       if (!p.holders.length || p.matchCount == null || out.length >= p.matchCount) return out;
     }
@@ -61,10 +78,10 @@ export async function fetchLabels(getJson: GetJson, host: string = DAGSCAN_API):
     if (had == null) byAddress.set(h.address, h.label.trim());
     else if (had !== h.label.trim()) console.warn(`supply/labels: ${h.address} carries two labels; kept "${had}"`);
   }
-  return [...byAddress].map(([address, label]) => ({ address, label }));
+  return { labels: [...byAddress].map(([address, label]) => ({ address, label })), holders: count };
 }
 
-/** DAGScan's labels, cached a day. Throws when any search fails (never cached). */
-export async function readLabels(getJson: GetJson): Promise<WalletLabel[]> {
-  return unstable_cache(() => fetchLabels(getJson), ["supply-labels-v1"], { revalidate: DAY_S })();
+/** DAGScan's labels and holder count, cached a day. Throws when any search fails (never cached). */
+export async function readLabels(getJson: GetJson): Promise<LabelRead> {
+  return unstable_cache(() => fetchLabels(getJson), ["supply-labels-v2"], { revalidate: DAY_S })();
 }

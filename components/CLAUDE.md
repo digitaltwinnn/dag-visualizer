@@ -2541,7 +2541,8 @@ eyebrow "Holders"). **Its body is design 3A** (user, 2026-12-07; `supplyCards/Ve
 owns is the head's chip (`HolderAmount` in `aside`; user, 2026-12-07: "next to the title mention the
 amount"), then its Share of supply and ONE SPLIT BAR of Liquid and Staked
 with its legend, then the same value tabs as Issued and removed — the holder's own table (Exchanges /
-Networks / Wallets / Community's "Labelled"), headed by its row count; Transfers, headed by the window's
+Networks / Wallets; Community lists none — user, 2026-12-07: "ignore the lattice treasury" — and states its
+ADDRESSES under its share instead, `communityAddresses`, credited "Addresses: DAGScan"), headed by its row count; Transfers, headed by the window's
 net flow, signed; Staking, headed by the amount staked (a measured zero says "None staked" and the
 wallets read). A tab with nothing to hold is left out; the DAGScan credit is the card's foot; the
 explaining sentences left the card. Team is no subject (`isPlantSubject`: its slab picks nothing, its id commits nothing),

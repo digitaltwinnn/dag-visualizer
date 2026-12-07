@@ -125,11 +125,13 @@ export function DagscanLink() {
   );
 }
 
-/** The credit every DAGScan-derived group card carries (the spec's "Labels: DAGScan"). */
-export function LabelsCredit() {
+/** The credit every DAGScan-derived group card carries (the spec's "Labels: DAGScan"), and the
+ *  address count's where the card states one (Community). */
+export function LabelsCredit({ addresses = false }: { addresses?: boolean }) {
   return (
     <Foot>
       <FootRow label="Labels" value={<DagscanLink />} mono={false} />
+      {addresses && <FootRow label="Addresses" value={<DagscanLink />} mono={false} />}
     </Foot>
   );
 }

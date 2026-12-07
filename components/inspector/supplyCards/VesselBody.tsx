@@ -16,7 +16,7 @@ import { useSupplyTransfers } from "@/components/useSupplyTransfers";
 import { MintShare, TeamSentList } from "@/components/inspector/supplyCards/TeamSent";
 import { LABEL_CREDITED, LabelTable, LabelsCredit, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
 import { bracketHoldings, bracketTanks, groupStakeAt, groupStaked, exchangeRows, metagraphRows, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type Unread } from "@/src/data/holderCards";
-import type { HolderPartition } from "@/src/data/holderGroups";
+import { communityAddresses, type HolderPartition } from "@/src/data/holderGroups";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import { bracketFlow, flowTotal } from "@/src/data/supplyTransfers";
 import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
@@ -36,7 +36,9 @@ import { compactDag } from "@/src/util/format";
 //     live window, headed by the net flow; STAKING, headed by the amount staked — its standing stake,
 //     the window's staking events and, on Community, the unbonding queue. A tab with nothing to hold
 //     is left out;
-//   · the DAGScan credit in the foot.
+//   · the DAGScan credit in the foot — and on Community, whose ADDRESSES stand under its share (DAGScan's
+//     holder count less every address a group or Locked holds, `communityAddresses`; it lists no
+//     wallets — user, 2026-12-07: "ignore the lattice treasury"), the count's credit too.
 // Every amount comes from `tankReadings`, the one reading the plant's levels, labels and explorer rows
 // are drawn from, and every breakdown from the one partition (`src/data/holderCards.ts`), so the card
 // and the scene can never disagree. Rule 10, in four states: a reading not landed is the stars; a tank
@@ -139,7 +141,7 @@ export function HolderAmount({ id }: { id: PlantId }) {
 }
 
 /** The share of the supply, then the split bar and its legend (Liquid, Staked); a side not read draws no segment. */
-function HoldingTop({ h }: { h: Holding }) {
+function HoldingTop({ h, facts }: { h: Holding; facts?: ReactNode }) {
   const liquid = h.liquid.amount ?? 0, staked = h.staked.amount ?? 0;
   const bar = h.liquid.amount != null && h.staked.words != null && liquid + staked > 0;
   const words = unreadWordsOf(h.unread);
@@ -147,6 +149,7 @@ function HoldingTop({ h }: { h: Holding }) {
     <>
       <FactGroup>
         <Fact label="Share of supply">{h.share}</Fact>
+        {facts}
       </FactGroup>
       {bar && (
         <div aria-hidden className="mt-1 flex h-2 gap-0.5 overflow-hidden rounded-full">
@@ -175,6 +178,21 @@ function HoldingTop({ h }: { h: Holding }) {
   );
 }
 const unreadWordsOf = (u: Unread | null) => (u ? unreadWords(u) : null);
+
+/** Community's own facts under its share: how many addresses hold its $DAG (`communityAddresses`,
+ *  DAGScan's holder count less every address a group or Locked holds), and the notes its remainder
+ *  needs — labels unavailable, readings that disagree. */
+function CommunityFacts({ holders }: { holders: HolderPartition | null }) {
+  if (!holders) return <Fact label="Addresses">{stars}</Fact>;
+  const a = communityAddresses(holders);
+  return (
+    <>
+      <Fact label="Addresses">{a ? `${a.atMost ? "at most " : ""}${a.count.toLocaleString()}` : <Empty why={NOT_READ} />}</Fact>
+      {!holders.labelsOk && <Fact label="Labels">unavailable</Fact>}
+      {holders.mismatch != null && <Fact label="Readings disagree by">{dag(holders.mismatch)}</Fact>}
+    </>
+  );
+}
 
 /** A staked tank on the stage: whether it is a "none staked" PLATE (a measured zero — Community staked
  *  is a remainder, never a plate). Undefined where the group has no staked tank. */
@@ -221,7 +239,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
   const dated = walletsAt != null && supply != null && supply.stocks.at - walletsAt > HOLDERS_STALE_MS;
   return (
     <>
-      <HoldingTop h={h} />
+      <HoldingTop h={h} facts={group === "community" ? <CommunityFacts holders={holders} /> : undefined} />
       {/* Keyed on the first tab too: a table that lands after the first render opens on it. */}
       <Tabs key={`${id}:${tabs[0]!.id}`} defaultValue={tabs[0]!.id} className="mt-3 gap-0">
         <TabsList variant="line" className={CABINET_LIST} aria-label="This holder's wallets, transfers and staking">
@@ -255,7 +273,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
           <Fact label="Wallets read"><Stamp ms={walletsAt} /></Fact>
         </FactGroup>
       )}
-      {credit && <LabelsCredit />}
+      {credit && <LabelsCredit addresses={group === "community"} />}
     </>
   );
 }
@@ -274,27 +292,9 @@ function ownTable(
     const rows = metagraphRows(holders);
     return rows.length ? { name: "Networks", count: rows.length, body: <MetagraphTable rows={rows} bare /> } : null;
   }
-  if (group === "community") {
-    const bal = new Map(holders.wallets.map((w) => [w.address, w.liquid]));
-    const rows = holders.ungrouped.map((u) => ({ address: u.address, name: u.label, balance: bal.get(u.address) ?? null }));
-    const notes = !holders.labelsOk || holders.mismatch != null;
-    if (!rows.length && !notes) return null;
-    return {
-      name: "Labelled",
-      count: rows.length,
-      body: (
-        <>
-          {notes && (
-            <FactGroup className={rows.length ? "mb-2" : undefined}>
-              {!holders.labelsOk && <Fact label="Labels">unavailable</Fact>}
-              {holders.mismatch != null && <Fact label="Readings disagree by">{dag(holders.mismatch)}</Fact>}
-            </FactGroup>
-          )}
-          <WalletTable rows={rows} bare />
-        </>
-      ),
-    };
-  }
+  // Community lists no wallets (user, 2026-12-07: "ignore the lattice treasury … Instead, can we show
+  // the number of addresses perhaps?"): its addresses are counted at the top (`CommunityFacts`).
+  if (group === "community") return null;
   if (!tank) return null;
   const rows = tankWallets(holders, tank);
   if (!rows.length) return null;

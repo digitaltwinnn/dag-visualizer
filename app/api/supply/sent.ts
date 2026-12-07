@@ -33,7 +33,7 @@ export async function isTeamAddress(address: string, getJson: GetJson): Promise<
   if (!isAddressShape(address)) return false;
   if (TEAM.has(address)) return true;
   try {
-    const hit = (await readLabels(getJson)).find((l) => l.address === address);
+    const hit = (await readLabels(getJson)).labels.find((l) => l.address === address);
     const g = hit ? groupOf(address, hit.label) : null;
     return g?.group === "team";
   } catch (e) {

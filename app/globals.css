@@ -1669,9 +1669,9 @@
   --text-figure: clamp(20px, 16.79px + 0.223vw, 22.5px);
   --text-figure--line-height: 1;
   /* THE HERO FIGURE — a band cell whose reading is ONE number and nothing beside it (the Supply band's
-     inflation, user 2026-12-07: "just a 'Approx' with a large 2%" → "Larger"): twice the figure step,
-     on the same ramp. Figures only — never a word. */
-  --text-hero: clamp(40px, 33.58px + 0.446vw, 45px);
+     inflation, user 2026-12-07: "just a 'Approx' with a large 2%" → "Larger" → "a bit smaller"): 1.7×
+     the figure step, on the same ramp. Figures only — never a word. */
+  --text-hero: clamp(34px, 28.54px + 0.379vw, 38.25px);
   --text-hero--line-height: 1;
   /* The Briefing's words: the one line of display type on the stage. */
   --text-briefing: clamp(20px, 13.6px + 1.82vw, 40px);
