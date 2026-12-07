@@ -2545,8 +2545,8 @@ the staking "are unrelated to be both tabs next to each other") — the holder's
 (By exchange / By network / Wallets; Community lists none — "ignore the lattice treasury" — and states its
 ADDRESSES under its share instead, `communityAddresses`), then Staking, headed by the amount staked (a measured
 zero says "None staked" and the wallets read; on Community, whose staked tank is a remainder, the unstake queue
-stands in its place, written as a SUM — Principal, + Rewards, ruled off, = Waiting to unstake — then Withdrawals and
-Community's share of the queue (user, 2026-12-07: the rows "all look the same"; "don't repeat the same visual … as
+stands in its place, written as a SUM — Principal, + Rewards, ruled off, = Waiting to unstake — then Withdrawals (no
+"Community's share" — "always 100% … not to show the user") (user, 2026-12-07: the rows "all look the same"; "don't repeat the same visual … as
 for addresses": the holding's Liquid/Staked split bar is `SplitBar`, the queue is not), and its next payouts are a
 card table — In about ("32 hours") · Wallet · $DAG; the window's staking events left the card, user
 2026-12-07: "Remove 'live window' and related staking activity"). A section with nothing
