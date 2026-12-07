@@ -7,7 +7,7 @@ import { KIND_MARK_CLASS, iconForPlant } from "@/components/icons";
 import { bothPairings, subjectPairing } from "@/components/useSubjectPairing";
 import DeckBody from "@/components/inspector/supplyCards/DeckBody";
 import FlowBody from "@/components/inspector/supplyCards/FlowBody";
-import VesselBody, { HolderShare } from "@/components/inspector/supplyCards/VesselBody";
+import VesselBody, { HolderAmount } from "@/components/inspector/supplyCards/VesselBody";
 import { plantKind, plantName } from "@/src/data/plantNames";
 import { cardKindOf, feeNetOf, holderOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import { QualifierChip, SectionLabel } from "@/components/inspector/parts";
@@ -91,8 +91,9 @@ export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { 
         titleKey={id}
         // Under the deck's title, what the inflation rests on (user, 2026-12-07).
         subtitle={kind === "deck" ? <DeckBasis /> : undefined}
-        // A holder's share of the supply is its head chip (design 3A, user 2026-12-07).
-        aside={kind !== "deck" && id !== "manifold" ? <QualifierChip><HolderShare id={id} /></QualifierChip> : undefined}
+        // What a holder owns is its head chip (user, 2026-12-07: "next to the title mention the amount");
+        // its share of the supply leads the body.
+        aside={kind !== "deck" && id !== "manifold" ? <QualifierChip><HolderAmount id={id} /></QualifierChip> : undefined}
         onClose={onClose}
         collapsed={collapsed}
         onToggle={onToggle}

@@ -2537,8 +2537,9 @@ cover every hour), Net (issued − removed, removed ÷ issued, the inflation), e
 `BreakdownRows`; no records door (user, 2026-12-07). The fee sentence and the mint rule left the card. **The Supply card
 is design 1A**: the stock split as `BreakdownRows` (share bar, amount) (no read time — user, 2026-12-07). **Holders** (slot `bracket`) is
 ONE card for any holder — a group or one of Team's containers, each its own (`plantLayout.holderOf`;
-eyebrow "Holders"). **Its body is design 3A** (user, 2026-12-07; `supplyCards/VesselBody.tsx`): the share
-of the supply is the head's chip (`HolderShare` in `aside`), then Owns and ONE SPLIT BAR of Liquid and Staked
+eyebrow "Holders"). **Its body is design 3A** (user, 2026-12-07; `supplyCards/VesselBody.tsx`): what it
+owns is the head's chip (`HolderAmount` in `aside`; user, 2026-12-07: "next to the title mention the
+amount"), then its Share of supply and ONE SPLIT BAR of Liquid and Staked
 with its legend, then the same value tabs as Issued and removed — the holder's own table (Exchanges /
 Networks / Wallets / Community's "Labelled"), headed by its row count; Transfers, headed by the window's
 net flow, signed; Staking, headed by the amount staked (a measured zero says "None staked" and the

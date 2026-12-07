@@ -26,9 +26,9 @@ import { compactDag } from "@/src/util/format";
 // THE HOLDERS CARD'S BODY (2026-12-02; design 3A, user 2026-12-07, in the brainstorming companion — "clean
 // information, no large texts, and nice visual … consistency with other view cards and re-use"). One
 // body for any holder the plant commits: a group (Exchanges, Metagraphs, Community) or one of Team's
-// containers (Treasury, Stardust Collective, Team Foundation, Bridge). The share of the supply is the
-// head's chip (`HolderShare`, beside the title). Then:
-//   · OWNS, and the holding cut into Liquid and Staked as ONE SPLIT BAR with its legend — the plant's
+// containers (Treasury, Stardust Collective, Team Foundation, Bridge). What it OWNS is the head's chip
+// (`HolderAmount`, beside the title — user, 2026-12-07: "next to the title mention the amount"). Then:
+//   · its SHARE of the supply, and the holding cut into Liquid and Staked as ONE SPLIT BAR with its legend — the plant's
 //     two levels, read as one row;
 //   · THREE VALUE TABS, the cards' counted tabs (`CABINET_COUNT_TAB`, the Issued and removed card's
 //     species): the holder's OWN TABLE (Exchanges by exchange, Metagraphs by network, a container's
@@ -131,14 +131,14 @@ function absentWords(id: PlantId, supply: ReturnType<typeof useSupplyStocks>): R
       : <Empty why={NOT_READ} />;
 }
 
-/** THE HOLDER'S SHARE OF THE SUPPLY, as the Holders card's head chip — the same reading the body states. */
-export function HolderShare({ id }: { id: PlantId }) {
+/** WHAT THE HOLDER OWNS, as the Holders card's head chip — the same reading the body's share rests on. */
+export function HolderAmount({ id }: { id: PlantId }) {
   const supply = useSupplyStocks("Holders card");
   const readings = tankReadings(supply?.stocks ?? null, supply?.holders ?? null);
-  return <>{holdingOf(id, readings, supply?.holders ?? null, absentWords(id, supply)).share}</>;
+  return <>{holdingOf(id, readings, supply?.holders ?? null, absentWords(id, supply)).owns}</>;
 }
 
-/** Owns, then the split bar and its legend (Liquid, Staked); a side not read draws no segment. */
+/** The share of the supply, then the split bar and its legend (Liquid, Staked); a side not read draws no segment. */
 function HoldingTop({ h }: { h: Holding }) {
   const liquid = h.liquid.amount ?? 0, staked = h.staked.amount ?? 0;
   const bar = h.liquid.amount != null && h.staked.words != null && liquid + staked > 0;
@@ -146,7 +146,7 @@ function HoldingTop({ h }: { h: Holding }) {
   return (
     <>
       <FactGroup>
-        <Fact label="Owns">{h.owns}</Fact>
+        <Fact label="Share of supply">{h.share}</Fact>
       </FactGroup>
       {bar && (
         <div aria-hidden className="mt-1 flex h-2 gap-0.5 overflow-hidden rounded-full">
