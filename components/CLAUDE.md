@@ -2591,7 +2591,8 @@ figures bare, a bound's word riding the row's tag. Every row opens the Holders c
 **The band** (`vitals/SupplyCells.tsx`) holds four cells — SUPPLY, INFLATION, MINTED and FEES (user,
 2026-12-07). INFLATION (over FEES ÷ MINT: "show inflation … (data must be accurate, no approximation).
 Otherwise, just a large number") is the Issued and removed card's `monthInflation` as the large figure
-(`inflationFigure`), "Based on 30-day issuance" under it. NO TRENDLINE: the store keeps past fees but no
+(`inflationFigure`) over its unit, "a year" (user, same day: "to avoid confusion"), and "Based on
+30-day issuance" under that. NO TRENDLINE: the store keeps past fees but no
 past supply and no mint per bucket, so a past point would divide old fees by today's supply. **MINTED and
 FEES are the LAST 30 DAYS too** (user, same day: "Vitals's minted and fees also based on the 30 days (use
 the live figures only for live animations)"): the card's reading, the mint by recipient
