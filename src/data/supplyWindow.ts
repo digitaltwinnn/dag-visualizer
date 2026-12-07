@@ -237,11 +237,11 @@ export function netInflation(feesPerHour: number | null | undefined, ledgerSuppl
  *  underneath based on 30 day issuance (or similar wording)"). */
 export const INFLATION_BASIS = "Based on 30-day issuance";
 
-/** The net inflation written as the card states it, a title: "Approx. 1.9% a year" — ONE decimal, and
- *  none when that decimal is 0, "Approx. 2% a year" (user, 2026-12-07: "now that we say approx, go to 1
- *  digit and if that digit is 0 go to 0 digits"): a projection of the window's fee rate, rounded, so it
- *  says so. */
-export const inflationPercent = (v: number): string => `Approx. ${inflationFigure(v)} a year`;
+/** The net inflation written as the card states it, a title: "1.9% a year" — ONE decimal, and none
+ *  when that decimal is 0, "2% a year" (user, 2026-12-07: "go to 1 digit and if that digit is 0 go to 0
+ *  digits"; the "Approx." went the same day — "Remove 'approx' from card also": the subtitle says what
+ *  it rests on). */
+export const inflationPercent = (v: number): string => `${inflationFigure(v)} a year`;
 /** The net inflation's FIGURE alone, "2%" / "1.9%" — the band's large number (user, 2026-12-07: "show
  *  inflation also … otherwise, just a large number"), the card's title wraps it in words. */
 export function inflationFigure(v: number): string {

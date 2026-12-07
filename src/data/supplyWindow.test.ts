@@ -190,10 +190,10 @@ describe("netInflation — the mint at the measured pace less the fees at the wi
     expect(netInflation(100, 4e9, RULE_S)).toBeCloseTo(0.02 - 876_600 / 4e9, 12);
   });
   it("is written to two decimals, said to be approximate", () => {
-    expect(inflationPercent(0.0187)).toBe("Approx. 1.9% a year");
-    expect(inflationPercent(0.02)).toBe("Approx. 2% a year");
-    expect(inflationPercent(0.01997)).toBe("Approx. 2% a year");
-    expect(inflationPercent(0.0203)).toBe("Approx. 2% a year");
+    expect(inflationPercent(0.0187)).toBe("1.9% a year");
+    expect(inflationPercent(0.02)).toBe("2% a year");
+    expect(inflationPercent(0.01997)).toBe("2% a year");
+    expect(inflationPercent(0.0203)).toBe("2% a year");
     expect(inflationFigure(0.0187)).toBe("1.9%");
     expect(inflationFigure(0.02)).toBe("2%");
     expect(INFLATION_BASIS).toBe("Based on 30-day issuance");

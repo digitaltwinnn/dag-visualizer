@@ -1,13 +1,12 @@
 "use client";
 
-// THE SUPPLY VIEW'S BAND (2026-12-02): MINTED, FEES, INFLATION (over FEES ÷ MINT, 2026-12-07) and SUPPLY, the totalizer over the
-// same live window the Input and output card reads (`useSupplyWindow`) and in the same words
-// (`burnSharePercent`, `compactDag`). Every window cell's aside names the window's start once, in the
-// reader's clock with its zone, so the band states one window. Rule 10: before the first exact read
-// the window cells say "reading…" (never a 0) until the window's reads have settled, then state it
-// whole (`settledWindow`); a read that failed is the note's to say; a share over no mint is no reading. The Supply cell is the stocks' own
-// reading and is the one stock among the flows, dated by the ledger's own read (`ledgerAt`): the
-// window's net is the Input and output card's (it left the band with the donut, 2026-12-05).
+// THE SUPPLY VIEW'S BAND (2026-12-02): SUPPLY, INFLATION, MINTED and FEES. Since 2026-12-07 every flow
+// cell is THE LAST 30 DAYS, the Issued and removed card's own reading (`supplyMonth`; user: "Vitals's
+// minted and fees also based on the 30 days (use the live figures only for live animations)") — the
+// live window drives the scene's beads alone. Minted and Fees say "30 days" in their aside; Supply says
+// no time (user, same day: "doesn't need the timestamp shown as its pretty stable and rounded anyways").
+// Rule 10: until the reading lands the cells say "reading…", never a 0; fees over hours the store did
+// not fully read are a floor, said in the aside.
 //
 // WHERE IT GOES (user, 2026-12-04, option A in the companion over a per-snapshot tick chart: the scene
 // already shows WHEN): Minted is split by who receives it, in the deck's order; Fees by who pays —
@@ -23,18 +22,15 @@ import { useMemo } from "react";
 import { BandCard, Donut, MicroBars, foldOther } from "@/components/vitals/bandParts";
 import { StackedLead } from "@/components/vitals/viewCells";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { METAGRAPHS } from "@/src/engine/config";
 import { UNLISTED_FEE_LINE } from "@/src/engine/domain/plantLayout";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
-import { feesByLine } from "@/src/data/supplyEvents";
 import { sharePercent, stockPlanes } from "@/src/data/supplyStocks";
 import type { MintClass } from "@/src/data/supplyFacts";
-import { INFLATION_BASIS, burnedOf, inflationFigure, windowNote } from "@/src/data/supplyWindow";
-import { monthInflation } from "@/src/data/supplyMonth";
+import { INFLATION_BASIS, inflationFigure } from "@/src/data/supplyWindow";
+import { monthFeeLines, monthInflation, monthIssued, monthIssuedBy, monthRemoved } from "@/src/data/supplyMonth";
 import { identityHudCss } from "@/src/palette/identity";
 import { compactDag } from "@/src/util/format";
-import { stampParts } from "@/src/util/localTime";
 
 /** WHERE THE MINT GOES, in the deck's own order left to right (user, 2026-12-04, option A: "where it
  *  goes" over "when it happens" — the scene already shows when). */
@@ -59,13 +55,13 @@ const byCount = <T extends { count: number }>(rows: readonly T[]): T[] => [...ro
 const state = (text: string) => <span className="flex items-center self-stretch text-label text-muted-foreground">{text}</span>;
 
 export default function SupplyCells({ accent }: { accent: string }) {
-  const { ticks, exact, w } = useSupplyWindow("SupplyCells");
   const supply = useSupplyStocks("SupplyCells");
   const stocks = supply?.stocks ?? null;
-
-  const landed = w.read > 0 && w.since != null;
-  const since = landed ? (() => { const { time, zone } = stampParts(w.since!); return `since ${time} ${zone}`; })() : undefined;
-  const lines = useMemo(() => feesByLine(ticks, exact, { feeNets: PLANT_FEE_NETS }), [ticks, exact]);
+  const month = supply?.month ?? null;
+  const issued = month ? monthIssued(month, stocks?.ledger) : null;
+  const removed = month ? monthRemoved(month) : null;
+  const span = month && month.measured < month.hours ? `30 days, ${month.measured} of ${month.hours} hours read` : "30 days";
+  const lines = useMemo(() => (month ? monthFeeLines(month, PLANT_FEE_NETS) : new Map<string, number>()), [month]);
   // WHO PAYS: the networks busiest first (the unlisted ones as one), folded past three, then the
   // transfers' fees when the window holds one (user, 2026-12-05: hidden at zero).
   const feeRows = useMemo(() => {
@@ -77,7 +73,11 @@ export default function SupplyCells({ accent }: { accent: string }) {
     const transfers = row("fee.transfers", "Transfers");
     return byCount(transfers.count > 0 ? [...foldOther(nets, FEE_NET_ROWS), transfers] : foldOther(nets, FEE_NET_ROWS));
   }, [lines]);
-  const mintRows = byCount(MINT_ROWS.map((m) => ({ key: m.cls, label: m.label, count: w.mintedByClass[m.cls] })));
+  const mintRows = useMemo(() => {
+    if (issued == null) return null;
+    const by = monthIssuedBy(issued);
+    return byCount(MINT_ROWS.map((m) => ({ key: m.cls, label: m.label, count: by[m.cls] })));
+  }, [issued]);
   const planes = stocks ? stockPlanes(stocks) : null;
   // Each part's share of the ledger supply, high to low.
   const planeRows = planes && stocks ? byCount(PLANES.map((p) => ({ key: p.key, label: p.label, count: planes[p.key] / stocks.ledger }))) : null;
@@ -89,18 +89,12 @@ export default function SupplyCells({ accent }: { accent: string }) {
   // would divide old fees by today's supply — an approximation, which the user ruled out.
   const inflation = useMemo(() => monthInflation(supply?.month, stocks?.ledger), [supply?.month, stocks?.ledger]);
 
-  // A read that failed: how many snapshots the figures are over, said beside the derived ones.
-  const note = windowNote(w);
-  // The Supply cell's figure is the LEDGER supply, read at most every 10 minutes (and held for longer
-  // while L0's path is shut): its time is the ledger's own read, never the fresher flow pass's.
-  const at = stocks ? stampParts(stocks.ledgerAt) : null;
 
   return (
     <>
       {/* Supply, then Inflation, then Minted and Fees (user, 2026-12-07). */}
       <BandCard
         label="Supply"
-        aside={at ? `${at.time} ${at.zone}` : undefined}
         lead={
           <span className="flex items-center gap-2 flex-none">
             {planeRows && <span className="contents min-[700px]:max-[1100px]:hidden"><Donut accent={accent} counts={Object.fromEntries(planeRows.map((r) => [r.key, r.count]))} /></span>}
@@ -112,28 +106,27 @@ export default function SupplyCells({ accent }: { accent: string }) {
             a row per part (user, 2026-12-05: "a bar/donut chart to save horizontal space"). */}
         {planeRows ? <MicroBars accent={accent} labelW={48} rows={planeRows} fmt={sharePercent} /> : state(READING)}
       </BandCard>
-      {/* Just "Approx." over the large figure (user, same day: "less text, just a 'Approx' with a large
-          2%"); under it what it rests on (user, same day: "mention underneath based on 30 day issuance"), or
-          the window's note when a read failed, as a derived figure must. */}
+      {/* The large figure alone (user, same day: "Inflation 'approx' remove that text"); under it what it
+          rests on (user, same day: "mention underneath based on 30 day issuance"). */}
       <BandCard
         label="Inflation"
-        lead={inflation != null ? <StackedLead hero prefix="Approx." figure={inflationFigure(inflation)} note={note ?? INFLATION_BASIS} /> : undefined}
+        lead={inflation != null ? <StackedLead hero figure={inflationFigure(inflation)} note={INFLATION_BASIS} /> : undefined}
       >
         {inflation == null ? state(READING) : undefined}
       </BandCard>
       <BandCard
         label="Minted"
-        aside={since}
-        lead={<StackedLead figure={compactDag(w.minted)} unit="$DAG" empty={!landed} />}
+        aside={issued != null ? "30 days" : undefined}
+        lead={<StackedLead figure={issued != null ? compactDag(issued) : null} unit="$DAG" empty={issued == null} />}
       >
-        {landed ? <MicroBars accent={accent} labelW={64} rows={mintRows} fmt={compactDag} /> : state(READING)}
+        {mintRows ? <MicroBars accent={accent} labelW={64} rows={mintRows} fmt={compactDag} /> : state(READING)}
       </BandCard>
       <BandCard
         label="Fees"
-        aside={since}
-        lead={<StackedLead figure={compactDag(burnedOf(w))} unit="$DAG" empty={!landed} />}
+        aside={removed != null ? span : undefined}
+        lead={<StackedLead figure={removed != null ? compactDag(removed) : null} unit="$DAG" empty={removed == null} />}
       >
-        {landed ? <MicroBars accent={accent} labelW={64} rows={feeRows} fmt={compactDag} /> : state(READING)}
+        {removed != null ? <MicroBars accent={accent} labelW={64} rows={feeRows} fmt={compactDag} /> : state(READING)}
       </BandCard>
     </>
   );

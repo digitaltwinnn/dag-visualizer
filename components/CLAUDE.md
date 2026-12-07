@@ -2515,7 +2515,7 @@ seam and corner rules select on the same markers the thread measures:
 **One lane, one box, THREE CARDS** (user, 2026-12-07: "Cards; supply (ok), flow (ok, rename to 'issued
 and removed'), holders (=each individual container, no 'team' grouping at all)"). The rail's lane is
 `notes` · `supply` · `deck` · `bracket` (`components/railCards.ts`). **Issued and removed** (slot `deck`)
-always stands; its eyebrow is "Inflation" and its TITLE IS THE NET INFLATION — "Approx. 2% a year"
+always stands; its eyebrow is "Inflation" and its TITLE IS THE NET INFLATION — "2.2% a year" (the "Approx." it wore went on 2026-12-07, card and band: "Inflation 'approx' remove that text", "Remove 'approx' from card also")
 (user, same day: "what about inflation, then the issued vs removed can show a percentage (2% minus the
 fees distributed)", then "say 'approx'", then "go to 1 digit and if that digit is 0 go to 0 digits"): the mint a year at the
 span's MEASURED epoch pace (`supplyWindow.mintRate`; user, same day, "so its more than 2% inflation?"
@@ -2526,7 +2526,7 @@ exact across 30 days, use that instead of saying 'since…' x epochs. Skip the e
 the route's `month` reading (`src/data/supplyMonth.ts`) — the span's exact epochs, the mint they issued by
 the protocol's rule, the fees from History's store. Its name until the reading and the supply are read
 (stars in the body); the callout carries the title with the 30 days' "Issued N $DAG" and "Removed N $DAG".
-The live window stays the scene's and the vitals' Minted and Fees. **Its body is design 2B**
+The live window drives the scene's beads alone; the band reads the same 30 days. **Its body is design 2B**
 (user, 2026-12-07, in the brainstorming companion: "since x PM should be in the section below … dont count
 the events, [put] the value in the tab header … combine the tab and section above"), over the 30 days:
 "Last 30 days" with the span's epochs as the chip, then THREE VALUE TABS — the cards' counted tabs with the
@@ -2588,14 +2588,16 @@ figures bare, a bound's word riding the row's tag. Every row opens the Holders c
 `hoverPlant`. The Holders pager and the ghost under Issued and removed step the SAME sorted list
 (`SiblingState.holders`, one list per level).
 
-**The band** (`vitals/SupplyCells.tsx`) holds four cells — MINTED, FEES, INFLATION and SUPPLY —
-INFLATION (user, 2026-12-07, over FEES ÷ MINT: "show inflation … can we show a trendline or not possible
-(data must be accurate, no approximation). Otherwise, just a large number", then "less text, just a
-'Approx' with a large 2%") is the Issued and removed card's `netInflation`, "Approx." over the large
-figure (`inflationFigure`) and nothing else but the window's note when a read failed. NO TRENDLINE: the
-store keeps past fees but no past supply and no mint per bucket, so a past point would divide old fees by
-today's supply. The cells run over the same window as the
-Issued and removed card, each aside naming the window's start once in the reader's clock; every cell's
+**The band** (`vitals/SupplyCells.tsx`) holds four cells — SUPPLY, INFLATION, MINTED and FEES (user,
+2026-12-07). INFLATION (over FEES ÷ MINT: "show inflation … (data must be accurate, no approximation).
+Otherwise, just a large number") is the Issued and removed card's `monthInflation` as the large figure
+(`inflationFigure`), "Based on 30-day issuance" under it. NO TRENDLINE: the store keeps past fees but no
+past supply and no mint per bucket, so a past point would divide old fees by today's supply. **MINTED and
+FEES are the LAST 30 DAYS too** (user, same day: "Vitals's minted and fees also based on the 30 days (use
+the live figures only for live animations)"): the card's reading, the mint by recipient
+(`monthIssuedBy`) and the fees by fee line (`supplyMonth.monthFeeLines`, the card's Removed rows too),
+"30 days" as the aside (and the hours read when the store did not cover them all). The live window drives
+the scene's beads alone. SUPPLY states no time (user: "pretty stable and rounded anyways"). Every cell's
 rows run HIGH TO LOW (user, 2026-12-07), a tie keeping the deck's order.
 
 **RAW** (`datasection/SupplyRecordsTable.tsx`, `src/data/supplyRecords.ts`) lists the window's records —

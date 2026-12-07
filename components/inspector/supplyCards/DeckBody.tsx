@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantRowName } from "@/src/data/plantNames";
 import type { MintClass } from "@/src/data/supplyFacts";
-import { monthEpochs, monthInflation, monthIssued, monthIssuedBy, monthRemoved, type MonthRead } from "@/src/data/supplyMonth";
+import { monthEpochs, monthFeeLines, monthInflation, monthIssued, monthIssuedBy, monthRemoved, type MonthRead } from "@/src/data/supplyMonth";
 import { inflationPercent, mintRate, paceDays, secondsPerEpoch } from "@/src/data/supplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { UNLISTED_FEE_LINE, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
@@ -45,17 +45,11 @@ const pct = (v: number): string => `${(v * 100).toFixed(2)}%`;
 /** The fees by fee line, as the plant draws them: each listed fee network on its own line, every other
  *  chain on the unlisted one, the transfers on theirs. */
 function feeRows(m: MonthRead) {
-  const listed = new Set<string>(PLANT_FEE_NETS);
-  let unlisted = m.fees.unlisted;
-  const rows: { id: PipeId; label: string; hue: string | null; n: number }[] = [];
-  for (const [net, v] of Object.entries(m.fees.byNet)) {
-    if (listed.has(net)) rows.push({ id: `fee.${net}`, label: plantRowName(`fee.${net}` as PlantId), hue: identityHudCss(net), n: v });
-    else unlisted += v;
-  }
-  rows.sort((a, b) => b.n - a.n);
-  rows.push({ id: UNLISTED_FEE_LINE, label: plantRowName(UNLISTED_FEE_LINE as PlantId), hue: null, n: unlisted });
-  rows.push({ id: "fee.transfers", label: plantRowName("fee.transfers" as PlantId), hue: "var(--primary)", n: m.fees.transfers });
-  return rows.filter((r) => r.n > 0);
+  const hueOf = (id: PipeId): string | null =>
+    id === UNLISTED_FEE_LINE ? null : id === "fee.transfers" ? "var(--primary)" : identityHudCss(id.slice(4));
+  return [...monthFeeLines(m, PLANT_FEE_NETS)]
+    .map(([id, n]) => ({ id, label: plantRowName(id as PlantId), hue: hueOf(id), n }))
+    .sort((a, b) => b.n - a.n);
 }
 
 export default function DeckBody() {

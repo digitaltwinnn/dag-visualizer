@@ -1,5 +1,6 @@
 import { EPOCHS_PER_YEAR, MINT_RATE, MINT_SPLIT, type MintClass } from "@/src/data/supplyFacts";
 import { isEpochPace, netInflation, secondsPerEpoch, type EpochMark } from "@/src/data/supplyWindow";
+import { UNLISTED_FEE_LINE, type PipeId } from "@/src/engine/domain/plantLayout";
 
 // THE SUPPLY'S LAST 30 DAYS (user, 2026-12-07: "if we know exact across 30 days, use that instead of
 // saying 'since…' x epochs. Skip the entire short-term numbers and present information based on the 30
@@ -38,6 +39,19 @@ export const monthEpochs = (m: MonthRead): number => m.to.epoch - m.from.epoch;
 /** Everything removed over the span, in $DAG: every network's snapshot fees and the transfer fees. */
 export function monthRemoved(m: MonthRead): number {
   return Object.values(m.fees.byNet).reduce((a, b) => a + b, 0) + m.fees.unlisted + m.fees.transfers;
+}
+
+/** THE FEES BY FEE LINE, as the plant draws them (`supplyEvents.feesByLine`'s keys): each listed fee
+ *  network on its own `fee.<id>`, every other network on the unlisted line, the transfers on theirs; a
+ *  zero line is left out. The card's Removed tab and the band's Fees cell both read it. */
+export function monthFeeLines(m: MonthRead, feeNets: readonly string[]): Map<PipeId, number> {
+  const out = new Map<PipeId, number>();
+  const add = (pipe: PipeId, v: number) => { if (v > 0) out.set(pipe, (out.get(pipe) ?? 0) + v); };
+  const listed = new Set(feeNets);
+  for (const [net, v] of Object.entries(m.fees.byNet)) add(listed.has(net) ? `fee.${net}` : UNLISTED_FEE_LINE, v);
+  add(UNLISTED_FEE_LINE, m.fees.unlisted);
+  add("fee.transfers", m.fees.transfers);
+  return out;
 }
 
 /** The share of the ledger supply one epoch mints. */
