@@ -967,9 +967,8 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   it ends in an ELBOW and the collector starts where that elbow ends (`ELBOW_REACH`, `elbowed`: open
   there, capped at Removed) instead of butting into a capped stub; `elbowSplit` lets a path's LAST leg be
   all elbow for it. A payer-less network's Community riser stands clear of that elbow (`FEE_COM_OFF`).
-- **A fee line glows faintly while a bead rides it** (user, 2026-12-07: "when a bead travels the fee line,
-  can we also (slightly) highlight the pipe?"): the valves' wake runs on the fee lines too, and a fee
-  tube's body takes `PLANT_LOOK.ride` of the focus highlight × that wake, easing out after the bead.
+- **A fee line does NOT glow while a bead rides it** (user, 2026-12-07, the same day it was added:
+  "its too much"): the bead is the event; the tube lights only for emphasis.
 - **A fitting holds a little more fill than its pipe** (user, 2026-12-07: "give the connecting elements
   subtle bit of extra fill"): every tee sleeve and elbow adds `PLANT_LOOK.fit` to the glass body. A
   fitting draws in its PIPE'S material (so it lights and fades with the line), so the fill is a `uFill`

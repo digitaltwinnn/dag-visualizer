@@ -128,7 +128,7 @@ export const PLANT_LOOK: Readonly<{
   cap: number; capLift: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
   edge: number; scale: number; rule: number; inset: number; plate: number;
   fit: number; fitPaper: number;
-  ride: number; pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
+  pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
   ring: number; shine: number; arrive: number;
   inkTint: number; inkTintPaper: number; pipeTint: number; pipeTintPaper: number;
@@ -153,8 +153,6 @@ export const PLANT_LOOK: Readonly<{
   // opacity is already near 1 at rest, so opacity alone cannot highlight it),
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
-  // `ride` the share of that highlight a fee line takes while a bead rides it ("slightly").
-  ride: 0.45,
   // `fit` / `fitPaper` what a FITTING's glass body (a tee's sleeves, an elbow) holds over its pipe's
   // (user, 2026-12-07: "give the connecting elements subtle bit of extra fill"), so a joint reads as
   // a part of the line, not more of the same tube.
@@ -581,7 +579,7 @@ export class SupplyView implements SceneView {
     };
     this._markLive = (_slot, pipe, t) => {
       const p = this._pipeBy.get(pipe as PipeId);
-      if (p && (p.valve || p.fee)) p.live = true;
+      if (p && p.valve) p.live = true;
       // A FEE REACHING THE PORT LIGHTS IT IN ITS NETWORK'S COLOUR (user, 2026-12-06): the bead is
       // $DAG, one colour everywhere; whose fee it is is the pipe's colour and then the port's.
       if (t >= PORT.arriveT) {
@@ -1615,12 +1613,10 @@ export class SupplyView implements SceneView {
     // The beads move every frame they exist; an empty flow writes an empty pool once and rests.
     this._flow.step(dt);
     // The valves: awake while beads ride them or within `wakeS` of a release, eased like emphasis.
-    // A FEE LINE GLOWS A LITTLE WHILE A BEAD RIDES IT (user, 2026-12-07: "when a bead travels the fee
-    // line, can we also (slightly) highlight the pipe?") — the same wake, with no hold after it.
-    for (const p of this._pipes) if (p.valve || p.fee) p.live = false;
+    for (const p of this._pipes) if (p.valve) p.live = false;
     this._flow.forEachLive(this._markLive);
     for (const p of this._pipes) {
-      if (!p.valve && !p.fee) continue;
+      if (!p.valve) continue;
       if (p.hold > 0) p.hold = Math.max(0, p.hold - dt);
       p.wakeT = p.live || p.hold > 0 ? 1 : 0;
       if (p.wake !== p.wakeT) {
@@ -1709,9 +1705,8 @@ export class SupplyView implements SceneView {
       // A valve run is awake while beads ride it, and while it is the subject's (its focus).
       p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a * (p.valve ? idle + (1 - idle) * Math.max(p.wake, p.focus) : 1);
       p.tubeMat.uniforms.uOp.value = p.mat.opacity;
-      // The highlight: a lit pipe's glass fills with its colour — a plain pipe's turning to the accent. A
-      // fee line a bead rides takes `PLANT_LOOK.ride` of it while the bead is on it.
-      const lit = p.fee ? Math.max(p.focus, PLANT_LOOK.ride * p.wake) : p.focus;
+      // The highlight: a lit pipe's glass fills with its colour — a plain pipe's turning to the accent.
+      const lit = p.focus;
       p.tubeMat.uniforms.uBody.value = tubeBody + tubeLit * lit;
       if (p.plain) {
         p.tubeMat.uniforms.uColor.value.copy(this._pipeInkC).lerp(this._accentC, Math.min(1, lit));
