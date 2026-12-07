@@ -440,6 +440,14 @@ export function pipeSide(pipe: PipeId): DeckSide | null {
   const family = familyOf(pipe);
   return family === "drop" ? "in" : family === "fee" ? "out" : null;
 }
+/** THE TERMINAL A LINE RUNS TO (user, 2026-12-07: "light the terminal too"): a mint line leaves
+ *  Issued (`in`), a fee line ends in Removed (`out`), so a hovered or committed line lights its own end
+ *  and reads end to end. Null for every other subject. */
+export function lineTerminal(subject: PlantId | null): DeckSide | null {
+  if (subject == null) return null;
+  const family = familyOf(subject);
+  return family === "drop" || family === "fee" ? pipeSide(subject as PipeId) : null;
+}
 /** The tanks a side reaches: every tank the mint pays into, or the tanks the fees are paid from. */
 export const sideTanks = (side: DeckSide): readonly PartId[] => pipeTanks(side === "in" ? "mint.header" : "burn.header");
 

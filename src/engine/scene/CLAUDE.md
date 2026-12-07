@@ -1456,4 +1456,6 @@ order and the top face keeps its level.
   wears the look of the subject's line (`Stub.via`), so a hovered mint line lights the header it rides
   from Issued, not a stepped-back copy of it. A TEE that serves no tank is a piece of its own: it lights
   with its own pipe or with any lit piece whose run meets it (`Stub.meets`), so a lit line has no dark
-  joint where another pipe branches off it.
+  joint where another pipe branches off it. And the line lights the TERMINAL it runs to (user, 2026-12-07:
+  "light the terminal too"; `plantLayout.lineTerminal`): Issued under a mint line, Removed under a fee
+  line, so the line reads end to end.

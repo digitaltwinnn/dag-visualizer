@@ -82,7 +82,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, FITTING_R, IO_PORT, isHolderSide, rideEnd, elbowSplit, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, FITTING_R, IO_PORT, isHolderSide, rideEnd, elbowSplit, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, labelInk, structureInk, type SceneColors } from "../../sceneColors";
@@ -1467,10 +1467,13 @@ export class SupplyView implements SceneView {
       p.presenceT = lit ? 1 : back;
       p.focusT = s != null && lit ? 1 : 0;
     }
+    // A line lights the terminal it runs to (`lineTerminal`): Issued under a mint line, Removed under a fee line.
+    const term = lineTerminal(s);
     for (const m of this._machines) {
       aim(m);
       // Under one side of the deck only that side's terminal stays lit.
       if (side != null && m.out !== (side === "out")) { m.presenceT = back; m.focusT = 0; }
+      if (term != null && m.out === (term === "out")) { m.presenceT = 1; m.focusT = 1; }
     }
     // A piece of the staked row's header is lit with the tanks it serves, not with the whole drop.
     // Lit through its tanks rather than its own pipe, a piece wears the look of the subject's line when
