@@ -81,8 +81,9 @@ export type PlantLayout = {
    *  2026-12-05: under Treasury "the top tube extends too long"): the mint header, cut at every drop —
    *  a piece carries the mint of every drop beyond it, so under a container the header is lit from
    *  Input to that container's drop and no further. The pieces always stand. */
-  /** `wide`: a fitting's width (the fees' manifold); `capped`: its far end (one not on a fitting) is closed. */
-  pieces: { pipe: PipeId; serves: PlantId[]; run: Vec3[]; wide?: boolean; capped?: boolean }[];
+  /** `wide`: a fitting's width (the fees' manifold); `capped`: its far end (one not on a fitting) is
+   *  closed; `elbowed`: its first end meets an elbow fitting, so it stays open there, capped or not. */
+  pieces: { pipe: PipeId; serves: PlantId[]; run: Vec3[]; wide?: boolean; capped?: boolean; elbowed?: boolean }[];
   /** The Issued and Removed terminals' centres: one height, each over its pipe. */
   terminals: Terminal[];
   /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
@@ -187,10 +188,10 @@ const DECK_Z = PLANT_Z;
 const WIDE_SHIFT = 4.2;
 const shifted = <K extends string>(xs: Record<K, number>): Record<K, number> =>
   Object.fromEntries(Object.entries<number>(xs).map(([k, v]) => [k, v + WIDE_SHIFT])) as Record<K, number>;
-const COL_X: Record<HolderGroup, number> = shifted({ team: -15, community: -0.5, metagraphs: 6.5, exchanges: 13.5 });
+const COL_X: Record<HolderGroup, number> = shifted({ team: -15, community: -0.5, metagraphs: 6.5, exchanges: 15.5 });
 const LIQ_X: Record<LiquidTank, number> = shifted({
   treasury: -22.5, stardust: -17.5, foundation: -12.5, bridge: -7.5,
-  community: -0.5, metagraphs: 6.5, exchanges: 13.5,
+  community: -0.5, metagraphs: 6.5, exchanges: 15.5,
 });
 // THE STAKING PIPE GOES DOWN FIRST (user, 2026-12-05: "move the mint a bit to the left, so that the
 // pipes for staking can go down first and stay under the 2nd shelf"): Mint stands left of Team's pads
@@ -198,13 +199,14 @@ const LIQ_X: Record<LiquidTank, number> = shifted({
 // header, which then runs right under the liquid pads to every staked tank. It no longer comes down
 // between Team and Community through the liquid row.
 const DROP_X: Record<MintClass, number> = shifted({ protocol: -22.5, stardust: -17.5, validators: -0.5, delegators: -26.1 });
-/** THE PIPES LEAVE THE CIRCLES DOWNWARD (user, 2026-12-07: "if the pipes move down from the circles
- *  we'll win some space and have less angled pipes"): Issued stands OVER the delegators' drop, which
- *  falls straight from its bottom through the mint header's tee to the staked row; Removed stands over
- *  the fees' COLLECTOR (`feeCollector`), whose tee points up into its bottom. `COLLECT_UP` is how far
- *  over the mint header the wide plant's collector runs (3.2 since 2026-12-07, user: "the fee pipes are
- *  quite short so animation is also short. Move the two circle up a bit"), `NECK_UP` the tee's branch
- *  up to Removed. */
+/** ON THE PHONE THE PIPES LEAVE THE CIRCLES DOWNWARD (user, 2026-12-07: "if the pipes move down from
+ *  the circles we'll win some space and have less angled pipes"): Removed stands over the fees'
+ *  COLLECTOR (`feeCollector`), whose tee points up into its bottom, `NECK_UP` under it.
+ *  THE WIDE PLANT FLOWS ACROSS (user, same day: "I still prefer the horizontal issued -> removed flow
+ *  where the pipes exit/enter horizontally on the normal mode (phone is fine vertically)"): ONE LINE,
+ *  `COLLECT_UP` over `DECK_Y` (3.2, user: "the fee pipes are quite short so animation is also short") —
+ *  the mint header leaves Issued's side along it, and the level collector the fee risers run straight
+ *  up into carries on along it into Removed's side (`feeCollectorAcross`). */
 const COLLECT_UP = 3.2, NECK_UP = 1.0;
 /** The fee lines' risers stand `FEE_DY` apart, closer only where that many will not fit inside
  *  `FEE_RISE` either side of their tank's centre (user, 2026-12-06: at 0.22 apart neighbouring
@@ -213,8 +215,9 @@ const COLLECT_UP = 3.2, NECK_UP = 1.0;
 const PORT_SIDE = 0.25;
 const FEE_DY = 0.32, FEE_RISE = 1.6;
 /** A payer-less network's port on Community: how far right of the out port their middle stands, and
- *  how far either side of it they spread (inside the tank's top). */
-const FEE_COM_OFF = 0.42, FEE_COM_SPREAD = 0.32;
+ *  how far either side of it they spread — inside the tank's top, and every riser clear of the elbow
+ *  the transfers' riser turns into the collector through (`ELBOW_REACH` and a tube's width). */
+const FEE_COM_OFF = 0.6, FEE_COM_SPREAD = 0.14;
 
 /** EVERY FITTING'S RADIUS (world units): a tee's and an elbow's sleeve, and the fees' manifold. */
 export const FITTING_R = 0.16;
@@ -246,6 +249,29 @@ function feeCollector(xs: readonly number[], x: number, y: number, top: number, 
   const tail = (lx: number): Vec3[] => [[lx, y, z], [x, y, z], [x, top, z]];
   return { pieces, tee, lane, tail, neck: [[x, y, z], [x, top, z]] as Vec3[] };
 }
+/** THE WIDE PLANT'S COLLECTOR RUNS ON INTO REMOVED (user, 2026-12-07: "the horizontal issued -> removed
+ *  flow where the pipes exit/enter horizontally"): the same level collector, a fitting wide at `y`, the
+ *  fee risers running straight up into its underside at their own x (`xs`), carrying on right into
+ *  Removed's side at `out` — no tee and no neck, the collector IS the way in. Its LEFTMOST riser (the
+ *  transfers') does not butt into a capped end: it TURNS into the collector through an elbow (user,
+ *  same day: "transfer fees needs a curved element to meet the horizontal fee collector"), so the
+ *  collector starts where that elbow ends (`ELBOW_REACH` along) and is open there (`elbowed`).
+ *  `first(lx)` is that riser's drawn end (its corner and the elbow's leg), `lane` / `tail` as
+ *  `feeCollector`'s. */
+function feeCollectorAcross(xs: readonly number[], y: number, out: number, z: number) {
+  const lo = Math.min(...xs);
+  const serves: PlantId[] = ["liq.community", "liq.metagraphs"];
+  const run: Vec3[] = [[lo + ELBOW_REACH, y, z], [out, y, z]];
+  const pieces: PlantLayout["pieces"] = [{ pipe: "burn.header", serves, run, wide: true, capped: true, elbowed: true }];
+  const lane = (lx: number): Vec3 => [lx, y - MANIFOLD_IN, z];
+  const first = (lx: number): Vec3[] => [[lx, y, z], [lx + ELBOW_REACH, y, z]];
+  const tail = (lx: number): Vec3[] => [[lx, y, z], [out, y, z]];
+  return { pieces, lane, first, lo, tail, neck: [[lo, y, z], [out, y, z]] as Vec3[] };
+}
+/** How far right of the collector's last riser Removed's side stands (world units). */
+const ACROSS_OUT = 1.6;
+/** How far left of the delegators' drop Issued's side stands: the header's first run before its first tee. */
+const ACROSS_IN = 1.0;
 /** The least clear width either side of the collector's tee before a riser may stand (world units):
  *  the tee's through sleeve and a tube's radius, with air. */
 const TEE_CLEAR = 0.75;
@@ -582,13 +608,16 @@ export const PIPE_BEND = 0.2;
 /** The least turn (degrees) that takes an elbow fitting; a gentler one stays a bend of the pipe
  *  (user, 2026-12-06: "only use it for 90° angles, for less curving it is fine"). */
 export const ELBOW_TURN = 80;
+/** How far an elbow fitting's sleeve reaches along each leg from its corner (world units). */
+export const ELBOW_REACH = 0.3;
 
 /** A PIPE'S RIGHT-ANGLE CORNERS WEAR ELBOW FITTINGS (user, 2026-12-06: a tube's inner wall turned much
  *  tighter than its outer one, and side-by-side fee lanes' bends did not nest — "A, elbow fittings";
  *  then "only use it for 90° angles"): the path split into RUNS, each stopped short of a corner that
  *  turns by `ELBOW_TURN` or more, and one ELBOW per such corner — a short sleeve from `a` round `at` to
  *  `b`, reaching `reach` along each leg (no more than half of either leg, so two corners never share
- *  one). A run keeps every gentler corner, which the drawing rounds. Sharp L-shaped lanes nest at an
+ *  one — but the path's LAST leg has no corner after it, so it may be all elbow: the transfers' riser
+ *  ends in the elbow that turns it into the fees' collector). A run keeps every gentler corner, which the drawing rounds. Sharp L-shaped lanes nest at an
  *  even spacing all the way round, which rounded ones cannot. */
 export function elbowSplit(path: readonly Vec3[], reach: number): { runs: Vec3[][]; elbows: { a: Vec3; at: Vec3; b: Vec3 }[] } {
   const dist = (a: Vec3, b: Vec3) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
@@ -608,12 +637,13 @@ export function elbowSplit(path: readonly Vec3[], reach: number): { runs: Vec3[]
   const runs: Vec3[][] = [];
   const elbows: { a: Vec3; at: Vec3; b: Vec3 }[] = [];
   if (pts.length < 2) return { runs, elbows };
-  const close = (run: Vec3[]) => { if (run.length >= 2) runs.push(run); };
+  const close = (run: Vec3[]) => { if (run.length >= 2 && dist(run[0], run[run.length - 1]) > 1e-9) runs.push(run); };
   let run: Vec3[] = [pts[0]];
   for (let i = 1; i < pts.length; i++) {
     const c = pts[i];
     if (!corner[i]) { run.push(c); continue; }
-    const e = Math.min(reach, dist(pts[i - 1], c) / 2, dist(c, pts[i + 1]) / 2);
+    const out = dist(c, pts[i + 1]);
+    const e = Math.min(reach, dist(pts[i - 1], c) / 2, i + 1 === pts.length - 1 ? out : out / 2);
     const a = along(c, pts[i - 1], e), b = along(c, pts[i + 1], e);
     if (dist(run[run.length - 1], a) > 1e-9) run.push(a);
     close(run);
@@ -725,13 +755,13 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
     });
     anchors.set(g, [(xs[0] + xs[1]) / 2, STK_Y, PLANT_Z]);
   }
-  // ISSUED AND REMOVED STAND ON ONE LINE, OVER THEIR PIPES (2026-12-07): the mint header runs at
-  // `DECK_Y`, the fees' collector `COLLECT_UP` over it, and the two ports `NECK_UP` over that — Issued
-  // over the delegators' drop, Removed over the collector's tee — each touching its pipe with its bottom.
-  const ioY = DECK_Y;
-  const collectY = ioY + COLLECT_UP;
-  const portY = collectY + NECK_UP + IO_PORT.r;
-  const xIn = DROP_X.delegators, feedTop = portY - IO_PORT.r;
+  // ISSUED AND REMOVED STAND ON ONE LINE, AND THE FLOW RUNS ACROSS (user, 2026-12-07: "I still prefer
+  // the horizontal issued -> removed flow where the pipes exit/enter horizontally"): the mint header and
+  // the fees' collector run on one line `COLLECT_UP` over `DECK_Y`; the header leaves Issued's right
+  // side and the collector enters Removed's left side, each port touching its pipe's end.
+  const ioY = DECK_Y + COLLECT_UP;
+  const portY = ioY;
+  const xIn = DROP_X.delegators - ACROSS_IN;
 
   // The deck: inflow.
   const liqTop = (t: LiquidTank) => anchors.get(`liq.${t}`)!;
@@ -750,17 +780,14 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   const lead = 2 * PIPE_BEND;
   const beadPaths = new Map<PipeId, Vec3[]>();
   const tees: PlantLayout["tees"] = [];
-  // The FEED falls from Issued's bottom to the header; the delegators' drop carries straight on down
-  // from it, and the header leaves sideways through a tee (the mint header's own: it lights with
-  // whatever line lights the feed).
+  // The header leaves Issued's side; every drop but the last leaves it through a tee.
   const drop = (c: MintClass, x: number, ...down: Vec3[]) => {
-    const last = x >= comIn[0], under = x === xIn;
+    const last = x >= comIn[0];
     pipes.set(`drop.${c}`, last ? [[x - lead, ioY, DECK_Z], [x, ioY, DECK_Z], ...down] : [[x, ioY, DECK_Z], ...down]);
-    beadPaths.set(`drop.${c}`, [[xIn, feedTop, DECK_Z], ...(under ? [] : [[xIn, ioY, DECK_Z] as Vec3]), [x, ioY, DECK_Z], ...down]);
-    if (!last && !under) tees.push({ pipe: `drop.${c}`, at: [x, ioY, DECK_Z], run: [1, 0, 0], branch: [0, -1, 0] });
+    beadPaths.set(`drop.${c}`, [[xIn, ioY, DECK_Z], [x, ioY, DECK_Z], ...down]);
+    if (!last) tees.push({ pipe: `drop.${c}`, at: [x, ioY, DECK_Z], run: [1, 0, 0], branch: [0, -1, 0] });
   };
-  pipes.set("mint.header", [[xIn, feedTop, DECK_Z], [xIn, ioY, DECK_Z], [comIn[0] - lead, ioY, DECK_Z]]);
-  tees.push({ pipe: "mint.header", at: [xIn, ioY, DECK_Z], run: [0, 1, 0], branch: [1, 0, 0] });
+  pipes.set("mint.header", [[xIn, ioY, DECK_Z], [comIn[0] - lead, ioY, DECK_Z]]);
   drop("protocol", DROP_X.protocol, [...liqTop("treasury")]);
   drop("stardust", DROP_X.stardust, [...liqTop("stardust")]);
   drop("validators", comIn[0], comIn);
@@ -794,13 +821,11 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
     const serves = staked.filter((t) => (left ? LIQ_X[t] <= x0 : LIQ_X[t] >= x1)).map((t): PlantId => `stk.${t}`);
     stubs.push({ pipe: "drop.delegators", serves, run: [[x0, STAKED_HEADER_Y, hz], [x1, STAKED_HEADER_Y, hz]] });
   }
-  // The mint header in pieces, cut at every drop that leaves it: the feed serves every drop's tanks,
-  // and a piece along the header the tanks of every drop at its far end and beyond (the validators'
-  // drop is the header's own end).
+  // The mint header in pieces, cut at every drop that leaves it: a piece serves the tanks of every
+  // drop at its far end and beyond (the validators' drop is the header's own end).
   const pieces: PlantLayout["pieces"] = [];
   const headEnd = comIn[0] - lead;
-  pieces.push({ pipe: "mint.header", serves: [...new Set(MINT_CLASSES.flatMap((c) => pipeTanks(`drop.${c}`)))], run: [[xIn, feedTop, DECK_Z], [xIn, ioY, DECK_Z]] });
-  const dropAt: [number, MintClass][] = [[DROP_X.protocol, "protocol"], [DROP_X.stardust, "stardust"], [headEnd, "validators"]];
+  const dropAt: [number, MintClass][] = [[DROP_X.delegators, "delegators"], [DROP_X.protocol, "protocol"], [DROP_X.stardust, "stardust"], [headEnd, "validators"]];
   dropAt.sort((a, b) => a[0] - b[0]);
   let from = xIn;
   for (const [x] of dropAt) {
@@ -831,12 +856,11 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
     return [com[0] + FEE_COM_OFF + FEE_COM_SPREAD * k, com[1], com[2]];
   };
   const comXs = ["transfers", ...feeNets].map((net) => comPort(net)[0]), metXs = fromMet.map((net) => metPort(net)[0]);
-  const teeX = (Math.max(...comXs) + Math.min(...metXs)) / 2;
-  const mf = feeCollector([...comXs, ...metXs], teeX, collectY, feedTop, DECK_Z);
+  const xOut = Math.max(...metXs) + ACROSS_OUT;
+  const mf = feeCollectorAcross([...comXs, ...metXs], ioY, xOut, DECK_Z);
   pieces.push(...mf.pieces);
-  tees.push(mf.tee);
   const line = (id: PipeId, from: Vec3) => {
-    pipes.set(id, [[...from], mf.lane(from[0])]);
+    pipes.set(id, [[...from], ...(from[0] === mf.lo ? mf.first(from[0]) : [mf.lane(from[0])])]);
     beadPaths.set(id, [[...from], ...mf.tail(from[0])]);
   };
   for (const net of fromMet) {
@@ -847,15 +871,15 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   }
   line("fee.transfers", comPort("transfers"));
   anchors.set("fee.transfers", comPort("transfers"));
-  // The `burn.header` pipe is the neck: the collector's tee up into Removed (its pieces).
+  // The `burn.header` pipe is the collector, on into Removed (its piece).
   pipes.set("burn.header", mf.neck);
   const terminals: Terminal[] = [
-    { id: "io.in", at: [xIn, portY, DECK_Z] },
-    { id: "io.out", at: [teeX, portY, DECK_Z] },
+    { id: "io.in", at: [xIn - IO_PORT.r, portY, DECK_Z] },
+    { id: "io.out", at: [xOut + IO_PORT.r, portY, DECK_Z] },
   ];
-  brackets.push({ id: "deck", side: "in", min: [xIn - IO_PORT.r - 0.5, ioY - 1, DECK_Z - 1.5], max: [LIQ_X.community - w * PORT_SIDE + 0.5, portY + IO_PORT.r, DECK_Z + 1.5] });
-  brackets.push({ id: "deck", side: "out", min: [LIQ_X.community, LIQ_Y + h, DECK_Z - 1.5], max: [Math.max(...metXs) + 0.5, portY + IO_PORT.r, DECK_Z + 1.5] });
-  anchors.set("deck", [(xIn + teeX) / 2, ioY, DECK_Z]);
+  brackets.push({ id: "deck", side: "in", min: [xIn - IO_PORT.r * 2 - 0.5, DECK_Y - 1, DECK_Z - 1.5], max: [LIQ_X.community - w * PORT_SIDE + 0.5, portY + IO_PORT.r, DECK_Z + 1.5] });
+  brackets.push({ id: "deck", side: "out", min: [LIQ_X.community, LIQ_Y + h, DECK_Z - 1.5], max: [xOut + IO_PORT.r * 2 + 0.5, portY + IO_PORT.r, DECK_Z + 1.5] });
+  anchors.set("deck", [(xIn + xOut) / 2, ioY, DECK_Z]);
 
   // Valves: lock down, payout up, one pair per liquid tank, straight vertical runs down to the
   // staked tank under it.

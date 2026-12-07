@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, RULE_GAP, FULL_AT, IO_PORT, SCALE_MARKS_MAX, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, lineTerminal, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, FITTING_R,
+  FILM_MIN, RULE_GAP, FULL_AT, IO_PORT, SCALE_MARKS_MAX, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, lineTerminal, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -106,9 +106,13 @@ describe("plantLayout", () => {
     // collector, all of them ending at one height.
     const met = L.anchors.get("liq.metagraphs")!;
     expect(com[0]).toBeLessThan(met[0]);
-    const lines = ["dor", "ded", "unlisted", "transfers"].map((id) => L.pipes.get(`fee.${id}`)!);
+    const lines = ["dor", "ded", "unlisted"].map((id) => L.pipes.get(`fee.${id}`)!);
     for (const p of lines) expect(p).toHaveLength(2);
     expect(new Set(lines.map((p) => p[1][1])).size).toBe(1);
+    // The transfers' riser rises straight too, then turns into the collector through its elbow.
+    const tr = L.pipes.get("fee.transfers")!;
+    expect(tr).toHaveLength(3);
+    expect(tr[1][0]).toBe(tr[0][0]);
     // The unlisted networks' line is always laid, and rises from Metagraphs with the listed ones.
     expect(UNLISTED_FEE_LINE).toBe("fee.unlisted");
     expect(L.pipes.get(UNLISTED_FEE_LINE)![0][1]).toBe(L.anchors.get("liq.metagraphs")![1]);
@@ -157,21 +161,23 @@ describe("plantLayout", () => {
       expect(s.serves.length).toBeGreaterThan(0);
     }
   });
-  it("Issued and Removed stand on one line OVER their pipes, above the top fee lane, each touching its pipe with its bottom", () => {
+  it("the WIDE plant flows ACROSS: Issued and Removed on one line, the header leaving Issued's side and the collector entering Removed's (2026-12-07)", () => {
     const L = layoutPlant(["dor", "ded"]);
     const [tin, tout] = L.terminals;
     expect([tin.id, tout.id]).toEqual(["io.in", "io.out"]);
     expect(tin.at[1]).toBe(tout.at[1]);
     const mint = L.pipes.get("mint.header")!, out = L.pipes.get("burn.header")!;
-    // Issued's feed falls from its bottom; the manifold rises into Removed's.
-    expect(mint[0]).toEqual([tin.at[0], tin.at[1] - IO_PORT.r, tin.at[2]]);
-    expect(mint[1][0]).toBe(mint[0][0]);
-    expect(out.at(-1)).toEqual([tout.at[0], tout.at[1] - IO_PORT.r, tout.at[2]]);
-    // Issued stands over the delegators' drop, which carries straight on down from the feed.
-    expect(L.pipes.get("drop.delegators")![0]).toEqual(mint[1]);
-    // Both ports clear the highest fee lane.
-    const top = Math.max(...[...L.pipes].filter(([id]) => id.startsWith("fee.")).map(([, run]) => run.at(-1)![1]));
-    expect(tin.at[1] - IO_PORT.r).toBeGreaterThan(top + FITTING_R);
+    // The header starts on Issued's right side and runs level; the collector ends on Removed's left side.
+    expect(mint[0]).toEqual([tin.at[0] + IO_PORT.r, tin.at[1], tin.at[2]]);
+    for (const p of mint) expect(p[1]).toBe(tin.at[1]);
+    expect(out.at(-1)).toEqual([tout.at[0] - IO_PORT.r, tout.at[1], tout.at[2]]);
+    for (const p of out) expect(p[1]).toBe(tout.at[1]);
+    // Every fee riser ends just under that line, so no line passes over the ports' row.
+    // (The transfers' riser turns into the collector through its elbow, on the line itself.)
+    for (const [id, run] of L.pipes) if (id.startsWith("fee.") && id !== "fee.transfers") expect(run.at(-1)![1], id).toBeLessThan(tout.at[1]);
+    // Removed stands clear of the Exchanges tank past it.
+    const ex = L.tanks.find((t) => t.id === "liq.exchanges")!;
+    expect(ex.x - (ex.w / 2) * 1.1).toBeGreaterThan(tout.at[0] + IO_PORT.r);
   });
   it("a container's own staked tank and valve pair open the container's card", () => {
     for (const t of ["treasury", "stardust", "foundation"] as const) {
@@ -285,7 +291,8 @@ describe("plantLayout", () => {
       const L = layoutPlant(["dor", "ded", "pacaswap"], arr);
       const c = collectorOf(L);
       const ids = [...L.pipes.keys()].filter((id) => id.startsWith("fee."));
-      for (const id of ids) {
+      // The wide plant's transfers riser ends in the elbow into the collector's start (its own test).
+      for (const id of ids.filter((id) => arr === "tall" || id !== "fee.transfers")) {
         const run = L.pipes.get(id)!, end = run.at(-1)!, before = run.at(-2)!;
         // The last run is vertical, upward, and stops just inside the collector's wall.
         expect(end[0], id).toBe(before[0]);
@@ -300,8 +307,8 @@ describe("plantLayout", () => {
       expect(new Set(own).size).toBe(own.length);
     }
   });
-  it("the collector is level, closed at both ends, and its tee points up into Removed's bottom, with no riser under it (both plants)", () => {
-    for (const arr of ["wide", "tall"] as const) {
+  it("the PHONE's collector is level, closed at both ends, and its tee points up into Removed's bottom, with no riser under it", () => {
+    for (const arr of ["tall"] as const) {
       const L = layoutPlant(["dor", "ded"], arr);
       const wide = L.pieces.filter((p) => p.pipe === "burn.header" && p.wide);
       const neck = L.pipes.get("burn.header")!;
@@ -327,6 +334,16 @@ describe("plantLayout", () => {
       // No riser stands within the tee's sleeve and a tube either side of it.
       for (const [id, run] of L.pipes) if (id.startsWith("fee.")) expect(Math.abs(run.at(-1)![0] - tee.at[0]), id).toBeGreaterThan(0.6);
     }
+  });
+  it("the WIDE plant's collector is ONE level piece, from its first riser's elbow into Removed's side — no tee", () => {
+    const L = layoutPlant(["dor", "ded"]);
+    const wide = L.pieces.filter((p) => p.pipe === "burn.header");
+    expect(wide).toHaveLength(1);
+    expect(wide[0].run[0][1]).toBe(wide[0].run[1][1]);
+    expect(L.tees.find((t) => t.pipe === "burn.header")).toBeUndefined();
+    // Every other riser meets it past its start.
+    const left = Math.min(...[...L.pipes].filter(([id]) => id.startsWith("fee.") && id !== "fee.transfers").map(([, run]) => run.at(-1)![0]));
+    expect(wide[0].run[0][0]).toBeLessThan(left);
   });
   it("a column has ONE staking pipe, straight down its middle, and an unstake rides it back up", () => {
     const L = layoutPlant([]);
@@ -418,34 +435,33 @@ describe("plantLayout", () => {
     expect(last[0][0]).toBeLessThan(last[1][0]);
     expect(L.tees.some((t) => t.pipe === "drop.validators")).toBe(false);
   });
-  it("a drop the header carries on past leaves through a tee, the header leaves the feed through one, and so does each staked stub", () => {
+  it("a drop the header carries on past leaves through a tee — the delegators' too, in the wide plant — and so does each staked stub", () => {
     const L = layoutPlant(["dor"]);
-    for (const c of ["protocol", "stardust"] as const) {
+    for (const c of ["protocol", "stardust", "delegators"] as const) {
       const own = L.pipes.get(`drop.${c}`)!;
-      const tee = L.tees.find((t) => t.pipe === `drop.${c}` && t.at[1] === own[0][1] && !t.serves)!;
+      const tee = L.tees.find((t) => t.pipe === `drop.${c}` && t.at[1] === own[0][1] && !t.serves && t.run[0] === 1 && t.branch[1] === -1)!;
       expect(tee.at).toEqual(own[0]); // the drawn drop starts at the junction
       expect(tee.run).toEqual([1, 0, 0]);
     }
-    // The feed runs straight on down into the delegators' drop; the header branches off it to the right.
-    const feed = L.tees.find((t) => t.pipe === "mint.header")!;
-    expect(feed.at).toEqual(L.pipes.get("drop.delegators")![0]);
-    expect(feed.run).toEqual([0, 1, 0]);
-    expect(feed.branch).toEqual([1, 0, 0]);
+    // The header leaves Issued sideways: no feed, so no tee of its own.
+    expect(L.tees.find((t) => t.pipe === "mint.header")).toBeUndefined();
     const stubTees = L.tees.filter((t) => t.serves);
     expect(stubTees.map((t) => t.serves![0]).sort()).toEqual(L.tanks.filter((t) => t.plane === "staked").map((t) => t.id).sort());
     for (const t of L.tees) expect(Math.hypot(...t.branch)).toBe(1);
   });
-  it("a fee line's bead runs up its riser, along the collector to the tee and up into Removed", () => {
+  it("a fee line's bead runs up its riser and along the collector — on the phone to the tee and up into Removed, on the wide plant straight on into its side", () => {
     for (const arr of ["wide", "tall"] as const) {
       const L = layoutPlant(["dor"], arr);
       const neck = L.pipes.get("burn.header")!;
       for (const id of ["fee.dor", "fee.transfers", UNLISTED_FEE_LINE, communityLine("fee.dor")] as const) {
-        const ride = L.beadPaths.get(id)!, own = L.pipes.get(id)!;
+        const ride = L.beadPaths.get(id)!, all = L.pipes.get(id)!;
+        // The wide transfers riser's drawn end is its elbow's leg: its ride turns at the corner.
+        const own = arr === "wide" && id === "fee.transfers" ? all.slice(0, -1) : all;
         expect(ride.slice(0, own.length - 1)).toEqual(own.slice(0, -1));
-        // Onto the collector's axis at its own x, then along it to the tee and up the neck.
+        // Onto the collector's axis at its own x, then along it to the way out.
         expect(ride[own.length - 1]).toEqual([own.at(-1)![0], neck[0][1], neck[0][2]]);
-        expect(ride.at(-2)).toEqual(neck[0]);
-        expect(ride.at(-1)).toEqual(neck[1]);
+        expect(ride.at(-1)).toEqual(neck.at(-1));
+        if (arr === "tall") expect(ride.at(-2)).toEqual(neck[0]);
       }
     }
   });
@@ -921,6 +937,38 @@ describe("the deck's two sides", () => {
 });
 
 describe("elbowSplit", () => {
+  it("the path's LAST leg may be all elbow: no straight run is left after it", () => {
+    const { runs, elbows } = elbowSplit([[0, 0, 0], [0, 5, 0], [ELBOW_REACH, 5, 0]], ELBOW_REACH);
+    expect(elbows).toHaveLength(1);
+    expect(elbows[0].a[1]).toBeCloseTo(5 - ELBOW_REACH);
+    expect(elbows[0].b).toEqual([ELBOW_REACH, 5, 0]);
+    expect(runs).toEqual([[[0, 0, 0], elbows[0].a]]);
+  });
+  it("the wide plant's transfers riser TURNS into the collector through an elbow, and the collector starts where it ends", () => {
+    for (const nets of [[], ["a", "b", "c"]]) {
+      const L = layoutPlant(nets);
+      const col = L.pieces.filter((c) => c.pipe === "burn.header");
+      expect(col).toHaveLength(1);
+      // Open where the elbow meets it, closed at Removed's side.
+      expect(col[0].elbowed).toBe(true);
+      expect(col[0].capped).toBe(true);
+      const tr = L.pipes.get("fee.transfers")!;
+      const [corner, end] = tr.slice(-2);
+      // Up the riser, then level along the collector for exactly the elbow's reach.
+      expect(tr[tr.length - 3][0]).toBeCloseTo(corner[0]);
+      expect(end[1]).toBeCloseTo(corner[1]);
+      expect(end[0] - corner[0]).toBeCloseTo(ELBOW_REACH);
+      expect(col[0].run[0]).toEqual(end);
+      // The split draws it as one elbow ending on the collector's open start, no stub after it.
+      const split = elbowSplit(tr, ELBOW_REACH);
+      expect(split.elbows.at(-1)!.b).toEqual(end);
+      // Every other riser meets the collector itself, clear of the elbow by a tube's width.
+      for (const [id, p] of L.pipes) {
+        if (!id.startsWith("fee.") || id === "fee.transfers") continue;
+        expect(p.at(-1)![0]).toBeGreaterThan(end[0] + 0.13);
+      }
+    }
+  });
   it("an L becomes two straight runs stopped `reach` short of the corner, and one elbow round it", () => {
     const { runs, elbows } = elbowSplit([[0, 0, 0], [0, 5, 0], [4, 5, 0]], 0.3);
     expect(elbows).toHaveLength(1);

@@ -956,6 +956,25 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   also short"), so the fee risers are long enough for their beads to read, and both circles rise with it. Exchanges came in with Removed. A lower
   resting camera (about 8°) was tried and turned down the same day; `FOCI.supply` keeps its pitch. Older
   passages below on the neck, the manifold and its tee describe the plant before this.
+- **THE WIDE PLANT FLOWS ACROSS** (user, 2026-12-07: "I still prefer the horizontal issued -> removed
+  flow where the pipes exit/enter horizontally on the normal mode (phone is fine vertically)"): Issued
+  and Removed stand on ONE line `COLLECT_UP` over the deck; the mint header leaves Issued's SIDE and every
+  drop (the delegators' too) leaves it through a tee, and the fee risers run straight up into a level
+  collector that carries on into Removed's side (`plantLayout.feeCollectorAcross`: no tee, no neck).
+  Exchanges stands at 15.5, clear of Removed. The phone keeps the collector with its tee and neck under
+  Removed (the bullet above). **The transfers' riser TURNS into the collector** (user, same day: "transfer
+  fees needs a curved element to meet the horizontal fee collector"): it is the collector's leftmost, so
+  it ends in an ELBOW and the collector starts where that elbow ends (`ELBOW_REACH`, `elbowed`: open
+  there, capped at Removed) instead of butting into a capped stub; `elbowSplit` lets a path's LAST leg be
+  all elbow for it. A payer-less network's Community riser stands clear of that elbow (`FEE_COM_OFF`).
+- **A fee line glows faintly while a bead rides it** (user, 2026-12-07: "when a bead travels the fee line,
+  can we also (slightly) highlight the pipe?"): the valves' wake runs on the fee lines too, and a fee
+  tube's body takes `PLANT_LOOK.ride` of the focus highlight × that wake, easing out after the bead.
+- **A fitting holds a little more fill than its pipe** (user, 2026-12-07: "give the connecting elements
+  subtle bit of extra fill"): every tee sleeve and elbow adds `PLANT_LOOK.fit` to the glass body. A
+  fitting draws in its PIPE'S material (so it lights and fades with the line), so the fill is a `uFill`
+  uniform raised around the fitting's own draw (`onBeforeRender` / `onAfterRender` with
+  `uniformsNeedUpdate`; `SupplyView._fitting`), never a second material.
 - **NOTHING STANDS UNDER THE TANKS** (user, 2026-12-07: "Do we really need the plates and backwall? It
   looks distracting at times"): the pads, the uprights and the faint panes between them are gone. Each
   vessel stands on its own base (`plantLayout.TANK_BASE`, the one home for its size); its tag hangs from

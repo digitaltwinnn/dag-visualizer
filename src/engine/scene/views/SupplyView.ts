@@ -82,7 +82,7 @@ import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow } from "../../domain/beads";
 import {
-  FILM_MIN, FITTING_R, IO_PORT, isHolderSide, rideEnd, elbowSplit, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -127,7 +127,8 @@ export const PLANT_LOOK: Readonly<{
   fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
   cap: number; capLift: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
   edge: number; scale: number; rule: number; inset: number; plate: number;
-  pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
+  fit: number; fitPaper: number;
+  ride: number; pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
   ring: number; shine: number; arrive: number;
   inkTint: number; inkTintPaper: number; pipeTint: number; pipeTintPaper: number;
@@ -152,6 +153,12 @@ export const PLANT_LOOK: Readonly<{
   // opacity is already near 1 at rest, so opacity alone cannot highlight it),
   // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
   // thickness around a pipe (world units).
+  // `ride` the share of that highlight a fee line takes while a bead rides it ("slightly").
+  ride: 0.45,
+  // `fit` / `fitPaper` what a FITTING's glass body (a tee's sleeves, an elbow) holds over its pipe's
+  // (user, 2026-12-07: "give the connecting elements subtle bit of extra fill"), so a joint reads as
+  // a part of the line, not more of the same tube.
+  fit: 0.07, fitPaper: 0.07,
   pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.1, tubeRimPaper: 0.95, tubeR: 0.13, machine: 0.16, pick: 0.45,
   // `idle` the gain an idle valve pair's lines take (no beads on it, no release for `wakeS` seconds).
   idle: 0.6,
@@ -178,14 +185,14 @@ export const PLANT_LOOK: Readonly<{
  *  The contents' RIND is the same material with no glint of its own strength (`uSpec` 0 is allowed). */
 type GlassMaterial = THREE.ShaderMaterial & { uniforms: {
   uColor: { value: THREE.Color }; uHi: { value: THREE.Color }; uKey: { value: THREE.Vector3 };
-  uOp: { value: number }; uBody: { value: number }; uRim: { value: number }; uPow: { value: number }; uSpec: { value: number }; uGloss: { value: number };
+  uOp: { value: number }; uBody: { value: number }; uFill: { value: number }; uRim: { value: number }; uPow: { value: number }; uSpec: { value: number }; uGloss: { value: number };
   uSlosh: { value: THREE.Vector2 };
 } };
 function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
   return new THREE.ShaderMaterial({ // event-time
     uniforms: {
       uColor: { value: new THREE.Color() }, uHi: { value: new THREE.Color() }, uKey: { value: keyDir }, // event-time
-      uOp: { value: 1 }, uBody: { value: 0 }, uRim: { value: 0 }, uPow: { value: PLANT_LOOK.glassPow }, uSpec: { value: 0 }, uGloss: { value: PLANT_LOOK.gloss },
+      uOp: { value: 1 }, uBody: { value: 0 }, uFill: { value: 0 }, uRim: { value: 0 }, uPow: { value: PLANT_LOOK.glassPow }, uSpec: { value: 0 }, uGloss: { value: PLANT_LOOK.gloss },
       uSlosh: { value: new THREE.Vector2() }, // event-time
     },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -195,13 +202,13 @@ function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
       void main() { vec3 p = position; p.y *= 1.0 + dot(uSlosh, p.xz); vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
       uniform vec3 uColor; uniform vec3 uHi; uniform vec3 uKey;
-      uniform float uOp; uniform float uBody; uniform float uRim; uniform float uPow; uniform float uSpec; uniform float uGloss;
+      uniform float uOp; uniform float uBody; uniform float uFill; uniform float uRim; uniform float uPow; uniform float uSpec; uniform float uGloss;
       varying vec3 vN; varying vec3 vW;
       void main() {
         vec3 N = normalize(vN); vec3 V = normalize(cameraPosition - vW);
         float front = dot(N, V) < 0.0 ? 0.0 : 1.0; // the glint lies on the near wall only
         if (front < 0.5) N = -N;
-        float a = uBody + uRim * pow(1.0 - dot(N, V), uPow);
+        float a = uBody + uFill + uRim * pow(1.0 - dot(N, V), uPow);
         // A tube's highlight is a STREAK: the half vector is read across the vessel's axis only, so the
         // key's height slides the glint along the wall and never takes it off it.
         vec3 H = normalize(uKey) + V;
@@ -388,8 +395,6 @@ const TEE: Readonly<{ r: number; run: number; branch: number; wide: number }> = 
 /** A swept run's tube: a ring every `step` world units along it (fine enough to turn a bend
  *  smoothly), `max` rings at most. */
 const TUBE_SEG: Readonly<{ step: number; max: number }> = { step: 0.07, max: 700 };
-/** An ELBOW FITTING: how far its sleeve reaches along each leg from the corner (`plantLayout.elbowSplit`). */
-const ELBOW: Readonly<{ reach: number }> = { reach: 0.3 };
 
 /** A polyline as a curve, parametrised by length: what `TubeGeometry` sweeps a pipe along. */
 class PolyCurve extends THREE.Curve<THREE.Vector3> {
@@ -576,7 +581,7 @@ export class SupplyView implements SceneView {
     };
     this._markLive = (_slot, pipe, t) => {
       const p = this._pipeBy.get(pipe as PipeId);
-      if (p && p.valve) p.live = true;
+      if (p && (p.valve || p.fee)) p.live = true;
       // A FEE REACHING THE PORT LIGHTS IT IN ITS NETWORK'S COLOUR (user, 2026-12-06): the bead is
       // $DAG, one colour everywhere; whose fee it is is the pipe's colour and then the port's.
       if (t >= PORT.arriveT) {
@@ -793,6 +798,30 @@ export class SupplyView implements SceneView {
     return tube;
   }
 
+  /** What a fitting's glass holds over its pipe's body, on this ground (`PLANT_LOOK.fit`). */
+  private _fitFill: number = PLANT_LOOK.fit;
+  /** A FITTING'S EXTRA FILL (user, 2026-12-07): a tee or an elbow draws in its PIPE'S OWN glass, so it
+   *  lights and fades with the line; its fill is raised for its own draw alone — set before, cleared
+   *  after, the shared material re-uploaded each time (`uniformsNeedUpdate`). No allocation per frame. */
+  private readonly _fillOn = (_r: THREE.WebGLRenderer, _s: THREE.Scene, _c: THREE.Camera, _g: THREE.BufferGeometry, m: THREE.Material): void => {
+    const g = m as GlassMaterial;
+    if (!g.uniforms?.uFill) return;
+    g.uniforms.uFill.value = this._fitFill;
+    g.uniformsNeedUpdate = true;
+  };
+  private readonly _fillOff = (_r: THREE.WebGLRenderer, _s: THREE.Scene, _c: THREE.Camera, _g: THREE.BufferGeometry, m: THREE.Material): void => {
+    const g = m as GlassMaterial;
+    if (!g.uniforms?.uFill) return;
+    g.uniforms.uFill.value = 0;
+    g.uniformsNeedUpdate = true;
+  };
+  /** Marks a mesh a FITTING: it draws with the fitting's extra fill (event-time). */
+  private _fitting<M extends THREE.Mesh>(mesh: M): M {
+    mesh.onBeforeRender = this._fillOn;
+    mesh.onAfterRender = this._fillOff;
+    return mesh;
+  }
+
   /** An ELBOW FITTING round one corner (event-time): a sleeve the tees' size swept from `a` round the
    *  corner to `b`, turning at the pipe's one bend (`PIPE_BEND`), where the beads turn. */
   private _elbow(way: readonly Vec3[], mat: THREE.Material): THREE.Mesh {
@@ -802,12 +831,12 @@ export class SupplyView implements SceneView {
     const elbow = new THREE.Mesh(eg, mat); // event-time
     elbow.renderOrder = 2;
     this.group.add(elbow);
-    return elbow;
+    return this._fitting(elbow);
   }
 
   /** A straight piece of pipe, STOPPED AT EVERY FITTING it meets (`trimAtTees`): the glass is
    *  see-through, so a pipe inside a tee's sleeve showed through it. */
-  private _pieceTube(run: readonly Vec3[], mat: THREE.Material, R: number = PLANT_LOOK.tubeR, capped = false): THREE.Mesh {
+  private _pieceTube(run: readonly Vec3[], mat: THREE.Material, R: number = PLANT_LOOK.tubeR, capped = false, elbowed = false): THREE.Mesh {
     const c = trimAtTees(run[0], run[1], this._layout?.tees ?? [], TEE.run, TEE.branch);
     const a = new THREE.Vector3(...c.a), b = new THREE.Vector3(...c.b); // event-time
     // A CAPPED piece ends AT its end, closed by a disc of the same glass, a child so it stands, fades
@@ -815,7 +844,8 @@ export class SupplyView implements SceneView {
     const tube = this._tube(a, b, mat, R, !capped && !c.cutA, !capped && !c.cutB);
     if (capped) {
       const len = a.distanceTo(b);
-      for (const [cut, sign] of [[c.cutA, -1], [c.cutB, 1]] as const) {
+      // An ELBOWED first end meets an elbow fitting (the wide collector's start): open there.
+      for (const [cut, sign] of [[c.cutA || elbowed, -1], [c.cutB, 1]] as const) {
         if (cut) continue;
         const cg = new THREE.CircleGeometry(R, 16); // event-time
         this._geo.push(cg);
@@ -870,14 +900,14 @@ export class SupplyView implements SceneView {
     const cut = (this._layout?.pieces ?? []).filter((c) => c.pipe === pipe);
     const tubes: THREE.Mesh[] = [];
     if (cut.length === 0) {
-      const split = elbowSplit(cutPath, ELBOW.reach);
+      const split = elbowSplit(cutPath, ELBOW_REACH);
       for (const r of split.runs) tubes.push(this._run(r, tubeMat));
       for (const e of split.elbows) tubes.push(this._elbow([e.a, e.at, e.b], tubeMat));
     }
     for (const c of cut) {
       const cm = vesselGlass(this._keyDir);
       // A WIDE piece is a fitting's width: the fees' manifold.
-      const tube = this._pieceTube(c.run, cm, c.wide ? TEE.r : PLANT_LOOK.tubeR, c.capped);
+      const tube = this._pieceTube(c.run, cm, c.wide ? TEE.r : PLANT_LOOK.tubeR, c.capped, c.elbowed);
       // A pipe drawn in pieces picks by them (the manifold is not on the pipe's own path).
       const proxy = this._proxy(c.run[0], c.run[c.run.length - 1], id, id === "deck" ? pipeSide(pipe) ?? undefined : undefined) ?? undefined;
       this._stubs.push({ serves: c.serves, tube, mat: cm, of: pipe, lit: true, always: true, proxy, run: c.run });
@@ -902,8 +932,8 @@ export class SupplyView implements SceneView {
       // through sleeve would be the pipe itself and the T would not read as a part (user, 2026-12-06:
       // "use an actual t-junction for the outgoing line to fees circle").
       const tr = f.wide ? TEE.r * TEE.wide : TEE.r;
-      const through = this._tube(at.clone().addScaledVector(run, -TEE.run), at.clone().addScaledVector(run, TEE.run), fm, tr, false, false); // event-time
-      const branch = this._tube(at.clone().addScaledVector(br, tr), at.clone().addScaledVector(br, TEE.branch), fm, tr, false, false); // event-time
+      const through = this._fitting(this._tube(at.clone().addScaledVector(run, -TEE.run), at.clone().addScaledVector(run, TEE.run), fm, tr, false, false)); // event-time
+      const branch = this._fitting(this._tube(at.clone().addScaledVector(br, tr), at.clone().addScaledVector(br, TEE.branch), fm, tr, false, false)); // event-time
       if (f.serves) {
         through.visible = branch.visible = false;
         // THE HEADER IS ONE PIPE WHERE A TANK IS OFF THE STAGE (user, 2026-12-06: "the bottom
@@ -930,7 +960,7 @@ export class SupplyView implements SceneView {
           ], PIPE_BEND).map((q) => new THREE.Vector3(q[0], q[1], q[2])); // event-time
           const eg = new THREE.TubeGeometry(new PolyCurve(way), 16, TEE.r, 16, false); // event-time
           this._geo.push(eg);
-          const elbow = new THREE.Mesh(eg, em); // event-time
+          const elbow = this._fitting(new THREE.Mesh(eg, em)); // event-time
           elbow.renderOrder = 2;
           elbow.visible = false;
           this.group.add(elbow);
@@ -1562,10 +1592,12 @@ export class SupplyView implements SceneView {
     // The beads move every frame they exist; an empty flow writes an empty pool once and rests.
     this._flow.step(dt);
     // The valves: awake while beads ride them or within `wakeS` of a release, eased like emphasis.
-    for (const p of this._pipes) if (p.valve) p.live = false;
+    // A FEE LINE GLOWS A LITTLE WHILE A BEAD RIDES IT (user, 2026-12-07: "when a bead travels the fee
+    // line, can we also (slightly) highlight the pipe?") — the same wake, with no hold after it.
+    for (const p of this._pipes) if (p.valve || p.fee) p.live = false;
     this._flow.forEachLive(this._markLive);
     for (const p of this._pipes) {
-      if (!p.valve) continue;
+      if (!p.valve && !p.fee) continue;
       if (p.hold > 0) p.hold = Math.max(0, p.hold - dt);
       p.wakeT = p.live || p.hold > 0 ? 1 : 0;
       if (p.wake !== p.wakeT) {
@@ -1654,10 +1686,12 @@ export class SupplyView implements SceneView {
       // A valve run is awake while beads ride it, and while it is the subject's (its focus).
       p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a * (p.valve ? idle + (1 - idle) * Math.max(p.wake, p.focus) : 1);
       p.tubeMat.uniforms.uOp.value = p.mat.opacity;
-      // The highlight: a lit pipe's glass fills with its colour — a plain pipe's turning to the accent.
-      p.tubeMat.uniforms.uBody.value = tubeBody + tubeLit * p.focus;
+      // The highlight: a lit pipe's glass fills with its colour — a plain pipe's turning to the accent. A
+      // fee line a bead rides takes `PLANT_LOOK.ride` of it while the bead is on it.
+      const lit = p.fee ? Math.max(p.focus, PLANT_LOOK.ride * p.wake) : p.focus;
+      p.tubeMat.uniforms.uBody.value = tubeBody + tubeLit * lit;
       if (p.plain) {
-        p.tubeMat.uniforms.uColor.value.copy(this._pipeInkC).lerp(this._accentC, Math.min(1, p.focus));
+        p.tubeMat.uniforms.uColor.value.copy(this._pipeInkC).lerp(this._accentC, Math.min(1, lit));
         p.mat.color.copy(p.tubeMat.uniforms.uColor.value);
       }
     }
@@ -1748,6 +1782,7 @@ export class SupplyView implements SceneView {
 
   /** The theme flip. */
   setColors(c: SceneColors): void {
+    this._fitFill = isLightGround(c) ? PLANT_LOOK.fitPaper : PLANT_LOOK.fit;
     this._colors = c;
     this._beads.setColors(c);
     this._restyle();
