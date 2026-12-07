@@ -902,11 +902,13 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // metagraph fee pipes just before they enter the fee circle"; 2026-12-07: "Removed can also start
   // from a vertical pipe instead of horizontal on phone"): one riser per lane outside the staked
   // column, straight up into the level collector over the top row (`feeCollector`), whose tee points
-  // up into Removed. The risers part around the tee (`TEE_CLEAR` either side), so none stands under it.
-  const lanes = feeNets.length + 2, half = Math.ceil(lanes / 2);
-  const riseX = (rank: number) => sr + TALL.rise0 + TALL.riseDX * (lanes - 1 - rank) + (rank < half ? 2 * TEE_CLEAR - TALL.riseDX : 0);
+  // up into Removed. The tee stands as the wide plant's does (user, 2026-12-07: "do it like you do it
+  // for normal mode"), BETWEEN Community's riser (the transfers', the last lane) and Metagraphs', with
+  // `TEE_CLEAR` either side; the networks' risers keep one pitch, so the bundle has no gap inside it.
+  const lanes = feeNets.length + 2, com = lanes - 1;
+  const riseX = (rank: number) => sr + TALL.rise0 + TALL.riseDX * (lanes - 1 - rank) + (rank < com ? 2 * TEE_CLEAR - TALL.riseDX : 0);
   const riseMax = riseX(0);
-  const Rx = (riseX(half) + riseX(half - 1)) / 2;
+  const Rx = (riseX(com) + riseX(com - 1)) / 2;
   const all = Object.keys(LIQ_X) as LiquidTank[];
   // Row bases, from the floor up: the lowest row stands on it, then a pitch per row, and a gap more
   // where the group changes. (Locked stood under them until 2026-12-06; it left the scene.)

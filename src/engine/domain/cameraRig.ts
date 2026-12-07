@@ -92,10 +92,9 @@ export const FOCI = {
   trend: { pos: new THREE.Vector3(0, 2.5, 54), target: new THREE.Vector3(0, -0.5, 0) },
   // The supply plant's resting AXIS: its pitch and aim. Its DISTANCE and target are the fit's since
   // 2026-12-07 (`plantFit`: the plant's box spans its share of the gap between the rails at every
-  // width); this pose itself is flown only before a layout exists. LOWERED to ~8° (user, 2026-12-07:
-  // "try the lower camera angle", from ~15°): the plant's verticals lean less toward the screen's
-  // edges, and the liquid surfaces are seen a little flatter.
-  supply: { pos: new THREE.Vector3(0, 14.4, 52.5), target: new THREE.Vector3(0, 7, 0) },
+  // width); this pose itself is flown only before a layout exists. A ~8° pitch was tried and turned
+  // down (user, 2026-12-07: "I don't like the lower angle"); a drag still orbits the plant.
+  supply: { pos: new THREE.Vector3(0, 21.1, 52.5), target: new THREE.Vector3(0, 7, 0) },
   // The same view's ONE state-keyed variation (camera principle 2): the TALL plant a phone stands
   // (`plantLayout.plantArrangement`), seen nearly flat-on so its rows keep one scale top to bottom.
   // LEVEL (user, 2026-12-06: "are the vertical lines 100% vertical?"): any pitch makes the plant's

@@ -939,9 +939,11 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   the one home for both plants): every fee line (and transfers) rises STRAIGHT into one horizontal
   pipe, capped at both ends, with no last bend, and a tee in its middle sends ONE neck straight up into
   Removed's bottom. In the wide plant the tee stands between Community and Metagraphs. On the phone
-  Removed is fed from below the same way (no side neck), the risers keep `TEE_CLEAR` either side of
-  the tee, and its clock stands BESIDE it like Issued's. The resting camera sits low (about 8°,
-  `FOCI.supply`), so the plant reads nearly front-on, and Exchanges came in with Removed. Older
+  Removed is fed from below the same way (no side neck), its tee standing as the wide plant's does,
+  between Community's riser (the transfers') and Metagraphs' with `TEE_CLEAR` either side, so the
+  networks' risers keep one pitch with no gap inside the bundle (user, same day: "do it like you do it
+  for normal mode"); its clock stands BESIDE it like Issued's. Exchanges came in with Removed. A lower
+  resting camera (about 8°) was tried and turned down the same day; `FOCI.supply` keeps its pitch. Older
   passages below on the neck, the manifold and its tee describe the plant before this.
 - **NOTHING STANDS UNDER THE TANKS** (user, 2026-12-07: "Do we really need the plates and backwall? It
   looks distracting at times"): the pads, the uprights and the faint panes between them are gone. Each
