@@ -86,6 +86,11 @@ export interface ViewPolicy {
   // projection offset (`gatherLayout.railGapShiftPx`), so no pose changes; only where the rails are
   // inline columns. The plant's resting distance is fitted to the same gap (`cameraRig.plantFit`).
   railGapCentre: boolean;
+  // Does the camera rest LEVEL and frame its subject by a vertical LENS SHIFT (user, 2026-12-07:
+  // "ensure they are perfectly horizontal or vertical")? A pitched camera leans every vertical
+  // toward a vanishing point below; a level one shifted down keeps the view from above and every
+  // vertical vertical (`cameraRig.plantFit` solves the shift; the Engine applies it with the others).
+  levelLens: boolean;
   // Does a pointer drag ORBIT the camera here? The stock controls everywhere but History
   // (user, 2026-09-26: "disable camera control, maybe keep zoom only, and always keep the trend
   // cards fixed in their implied 3D position — let the clicking of a background card do the
@@ -268,6 +273,7 @@ const FLAT: ViewPolicy = {
   azimuthSpan: null,
   pitchLocked: false,
   railGapCentre: false,
+  levelLens: false,
   rotate: true,
   dragOrbitsSubject: false,
   metagraphCard: "filter",
@@ -329,6 +335,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     azimuthSpan: null,
     pitchLocked: false,
     railGapCentre: false,
+    levelLens: false,
     // so hyper shares the overview pose with the other views and never needs the pole-crossing relax
     rotate: true,
     dragOrbitsSubject: false,
@@ -377,6 +384,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     azimuthSpan: null,
     pitchLocked: false,
     railGapCentre: false,
+    levelLens: false,
     rotate: false, // the drag orbits the subject (next line); two movers would fight
     dragOrbitsSubject: true,
     metagraphCard: "node",
@@ -432,6 +440,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     azimuthSpan: null,
     pitchLocked: false,
     railGapCentre: false,
+    levelLens: false,
     rotate: true,
     dragOrbitsSubject: false,
     metagraphCard: "tickNet",
@@ -486,6 +495,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     azimuthSpan: null,
     pitchLocked: false,
     railGapCentre: false,
+    levelLens: false,
     rotate: false,
     dragOrbitsSubject: false,
     metagraphCard: "plane",
@@ -533,10 +543,11 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     minCamDist: 12,
     minCamAlt: null,
     minPolarAngle: 0.25,
-    maxPolarAngle: Math.PI / 2 - 0.06,
+    maxPolarAngle: Math.PI / 2, // the resting camera is LEVEL (`levelLens`)
     azimuthSpan: 1.1,
     pitchLocked: true,
     railGapCentre: true,
+    levelLens: true,
     rotate: true,
     dragOrbitsSubject: false,
     metagraphCard: "filter", // the Supply lane holds no Metagraph card (user, 2026-12-04)

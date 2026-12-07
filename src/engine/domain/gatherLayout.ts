@@ -195,6 +195,17 @@ export function railGapPx(viewW: number, railsHidden: boolean): number {
   return Math.max(1, railed ? viewW - 2 * RAIL_GUTTER - leftRailW(viewW) - rightRailW(viewW) : viewW);
 }
 
+/** The tablet's EDGE TABS (`RailDock`, `w-8`, shown 700–1099px unless the rails are hidden): a
+ *  fixed 32px handle on each side, over the canvas. ⚠️ Change with the tab's class. */
+const EDGE_TAB = 32, EDGE_TAB_TIER = 700;
+/** The free width a subject that must stay CLEAR of every handle is fitted to (the Supply plant, user
+ *  2026-12-07: on a tablet the row words ran under the right tab): `railGapPx`, less the two edge tabs
+ *  where they stand. History's card keeps `railGapPx` — its ‹ › sit inside the card. */
+export function clearGapPx(viewW: number, railsHidden: boolean): number {
+  const tabs = !railsHidden && viewW >= EDGE_TAB_TIER && viewW < RAILS_TIER ? 2 * EDGE_TAB : 0;
+  return Math.max(1, railGapPx(viewW, railsHidden) - tabs);
+}
+
 export function gatherBand(viewW: number, viewH: number, railsHidden: boolean, out: GatherBand): GatherBand {
   const railed = !railsHidden && viewW >= RAILS_TIER;
   const reach = railed ? RAIL_GUTTER + Math.max(leftRailW(viewW), rightRailW(viewW)) : 0;

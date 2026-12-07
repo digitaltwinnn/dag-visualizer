@@ -90,11 +90,12 @@ export const FOCI = {
   // view altogether (`viewPolicy.rotate`, same day), so what the pivot serves now is the ZOOM: a
   // wheel or a pinch dollies toward the target, and the target is the card being read.
   trend: { pos: new THREE.Vector3(0, 2.5, 54), target: new THREE.Vector3(0, -0.5, 0) },
-  // The supply plant's resting AXIS: its pitch and aim. Its DISTANCE and target are the fit's since
-  // 2026-12-07 (`plantFit`: the plant's box spans its share of the gap between the rails at every
-  // width); this pose itself is flown only before a layout exists. A ~8° pitch was tried and turned
-  // down (user, 2026-12-07: "I don't like the lower angle"); a drag still orbits the plant.
-  supply: { pos: new THREE.Vector3(0, 21.1, 52.5), target: new THREE.Vector3(0, 7, 0) },
+  // The supply plant's resting AXIS: its heading, LEVEL (2026-12-07, `plantFit`: the camera looks
+  // level and a lens shift frames the plant, so its verticals stay vertical). Its DISTANCE, height and
+  // target are the fit's (the plant's box spans its share of the gap between the rails at every
+  // width; the height is `PLANT_RISE`); this pose itself is flown only before a layout exists. Level,
+  // its rest pitch is 0, so the light rig keys off the camera as it was tuned (`restPitch`).
+  supply: { pos: new THREE.Vector3(0, 21.1, 52.5), target: new THREE.Vector3(0, 21.1, 0) },
   // The same view's ONE state-keyed variation (camera principle 2): the TALL plant a phone stands
   // (`plantLayout.plantArrangement`), seen nearly flat-on so its rows keep one scale top to bottom.
   // LEVEL (user, 2026-12-06: "are the vertical lines 100% vertical?"): any pitch makes the plant's
@@ -523,50 +524,66 @@ export function trendFit(pos: THREE.Vector3, target: THREE.Vector3, distance: nu
 // stands, and it is the one at which the subject fills its share of the free band (user, 2026-12-07:
 // "fit the plant" — tuned at 1700px, the plant ran under the explorer at 1268). The subject is a 3D
 // box, not a card, so the distance is SOLVED: the box's eight corners are projected through the
-// pose's own axis and lens, and the camera stands where the farthest-reaching corner touches
-// `PLANT_FIT` of the band, horizontally (the gap between the rails, `gatherLayout.railGapPx`) and
-// vertically (the band between the top bar and the vitals band). The target is the box's MIDDLE, so the
-// plant centres in the band whatever its layout's x; the pitch and the heading stay the pose's (the
-// camera moves sideways with the target, so the view stays frontal).
+// pose's lens, and the camera stands where the box spans `PLANT_FIT` of the band, horizontally (the
+// gap between the rails, `gatherLayout.railGapPx`) and vertically (the band between the top bar and
+// the vitals band).
+// THE CAMERA RESTS LEVEL AND THE FRAME SHIFTS (user, same day: "check all tubes and lines … ensure they
+// are perfectly horizontal or vertical"): the plant's pipes are exact, but a camera pitched down leans
+// every vertical toward a vanishing point under the plant, the further from the middle the more. So
+// the camera keeps the view from above (`PLANT_RISE`, its height over the plant per unit of distance)
+// and `FOCI.supply`'s heading, but looks LEVEL, and the plant is brought to the band's middle by a vertical
+// LENS SHIFT (the architect's shift lens) — the returned px, which the Engine applies as a view
+// offset (`viewPolicy.levelLens`). Verticals stay vertical and horizontals across the view
+// horizontal, at every width.
 // Flown with `dolly: false`, like History's fit: the three global levers scale (pos − target) about
 // the target, which is what this decides — and the rails-hidden lean is here as the band's width.
 // ⚠️ LAYOUT DATA (rule 6): the box is the layout's (`SupplyView.fitBox`), never a rendered transform.
 export const PLANT_FIT = 0.94;
-/** Place the camera on `pos`→`target`'s axis, aimed at the box's middle (x and y; z stays the
- *  target's), at the distance where the box spans `PLANT_FIT` of the band (`bandW` × `bandH` px, the
- *  canvas `viewH` px tall, the lens `fovDeg` vertical). Writes `outPos` and `outTarget`. */
+/** HOW HIGH OVER THE PLANT'S MIDDLE THE CAMERA STANDS, per unit of its distance: the view from above
+ *  the tuned pose had (~15°, user 2026-12-07: "I don't like the lower angle" of ~8°), kept by a level
+ *  camera and a lens shift. */
+export const PLANT_RISE = 14.1 / 52.5;
+/** Stand the camera LEVEL on `pos`→`target`'s heading, `PLANT_RISE` over the box's middle per unit
+ *  of distance, facing the box's middle (x; the target's z), at the distance where the box spans
+ *  `PLANT_FIT` of the band (`bandW` × `bandH` px, the canvas `viewH` px tall, the lens `fovDeg`
+ *  vertical). Writes `outPos` and `outTarget` (level with the camera) and returns the LENS SHIFT, in
+ *  px down, that centres the box vertically. */
 export function plantFit(
   pos: THREE.Vector3, target: THREE.Vector3, box: { min: readonly number[]; max: readonly number[] },
   fovDeg: number, bandW: number, bandH: number, viewH: number, outPos: THREE.Vector3, outTarget: THREE.Vector3,
-): void {
-  _out.subVectors(pos, target);
-  const d0 = _out.length();
-  if (!(d0 > 1e-6)) { outPos.copy(pos); outTarget.copy(target); return; }
-  _out.divideScalar(d0); // the backward axis
+): number {
+  const hx = pos.x - target.x, hz = pos.z - target.z, hd = Math.hypot(hx, hz);
+  if (!(hd > 1e-6)) { outPos.copy(pos); outTarget.copy(target); return 0; }
+  const rise = PLANT_RISE;
+  const bx = hx / hd, bz = hz / hd; // the horizontal backward axis; right = (bz, 0, −bx), up = +y
   const tx = (box.min[0] + box.max[0]) / 2, ty = (box.min[1] + box.max[1]) / 2, tz = target.z;
-  // The camera's basis: forward −back, right = forward × up, up' = right × forward.
-  const fx = -_out.x, fy = -_out.y, fz = -_out.z;
-  let rx = fy * _up.z - fz * _up.y, ry = fz * _up.x - fx * _up.z, rz = fx * _up.y - fy * _up.x;
-  const rl = Math.hypot(rx, ry, rz) || 1;
-  rx /= rl; ry /= rl; rz /= rl;
-  const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
   const s = Math.max(1, viewH) / (2 * Math.tan((fovDeg * Math.PI) / 360));
-  const halfW = (PLANT_FIT * Math.max(1, bandW)) / 2, halfH = (PLANT_FIT * Math.max(1, bandH)) / 2;
-  const fits = (d: number): boolean => {
-    const cx = tx + _out.x * d, cy = ty + _out.y * d, cz = tz + _out.z * d;
+  const spanW = PLANT_FIT * Math.max(1, bandW), spanH = PLANT_FIT * Math.max(1, bandH);
+  // The box's projected extent from a camera `d` back: [minX, maxX, minY, maxY] px, null if behind.
+  const ext = (d: number): [number, number, number, number] | null => {
+    const cx = tx + bx * d, cy = ty + rise * d, cz = tz + bz * d;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (let i = 0; i < 8; i++) {
       const vx = (i & 1 ? box.max[0] : box.min[0]) - cx, vy = (i & 2 ? box.max[1] : box.min[1]) - cy, vz = (i & 4 ? box.max[2] : box.min[2]) - cz;
-      const z = vx * fx + vy * fy + vz * fz;
-      if (z <= 0.1) return false;
-      if (Math.abs(((vx * rx + vy * ry + vz * rz) / z) * s) > halfW || Math.abs(((vx * ux + vy * uy + vz * uz) / z) * s) > halfH) return false;
+      const z = -(vx * bx + vz * bz); // depth along the forward axis
+      if (z <= 0.1) return null;
+      const px = ((vx * bz - vz * bx) / z) * s, py = (vy / z) * s;
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
     }
-    return true;
+    return [x0, x1, y0, y1];
+  };
+  const fits = (d: number): boolean => {
+    const e = ext(d);
+    return e != null && e[1] - e[0] <= spanW && e[3] - e[2] <= spanH;
   };
   let lo = 1, hi = 4096;
   if (fits(lo)) hi = lo;
   else for (let k = 0; k < 48 && hi - lo > 1e-3; k++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
-  outTarget.set(tx, ty, tz);
-  outPos.set(tx + _out.x * hi, ty + _out.y * hi, tz + _out.z * hi);
+  const e = ext(hi)!;
+  const cy = ty + rise * hi;
+  outTarget.set(tx, cy, tz);
+  outPos.set(tx + bx * hi, cy, tz + bz * hi);
+  return -(e[2] + e[3]) / 2;
 }
 /** Lean the settled trends pose in toward a focused plane. `depth` is `trendStack.focusDepth()`;
  *  0 means no focus and writes `pos` through unchanged. Safe with `outPos === pos`. */

@@ -923,6 +923,15 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   and the rim, and reduced motion stands it level (`setStill`). The view's orbit is limited to match
   (`viewPolicy.maxPolarAngle` / `azimuthSpan`: never under the floor, never round the back), held by
   the Engine only while no flight or transition runs.
+- **EVERY PIPE AND LINE IS AXIS-ALIGNED, ON SCREEN TOO** (user, 2026-12-07: "check all tubes and lines on
+  normal and mobile, ensure they are perfectly horizontal or vertical"): the layouts' every segment is
+  horizontal or vertical (audited, both plants, with and without networks), and the wide plant's camera
+  rests LEVEL with a vertical LENS SHIFT (`cameraRig.plantFit` returns it, `viewPolicy.levelLens`, the
+  Engine applies it with the sheet and gap shifts): a pitched camera leaned every vertical toward a
+  vanishing point under the plant. The view from above is kept (`PLANT_RISE`, the camera's height over
+  the plant's middle per unit of distance, the old ~15°). Measured on screen: 0px lean at 1268×812, the
+  820×1180 tablet and the 390×844 phone (whose pose was already level). An orbit drag still tilts it.
+  On a tablet the fit keeps clear of the two edge tabs (`gatherLayout.clearGapPx`).
 - **THE WIDE PLANT IS FITTED TO THE RAIL GAP** (user, 2026-12-07: "fit the plant"; it ran under the
   explorer at 1268px): the resting pose keeps `FOCI.supply`'s axis, and `cameraRig.plantFit` solves the
   distance at which the plant's box (`SupplyView.fitBox` — tanks on their bases, the circles with their

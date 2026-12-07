@@ -45,7 +45,7 @@ import { ledgerNetwork } from "./domain/tickNet";
 import { globalPick, pickNetId, viewEntryActions } from "./domain/pickActions";
 import { viewNetwork } from "./domain/viewNetwork";
 import { ViewTransition, is3D, fleetFaded, fleetHolder, type FleetPlacement, type View3D } from "./domain/viewTransition";
-import { gatherBand, railGapPx, railGapShiftPx, type GatherBand } from "./domain/gatherLayout";
+import { clearGapPx, gatherBand, railGapPx, railGapShiftPx, type GatherBand } from "./domain/gatherLayout";
 import { LADDERS, LEVEL_CARRY, hasLevel, sceneShowsNode, type CohortSel, type CompositionSel, type FocusLevel, type SelectionSnapshot, type ResolverKey } from "./domain/focusLadder";
 import { compositionGroups, compositionKey, compositionRows, registerHasSubject } from "@/src/data/composition";
 import type { LedgerRegister } from "@/src/store/mode";
@@ -567,6 +567,11 @@ export class Engine {
   /** The framing centre's sideways shift into the rail gap (px), eased, and the value last applied. */
   private _gapShift = 0;
   private _gapShiftApplied = 0;
+  // The level camera's LENS SHIFT (viewPolicy.levelLens): the fit's px over the canvas height it was
+  // solved for (`_lensFrac`), eased on the same clock as the others (`_lensShift`, px).
+  private _lensFrac = 0;
+  private _lensShift = 0;
+  private _lensShiftApplied = 0;
   private _sheetShiftH = 0;
   /** The Briefing's lift on a phone: standing, and until when it outlives the tour (`BRIEFING_RELEASE_MS`). */
   private _lifting = false;
@@ -2150,6 +2155,7 @@ export class Engine {
     supplyOverview: () => {
       const box = this._plantArrangement === "wide" ? this.plant.fitBox() : null;
       if (!box) {
+        this._lensFrac = 0;
         this.cam.focus(this._plantArrangement === "tall" ? "supplyTall" : "supply");
         return true;
       }
@@ -2158,7 +2164,7 @@ export class Engine {
       const c = this._chrome.read();
       const bandH = Math.max(1, (c.bandOn ? c.bandTop : h) - c.top);
       const f = FOCI.supply;
-      plantFit(f.pos, f.target, box, this.ctx.camera.fov, railGapPx(window.innerWidth, this.railsHidden), bandH, h, this.cam.out.pos, this.cam.out.target);
+      this._lensFrac = plantFit(f.pos, f.target, box, this.ctx.camera.fov, clearGapPx(window.innerWidth, this.railsHidden), bandH, h, this.cam.out.pos, this.cam.out.target) / h;
       this.cam.tweenTo(this.cam.out.pos, this.cam.out.target, false);
       return true;
     },
@@ -2511,12 +2517,20 @@ export class Engine {
       const gapX = VIEW_POLICIES[this.mode].railGapCentre ? -railGapShiftPx(window.innerWidth, this.railsHidden) : 0;
       const dx = gapX - this._gapShift;
       this._gapShift = this._reduceMotion.matches || Math.abs(dx) < 0.25 ? gapX : this._gapShift + dx * (1 - Math.exp(-SHEET_SHIFT_K * dt));
-      if (this._sheetShift !== this._sheetShiftApplied || this._gapShift !== this._gapShiftApplied || w !== this._sheetShiftW || h !== this._sheetShiftH) {
+      // THE LEVEL CAMERA'S LENS SHIFT (viewPolicy.levelLens, the Supply plant, 2026-12-07): the plant's
+      // fit stands the camera level and returns how far down to shift the frame (`cameraRig.plantFit`),
+      // so its verticals stay vertical; eased the same way, and released outside the view.
+      const lensY = VIEW_POLICIES[this.mode].levelLens ? this._lensFrac * h : 0;
+      const dl = lensY - this._lensShift;
+      this._lensShift = this._reduceMotion.matches || Math.abs(dl) < 0.25 ? lensY : this._lensShift + dl * (1 - Math.exp(-SHEET_SHIFT_K * dt));
+      if (this._sheetShift !== this._sheetShiftApplied || this._gapShift !== this._gapShiftApplied || this._lensShift !== this._lensShiftApplied || w !== this._sheetShiftW || h !== this._sheetShiftH) {
         const cam = this.ctx.camera;
-        if (this._sheetShift === 0 && this._gapShift === 0) cam.clearViewOffset();
-        else cam.setViewOffset(w, h, this._gapShift, this._sheetShift, w, h);
+        const offY = this._sheetShift + this._lensShift;
+        if (offY === 0 && this._gapShift === 0) cam.clearViewOffset();
+        else cam.setViewOffset(w, h, this._gapShift, offY, w, h);
         this._sheetShiftApplied = this._sheetShift;
         this._gapShiftApplied = this._gapShift;
+        this._lensShiftApplied = this._lensShift;
         this._sheetShiftW = w;
         this._sheetShiftH = h;
       }

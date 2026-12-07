@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import {
   railGapShiftPx,
   railGapPx,
+  clearGapPx,
   gatherSlots, gatherExtent, gatherBand, gatherSpread, gatherRows,
   GATHER_GUTTER, GATHER_GUTTER_MAX, GATHER_LEGEND_PX,
   type GatherExtent,
@@ -374,6 +375,16 @@ describe("railGapPx — the width of the free band a card is fitted to", () => {
     // is zero everywhere, so the gap's own predicate is the one to test.)
     for (const w of [390, 700, 1099]) expect(railGapPx(w, false)).toBe(w);
     for (const w of [1100, 1500]) expect(railGapPx(w, false)).toBeLessThan(w);
+  });
+});
+
+describe("clearGapPx — the free width clear of every handle (the Supply plant)", () => {
+  it("is the rail gap, less the tablet's two 32px edge tabs where they stand", () => {
+    expect(clearGapPx(820, false)).toBe(820 - 64);
+    expect(clearGapPx(700, false)).toBe(700 - 64);
+    expect(clearGapPx(820, true)).toBe(820); // scene mode: the tabs slide away
+    expect(clearGapPx(1500, false)).toBe(railGapPx(1500, false)); // desktop: inline rails, no tabs
+    expect(clearGapPx(390, false)).toBe(390); // phone: a dock bar, no edge tabs
   });
 });
 
