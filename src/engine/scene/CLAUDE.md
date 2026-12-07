@@ -930,15 +930,19 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   width on a tablet) and of the band between the bars, aimed at the box's middle height — History's
   species of fit, flown `dolly: false`. `viewPolicy.railGapCentre` moves the framing centre sideways to
   the gap's middle (a projection offset beside the sheet shift). The phone's tall plant keeps `supplyTall`.
-- **THE PIPES LEAVE THE CIRCLES DOWNWARD in the wide plant** (user, 2026-12-07: "if the pipes move down
-  from the circles we'll win some space and have less angled pipes"): Issued stands over the delegators'
-  drop — a FEED falls from its bottom to the mint header, the drop carries straight on down, and the
-  header leaves the feed through a tee (`mint.header`'s own, lit through the feed piece, which serves
-  every drop's tanks); Removed stands over the fees' manifold, which is ONE piece capped at its foot and
-  running open into the port's bottom — no neck and no tee there (`feeManifoldUp`). Both stand one line
-  over the top fee lane (`PORT_RISE`), and Exchanges came in with Removed. The phone's tall plant keeps
-  its side neck and tee. Passages below on the neck and the manifold's tee describe the tall plant, and
-  the wide plant before this.
+- **THE PIPES LEAVE THE CIRCLES DOWNWARD, and the fees meet in a LEVEL COLLECTOR** (user, 2026-12-07:
+  "if the pipes move down from the circles we'll win some space and have less angled pipes", then
+  "make the collector horizontal with the t-junction pointing the 1 end upwards"). Issued stands over
+  the delegators' drop: a FEED falls from its bottom to the mint header, the drop carries straight on
+  down, and the header leaves the feed through a tee (`mint.header`'s own, lit through the feed piece,
+  which serves every drop's tanks). Removed stands over the fee COLLECTOR (`plantLayout.feeCollector`,
+  the one home for both plants): every fee line (and transfers) rises STRAIGHT into one horizontal
+  pipe, capped at both ends, with no last bend, and a tee in its middle sends ONE neck straight up into
+  Removed's bottom. In the wide plant the tee stands between Community and Metagraphs. On the phone
+  Removed is fed from below the same way (no side neck), the risers keep `TEE_CLEAR` either side of
+  the tee, and its clock stands BESIDE it like Issued's. The resting camera sits low (about 8°,
+  `FOCI.supply`), so the plant reads nearly front-on, and Exchanges came in with Removed. Older
+  passages below on the neck, the manifold and its tee describe the plant before this.
 - **NOTHING STANDS UNDER THE TANKS** (user, 2026-12-07: "Do we really need the plates and backwall? It
   looks distracting at times"): the pads, the uprights and the faint panes between them are gone. Each
   vessel stands on its own base (`plantLayout.TANK_BASE`, the one home for its size); its tag hangs from

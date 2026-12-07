@@ -83,7 +83,7 @@ export type PlantLayout = {
    *  Input to that container's drop and no further. The pieces always stand. */
   /** `wide`: a fitting's width (the fees' manifold); `capped`: its far end (one not on a fitting) is closed. */
   pieces: { pipe: PipeId; serves: PlantId[]; run: Vec3[]; wide?: boolean; capped?: boolean }[];
-  /** The Input and Output terminals' centres: one height, the mint header's and the fee lanes' middle. */
+  /** The Issued and Removed terminals' centres: one height, each over its pipe. */
   terminals: Terminal[];
   /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
    *  between is the readings' (`scaleMarks`). */
@@ -178,10 +178,10 @@ const DECK_Z = PLANT_Z;
 const WIDE_SHIFT = 4.2;
 const shifted = <K extends string>(xs: Record<K, number>): Record<K, number> =>
   Object.fromEntries(Object.entries<number>(xs).map(([k, v]) => [k, v + WIDE_SHIFT])) as Record<K, number>;
-const COL_X: Record<HolderGroup, number> = shifted({ team: -15, community: -0.5, metagraphs: 6.5, exchanges: 16 });
+const COL_X: Record<HolderGroup, number> = shifted({ team: -15, community: -0.5, metagraphs: 6.5, exchanges: 13.5 });
 const LIQ_X: Record<LiquidTank, number> = shifted({
   treasury: -22.5, stardust: -17.5, foundation: -12.5, bridge: -7.5,
-  community: -0.5, metagraphs: 6.5, exchanges: 16,
+  community: -0.5, metagraphs: 6.5, exchanges: 13.5,
 });
 // THE STAKING PIPE GOES DOWN FIRST (user, 2026-12-05: "move the mint a bit to the left, so that the
 // pipes for staking can go down first and stay under the 2nd shelf"): Mint stands left of Team's pads
@@ -191,21 +191,16 @@ const LIQ_X: Record<LiquidTank, number> = shifted({
 const DROP_X: Record<MintClass, number> = shifted({ protocol: -22.5, stardust: -17.5, validators: -0.5, delegators: -26.1 });
 /** THE PIPES LEAVE THE CIRCLES DOWNWARD (user, 2026-12-07: "if the pipes move down from the circles
  *  we'll win some space and have less angled pipes"): Issued stands OVER the delegators' drop, which
- *  falls straight from its bottom through the mint header's tee to the staked row; Removed stands
- *  over the fees' manifold, which rises straight into its bottom. Both stand one line above the top
- *  fee lane (`PORT_RISE` clear of it), and the plant is narrower by the circles and the necks they
- *  stood on. Exchanges, past Removed, came in with it. */
-const MANIFOLD_X = 11.5 + WIDE_SHIFT;
-const PORT_RISE = 0.9;
-/** The fee lines' lanes are STACKED OVER the burn header, one above the next (user, 2026-12-03: "don't
- *  put pipes behind each other but on top so that they can all be seen from our camera angle"): the
- *  first runs `FEE_DY_MIN` above the header and each next one `FEE_DY` higher, all in the header's own
- *  plane, after a lift of `FEE_LIFT` off its tank's top. `FEE_RISE` is how far either side of its
- *  tank's centre a line's riser may stand: the risers stand `FEE_DY` apart, closer only where that
- *  many will not fit (user, 2026-12-06: at 0.22 apart neighbouring risers' glass overlapped). */
+ *  falls straight from its bottom through the mint header's tee to the staked row; Removed stands over
+ *  the fees' COLLECTOR (`feeCollector`), whose tee points up into its bottom. `COLLECT_UP` is how far
+ *  over the mint header the wide plant's collector runs, `NECK_UP` the tee's branch up to Removed. */
+const COLLECT_UP = 0.9, NECK_UP = 1.0;
+/** The fee lines' risers stand `FEE_DY` apart, closer only where that many will not fit inside
+ *  `FEE_RISE` either side of their tank's centre (user, 2026-12-06: at 0.22 apart neighbouring
+ *  risers' glass overlapped); the tall plant's lanes stack `FEE_DY` apart about their row's middle. */
 /** How far off its centre a tank's top takes an inflow (left) or gives an outflow (right), × its width. */
 const PORT_SIDE = 0.25;
-const FEE_DY_MIN = 0.45, FEE_DY = 0.32, FEE_RISE = 1.6;
+const FEE_DY = 0.32, FEE_RISE = 1.6;
 /** A payer-less network's port on Community: how far right of the out port their middle stands, and
  *  how far either side of it they spread (inside the tank's top). */
 const FEE_COM_OFF = 0.42, FEE_COM_SPREAD = 0.32;
@@ -218,41 +213,31 @@ const MANIFOLD_IN = 0.1;
  *  to stand on above and below it. */
 const MANIFOLD_HALF = 0.55;
 
-/** THE FEES' MANIFOLD (user, 2026-12-06: "instead of curving all into 1, why not each to 1 tube at 90°
- *  to gather all then t-junction to the fees circle" — "the part just before it goes into fees"): every
- *  fee lane runs level into ONE upright collector, as wide as a fitting, from the lowest lane to the
- *  highest, and ONE short neck leaves it level at the terminals' height into Fees — a T. Drawn as the
- *  `burn.header`'s two pieces (lit with both payers' tanks). `lane(y)` is where a lane at `y` stops,
- *  `tail(y)` the rest of its bead's way: down or up the collector and out along the neck. */
-function feeManifold(ys: readonly number[], x: number, y: number, to: number, z: number) {
-  const lo = Math.min(...ys, y - MANIFOLD_HALF), hi = Math.max(...ys, y + MANIFOLD_HALF);
-  const serves: PlantId[] = MANIFOLD_SERVES;
-  // CLOSED AT BOTH ENDS, AND THE NECK LEAVES BY A REAL TEE (user, 2026-12-06: "the new manifold should
-  // have top and bottom closed, and use an actual t-junction for the outgoing line to fees circle"):
-  // the collector is two pieces meeting at the tee, each capped at its far end; the neck starts on
-  // the tee, so all three stop at the fitting's sleeves (`trimAtTees`).
+/** THE FEES' COLLECTOR (user, 2026-12-06: "each to 1 tube at 90° to gather all then t-junction to the
+ *  fees circle"; 2026-12-07: "make the collector horizontal with the t-junction pointing the 1 end
+ *  upwards" — "in any view that can remove the last bend in the pipes"): ONE level collector, a
+ *  fitting wide, at `y`; every fee line's riser runs STRAIGHT UP into its underside at the riser's own
+ *  x (`xs`), so a line has no bend at its end; and ONE tee at `x`, its branch UP to Removed's bottom
+ *  at `top`. Closed at both ends (user, 2026-12-06: "top and bottom closed, and use an actual
+ *  t-junction"): two capped pieces meeting at the tee, and the neck, all lit with both payers' tanks.
+ *  `lane(lx)` is where a riser at `lx` stops (inside the collector's wall), `tail(lx)` the rest of its
+ *  bead's way: along the collector to the tee and up the neck. No riser may stand at the tee's x. */
+function feeCollector(xs: readonly number[], x: number, y: number, top: number, z: number) {
+  const lo = Math.min(...xs, x - MANIFOLD_HALF) - FITTING_R, hi = Math.max(...xs, x + MANIFOLD_HALF) + FITTING_R;
+  const serves: PlantId[] = ["liq.community", "liq.metagraphs"];
   const pieces: PlantLayout["pieces"] = [
-    { pipe: "burn.header", serves, run: [[x, lo - FITTING_R, z], [x, y, z]], wide: true, capped: true },
-    { pipe: "burn.header", serves, run: [[x, y, z], [x, hi + FITTING_R, z]], wide: true, capped: true },
-    { pipe: "burn.header", serves, run: [[x, y, z], [to, y, z]] },
+    { pipe: "burn.header", serves, run: [[lo, y, z], [x, y, z]], wide: true, capped: true },
+    { pipe: "burn.header", serves, run: [[x, y, z], [hi, y, z]], wide: true, capped: true },
+    { pipe: "burn.header", serves, run: [[x, y, z], [x, top, z]] },
   ];
-  const tee: PlantLayout["tees"][number] = { pipe: "burn.header", at: [x, y, z], run: [0, 1, 0], branch: [1, 0, 0], wide: true };
-  const lane = (ly: number): Vec3 => [x - MANIFOLD_IN, ly, z];
-  const tail = (ly: number): Vec3[] => (Math.abs(ly - y) > 1e-9 ? [[x, ly, z], [x, y, z], [to, y, z]] : [[x, ly, z], [to, y, z]]);
-  return { pieces, tee, lane, tail, neck: [[x, y, z], [to, y, z]] as Vec3[] };
+  const tee: PlantLayout["tees"][number] = { pipe: "burn.header", at: [x, y, z], run: [1, 0, 0], branch: [0, 1, 0], wide: true };
+  const lane = (lx: number): Vec3 => [lx, y - MANIFOLD_IN, z];
+  const tail = (lx: number): Vec3[] => [[lx, y, z], [x, y, z], [x, top, z]];
+  return { pieces, tee, lane, tail, neck: [[x, y, z], [x, top, z]] as Vec3[] };
 }
-const MANIFOLD_SERVES: PlantId[] = ["liq.community", "liq.metagraphs"];
-/** THE WIDE PLANT'S MANIFOLD RISES INTO REMOVED (2026-12-07, `PORT_RISE`): the same collector, capped
- *  at its foot, running straight up from under the lowest lane into the port's bottom at `to` — no
- *  neck and no tee, the collector IS the way out. `lane` / `tail` as `feeManifold`'s. */
-function feeManifoldUp(ys: readonly number[], x: number, to: number, z: number) {
-  const lo = Math.min(...ys) - FITTING_R;
-  const run: Vec3[] = [[x, lo, z], [x, to, z]];
-  const pieces: PlantLayout["pieces"] = [{ pipe: "burn.header", serves: MANIFOLD_SERVES, run, wide: true, capped: true }];
-  const lane = (ly: number): Vec3 => [x - MANIFOLD_IN, ly, z];
-  const tail = (ly: number): Vec3[] => [[x, ly, z], [x, to, z]];
-  return { pieces, lane, tail, neck: run };
-}
+/** The least clear width either side of the collector's tee before a riser may stand (world units):
+ *  the tee's through sleeve and a tube's radius, with air. */
+const TEE_CLEAR = 0.75;
 /** How far behind the plant's plane the staked row's header runs (clear of the valve runs). */
 const STAKED_HEADER_DZ = -0.9;
 
@@ -716,21 +701,13 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
     });
     anchors.set(g, [(xs[0] + xs[1]) / 2, STK_Y, PLANT_Z]);
   }
-  // INPUT AND OUTPUT STAND ON ONE LINE, OVER THEIR PIPES (2026-12-07, `PORT_RISE`): the fee lanes
-  // stack from `DECK_Y` up and the mint header runs at their middle (`ioY`); the two ports stand one
-  // line above the top lane, Issued over the delegators' drop and Removed over the manifold, each
-  // touching its pipe's end with its bottom.
-  const lanes = feeNets.length + 2;
-  const ioY = DECK_Y + FEE_DY_MIN + (FEE_DY * (lanes - 1)) / 2;
-  const portY = DECK_Y + FEE_DY_MIN + FEE_DY * (lanes - 1) + FITTING_R + PORT_RISE + IO_PORT.r;
+  // ISSUED AND REMOVED STAND ON ONE LINE, OVER THEIR PIPES (2026-12-07): the mint header runs at
+  // `DECK_Y`, the fees' collector `COLLECT_UP` over it, and the two ports `NECK_UP` over that — Issued
+  // over the delegators' drop, Removed over the collector's tee — each touching its pipe with its bottom.
+  const ioY = DECK_Y;
+  const collectY = ioY + COLLECT_UP;
+  const portY = collectY + NECK_UP + IO_PORT.r;
   const xIn = DROP_X.delegators, feedTop = portY - IO_PORT.r;
-  const terminals: Terminal[] = [
-    { id: "io.in", at: [xIn, portY, DECK_Z] },
-    { id: "io.out", at: [MANIFOLD_X, portY, DECK_Z] },
-  ];
-  brackets.push({ id: "deck", side: "in", min: [xIn - IO_PORT.r - 0.5, ioY - 1, DECK_Z - 1.5], max: [LIQ_X.community - w * PORT_SIDE + 0.5, portY + IO_PORT.r, DECK_Z + 1.5] });
-  brackets.push({ id: "deck", side: "out", min: [LIQ_X.community, DECK_Y - 1, DECK_Z - 1.5], max: [MANIFOLD_X + IO_PORT.r + 0.5, portY + IO_PORT.r, DECK_Z + 1.5] });
-  anchors.set("deck", [(xIn + MANIFOLD_X) / 2, ioY, DECK_Z]);
 
   // The deck: inflow.
   const liqTop = (t: LiquidTank) => anchors.get(`liq.${t}`)!;
@@ -810,54 +787,51 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   anchors.set("manifold", [comIn[0], LANE_Y, DECK_Z]);
   for (const c of MINT_CLASSES) anchors.set(`drop.${c}`, pipes.get(`drop.${c}`)!.at(-1)!);
 
-  // The deck: outflow. Each fee line starts on its tank's anchor and ends on the burn header. Every
-  // line runs on its OWN lane, stacked over the header in the header's plane: a short slanted lift
-  // off the tank top to its own riser, the riser, a run to the right, and a slant IN to the burn's
-  // collector — the lanes converge on the Output terminal the way they fan out of their tank (user,
-  // 2026-12-03). THE LANES NEST, so no line crosses another: a higher lane's riser stands further
-  // LEFT than every lane under it, and every lane turns in at the same x. The transfers' line (paid by
-  // the sender) rises from Community's right side — the tank LEFT of Metagraphs — so it takes the
-  // HIGHEST lane and passes over every network's riser; the UNLISTED networks' line rises from the
-  // Metagraphs tank with the listed ones (user, 2026-12-04: "place unlisted network fees onto the
-  // metagraphs container" — they are metagraphs, whichever wallets are read), on the lowest lane.
-  const low = ["transfers"];
+  // The deck: outflow. EVERY LINE LEAVES ITS TANK FROM ITS OWN PORT (user, 2026-12-05: "the fee
+  // pipes be separate from the tank, and only converge into the output/fees") and RISES STRAIGHT into
+  // the collector over the two tanks (`feeCollector`, 2026-12-07) — no lane, no bend. The networks'
+  // lines rise from the Metagraphs tank, the unlisted networks' with them (user, 2026-12-04: "place
+  // unlisted network fees onto the metagraphs container"); the transfers' line from Community's out
+  // port, a payer-less network's variant right of it. Removed stands over the collector's tee, in the
+  // gap between Community's risers and Metagraphs'.
   const fromMet = [UNLISTED_KEY, ...feeNets];
-  const nets = [...fromMet, ...low];
   const met = anchors.get("liq.metagraphs")!, com = comOut;
   const n = fromMet.length;
-  const laneOf = (net: string) => {
-    const lowAt = low.indexOf(net);
-    return lowAt >= 0 ? n + lowAt : fromMet.indexOf(net);
-  };
-  const mf = feeManifoldUp(nets.map((net) => DECK_Y + FEE_DY_MIN + FEE_DY * laneOf(net)), MANIFOLD_X, feedTop, DECK_Z);
-  pieces.push(...mf.pieces);
-  nets.forEach((net) => {
-    const lowAt = low.indexOf(net);
-    const rank = lowAt >= 0 ? n + lowAt : fromMet.indexOf(net);
-    const y = DECK_Y + FEE_DY_MIN + FEE_DY * rank;
-    // EVERY LINE LEAVES ITS TANK FROM ITS OWN PORT (user, 2026-12-05: "the fee pipes be separate
-    // from the tank, and only converge into the output/fees"): a port per line across the tank's
-    // top, the riser straight up from it. Risers: left to right is top to bottom.
+  const pitch = n > 1 ? Math.min(FEE_DY, (2 * FEE_RISE) / (n - 1)) : 0;
+  const metPort = (net: string): Vec3 => [met[0] + pitch * ((n - 1) / 2 - fromMet.indexOf(net)), met[1], met[2]];
+  // Community's ports stand on its out side: the transfers' on the out port itself, a payer-less
+  // network's right of it in Metagraphs' own order.
+  const comPort = (net: string): Vec3 => {
+    if (net === "transfers") return [...com];
     const k = n > 1 ? 1 - (2 * fromMet.indexOf(net)) / (n - 1) : 0;
-    const pitch = n > 1 ? Math.min(FEE_DY, (2 * FEE_RISE) / (n - 1)) : 0;
-    const metPort: Vec3 = [met[0] + pitch * ((n - 1) / 2 - fromMet.indexOf(net)), met[1], met[2]];
-    // Community's ports stand on its out side: the transfers' line on the out port itself, leftmost
-    // (it takes the highest lane), a payer-less network's right of it in Metagraphs' own order.
-    const comPort: Vec3 = [com[0] + (lowAt >= 0 ? 0 : FEE_COM_OFF + FEE_COM_SPREAD * k), com[1], com[2]];
-    const start = lowAt >= 0 ? comPort : metPort;
-    const run = (from: Vec3): Vec3[] => [[...from], [from[0], y, DECK_Z], mf.lane(y)];
-    const ride = (from: Vec3): Vec3[] => [[...from], [from[0], y, DECK_Z], ...mf.tail(y)];
-    pipes.set(`fee.${net}`, run(start));
-    beadPaths.set(`fee.${net}`, ride(start));
-    anchors.set(`fee.${net}`, start);
-    // The same lane and end, rising from Community: the line a payer-less network's beads ride.
-    if (feeNets.includes(net)) {
-      pipes.set(communityLine(`fee.${net}`), run(comPort));
-      beadPaths.set(communityLine(`fee.${net}`), ride(comPort));
-    }
-  });
-  // The `burn.header` pipe is the manifold, rising into the Removed port (its piece).
+    return [com[0] + FEE_COM_OFF + FEE_COM_SPREAD * k, com[1], com[2]];
+  };
+  const comXs = ["transfers", ...feeNets].map((net) => comPort(net)[0]), metXs = fromMet.map((net) => metPort(net)[0]);
+  const teeX = (Math.max(...comXs) + Math.min(...metXs)) / 2;
+  const mf = feeCollector([...comXs, ...metXs], teeX, collectY, feedTop, DECK_Z);
+  pieces.push(...mf.pieces);
+  tees.push(mf.tee);
+  const line = (id: PipeId, from: Vec3) => {
+    pipes.set(id, [[...from], mf.lane(from[0])]);
+    beadPaths.set(id, [[...from], ...mf.tail(from[0])]);
+  };
+  for (const net of fromMet) {
+    line(`fee.${net}`, metPort(net));
+    anchors.set(`fee.${net}`, metPort(net));
+    // The same collector, rising from Community: the line a payer-less network's beads ride.
+    if (feeNets.includes(net)) line(communityLine(`fee.${net}`), comPort(net));
+  }
+  line("fee.transfers", comPort("transfers"));
+  anchors.set("fee.transfers", comPort("transfers"));
+  // The `burn.header` pipe is the neck: the collector's tee up into Removed (its pieces).
   pipes.set("burn.header", mf.neck);
+  const terminals: Terminal[] = [
+    { id: "io.in", at: [xIn, portY, DECK_Z] },
+    { id: "io.out", at: [teeX, portY, DECK_Z] },
+  ];
+  brackets.push({ id: "deck", side: "in", min: [xIn - IO_PORT.r - 0.5, ioY - 1, DECK_Z - 1.5], max: [LIQ_X.community - w * PORT_SIDE + 0.5, portY + IO_PORT.r, DECK_Z + 1.5] });
+  brackets.push({ id: "deck", side: "out", min: [LIQ_X.community, LIQ_Y + h, DECK_Z - 1.5], max: [Math.max(...metXs) + 0.5, portY + IO_PORT.r, DECK_Z + 1.5] });
+  anchors.set("deck", [(xIn + teeX) / 2, ioY, DECK_Z]);
 
   // Valves: lock down, payout up, one pair per liquid tank, straight vertical runs down to the
   // staked tank under it.
@@ -898,13 +872,13 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
 }
 
 /** THE TALL PLANT'S MEASURES. `S` how far each column stands off the columns' middle, itself `off` right of the plant's axis, `pitch` one row to the
- *  next, `gap` the extra between two groups (1.2: the phone's level camera looks down on the low rows, so a tank's back rim rises into the plate over it), `head` how far outside the liquid column the mint header runs, `rise0`/`riseDX` how far outside the staked pads the first fee riser stands and the risers' pitch, `run`/`fan`/`neck` the level run after the risers, the fan-in and the neck into Fees. A pipe
+ *  next, `gap` the extra between two groups (1.2: the phone's level camera looks down on the low rows, so a tank's back rim rises into the plate over it), `head` how far outside the liquid column the mint header runs, `rise0`/`riseDX` how far outside the staked tanks the first fee riser stands and the risers' pitch. A pipe
  *  meets a tank's SIDE here: `inAt` the height (× tank height) a mint drop or a stub enters at,
  *  `lock` the valve run's. Community's fee lines leave low on its right side, `feeBase`
  *  up and `feeStep` apart, and come down the channel `feeX0` off the tank and `feeDX` apart. */
 const TALL = {
   S: 4.4, off: -2.9, pitch: 7.8, gap: 1.2, head: 2.1, inAt: 0.75, stubAt: 0.88, stubOff: 0.9, lock: 0.55,
-  feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 1.8, fan: 1.6, neck: 2.1, run: 0.9,
+  feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 1.8,
   signUp: 1.2, portUp: 2.7, label: 0.5,
 } as const;
 /** The rows, top to bottom; Locked stands under them in the staked column. */
@@ -924,14 +898,15 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // The columns stand `off` right of the middle: the liquid tanks' names are the long ones, on the left.
   const CL = TALL.off - TALL.S, CR = TALL.off + TALL.S, xl = CL - w / 2, xr = CL + w / 2, sl = CR - w / 2, sr = CR + w / 2;
   const Lx = xl - TALL.head;
-  // THE FEE LINES RISE APART AND MEET ONLY AT THE PORT (user, 2026-12-06: "converge the metagraph fee
-  // pipes just before they enter the fee circle instead of already at the very beginning. Move the
-  // fees circle to the right to give it the space"): one riser per lane outside the staked column, then
-  // level runs into the fan, the neck and the port's left side. The port stands past all of that.
-  const lanes = feeNets.length + 2;
-  const riseX = (rank: number) => sr + TALL.rise0 + TALL.riseDX * (lanes - 1 - rank);
-  const riseMax = riseX(0), neckX = riseMax + TALL.run + TALL.fan;
-  const Rx = neckX + TALL.neck + r;
+  // THE FEE LINES RISE APART AND MEET ONLY AT THE COLLECTOR (user, 2026-12-06: "converge the
+  // metagraph fee pipes just before they enter the fee circle"; 2026-12-07: "Removed can also start
+  // from a vertical pipe instead of horizontal on phone"): one riser per lane outside the staked
+  // column, straight up into the level collector over the top row (`feeCollector`), whose tee points
+  // up into Removed. The risers part around the tee (`TEE_CLEAR` either side), so none stands under it.
+  const lanes = feeNets.length + 2, half = Math.ceil(lanes / 2);
+  const riseX = (rank: number) => sr + TALL.rise0 + TALL.riseDX * (lanes - 1 - rank) + (rank < half ? 2 * TEE_CLEAR - TALL.riseDX : 0);
+  const riseMax = riseX(0);
+  const Rx = (riseX(half) + riseX(half - 1)) / 2;
   const all = Object.keys(LIQ_X) as LiquidTank[];
   // Row bases, from the floor up: the lowest row stands on it, then a pitch per row, and a gap more
   // where the group changes. (Locked stood under them until 2026-12-06; it left the scene.)
@@ -1023,18 +998,15 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   const n = fromMet.length;
   const feeY = base.metagraphs + h / 2;
   const laneY = (rank: number) => feeY + FEE_DY * (rank - (lanes - 1) / 2);
-  const laneTop = (rank: number) => portY + TALL.riseDX * (rank - (lanes - 1) / 2);
   // Community's lines nest: the one that comes down furthest right leaves highest and takes the
   // highest lane, so none of them crosses another. The transfers' line is the outermost.
   const downX = (i: number) => xr + TALL.feeX0 + TALL.feeDX * i;
-  const portIn: Vec3 = [Rx - r, portY, Z];
-  // The lanes run level into the fees' manifold (`feeManifold`), its neck into the port.
-  const mf = feeManifold(Array.from({ length: lanes }, (_, k) => laneTop(k)), neckX, portY, portIn[0], Z);
+  // The risers run straight up into the collector (`feeCollector`), `NECK_UP` under Removed.
+  const mf = feeCollector(Array.from({ length: lanes }, (_, k) => riseX(k)), Rx, portY - r - NECK_UP, portY - r, Z);
   pieces.push(...mf.pieces);
   tees.push(mf.tee);
-  const rise = (rank: number): Vec3[] => [[riseX(rank), laneY(rank), Z], [riseX(rank), laneTop(rank), Z]];
-  // `ride`: the bead's way, on through the manifold and the neck; else the drawn pipe, to the manifold.
-  const up = (rank: number, ride = false): Vec3[] => [...rise(rank), ...(ride ? mf.tail(laneTop(rank)) : [mf.lane(laneTop(rank))])];
+  // `ride`: the bead's way, on along the collector and up the neck; else the drawn pipe, to the collector.
+  const up = (rank: number, ride = false): Vec3[] => [[riseX(rank), laneY(rank), Z], ...(ride ? mf.tail(riseX(rank)) : [mf.lane(riseX(rank))])];
   const fromCom = (i: number, rank: number, ride = false): Vec3[] => {
     const py = base.community + TALL.feeBase + TALL.feeStep * i;
     return [[xr, py, Z], [downX(i), py, Z], [downX(i), laneY(rank), Z], ...up(rank, ride)];
@@ -1056,7 +1028,7 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   pipes.set("burn.header", mf.neck);
   const terminals: Terminal[] = [{ id: "io.in", at: [Lx, portY, Z] }, { id: "io.out", at: [Rx, portY, Z] }];
   brackets.push({ id: "deck", side: "in", min: [Lx - r, inY("community") - 0.5, Z - 1.5], max: [xl - 0.6, portY + r, Z + 1.5] });
-  brackets.push({ id: "deck", side: "out", min: [xr + 0.6, base.metagraphs, Z - 1.5], max: [Rx + r, portY + r, Z + 1.5] });
+  brackets.push({ id: "deck", side: "out", min: [xr + 0.6, base.metagraphs, Z - 1.5], max: [riseMax + 0.5, portY + r, Z + 1.5] });
   anchors.set("deck", [TALL.off, portY, Z]);
 
   // Valves: ONE level tube from the liquid tank's side to the staked tank's; an unstake rides it back.
@@ -1077,8 +1049,9 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   const labels: PlantLayout["labels"] = new Map();
   for (const t of tanks) labels.set(t.id, [t.plane === "liquid" ? Lx - TALL.label : riseMax + TALL.label, t.y + h / 2, Z]);
   labels.set("io.in", [Lx - r - TALL.label, portY, Z]);
-  // The fees' clock stands left of the "Fees" sign, over the port.
-  labels.set("io.out", [Rx, portY - r, Z]);
+  // Removed's clock stands BESIDE it on the right, as Issued's does on the left: its pipe comes in
+  // from below now (2026-12-07), so nothing may stand under it.
+  labels.set("io.out", [Rx + r + TALL.label, portY, Z]);
   return {
     // Every tank's tag, its figures a size up and hung clear of the base (`TAG`'s tall values); the rows
     // stand far enough apart for it (`TALL.pitch`). Beside the tank only its name stands (`PlantLabels`).

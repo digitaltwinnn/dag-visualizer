@@ -354,8 +354,8 @@ type Stub = {
   unless?: readonly PlantId[]; litBy?: readonly PlantId[]; needs?: readonly PlantId[]; run?: readonly Vec3[]; at?: Vec3; meets?: Stub[];
 };
 
-const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number; signH: number; signGap: number; clockH: number; clockHTall: number; clockGap: number; clockOver: number }> =
-  { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97, clockH: 1.6, clockHTall: 1.3, clockGap: 0.25, clockOver: 0.35, signH: 2.1, signGap: -0.35 };
+const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number; signH: number; signGap: number; clockH: number; clockHTall: number; clockOver: number }> =
+  { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97, clockH: 1.6, clockHTall: 1.3, clockOver: 0.35, signH: 2.1, signGap: -0.35 };
 
 /** A measuring mark: the half-angle of its arc across the vessel's front (rad), and its segments. */
 const MARK_ARC = 0.275;
@@ -1082,13 +1082,14 @@ export class SupplyView implements SceneView {
         // fees") left the scene (user, 2026-12-06: "we'll mention those details elsewhere"). On a phone
         // beside Issued (its header runs down under it) and under Removed, a size down
         // (`clockHTall`) — one line runs wider than its circle and both circles stand near the
-        // screen's edges. On the wide plant OVER its name: the circles stand over their pipes there
-        // (`plantLayout.PORT_RISE`), so nothing but the name stands above them.
-        const tall = L.arrangement === "tall", beside = tall && !out;
-        const x = beside ? at[0] : t.at[0], align = beside ? "right" : "center";
+        // screen's edges. On a phone BESIDE its circle, Issued's on the left and Removed's on the
+        // right (both pipes come in from below, 2026-12-07); on the wide plant OVER its name: the
+        // circles stand over their pipes there, so nothing but the name stands above them.
+        const tall = L.arrangement === "tall", beside = tall;
+        const x = beside ? at[0] : t.at[0], align = beside ? (out ? "left" : "right") : "center";
         const ch = tall ? PORT.clockHTall : PORT.clockH;
         // A sign's letters stand about half its plane, so a quarter of each height is half a line.
-        const y = beside ? at[1] : tall ? at[1] - PORT.clockGap - ch / 2 : nameY + PORT.signH / 4 + PORT.clockOver + ch / 4;
+        const y = beside ? at[1] : nameY + PORT.signH / 4 + PORT.clockOver + ch / 4;
         const live = makeLiveSign(this._colors, x, y, at[2], ch, align);
         this._signs.push(live);
         this.group.add(live);

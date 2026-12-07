@@ -656,10 +656,10 @@ describe("plantFit — the Supply plant's resting distance, fitted to the rail g
     }
     return { w, h };
   };
-  it("stands where the box just fills PLANT_FIT of the band, on the pose's own axis, aimed at the box's middle height", () => {
+  it("stands where the box just fills PLANT_FIT of the band, on the pose's own axis, aimed at the box's middle", () => {
     const pos = new THREE.Vector3(), tgt = new THREE.Vector3();
     plantFit(f.pos, f.target, box, fov, 600, 700, viewH, pos, tgt);
-    expect(tgt.x).toBe(f.target.x); expect(tgt.z).toBe(f.target.z);
+    expect(tgt.x).toBeCloseTo((box.min[0] + box.max[0]) / 2); expect(tgt.z).toBe(f.target.z);
     expect(tgt.y).toBeCloseTo((box.min[1] + box.max[1]) / 2);
     // Same pitch and aim as the tuned pose.
     const a = new THREE.Vector3().subVectors(f.pos, f.target).normalize(), b = new THREE.Vector3().subVectors(pos, tgt).normalize();

@@ -4,12 +4,11 @@ import {
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
-/** The fees' manifold as one span: its wide pieces (the tall plant's two meeting at its tee, the wide
- *  plant's one rising into Removed) from bottom to top. */
-const manifoldOf = (L: ReturnType<typeof layoutPlant>): Vec3[] => {
+/** The fees' collector as one span: its two wide pieces, meeting at its tee, from left to right. */
+const collectorOf = (L: ReturnType<typeof layoutPlant>): Vec3[] => {
   const ws = L.pieces.filter((p) => p.pipe === "burn.header" && p.wide).flatMap((p) => p.run);
-  const ys = ws.map((q) => q[1]);
-  return [[ws[0][0], Math.min(...ys), ws[0][2]], [ws[0][0], Math.max(...ys), ws[0][2]]];
+  const xs = ws.map((q) => q[0]);
+  return [[Math.min(...xs), ws[0][1], ws[0][2]], [Math.max(...xs), ws[0][1], ws[0][2]]];
 };
 
 describe("plantLayout", () => {
@@ -103,12 +102,13 @@ describe("plantLayout", () => {
     expect(out[0]).toBeGreaterThan(com[0]); expect(inn[0]).toBeLessThan(com[0]);
     expect(out[0] - com[0]).toBeCloseTo(com[0] - inn[0]); expect(out[0] - com[0]).toBeLessThan(TANK_SIZE.w / 2);
     expect([out[1], out[2], inn[1], inn[2]]).toEqual([com[1], com[2], com[1], com[2]]);
-    // Community stands LEFT of Metagraphs, so the transfers' line takes the highest lane and passes
-    // over every network's riser.
+    // Community stands LEFT of Metagraphs; every line rises straight from its port into the
+    // collector, all of them ending at one height.
     const met = L.anchors.get("liq.metagraphs")!;
     expect(com[0]).toBeLessThan(met[0]);
-    const laneY = (id: string) => L.pipes.get(`fee.${id}`)![2][1];
-    for (const net of ["dor", "ded", "unlisted"]) expect(laneY("transfers")).toBeGreaterThan(laneY(net));
+    const lines = ["dor", "ded", "unlisted", "transfers"].map((id) => L.pipes.get(`fee.${id}`)!);
+    for (const p of lines) expect(p).toHaveLength(2);
+    expect(new Set(lines.map((p) => p[1][1])).size).toBe(1);
     // The unlisted networks' line is always laid, and rises from Metagraphs with the listed ones.
     expect(UNLISTED_FEE_LINE).toBe("fee.unlisted");
     expect(L.pipes.get(UNLISTED_FEE_LINE)![0][1]).toBe(L.anchors.get("liq.metagraphs")![1]);
@@ -280,81 +280,52 @@ describe("plantLayout", () => {
       expect(Math.abs(x)).toBeLessThanOrEqual(30); expect(y).toBeGreaterThanOrEqual(0); expect(y).toBeLessThanOrEqual(top); expect(Math.abs(z)).toBeLessThanOrEqual(8);
     }
   });
-  it("every fee line ends in the fees' manifold, each on its own lane", () => {
-    const L = layoutPlant(["dor", "ded", "pacaswap"]);
-    const [b0] = L.pipes.get("burn.header")!;
-    const mf = manifoldOf(L);
-    const fees = ["dor", "ded", "pacaswap", "unlisted", "transfers"].map((n) => L.pipes.get(`fee.${n}`)!);
-    // A lane stops just inside the manifold's wall, level, within its height.
-    for (const f of fees) {
-      const end = f.at(-1)!;
-      expect(end[0]).toBeLessThan(mf[0][0]);
-      expect(mf[0][0] - end[0]).toBeLessThan(FITTING_R);
-      expect(end[1]).toBeGreaterThan(Math.min(mf[0][1], mf[1][1]));
-      expect(end[1]).toBeLessThan(Math.max(mf[0][1], mf[1][1]));
-    }
-    // No two fee lines share a segment's direction where they leave, nor a lane over the header, and
-    // no run lies along the burn header itself. The lanes are STACKED: one height each, in the
-    // header's own plane, so none hides behind another.
-    const leave = fees.map((f) => [f[1][0] - f[0][0], f[1][1] - f[0][1], f[1][2] - f[0][2]].join(","));
-    expect(new Set(leave).size).toBe(fees.length);
-    const lanes = fees.map((f) => f.at(-1)![1]);
-    expect(new Set(lanes).size).toBe(fees.length);
-    // The manifold rises from under the lowest lane into Removed, over the highest.
-    expect(Math.min(...lanes)).toBeGreaterThan(b0[1]);
-    expect(Math.max(...lanes)).toBeLessThan(L.pipes.get("burn.header")!.at(-1)![1]);
-    for (const f of fees) for (const p of f.slice(1)) expect(p[2]).toBe(b0[2]);
-  });
-  it("the fee lanes nest and run level into ONE upright manifold, which rises into Removed", () => {
-    const L = layoutPlant(["dor", "ded", "pacaswap", "elpaca"]);
-    const fees = ["dor", "ded", "pacaswap", "elpaca", "unlisted", "transfers"].map((n) => L.pipes.get(`fee.${n}`)!);
-    const mf = manifoldOf(L), neck = L.pipes.get("burn.header")!;
-    // Upright, at one x, every lane ending at it; the manifold itself the way into Removed.
-    expect(mf[0][0]).toBe(mf[1][0]);
-    expect(new Set(fees.map((f) => f.at(-1)![0])).size).toBe(1);
-    for (const f of fees) expect(f.at(-1)![1]).toBe(f.at(-2)![1]);
-    expect(neck).toEqual(mf);
-    const out = L.terminals.find((t) => t.id === "io.out")!;
-    expect(out.at[0]).toBe(mf[0][0]);
-    expect(out.at[1] - IO_PORT.r).toBe(mf[1][1]);
-    for (const a of fees) for (const b of fees) {
-      if (a === b) continue;
-      const [x0, x1, y] = [Math.min(b[1][0], b[2][0]), Math.max(b[1][0], b[2][0]), b[1][1]];
-      // a's riser (x = a[1][0], up to its lane) never passes through a lower lane's run.
-      if (a[1][1] > y) expect(a[1][0] > x0 && a[1][0] < x1, `${a[1][0]} inside ${x0}..${x1}`).toBe(false);
+  it("every fee line rises STRAIGHT into the collector's underside, each at its own x, with no bend (both plants)", () => {
+    for (const arr of ["wide", "tall"] as const) {
+      const L = layoutPlant(["dor", "ded", "pacaswap"], arr);
+      const c = collectorOf(L);
+      const ids = [...L.pipes.keys()].filter((id) => id.startsWith("fee."));
+      for (const id of ids) {
+        const run = L.pipes.get(id)!, end = run.at(-1)!, before = run.at(-2)!;
+        // The last run is vertical, upward, and stops just inside the collector's wall.
+        expect(end[0], id).toBe(before[0]);
+        expect(end[1], id).toBeGreaterThan(before[1]);
+        expect(c[0][1] - end[1], id).toBeGreaterThan(0);
+        expect(c[0][1] - end[1], id).toBeLessThan(FITTING_R);
+        expect(end[0], id).toBeGreaterThan(c[0][0]);
+        expect(end[0], id).toBeLessThan(c[1][0]);
+      }
+      // A network's line and its Community variant may share a riser (the tall plant); otherwise each its own.
+      const own = ids.filter((id) => !isCommunityLine(id)).map((id) => L.pipes.get(id)!.at(-1)![0]);
+      expect(new Set(own).size).toBe(own.length);
     }
   });
-  it("the wide plant's manifold is ONE piece capped at its foot, with no tee; it runs open into Removed", () => {
-    const L = layoutPlant(["dor", "ded"]);
-    const wide = L.pieces.filter((p) => p.pipe === "burn.header");
-    expect(wide).toHaveLength(1);
-    expect(wide[0].wide).toBe(true);
-    expect(wide[0].capped).toBe(true);
-    expect(L.tees.some((t) => t.pipe === "burn.header")).toBe(false);
-  });
-  it("the tall plant's manifold is closed at both ends and the neck leaves it by a real tee", () => {
-    for (const arr of ["tall"] as const) {
+  it("the collector is level, closed at both ends, and its tee points up into Removed's bottom, with no riser under it (both plants)", () => {
+    for (const arr of ["wide", "tall"] as const) {
       const L = layoutPlant(["dor", "ded"], arr);
       const wide = L.pieces.filter((p) => p.pipe === "burn.header" && p.wide);
       const neck = L.pipes.get("burn.header")!;
       const tee = L.tees.find((t) => t.pipe === "burn.header")!;
-      // Two capped halves meeting at the tee, which stands where the neck leaves.
+      const out = L.terminals.find((t) => t.id === "io.out")!;
+      // Two capped halves, level, meeting at the tee.
       expect(wide).toHaveLength(2);
-      for (const w of wide) expect(w.capped).toBe(true);
+      for (const w of wide) { expect(w.capped).toBe(true); expect(w.run[0][1]).toBe(w.run[1][1]); }
       expect(tee.at).toEqual(neck[0]);
-      for (const w of wide) expect(w.run.some((q) => q[1] === tee.at[1])).toBe(true);
-      expect(tee.run).toEqual([0, 1, 0]);
-      expect(tee.branch).toEqual([1, 0, 0]);
-      // Each half and the neck are long enough for the fitting's sleeves to stand on them.
-      for (const w of wide) expect(Math.abs(w.run[1][1] - w.run[0][1])).toBeGreaterThan(0.6);
-      expect(neck[1][0] - neck[0][0]).toBeGreaterThan(0.6);
-      // The halves and the neck stop at the tee's sleeves (open there), never inside them.
+      expect(tee.run).toEqual([1, 0, 0]);
+      expect(tee.branch).toEqual([0, 1, 0]);
+      // The neck rises from the tee into Removed's bottom.
+      expect(neck[1]).toEqual([out.at[0], out.at[1] - IO_PORT.r, out.at[2]]);
+      expect(neck[0][0]).toBe(neck[1][0]);
+      // Each half is long enough for the fitting's sleeve, and the halves and the neck stop at it.
+      for (const w of wide) expect(Math.abs(w.run[1][0] - w.run[0][0])).toBeGreaterThan(0.6);
       const neckPiece = L.pieces.find((p) => p.pipe === "burn.header" && !p.wide)!.run;
       expect(trimAtTees(neckPiece[0], neckPiece[1], L.tees, 0.42, 0.5).cutA).toBe(true);
       for (const w of wide) {
         const c = trimAtTees(w.run[0], w.run[1], L.tees, 0.42, 0.5);
         expect(c.cutA || c.cutB).toBe(true);
       }
+      // No riser stands within the tee's sleeve and a tube either side of it.
+      for (const [id, run] of L.pipes) if (id.startsWith("fee.")) expect(Math.abs(run.at(-1)![0] - tee.at[0]), id).toBeGreaterThan(0.6);
     }
   });
   it("a column has ONE staking pipe, straight down its middle, and an unstake rides it back up", () => {
@@ -464,15 +435,18 @@ describe("plantLayout", () => {
     expect(stubTees.map((t) => t.serves![0]).sort()).toEqual(L.tanks.filter((t) => t.plane === "staked").map((t) => t.id).sort());
     for (const t of L.tees) expect(Math.hypot(...t.branch)).toBe(1);
   });
-  it("a fee line's bead runs on through the manifold and the neck into the Output", () => {
-    const L = layoutPlant(["dor"]);
-    const neck = L.pipes.get("burn.header")!;
-    for (const id of ["fee.dor", "fee.transfers", UNLISTED_FEE_LINE, communityLine("fee.dor")] as const) {
-      const ride = L.beadPaths.get(id)!, own = L.pipes.get(id)!;
-      expect(ride.slice(0, own.length - 1)).toEqual(own.slice(0, -1));
-      // Into the manifold's axis on its own lane, then along it to the neck.
-      expect(ride[own.length - 1]).toEqual([neck[0][0], own.at(-1)![1], neck[0][2]]);
-      expect(ride.at(-1)).toEqual(neck[1]);
+  it("a fee line's bead runs up its riser, along the collector to the tee and up into Removed", () => {
+    for (const arr of ["wide", "tall"] as const) {
+      const L = layoutPlant(["dor"], arr);
+      const neck = L.pipes.get("burn.header")!;
+      for (const id of ["fee.dor", "fee.transfers", UNLISTED_FEE_LINE, communityLine("fee.dor")] as const) {
+        const ride = L.beadPaths.get(id)!, own = L.pipes.get(id)!;
+        expect(ride.slice(0, own.length - 1)).toEqual(own.slice(0, -1));
+        // Onto the collector's axis at its own x, then along it to the tee and up the neck.
+        expect(ride[own.length - 1]).toEqual([own.at(-1)![0], neck[0][1], neck[0][2]]);
+        expect(ride.at(-2)).toEqual(neck[0]);
+        expect(ride.at(-1)).toEqual(neck[1]);
+      }
     }
   });
   it("pipeLength sums the polyline's segments", () => {
@@ -520,8 +494,9 @@ describe("a fee line's Community variant", () => {
       expect(alt[0][0]).toBeGreaterThan(L.pipes.get("fee.transfers")![0][0]);
       expect(alt[0][0] - com[0]).toBeLessThan(TANK_SIZE.w / 2);
       expect(alt[0][1]).toBe(com[1]);
-      expect(alt.at(-1)).toEqual(base.at(-1));
-      expect(alt.at(-2)![1]).toBe(base.at(-2)![1]);
+      // Into the same collector, and its beads end where the network's own do.
+      expect(alt.at(-1)![1]).toBe(base.at(-1)![1]);
+      expect(L.beadPaths.get(communityLine(`fee.${n}`))!.at(-1)).toEqual(L.beadPaths.get(`fee.${n}`)!.at(-1));
       expect(isCommunityLine(communityLine(`fee.${n}`))).toBe(true);
       expect(pipeSubject(communityLine(`fee.${n}`))).toBe(`fee.${n}`);
     }
@@ -700,38 +675,32 @@ describe("the tall arrangement (a phone)", () => {
       expect(run[0][1]).toBeGreaterThan(met.y);
       expect(run[0][1]).toBeLessThan(met.y + met.h);
       expect(run[1][1]).toBe(run[0][1]); // level to its riser
-      expect(run.at(-1)![0]).toBeLessThan(T.pipes.get("burn.header")![0][0]); // into the manifold
+      expect(run.at(-1)![0]).toBe(run.at(-2)![0]); // straight up into the collector
     }
     // Each on its own lane.
-    const lanes = [...T.pipes].filter(([id]) => id.startsWith("fee.") && !isCommunityLine(id)).map(([, run]) => run.at(-1)![1]);
+    const lanes = [...T.pipes].filter(([id]) => id.startsWith("fee.") && !isCommunityLine(id)).map(([, run]) => run.at(-2)![1]);
     expect(new Set(lanes).size).toBe(lanes.length);
   });
-  it("Fees stands top right, level with Mint; each lane rises on its own and they meet only in the manifold before the port", () => {
+  it("Removed stands top right, level with Issued, over the collector; each lane rises on its own and they meet only there", () => {
     const out = T.terminals.find((t) => t.id === "io.out")!, mint = T.terminals.find((t) => t.id === "io.in")!, stk = slot(T, "stk.treasury");
     expect(out.at[1]).toBe(mint.at[1]);
-    expect(out.at[1] - IO_PORT.r).toBeGreaterThan(stk.y + stk.h);
+    expect(out.at[0]).toBeGreaterThan(stk.x + stk.w / 2);
     const neck = T.pipes.get("burn.header")!;
-    // The neck runs level into the port's left side.
-    expect(neck.at(-1)).toEqual([out.at[0] - IO_PORT.r, out.at[1], out.at[2]]);
-    expect(neck[0][1]).toBe(out.at[1]);
+    // The collector runs over the top row's tanks; the neck rises into the port's bottom.
+    expect(neck[0][1]).toBeGreaterThan(stk.y + stk.h);
+    expect(neck.at(-1)).toEqual([out.at[0], out.at[1] - IO_PORT.r, out.at[2]]);
     const fees = [...T.pipes].filter(([id]) => id.startsWith("fee.") && !isCommunityLine(id)).map(([, run]) => run);
-    // Every riser stands outside the staked column, each on its own x, and every lane is apart until the manifold.
-    const risers = fees.map((run) => run.at(-3)![0]);
+    // Every riser stands outside the staked column, each on its own x.
+    const risers = fees.map((run) => run.at(-1)![0]);
     expect(Math.min(...risers)).toBeGreaterThan(stk.x + stk.w / 2);
     expect(new Set(risers).size).toBe(risers.length);
-    for (const run of fees) {
-      expect(run.at(-2)![0]).toBe(run.at(-3)![0]); // straight up
-      expect(run.at(-2)![1]).toBe(run.at(-1)![1]); // level into the manifold
-      expect(run.at(-1)![0]).toBeLessThan(neck[0][0]);
-    }
-    // The lowest lane rises furthest out and turns in lowest, so none crosses another.
-    const byRiser = [...fees].sort((a, b) => a.at(-3)![0] - b.at(-3)![0]);
-    for (let i = 1; i < byRiser.length; i++) {
-      expect(byRiser[i].at(-3)![1]).toBeLessThan(byRiser[i - 1].at(-3)![1]);
-      expect(byRiser[i].at(-1)![1]).toBeLessThan(byRiser[i - 1].at(-1)![1]);
-    }
-    // A fee bead rides its lane and the neck, into the terminal.
+    // The lowest lane rises furthest out, so none crosses another.
+    const byRiser = [...fees].sort((a, b) => a.at(-1)![0] - b.at(-1)![0]);
+    for (let i = 1; i < byRiser.length; i++) expect(byRiser[i].at(-2)![1]).toBeLessThan(byRiser[i - 1].at(-2)![1]);
+    // A fee bead rides its lane, the collector and the neck, into the terminal; its clock stands beside it.
     expect(T.beadPaths.get("fee.dor")!.at(-1)).toEqual(neck.at(-1));
+    expect(T.labels.get("io.out")![0]).toBeGreaterThan(out.at[0] + IO_PORT.r);
+    expect(T.labels.get("io.out")![1]).toBe(out.at[1]);
   });
   it("Community's lines leave its side and come down the channel onto their lane, nested: further right is higher", () => {
     const com = slot(T, "liq.community");
@@ -741,7 +710,7 @@ describe("the tall arrangement (a phone)", () => {
       expect(run[0][1]).toBeGreaterThan(com.y);
       expect(run[1][1]).toBe(run[0][1]);
       expect(run[2][0]).toBe(run[1][0]); // straight down
-      expect(run.at(-1)![0]).toBe(T.pipes.get("fee.dor")!.at(-1)![0]); // into the manifold
+      expect(run.at(-1)![1]).toBe(T.pipes.get("fee.dor")!.at(-1)![1]); // into the collector
     }
     const byX = [...via].sort((a, b) => a[1][0] - b[1][0]);
     for (let i = 1; i < byX.length; i++) {
@@ -807,7 +776,7 @@ describe("the tall arrangement (a phone)", () => {
     expect(T.signs.map((s) => s.name)).toEqual(["liquid", "staked"]);
     const top = slot(T, "liq.treasury").y + TANK_SIZE.h;
     for (const s of T.signs) expect(s.at[1]).toBeGreaterThan(top);
-    const headX = T.pipes.get("mint.header")![0][0], stakeX = Math.max(...[...T.pipes].filter(([id]) => id.startsWith("fee.")).map(([, run]) => run.at(-4)![0]));
+    const headX = T.pipes.get("mint.header")![0][0], stakeX = Math.max(...[...T.pipes].filter(([id]) => id.startsWith("fee.")).map(([, run]) => run.at(-3)![0]));
     for (const t of T.tanks) {
       const at = T.labels.get(t.id)!;
       expect(at[1]).toBe(t.y + t.h / 2);

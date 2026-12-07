@@ -90,10 +90,12 @@ export const FOCI = {
   // view altogether (`viewPolicy.rotate`, same day), so what the pivot serves now is the ZOOM: a
   // wheel or a pinch dollies toward the target, and the target is the card being read.
   trend: { pos: new THREE.Vector3(0, 2.5, 54), target: new THREE.Vector3(0, -0.5, 0) },
-  // The supply plant's resting AXIS (tuned 2026-12-04): its pitch and aim. Its DISTANCE and target
-  // height are the fit's since 2026-12-07 (`plantFit`: the plant's box spans its share of the gap
-  // between the rails at every width); this pose itself is flown only before a layout exists.
-  supply: { pos: new THREE.Vector3(0, 21.1, 52.5), target: new THREE.Vector3(0, 7, 0) },
+  // The supply plant's resting AXIS: its pitch and aim. Its DISTANCE and target are the fit's since
+  // 2026-12-07 (`plantFit`: the plant's box spans its share of the gap between the rails at every
+  // width); this pose itself is flown only before a layout exists. LOWERED to ~8° (user, 2026-12-07:
+  // "try the lower camera angle", from ~15°): the plant's verticals lean less toward the screen's
+  // edges, and the liquid surfaces are seen a little flatter.
+  supply: { pos: new THREE.Vector3(0, 14.4, 52.5), target: new THREE.Vector3(0, 7, 0) },
   // The same view's ONE state-keyed variation (camera principle 2): the TALL plant a phone stands
   // (`plantLayout.plantArrangement`), seen nearly flat-on so its rows keep one scale top to bottom.
   // LEVEL (user, 2026-12-06: "are the vertical lines 100% vertical?"): any pitch makes the plant's
@@ -524,14 +526,15 @@ export function trendFit(pos: THREE.Vector3, target: THREE.Vector3, distance: nu
 // box, not a card, so the distance is SOLVED: the box's eight corners are projected through the
 // pose's own axis and lens, and the camera stands where the farthest-reaching corner touches
 // `PLANT_FIT` of the band, horizontally (the gap between the rails, `gatherLayout.railGapPx`) and
-// vertically (the band between the top bar and the vitals band). The target is the box's middle on
-// the pose's own vertical, so the plant centres in the band; the pitch and the aim stay the pose's.
+// vertically (the band between the top bar and the vitals band). The target is the box's MIDDLE, so the
+// plant centres in the band whatever its layout's x; the pitch and the heading stay the pose's (the
+// camera moves sideways with the target, so the view stays frontal).
 // Flown with `dolly: false`, like History's fit: the three global levers scale (pos − target) about
 // the target, which is what this decides — and the rails-hidden lean is here as the band's width.
 // ⚠️ LAYOUT DATA (rule 6): the box is the layout's (`SupplyView.fitBox`), never a rendered transform.
 export const PLANT_FIT = 0.94;
-/** Place the camera on `pos`→`target`'s axis, aimed at the box's middle height on the target's
- *  vertical, at the distance where the box spans `PLANT_FIT` of the band (`bandW` × `bandH` px, the
+/** Place the camera on `pos`→`target`'s axis, aimed at the box's middle (x and y; z stays the
+ *  target's), at the distance where the box spans `PLANT_FIT` of the band (`bandW` × `bandH` px, the
  *  canvas `viewH` px tall, the lens `fovDeg` vertical). Writes `outPos` and `outTarget`. */
 export function plantFit(
   pos: THREE.Vector3, target: THREE.Vector3, box: { min: readonly number[]; max: readonly number[] },
@@ -541,7 +544,7 @@ export function plantFit(
   const d0 = _out.length();
   if (!(d0 > 1e-6)) { outPos.copy(pos); outTarget.copy(target); return; }
   _out.divideScalar(d0); // the backward axis
-  const tx = target.x, ty = (box.min[1] + box.max[1]) / 2, tz = target.z;
+  const tx = (box.min[0] + box.max[0]) / 2, ty = (box.min[1] + box.max[1]) / 2, tz = target.z;
   // The camera's basis: forward −back, right = forward × up, up' = right × forward.
   const fx = -_out.x, fy = -_out.y, fz = -_out.z;
   let rx = fy * _up.z - fz * _up.y, ry = fz * _up.x - fx * _up.z, rz = fx * _up.y - fy * _up.x;
