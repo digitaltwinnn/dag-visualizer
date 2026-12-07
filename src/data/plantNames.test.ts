@@ -86,7 +86,7 @@ describe("plantSceneName — a part's short name on the scene", () => {
   it("says what kind of thing a subject is in a reader's words, never Bracket or Part", () => {
     expect(plantKind("team")).toBe("Holders");
     expect(plantKind("locked")).toBe("Protocol");
-    expect(plantKind("deck")).toBe("Flow");
+    expect(plantKind("deck")).toBe("Inflation");
     // A container is a holder of its own, never Team's (2026-12-07).
     expect(plantKind("liq.treasury")).toBe("Holders");
     expect(plantKind("stk.community")).toBe("Staked");

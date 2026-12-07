@@ -62,9 +62,10 @@ export function plantName(id: PlantId, netName: (netId: string) => string = cata
  *  external words", for the plant's own "Bracket" and "Part"). A holder group is "Holders", and so is a
  *  container (user, 2026-12-07: "no 'team' grouping at all" — it wore "Team" until then); a mint line and the
  *  validators belong to the Mint, a fee line to the Fees (user, 2026-12-05: "Mint and Fees", for
- *  "Input" and "Output"); the deck and the transfers are flows. */
+ *  "Input" and "Output"); the deck is "Inflation" (user, 2026-12-07: its title is the net rate), the
+ *  transfers a flow. */
 export function plantKind(id: PlantId): string {
-  if (id === "deck") return "Flow";
+  if (id === "deck") return "Inflation";
   if (id === "locked") return "Protocol";
   if (isBracketId(id)) return "Holders";
   const family = familyOf(id);

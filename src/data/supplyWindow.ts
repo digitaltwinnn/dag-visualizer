@@ -1,4 +1,4 @@
-import type { MintClass } from "@/src/data/supplyFacts";
+import { MINT_RATE, type MintClass } from "@/src/data/supplyFacts";
 import type { SnapshotExact } from "@/src/data/types";
 
 // THE SUPPLY VIEW'S WINDOW TOTALS: minted, burned and net over the live window's exact reads. Pure.
@@ -154,14 +154,21 @@ export function windowAmount(amount: number | null | undefined, t: Pick<SupplyWi
   return { state: "amount", amount };
 }
 
-/** THE ISSUED AND REMOVED CARD'S TITLE (user, 2026-12-07: "What about the fee and mint as title, and
- *  one-word for the eyebrow" — every other card's title is its subject's id or figure): the window's
- *  mint and its fees, in the terminals' own words, "1.3K issued, 1.78 removed". Null until the window
- *  has settled (rule 10: never a 0 for a read not landed) — the card then wears its name. The unit is
- *  the body's; a measured zero is a 0. */
-export function deckTitle(t: Pick<SupplyWindowTotals, "since" | "read" | "minted" | "burned">, compact: (v: number) => string): string | null {
-  const minted = windowAmount(t.minted, t), fees = windowAmount(burnedOf(t), t);
-  if (minted.state === "absent" || fees.state === "absent") return null;
-  const fig = (a: WindowAmount) => (a.state === "amount" ? compact(a.amount) : "0");
-  return `${fig(minted)} issued, ${fig(fees)} removed`;
+/** Hours in a year, the Julian year (365.25 days) — the unit a per-hour rate is stated a year in. */
+const HOURS_PER_YEAR = 8766;
+
+/** THE NET INFLATION, the Issued and removed card's title (user, 2026-12-07: "what about inflation, then
+ *  the issued vs removed can show a percentage (2% minus the fees distributed)"): the protocol's mint
+ *  rule, `MINT_RATE` a year of the supply, less the fees at the live window's rate as a share of the
+ *  same supply a year. The mint is the RULE (paid once an epoch, a few minutes' window holds it whole or
+ *  not at all, so its measured rate is no annual reading); the fees are MEASURED. Null with no fee rate
+ *  (fewer than two landed reads) or no supply read (rule 10). */
+export function netInflation(feesPerHour: number | null | undefined, ledgerSupply: number | null | undefined): number | null {
+  if (feesPerHour == null || !Number.isFinite(feesPerHour) || ledgerSupply == null || !(ledgerSupply > 0)) return null;
+  return MINT_RATE - (feesPerHour * HOURS_PER_YEAR) / ledgerSupply;
 }
+
+/** The net inflation written as the card states it, a title: "Approx. 1.99% a year" — two decimals
+ *  (user, 2026-12-07: "2 decimals", then "or better, say 'approx'"): a projection of the window's fee
+ *  rate, rounded, so it says so; a fee rate under half a hundredth of a percent reads as "2.00%". */
+export const inflationPercent = (v: number): string => `Approx. ${(v * 100).toFixed(2)}% a year`;

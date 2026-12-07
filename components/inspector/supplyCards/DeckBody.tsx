@@ -12,7 +12,8 @@ import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantRowName } from "@/src/data/plantNames";
 import { feesByLine } from "@/src/data/supplyEvents";
 import { MINT_RATE, MINT_SPLIT, type MintClass } from "@/src/data/supplyFacts";
-import { burnSharePercent, burnedOf, ratePerHour, windowNote } from "@/src/data/supplyWindow";
+import { burnSharePercent, burnedOf, inflationPercent, netInflation, ratePerHour, windowNote } from "@/src/data/supplyWindow";
+import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { UNLISTED_FEE_LINE, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { identityHudCss } from "@/src/palette/identity";
 import { compactDag } from "@/src/util/format";
@@ -58,6 +59,7 @@ function Door({ win, since }: { win: Win; since: number }) {
 
 export default function DeckBody() {
   const win = useSupplyWindow("Input and output card");
+  const ledger = useSupplyStocks("Input and output card")?.stocks.ledger;
   const { ticks, exact, w } = win;
   const lines = useMemo(() => feesByLine(ticks, exact, { feeNets: PLANT_FEE_NETS }), [ticks, exact]);
   if (w.read === 0 || w.since == null) {
@@ -69,6 +71,7 @@ export default function DeckBody() {
     );
   }
   const rates = ratePerHour(ticks, exact);
+  const inflation = netInflation(rates?.burned, ledger);
   // THE TABLE'S FIGURES ARE BARE AMOUNTS, the unit in the column head.
   const splitFigs = CLASSES.map((c) => compactDag(w.mintedByClass[c.cls]));
   const burned = burnedOf(w);
@@ -122,6 +125,10 @@ export default function DeckBody() {
       )}
       <SectionLabel label="Mint against fees" className="mt-3" />
       <FactGroup className="mt-1.5">
+        {/* The card's title, said in full once (user, 2026-12-07: "2% minus the fees distributed"). */}
+        <Fact label="Inflation">
+          {inflation != null ? `${inflationPercent(inflation)}: the ${MINT_RATE * 100}% mint, less the fees at this rate` : <Empty why="Fee rate or supply not read yet" />}
+        </Fact>
         <Fact label="Minted − fees">{dag(w.net)}</Fact>
         <Fact label="Fees ÷ minted">{share ?? <Empty why="Nothing minted in the window yet" />}</Fact>
       </FactGroup>

@@ -12,8 +12,8 @@ import { plantKind, plantName } from "@/src/data/plantNames";
 import { cardKindOf, feeNetOf, holderOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import { SectionLabel } from "@/components/inspector/parts";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
-import { deckTitle } from "@/src/data/supplyWindow";
-import { compactDag } from "@/src/util/format";
+import { useSupplyStocks } from "@/components/useSupplyStocks";
+import { inflationPercent, netInflation, ratePerHour } from "@/src/data/supplyWindow";
 import { networkMark } from "@/components/explorer/nodeRow";
 import { useStore } from "@/src/store/store";
 import { UNOWNED_HUE } from "@/src/data/hoverSubject";
@@ -23,8 +23,9 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 // Issued and removed (always standing, its id fixed, no ×); `bracket` is the committed HOLDER — a group,
 // Locked or one of Team's containers (`holderOf`). The head is the subject's mark (`iconForPlant`, the
 // hover card's too) and its name (`plantName`, the plant's one home for its words) — but THE DECK'S
-// TITLE IS ITS FIGURES (user, same day: "What about the fee and mint as title, and one-word for the
-// eyebrow"): "1.3K issued, 1.78 removed" (`deckTitle`), its name until the window settles. The body is
+// TITLE IS THE NET INFLATION (user, same day: "what about inflation, then the issued vs removed can show a
+// percentage (2% minus the fees distributed)"): "1.997% a year" under the eyebrow "Inflation"
+// (`netInflation`), its name until the fee rate and the supply are read. The body is
 // the card's kind (`cardKindOf`): the deck's, or a vessel (a group, or a container: its liquid tank and
 // its stake together). A MINT OR FEE LINE held under the deck opens this card (user, same day: "Open
 // Issued and removed") and leads its body with the line's own facts, under the line's name.
@@ -35,10 +36,13 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 // except a held FEE LINE, which IS its network: the deck card then also pairs on `hoverFilter` for that
 // network, in the network's own hue.
 
-/** The deck's title: the window's figures, else its name (the hook holds the window's feeds). */
+/** The deck's title: the net inflation a year, the mint rule less the fees at the window's rate
+ *  (`netInflation`), else its name while the rate or the supply is still being read. */
 function DeckTitle() {
-  const { w } = useSupplyWindow("Issued and removed card");
-  return <>{deckTitle(w, compactDag) ?? plantName("deck")}</>;
+  const { ticks, exact } = useSupplyWindow("Issued and removed card");
+  const ledger = useSupplyStocks("Issued and removed card")?.stocks.ledger;
+  const v = netInflation(ratePerHour(ticks, exact)?.burned, ledger);
+  return <>{v != null ? inflationPercent(v) : plantName("deck")}</>;
 }
 
 export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { slot: "deck" | "bracket"; onClose?: () => void; collapsed?: boolean; onToggle?: () => void }) {

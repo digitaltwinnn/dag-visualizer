@@ -87,7 +87,7 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 import { plantFigure } from "@/src/data/plantFigures";
 import { plantKind, plantName } from "@/src/data/plantNames";
 import { tankReadings } from "@/src/data/supplyStocks";
-import { deckTitle } from "@/src/data/supplyWindow";
+import { burnedOf, inflationPercent, netInflation, ratePerHour, windowAmount } from "@/src/data/supplyWindow";
 import { compactDag } from "@/src/util/format";
 import { holderOf, type PlantId } from "@/src/engine/domain/plantLayout";
 
@@ -362,7 +362,8 @@ export default function SceneCallout() {
   const plantPart = useStore((s) => s.plantPart);
   const plantBracket = useStore((s) => s.plantBracket);
   const supply = useSupplyStocks("SceneCallout", plantOn);
-  const plantWindow = useSupplyWindow("SceneCallout", plantOn && boxedCard === "deck").w;
+  const plantWin = useSupplyWindow("SceneCallout", plantOn && boxedCard === "deck");
+  const plantWindow = plantWin.w;
   // The global tick's aside is its AGE, ticking (user, 2026-08-15 — "same as card"):
   // The card's two states mirrored as a label — `live · Xs` with the beating dot while
   // following, `pinned · Xs` on a pin, in the card's own words (2026-10-02, B1: the callout is the
@@ -743,10 +744,16 @@ export default function SceneCallout() {
     if (id) {
       const head = { key: `plant|${id}`, eyebrow: plantKind(id), title: plantName(id), ring: UNOWNED_HUE, mark: { icon: iconForPlant(id), hue: UNOWNED_HUE } };
       if (id === "deck") {
-        // Issued and removed: the card's own title, the window's figures (`deckTitle`) — so the label
-        // has no lead to repeat them; until the window settles it wears its name and reads.
-        const title = deckTitle(plantWindow, compactDag);
-        m = title ? { ...head, title } : { ...head, lead: { pending: true } };
+        // Issued and removed: the card's own title, the net inflation (`netInflation`), and under it
+        // what the window issued and removed; until the window settles it wears its name and reads.
+        const v = netInflation(ratePerHour(plantWin.ticks, plantWin.exact)?.burned, supply?.stocks.ledger);
+        const minted = windowAmount(plantWindow.minted, plantWindow), fees = windowAmount(burnedOf(plantWindow), plantWindow);
+        const say = (a: typeof minted) => (a.state === "amount" ? `${compactDag(a.amount)} $DAG` : "0 $DAG");
+        m = {
+          ...head,
+          ...(v != null ? { title: inflationPercent(v) } : {}),
+          lead: minted.state === "absent" ? { pending: true } : { text: `Issued ${say(minted)}`, chip: fees.state === "absent" ? undefined : `Removed ${say(fees)}` },
+        };
       } else {
         const f = plantFigure(id, tankReadings(supply?.stocks ?? null, supply?.holders ?? null), true);
         // A subject off the stage (no reading source) has no anchor and no label.

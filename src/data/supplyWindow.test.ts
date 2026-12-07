@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deckTitle, windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, foldWindow, lastFeeAt, ratePerHour, settledWindow } from "./supplyWindow";
+import { inflationPercent, netInflation, windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, foldWindow, lastFeeAt, ratePerHour, settledWindow } from "./supplyWindow";
 import type { SnapshotExact } from "./types";
 
 const ex = (ordinal: number, totalFee: number, blockFee: number[], mint?: number): SnapshotExact =>
@@ -126,16 +126,22 @@ describe("windowAmount", () => {
   });
 });
 
-describe("deckTitle — the mint and the fees as the Issued and removed card's title (2026-12-07)", () => {
-  const c = (v: number) => v.toFixed(1);
-  it("is null until the window has settled (rule 10)", () => {
-    expect(deckTitle({ since: null, read: 0, minted: 0, burned: { snapshots: 0, transfers: 0 } }, c)).toBeNull();
+describe("netInflation — the mint rule less the fees at the window's rate (2026-12-07)", () => {
+  it("is null without a fee rate or a supply (rule 10)", () => {
+    expect(netInflation(null, 4e9)).toBeNull();
+    expect(netInflation(14, null)).toBeNull();
+    expect(netInflation(14, 0)).toBeNull();
   });
-  it("names the mint issued and the fees removed, in the terminals' words", () => {
-    expect(deckTitle({ since: 1, read: 3, minted: 1300, burned: { snapshots: 1.5, transfers: 0.25 } }, c)).toBe("1300.0 issued, 1.8 removed");
+  it("is the 2% rule with no fees", () => {
+    expect(netInflation(0, 4e9)).toBeCloseTo(0.02, 12);
   });
-  it("states a measured zero as 0", () => {
-    expect(deckTitle({ since: 1, read: 3, minted: 0, burned: { snapshots: 0, transfers: 0 } }, c)).toBe("0 issued, 0 removed");
+  it("takes the fees a year off as a share of the same supply", () => {
+    // 100 $DAG an hour over 8,766 hours is 876,600 $DAG, 0.0219% of 4B.
+    expect(netInflation(100, 4e9)).toBeCloseTo(0.02 - 876_600 / 4e9, 12);
+  });
+  it("is written to two decimals, said to be approximate", () => {
+    expect(inflationPercent(0.01987)).toBe("Approx. 1.99% a year");
+    expect(inflationPercent(0.02)).toBe("Approx. 2.00% a year");
   });
 });
 

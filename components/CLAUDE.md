@@ -2515,9 +2515,13 @@ seam and corner rules select on the same markers the thread measures:
 **One lane, one box, THREE CARDS** (user, 2026-12-07: "Cards; supply (ok), flow (ok, rename to 'issued
 and removed'), holders (=each individual container, no 'team' grouping at all)"). The rail's lane is
 `notes` · `supply` · `deck` · `bracket` (`components/railCards.ts`). **Issued and removed** (slot `deck`)
-always stands; its eyebrow is one word, "Flow", and its TITLE IS ITS FIGURES — "1.3K issued, 1.93
-removed" (`supplyWindow.deckTitle`; user: "What about the fee and mint as title, and one-word for the
-eyebrow"), its name until the window settles; the callout says the same. **Holders** (slot `bracket`) is
+always stands; its eyebrow is "Inflation" and its TITLE IS THE NET INFLATION — "Approx. 2.00% a year"
+(user, same day: "what about inflation, then the issued vs removed can show a percentage (2% minus the
+fees distributed)", then "2 decimals", "say 'approx'"): the 2% mint RULE less the fees at the window's
+MEASURED rate a year, over the ledger supply (`supplyWindow.netInflation` / `inflationPercent`; the mint
+is the rule because a few minutes' window holds an epoch's mint whole or not at all). Its name until the
+fee rate and the supply are read; the body's "Mint against fees" says it in full, and the callout
+carries it as the title with "Issued N $DAG" and "Removed N $DAG" under it. **Holders** (slot `bracket`) is
 ONE card for any holder — a group, Locked, or one of Team's containers, each its own (`plantLayout.holderOf`;
 eyebrow "Holders", Locked's "Protocol"); Team is no subject (`isPlantSubject`: its slab picks nothing, its
 id commits nothing), a container's re-click releases, and the card's × releases the plant. **A mint or fee
