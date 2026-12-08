@@ -171,7 +171,7 @@ export const PLANT_LOOK: Readonly<{
   // (user, 2026-12-07: "give the connecting elements subtle bit of extra fill"), so a joint reads as
   // a part of the line, not more of the same tube.
   fit: 0.07, fitPaper: 0.07,
-  pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.5, tubeRimPaper: 0.95, tubeR: 0.13, machine: 0.16, pick: 0.45,
+  pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.62, tubeRimPaper: 0.95, tubeR: 0.13, machine: 0.16, pick: 0.45,
   // `idle` the gain an idle valve pair's lines take (no beads on it, no release for `wakeS` seconds).
   idle: 0.6,
   // `unbonding` the unbonding compartment's opacity (over the frost tone), `wakeS` how long a valve

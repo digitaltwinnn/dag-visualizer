@@ -1632,8 +1632,9 @@ order and the top face keeps its level.
   **Paper is its own case** (user, 2026-12-08: "the pipes are too soft colored", then "too dark
   green/gray; should be more vivid cyan", "the plates with the % are also hardly visible", "the colored
   beads in light mode … need to be vibrant"): paper blends in linear light, so translucent dark ink reads
-  pale. There a plain pipe IS the accent (`SceneColors.core`) at a denser body (`tubeBodyPaper` 0.5 — 0.75
-  until the same evening, when the beads needed more contrast against it: "make the pipes a bit lighter"),
+  pale. There a plain pipe IS the accent (`SceneColors.core`) at a denser body (`tubeBodyPaper` 0.62 — 0.75
+  until the same evening, when the beads needed more contrast against it: "make the pipes a bit lighter";
+  0.5 went too far — "previous change reduced it too much"),
   lit or not; a bead and a plain pipe's trail are the accent on both grounds — and on paper a bead is
   DEEPER than its pipe (same day: they were "lighter than the pipe fill instead of darker/vivid"): it and
   its trail's head take `BEAD_LOOK.deepPaper` of the way to the foreground ink, and the trail fades back
