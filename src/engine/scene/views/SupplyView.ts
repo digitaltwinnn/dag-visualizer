@@ -96,7 +96,7 @@ import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
 import { joinBloom } from "../SceneContext";
-import { disposeSign, makeLiveSign, makeLock, makePanel, makeSign, setPanelText, setSignText, retintSign } from "../objects/PlantSign";
+import { disposeSign, makeLiveSign, makeLock, makePanel, makeSign, setPanelText, setSignText, retintSign, wordInk } from "../objects/PlantSign";
 import { panelWords, type TankReading } from "@/src/data/supplyStocks";
 import { plantSceneName } from "@/src/data/plantNames";
 import { compactNumber } from "@/src/util/format";
@@ -148,7 +148,7 @@ export const PLANT_LOOK: Readonly<{
   // film and the fill's glossy top mirror the studio env white at some angles. Opaque, it is the one
   // face the liquid shows from above, at every level and angle alike.
   // Its colour stays the accent's: lifted toward the paper's pale end it went grey (`capLiftPaper`).
-  cap: 0.55, capPaper: 1, capLift: 0.3, capLiftPaper: 0.08, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
+  cap: 0.55, capPaper: 1, capLift: 0.3, capLiftPaper: 0.08, frozen: 0.8, frozenPaper: 0.3, thaw: 0.5, trim: 0.3,
   edge: 0.3, scale: 0.35, inset: 0.93, plate: 0.35,
   // THE FOCUS LIGHTS THE VESSEL, NEVER ITS CONTENTS (user, 2026-12-06: "instead of highlighting the
   // contents of the container (gets too bright) highlight the container instead (outer rims etc)"):
@@ -169,7 +169,7 @@ export const PLANT_LOOK: Readonly<{
   // (user, 2026-12-07: "give the connecting elements subtle bit of extra fill"), so a joint reads as
   // a part of the line, not more of the same tube.
   fit: 0.07, fitPaper: 0.07,
-  pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.75, tubeRimPaper: 0.95, tubeR: 0.13, machine: 0.16, pick: 0.45,
+  pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.5, tubeRimPaper: 0.95, tubeR: 0.13, machine: 0.16, pick: 0.45,
   // `idle` the gain an idle valve pair's lines take (no beads on it, no release for `wakeS` seconds).
   idle: 0.6,
   // `unbonding` the unbonding compartment's opacity (over the frost tone), `wakeS` how long a valve
@@ -590,6 +590,8 @@ export class SupplyView implements SceneView {
   private readonly _pipeLitC = new THREE.Color();
   private readonly _accentC = new THREE.Color();
   private readonly _paleC = new THREE.Color();
+  /** The words' ink, the locks' at rest (event-time, `_restyle`). */
+  private readonly _wordC = new THREE.Color();
   private _arcSegs = -1;
   /** The tank the stage light is claimed for: the subject, when it is a shown tank. */
   private _spotTank: Tank | null = null;
@@ -1962,6 +1964,16 @@ export class SupplyView implements SceneView {
     this._dirty = false;
     const a = this._furnA, la = this._fades.alpha, pa = this._pipeA;
     for (const sg of this._signs) (sg.material as THREE.MeshBasicMaterial).opacity = SIGN.op * la;
+    // A STAKED TANK'S LOCK ANSWERS ITS TANK (user, 2026-12-08: "dim/highlight the lock icon as well"):
+    // it steps back with the vessel's presence and turns from the words' ink to the accent with its
+    // eased focus, the vessel's own two channels — so a lit holder's lock lights with it.
+    for (const [id, lock] of this._locks) {
+      const t = this._tankBy.get(id);
+      if (!t) continue;
+      const m = lock.material as THREE.MeshBasicMaterial;
+      m.opacity = SIGN.op * la * t.entry * Math.min(1, t.presence + t.focus);
+      m.color.copy(this._wordC).lerp(this._accentC, Math.min(1, t.focus));
+    }
     // A tank's panel states its contents' share, so it never stands before them.
     for (const [id, panel] of this._panels) (panel.material as THREE.MeshBasicMaterial).opacity = SIGN.op * la * (this._tankBy.get(id)?.entry ?? 1);
     // THE FEES PORT POPS, IT DOES NOT FADE (user, 2026-12-06: "drop the fade to make it more pop"):
@@ -2130,6 +2142,7 @@ export class SupplyView implements SceneView {
     for (const sg of this._signs) retintSign(sg, this._colors);
     const light = isLightGround(this._colors);
     this._accentC.setHex(structureInk(this._colors));
+    this._wordC.setHex(wordInk(this._colors));
     this._inkC.setHex(this._colors.muted).lerp(this._accentC, light ? PLANT_LOOK.inkTintPaper : PLANT_LOOK.inkTint);
     const ink = this._inkC.getHex();
     if (light) this._pipeInkC.setHex(this._colors.core);

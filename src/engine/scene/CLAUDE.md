@@ -1273,8 +1273,10 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   the share, and a measured zero says nothing at rest. The column's name and its share (muted) stand
   at the bracket's foot, under the staked row's amounts; the deck carries no name in the scene (user, 2026-12-04) — its Input and Output terminals name it; one card and one explorer row, "Input and output", cover both (the `deck` bracket). A committed container lights its liquid tank and its group's staked tank (`containerStakeOf`). **Team's slab picks nothing** (user, 2026-12-07: "no 'team' grouping at all"): `isPlantSubject` keeps it out of the pick list, so only its containers answer the pointer. **The staked row stands lower** (`plantLayout` `STK_Y` −1.6: a unit on 2026-12-07, the delegators' header "sits way to close" to the staked tanks; 0.6 more on 2026-12-08 with the header, `STAKED_HEADER_Y` 4.85, so the liquid row's share tags stand clear of it — "the plates with % should stay clear of the horizontal stake pipe"). Team's
   liquid tanks are said short on the scene (`plantNames.plantSceneName`: "Stardust", "Foundation"; the
-  cards keep the full names). The hovered or committed tank — or every tank of a hovered or committed
-  bracket — states the whole line, name, amount and share.
+  cards, the hover card and the callout keep the full names). **A scene word names its tank, never the
+  emphasis** (user, 2026-12-08: "Stardust becomes Stardust Collective" on a highlight → "structural
+  fix"): the phone's names read no hover or selection channel (`components/PlantLabels.test.ts`), so a
+  highlight lights a tank and never rewrites its words.
 - **One staking pipe per container, and the staked side** (user, 2026-12-06): `lock.<t>` is the one
   tube between a liquid tank and its staked tank, on the column's middle; an unstake rides it backwards (`PlantLayout.reverse`).
   A staked tank emphasises on `PlantSide` `"staked"`: its staked tank, the delegators' line into it and
@@ -1604,7 +1606,9 @@ order and the top face keeps its level.
   Neither plant names a row or a column (`PlantLayout.signs` holds the groups' names alone, the tall
   plant none) and neither draws a row rule: the liquid reads as liquid, and every staked tank has
   lucide's lock beside it, in the words' ink (`PlantLayout.locks` / `lockSize`, `LOCK_MARK`;
-  `PlantSign.makeLock`), fading with the legend. It stands up by the RIM (same day: "a bit larger and
+  `PlantSign.makeLock`), fading with the legend. It ANSWERS ITS TANK (same day: "dim/highlight the lock
+  icon as well"): it steps back with the vessel's presence and turns from the words' ink to the accent
+  with its focus. It stands up by the RIM (same day: "a bit larger and
   placed more to the top of the container"), its top `LOCK_MARK.top` under it and measured from the rim
   band (`TANK_BASE.band`), where Team's columns leave more room than at the wider bases; on the phone
   the fee bundle stands further right for it (`TALL.rise0` 2.4: "its touching the transfer fees line"). The tags hang `TAG.gap` under the base. On the phone
@@ -1626,7 +1630,8 @@ order and the top face keeps its level.
   **Paper is its own case** (user, 2026-12-08: "the pipes are too soft colored", then "too dark
   green/gray; should be more vivid cyan", "the plates with the % are also hardly visible", "the colored
   beads in light mode … need to be vibrant"): paper blends in linear light, so translucent dark ink reads
-  pale. There a plain pipe IS the accent (`SceneColors.core`) at a denser body (`tubeBodyPaper` 0.75),
+  pale. There a plain pipe IS the accent (`SceneColors.core`) at a denser body (`tubeBodyPaper` 0.5 — 0.75
+  until the same evening, when the beads needed more contrast against it: "make the pipes a bit lighter"),
   lit or not; a bead and a plain pipe's trail are the accent on both grounds — and on paper a bead is
   DEEPER than its pipe (same day: they were "lighter than the pipe fill instead of darker/vivid"): it and
   its trail's head take `BEAD_LOOK.deepPaper` of the way to the foreground ink, and the trail fades back
@@ -1635,7 +1640,10 @@ order and the top face keeps its level.
   (`capLiftPaper`; same day: a near-empty tank showed "too much of the dark bottom", and Metagraphs'
   film mirrored the studio env white — "why is the metagraph fill so shiny on top"); the words take the muted ink
   `WORD_LOOK.inkPaper` of the way to the foreground at weight 600, and the tags' plates a firmer fill,
-  edge and line (`WORD_LOOK.plate*`). Measured on the page: words and plates 5.6:1, the header pipe 3.6:1.
+  edge and line (`WORD_LOOK.plate*`). Measured on the page: words and plates 5.6:1 (the header pipe 3.6:1 at the earlier 0.75 body). The
+  STAKE on paper is the accent only `frozenPaper` (0.3) of the way to the page (same day: "the fill for
+  staked dag is hardly visible in light mode" — at 0.88, and the lerp runs in linear light, it was
+  near-white).
 - **A hovered line lights its whole way** (user, 2026-12-06: "hover a pipe from metagraph to fees should
   also highlight the container", then "t-junctions part of the highlighted pipes should highlight too").
   A FEE LINE lights the tank it leaves (`tankOfSubject`) and the fees' header it runs on into Removed —

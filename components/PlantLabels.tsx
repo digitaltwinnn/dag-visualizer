@@ -2,8 +2,8 @@
 
 import { useStore } from "@/src/store/store";
 import { HOLDER_TANKS } from "@/src/data/supplyStocks";
-import { bracketOf, containerStakeOf, isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
-import { plantName, plantSceneName } from "@/src/data/plantNames";
+import { type PlantId } from "@/src/engine/domain/plantLayout";
+import { plantSceneName } from "@/src/data/plantNames";
 import { cn } from "@/lib/utils";
 import { VIEW_POLICIES } from "@/src/engine/domain/viewPolicy";
 import { useBreakpoint } from "@/components/useBreakpoint";
@@ -16,8 +16,12 @@ import { useBreakpoint } from "@/components/useBreakpoint";
 // WHAT IS LEFT HERE (the rest left the DOM for the scene, 2026-12-04 → 12-06: the amounts and shares
 // are the tanks' plates, the groups' names and the two clocks are scene signs, the figures off a
 // phone are the hover card's and the callout's): A PHONE'S TANK NAMES. The tall plant has no group
-// signs, so each liquid tank says its name beside it ("Treasury", "Community" …), the hovered or
-// committed one in full (`plantName`).
+// signs, so each liquid tank says its name beside it ("Treasury", "Community" …).
+//
+// A NAME IS THE TANK'S, NEVER THE EMPHASIS'S (user, 2026-12-08: "some labels change when we highlight,
+// Stardust becomes Stardust Collective"). Every word the scene draws is `plantSceneName(id)` and reads
+// no hover or selection, so a highlight lights a tank and never rewrites it; the full names
+// (`plantName`) are the cards', the hover card's and the callout's, which name a SUBJECT.
 //
 // ONE ROSTER, AND THE SCENE DECIDES (user, 2026-12-08: the Community label "is drawn before anything
 // else … its just another label; this points to bad code"). The names are FURNITURE, like the vessels
@@ -45,8 +49,6 @@ export default function PlantLabels() {
 const NAMED_TANKS: readonly PlantId[] = HOLDER_TANKS.filter((id) => id.slice(0, 4) === "liq.");
 
 function PlantLabelLayer() {
-  // The subject the scene emphasises: the hover previews, else the committed part, else its bracket.
-  const subject = useStore((s) => s.hoverPlant ?? s.plantPart ?? s.plantBracket);
   // A PHONE HAS NO GROUP SIGNS, so there the tanks keep their names beside them.
   const phone = useBreakpoint() === "phone";
 
@@ -62,8 +64,7 @@ function PlantLabelLayer() {
       {phone && NAMED_TANKS.map((id) => {
         // The NAME alone (user, 2026-12-06: "keep only the team, community etc label"): the share and
         // the reading state are the tank's plate in the scene, its staked tank beside it on its row.
-        const detail = subject != null && (subject === id || (!isBracketId(id) && bracketOf(id) === subject) || containerStakeOf(subject) === id);
-        const name = detail ? plantName(id) : plantSceneName(id);
+        const name = plantSceneName(id);
         return (
           <div key={id} data-plant-anchor={id} className="fixed left-0 top-0 invisible">
             <div className={cn(besideOf(id), "whitespace-nowrap leading-tight text-label text-muted-foreground")}>{name}</div>

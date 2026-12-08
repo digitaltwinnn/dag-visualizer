@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, IO_PORT, LOCK_MARK, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
+  FILM_MIN, IO_PORT, LOCK_MARK, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -823,14 +823,35 @@ describe("the tall arrangement (a phone)", () => {
     }
     for (const t of W.tanks) expect(W.labels.get(t.id)![1]).toBe(t.y - TANK_BASE.h);
   });
-  it("on the phone, every line leaving Community's side stays clear under its staking pipe, however many networks", () => {
+  it("a pipe meets a tank's face at its middle, else at SIDE_PORT's low or high (the phone's sides, the wide staked stub)", () => {
+    expect(SIDE_PORT.low).toBeLessThan(SIDE_PORT.mid);
+    expect(SIDE_PORT.mid).toBeLessThan(SIDE_PORT.high);
+    expect(STAKED_STUB_DX).toBeCloseTo((SIDE_PORT.mid - SIDE_PORT.low) * TANK_SIZE.w, 9);
     const many = Array.from({ length: 12 }, (_, i) => `net${i}`) as never[];
     for (const nets of [["dor", "ded"] as never[], many]) {
       const L = layoutPlant(nets, "tall");
+      const at = (id: string, f: number) => { const t = L.tanks.find((x) => x.id === id)!; return t.y + t.h * f; };
+      for (const t of L.tanks.filter((x) => x.plane === "liquid")) {
+        const name = t.id.slice(4);
+        // The staking pipe on the middle of both tanks' sides.
+        const lock = L.pipes.get(`lock.${name}` as PipeId);
+        if (lock) expect(lock[0][1]).toBeCloseTo(at(t.id, SIDE_PORT.mid), 9);
+      }
+      // A staked stub enters high.
+      for (const st of L.stubs.filter((x) => x.run[0][1] === x.run[1][1])) {
+        const t = L.tanks.find((x) => x.id === st.serves[0])!;
+        expect(st.run[0][1]).toBeCloseTo(at(t.id, SIDE_PORT.high), 9);
+      }
+      // Community's fee lines leave low: the transfers' at SIDE_PORT.low, the rest under it, all well
+      // under the staking pipe.
+      const tr = L.pipes.get("fee.transfers")![0][1];
+      expect(tr).toBeCloseTo(at("liq.community", SIDE_PORT.low), 9);
       const ly = L.pipes.get("lock.community")![0][1];
-      const leaving = [...L.pipes].filter(([id]) => id === "fee.transfers" || isCommunityLine(id)).map(([, run]) => run[0][1]);
-      expect(leaving.length).toBeGreaterThan(0);
-      for (const y of leaving) expect(y).toBeLessThan(ly - 3 * FITTING_R);
+      for (const [id, run] of L.pipes) if (isCommunityLine(id)) {
+        expect(run[0][1]).toBeLessThan(tr);
+        expect(run[0][1]).toBeGreaterThan(L.tanks.find((x) => x.id === "liq.community")!.y);
+      }
+      expect(tr).toBeLessThan(ly - 3 * FITTING_R);
     }
   });
   it("each staked tank's lock stands beside it, its top just under the rim, clear of its neighbours", () => {

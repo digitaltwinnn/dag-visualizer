@@ -171,11 +171,18 @@ const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "community", "metag
 /** How far left of its column's middle a wide column's one staking pipe stands: centred (user,
  *  2026-12-06: "center the in/out staking pipes"). */
 const VALVE_DX = 0;
+/** WHERE A PIPE MEETS A TANK'S FACE, as a fraction across it (user, 2026-12-08: "a consistent rule
+ *  where to place if middle section is taken, e.g. at 20% and 80%"): at its MIDDLE, and where the
+ *  middle is taken, at `low` or `high`. On the phone a face is a tank's side and the fractions are of
+ *  its height (the staking pipe on the middle, a staked stub high, Community's fee lines low, a mint
+ *  drop — alone on its side — on the middle); in the wide plant the staked stub enters the top `low`
+ *  across, left of the staking pipe on the middle. */
+export const SIDE_PORT = { low: 0.2, mid: 0.5, high: 0.8 } as const;
 /** How far left of its column's middle the staked row's stub enters a wide staked tank's top (user,
  *  2026-12-08: "move the entry point a bit to the left so that it does not overlap with the pipe
- *  connecting to its liquid container" — the staking pipe stands on the middle, `VALVE_DX`). Inside
- *  the rim at the header's depth (`STAKED_HEADER_DZ`). */
-export const STAKED_STUB_DX = 0.75;
+ *  connecting to its liquid container" — the staking pipe stands on the middle, `VALVE_DX`): `SIDE_PORT`'s
+ *  `low` across the top. Inside the rim at the header's depth (`STAKED_HEADER_DZ`). */
+export const STAKED_STUB_DX = (SIDE_PORT.mid - SIDE_PORT.low) * TANK_SIZE.w;
 const TEAM_TANKS = ["treasury", "stardust", "foundation", "bridge"] as const;
 const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
@@ -948,15 +955,15 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
 
 /** THE TALL PLANT'S MEASURES. `S` how far each column stands off the columns' middle, itself `off` right of the plant's axis, `pitch` one row to the
  *  next, `gap` the extra between two groups (1.2: the phone's level camera looks down on the low rows, so a tank's back rim rises into the plate over it), `stub` the length of EVERY level branch from a mainline into a tank's wall — a mint drop off the header outside the liquid column, a stub off the delegators' channel into a staked tank — one length on both sides (user, 2026-12-07: "the length of the vertical pipe section from its mainline should be the same for the liquid and staking containers"), `rise0`/`riseDX` how far outside the staked tanks the first fee riser stands and the risers' pitch. A pipe
- *  meets a tank's SIDE here: `inAt` the height (× tank height) a mint drop or a stub enters at,
- *  `lock` the valve run's. Community's fee lines leave low on its right side, `feeBase`
- *  up and `feeStep` apart — closer when that would bring the highest (the transfers') within `lockClear`
- *  of the staking pipe leaving the same side (user, 2026-12-08: the transfers' line "should go down a bit,
- *  not to overlap with the 'community staking' pipe that already sits at the center") — and come down
- *  the channel `feeX0` off the tank and `feeDX` apart. */
+ *  meets a tank's SIDE here, and the heights are `SIDE_PORT`'s: a mint drop enters on the middle, a staked stub high, the staking
+ *  pipe runs on the middle, and Community's fee lines leave LOW on its right side — the highest (the
+ *  transfers') at `SIDE_PORT.low`, the payer-less networks' `feeStep` apart under it, closer where that
+ *  many would reach under `feeFloor` (user, 2026-12-08: the transfers' line overlapped "the 'community
+ *  staking' pipe that already sits at the center", then "a bit more to the bottom") — and come down the
+ *  channel `feeX0` off the tank and `feeDX` apart. */
 const TALL = {
-  S: 4.4, off: 0.1, pitch: 7.8, gap: 1.2, stub: 1.15, inAt: 0.75, stubAt: 0.88, lock: 0.55,
-  feeBase: 0.3, feeStep: 0.2, lockClear: 0.7, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 2.4,
+  S: 4.4, off: 0.1, pitch: 7.8, gap: 1.2, stub: 1.15,
+  feeFloor: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 2.4,
   portUp: 1.7, label: 0.5,
 } as const;
 /** The rows, top to bottom; Locked stands under them in the staked column. */
@@ -1022,7 +1029,7 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // MINT: top left, over the liquid column's header.
   const topY = base.treasury + h;
   const portY = topY + TALL.portUp;
-  const inY = (t: LiquidTank) => base[t] + h * TALL.inAt;
+  const inY = (t: LiquidTank) => base[t] + h * SIDE_PORT.mid;
   const lead = 2 * PIPE_BEND;
   const beadPaths = new Map<PipeId, Vec3[]>();
   const tees: PlantLayout["tees"] = [];
@@ -1049,7 +1056,7 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // just left of the staked column, BEHIND the plant's plane (clear of the valve runs it passes), with
   // a stub into each staked tank's side. Cut at every stub; a bead parts there, one into each staked
   // tank that stands. The right-hand side is the fees' (below).
-  const stubY = (t: LiquidTank) => base[t] + h * TALL.stubAt;
+  const stubY = (t: LiquidTank) => base[t] + h * SIDE_PORT.high;
   const stubEnd = CR - Math.sqrt((w / 2) ** 2 - STAKED_HEADER_DZ ** 2); // the round wall, at the header's depth
   // Measured to the tank's SIDE as seen (`sl`), as a mint drop is to the liquid tank's: the stub runs
   // on behind it into the round wall, but what reads is the length from the channel to the tank.
@@ -1089,9 +1096,9 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   tees.push(mf.tee);
   // `ride`: the bead's way, on along the collector and up the neck; else the drawn pipe, to the collector.
   const up = (rank: number, ride = false): Vec3[] => [[riseX(rank), laneY(rank), Z], ...(ride ? mf.tail(riseX(rank)) : [mf.lane(riseX(rank))])];
-  const comStep = Math.min(TALL.feeStep, (h * TALL.lock - TALL.lockClear - TALL.feeBase) / Math.max(1, n - 1));
+  const comStep = Math.min(TALL.feeStep, (h * SIDE_PORT.low - TALL.feeFloor) / Math.max(1, n - 1));
   const fromCom = (i: number, rank: number, ride = false): Vec3[] => {
-    const py = base.community + TALL.feeBase + comStep * i;
+    const py = base.community + h * SIDE_PORT.low - comStep * (n - 1 - i);
     return [[xr, py, Z], [downX(i), py, Z], [downX(i), laneY(rank), Z], ...up(rank, ride)];
   };
   fromMet.forEach((net, rank) => {
@@ -1117,7 +1124,7 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // Valves: ONE level tube from the liquid tank's side to the staked tank's; an unstake rides it back.
   const reverse: PlantLayout["reverse"] = new Map();
   for (const t of all) {
-    const ly = base[t] + h * TALL.lock;
+    const ly = base[t] + h * SIDE_PORT.mid;
     pipes.set(`lock.${t}`, [[xr, ly, Z], [sl, ly, Z]]);
     reverse.set(`payout.${t}`, `lock.${t}`);
     anchors.set(`valve.${t}`, [TALL.off, ly, Z]);
