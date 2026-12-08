@@ -497,7 +497,9 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   same pace; never faster.
 - **`/api/supply/unstakes`** (2026-12-03) is the unbonding queue, DAGScan's `/unstakes` (100 a page, paged by
   offset until `total`) mapped to `{ queue: Unbonding[] }` (`supply/unstakes.ts`): `s-maxage=300`, no
-  identifying headers, a failed, malformed or short read a 502 `no-store`.
+  identifying headers, a failed, malformed or short read a 502 `no-store`. The walk is held per instance
+  under a memo (four minutes, a failure 30 s) and starts no page past `UNSTAKES_BUDGET_MS` (20 s), so it
+  ends inside `maxDuration` (30 s) and a cut walk is a 502 like a short one.
   It stands in for L0's `/delegated-stakes/{source}/info` on the exact read: a decoded withdrawal carries
   no amount (`snapshot/decodeStaking.ts`), and the client matches it to the queue (`src/data/unbonding.ts`).
 - **`/api/ledger/window?ordinal=N`** (2026-11-03) is the Snapshots view's PAST WINDOW around an old

@@ -11,10 +11,14 @@ import type { GetJson } from "./stocks";
 // one whose `delegatedStakesWithdrawals` carries the withdrawal (7457170 vs 7457171). The queue
 // exposes no stake reference, so a withdrawal is matched on its source (and ordinal, `unbonding.ts`).
 // ALL OR NOTHING: a page that fails or is malformed, or a walk that ends short of `total`, throws —
-// half a queue would read as payouts that never come (rule 10).
+// half a queue would read as payouts that never come (rule 10). The walk is BOUNDED in time as well as
+// pages: no page starts past `UNSTAKES_BUDGET_MS`, so with each page's own 4 s timeout the read ends
+// inside the route's `maxDuration` (30 s) however slow DAGScan is, and a cut walk throws like a short one.
 
 const PAGE = 100;
 const MAX_PAGES = 10;
+/** No page of the walk starts later than this after its first. */
+export const UNSTAKES_BUDGET_MS = 20_000;
 
 const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : null);
 
@@ -29,10 +33,12 @@ function rowOf(r: unknown): Unbonding | null {
   return { source: o.delegator, principal, rewards, endEpoch, ...(accepted != null ? { acceptedOrdinal: accepted } : {}) };
 }
 
-export async function readUnbonding(getJson: GetJson, host: string = DAGSCAN_API): Promise<Unbonding[]> {
+export async function readUnbonding(getJson: GetJson, host: string = DAGSCAN_API, now: () => number = Date.now): Promise<Unbonding[]> {
   const out: Unbonding[] = [];
   let total = Infinity;
+  const start = now();
   for (let i = 0; i < MAX_PAGES && out.length < total; i++) {
+    if (i > 0 && now() - start > UNSTAKES_BUDGET_MS) throw new Error(`dagscan: unstakes walk out of time at ${out.length} of ${total}`);
     const j = await getJson(`${host}/unstakes?limit=${PAGE}${out.length ? `&offset=${out.length}` : ""}`);
     const o = j && typeof j === "object" ? (j as Record<string, unknown>) : null;
     if (!o || !Array.isArray(o.rows) || typeof o.total !== "number") throw new Error("dagscan: no unstakes rows");
