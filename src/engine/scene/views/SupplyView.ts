@@ -248,11 +248,6 @@ function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
  *  `kick` slope-speed per radian of camera turn, `max` the steepest slope; each tank's frequency is
  *  spread a little so the row does not swing as one. Still under reduced motion. */
 export const SLOSH: Readonly<{ omega: number; damp: number; kick: number; max: number; spread: number }> = { omega: 6.5, damp: 0.11, kick: 2.6, max: 0.3, spread: 0.12 };
-/** THE ARRIVAL BEAT'S CONTENTS (`beginEntry`): how far above its place a tank's contents start their
- *  fall, as a share of the vessel's height (from over the rim), and the surface velocity a liquid
- *  takes as it lands (the slosh's own spring settles it). */
-const ENTRY_LIFT = 1.05;
-const LAND_KICK = 0.55;
 /** Injects the slosh into a stock material's vertex stage: the unit-high contents' top tips, the
  *  bottom stays on the base. `u` is the tank's shared uniform (slope ÷ the contents' height). */
 function sloshes(mat: THREE.Material, u: { value: THREE.Vector2 }): void {
@@ -324,9 +319,9 @@ interface Tank extends Unit {
   unbFrac: number;
   /** Seconds left of an entering bead's light (`rideEnd`), counted down from `PORT.flashS`. */
   arrive: number;
-  /** THE ARRIVAL BEAT: this tank's start into it (seconds, `entryStarts`), its contents' lift above
-   *  their place (world units) and their presence (0..1, 1 at rest). */
-  entryStart: number; lift: number; entry: number;
+  /** THE ARRIVAL BEAT: this tank's start into it (seconds, `entryStarts`), how far its contents have
+   *  grown up from the vessel's bottom toward their level (0..1, 1 at rest) and their presence (0..1). */
+  entryStart: number; grow: number; entry: number;
 }
 
 interface Frame extends Unit {
@@ -713,7 +708,7 @@ export class SupplyView implements SceneView {
         gi: slot.plane === "staked" ? groupIndex(slot.id) : -1, unb, unbMat, unbFrac: 0,
         slosh, tx: 0, tz: 0, vx: 0, vz: 0, omega: SLOSH.omega * (1 + SLOSH.spread * Math.sin(this._tanks.length * 2.4)),
         presence: 1, presenceT: 1, focus: 0, focusT: 0, arrive: 0,
-        entryStart: starts.get(slot.id) ?? 0, lift: 0, entry: 1,
+        entryStart: starts.get(slot.id) ?? 0, grow: 1, entry: 1,
       });
       this._tankBy.set(slot.id, this._tanks[this._tanks.length - 1]);
     }
@@ -1426,14 +1421,13 @@ export class SupplyView implements SceneView {
   /** A tank's fill at `level` (a fraction of its height): a staked tank's unbonding share stands as a
    *  separate band at the fill's top, the rest of the fill below it, so the two sum to the level. */
   private _placeFill(t: Tank, level: number): void {
-    const h = Math.max(level, 1e-4) * t.slot.h;
+    const h = Math.max(level * t.grow, 1e-4) * t.slot.h;
     const band = t.unb && t.shown && level > 0 && !t.plate ? t.unbFrac * h : 0;
     t.fill.scale.y = Math.max(h - band, 1e-4);
-    t.fill.position.y = t.lift;
     if (!t.unb) return;
     t.unb.visible = band > 0;
     t.unb.scale.y = Math.max(band, 1e-4);
-    t.unb.position.y = h - band + t.lift;
+    t.unb.position.y = h - band;
   }
 
   /** THE BOX THE CAMERA FITS (`cameraRig.plantFit`; layout data, rule 6): the tanks on their bases,
@@ -1711,11 +1705,12 @@ export class SupplyView implements SceneView {
   }
 
   /** THE SUBJECT-ARRIVAL BEAT (the Engine's begin/release contract, `entryBeatBoundary.test.ts`): armed
-   *  as the view's layout lands, every tank's contents held above their vessels and dark and the beads
-   *  held; released at the choreography's completion edge, the contents FALL into their vessels on the
-   *  shared fall (`entryBeat.entryStep`), column after column (`entryStarts`), a liquid surface
-   *  sloshing as it lands — the plant's closing beat, as the snapshots' drop is the chamber's. Then the
-   *  beads flow. Only the contents move: the measured level is whole from the first frame (rule 10). */
+   *  as the view's layout lands, every tank's contents held empty and dark and the beads held; released
+   *  at the choreography's completion edge, the contents GROW UP FROM THE VESSEL'S BOTTOM to their level
+   *  on the shared beat (`entryBeat.entryStep`, eased out), column after column (`entryStarts`) — the
+   *  plant's closing beat, as the snapshots' drop is the chamber's (user, 2026-12-08: "grow from the
+   *  container bottom", over a fall into the vessel). Then the beads flow. The level they grow to is
+   *  the measured one, and every later reading lands whole (rule 10). */
   beginEntry(): void {
     this._entrySec = 0;
     this._entryHold = true;
@@ -1723,20 +1718,19 @@ export class SupplyView implements SceneView {
     this._dirty = true;
   }
 
-  /** The choreography settled (or there was none) — the contents drop. */
+  /** The choreography settled (or there was none) — the contents grow. */
   releaseEntry(): void {
     this._entryHold = false;
   }
 
-  /** One tank's place in the beat: its contents' lift and presence at `_entrySec`, and a landing
-   *  liquid's kick. Reduced motion takes the presence alone: nothing falls. */
+  /** One tank's place in the beat: how far its contents have grown and their presence at `_entrySec`.
+   *  Reduced motion takes the presence alone: the contents stand at their level. */
   private _entryStep(t: Tank): void {
     const parked = this._entrySec === Infinity;
     const st = parked ? null : entryStep(this._entrySec, t.entryStart);
-    const lift = st && !this._still ? st.drop * t.slot.h * ENTRY_LIFT : 0;
-    if (t.slosh && t.lift > 0 && lift === 0 && !this._still) { t.vx += LAND_KICK; t.vz += LAND_KICK * 0.4 * Math.sin(t.entryStart * 23); }
+    const grow = st && !this._still ? 1 - (1 - st.p) * (1 - st.p) : 1;
     t.entry = st ? st.fade : 1;
-    if (lift !== t.lift) { t.lift = lift; this._placeFill(t, this._levelOf(t)); }
+    if (grow !== t.grow) { t.grow = grow; this._placeFill(t, this._levelOf(t)); }
   }
 
   /** Per frame while the plant is on screen: ease the emphasis and write the materials. Returns

@@ -885,12 +885,13 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   bead ride through it has travelled there, baked once per layout into a per-vertex `aLay`
   (`SupplyView._bakeLay`, ~7 ms) that the shared glass shader discards past `uLay`. (3) The SUBJECT-ARRIVAL BEAT, the
   Engine's begin/release pair (`entryBeatBoundary.test.ts` lists this view): held through the
-  choreography, released at its completion edge, each tank's CONTENTS fall into their vessel on the
-  shared fall (`entryBeat.entryStep`), column after column along the plant's long axis, each column's
-  staked tank before its liquid one (`plantLayout.entryStarts`, `PLANT_ENTRY_STAG`); a liquid surface
-  sloshes as it lands, a tank's share tag arrives with its contents, and the beads wait out the hold.
-  Only the contents move — the measured level is whole from the first frame (rule 10); reduced motion
-  takes the fade alone.
+  choreography, released at its completion edge, each tank's CONTENTS GROW UP FROM THE VESSEL'S BOTTOM
+  to their level (user, 2026-12-08: "grow from the container bottom", over a first cut that dropped
+  them in from above the rim) on the shared beat (`entryBeat.entryStep`, eased out), column after
+  column along the plant's long axis, each column's staked tank before its liquid one
+  (`plantLayout.entryStarts`, `PLANT_ENTRY_STAG`); a tank's share tag arrives with its contents, and the
+  beads wait out the hold. The rise is the arrival's alone: the level it reaches is the measured one,
+  and every later reading lands whole (rule 10); reduced motion takes the fade alone.
 - **Its doors, all event-time.** `setLayout(feeNets)` builds the tanks, shelves, bracket pick slabs, pipes and valves
   for the listed networks' fee lines (re-called when the catalog's fee set changes); `setLevels(shares)`
   is the ONE door a tank's level goes through — a tank absent from the map is hidden, unpickable and
