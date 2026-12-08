@@ -205,6 +205,32 @@ function paintPanel(mesh: THREE.Mesh, share: string | null, state: string): void
   ((mesh.material as THREE.MeshBasicMaterial).map as THREE.CanvasTexture).needsUpdate = true;
 }
 
+/** A MEASURING MARK'S FIGURE ("400M"), written on the vessel's curved glass beside its mark: a 128×64
+ *  canvas, white ink tinted by the material like every sign (the caller sets its colour), its words
+ *  written by `setFigureText`. One material per mark, shared by every tank (one scale). */
+export function makeFigure(): THREE.MeshBasicMaterial {
+  const c = document.createElement("canvas");
+  c.width = FIGURE_W;
+  c.height = FIGURE_H;
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+}
+const FIGURE_W = 128, FIGURE_H = 64;
+
+/** Write a figure's words (event-time: the caller writes only a change), set against its left edge. */
+export function setFigureText(mat: THREE.MeshBasicMaterial, text: string): void {
+  const map = mat.map as THREE.CanvasTexture;
+  const ctx = (map.image as HTMLCanvasElement).getContext("2d")!;
+  ctx.clearRect(0, 0, FIGURE_W, FIGURE_H);
+  ctx.font = "600 40px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(255,255,255,1)";
+  ctx.fillText(text, 0, 34);
+  map.needsUpdate = true;
+}
+
 /** A theme flip: the ground's word ink, and a repaint where the ground's weight or plate differs. */
 export function retintSign(mesh: THREE.Mesh, colors: SceneColors): void {
   (mesh.material as THREE.MeshBasicMaterial).color.setHex(wordInk(colors));

@@ -97,7 +97,7 @@ import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
 import { joinBloom } from "../SceneContext";
-import { disposeSign, makeLiveSign, makeLock, makePanel, makeSign, setPanelText, setSignText, retintSign, wordInk } from "../objects/PlantSign";
+import { disposeSign, makeFigure, makeLiveSign, makeLock, makePanel, makeSign, setFigureText, setPanelText, setSignText, retintSign, wordInk } from "../objects/PlantSign";
 import { panelWords, type TankReading } from "@/src/data/supplyStocks";
 import { plantSceneName } from "@/src/data/plantNames";
 import { compactNumber } from "@/src/util/format";
@@ -542,7 +542,6 @@ export class SupplyView implements SceneView {
   private _ledger: number | null = null;
   /** The marks' figures as last drawn, so a reading that moves nothing redraws nothing. */
   private _markWords = "";
-  private readonly _scaleCanvases: HTMLCanvasElement[] = [];
   private readonly _scaleMat: THREE.LineBasicMaterial;
   private readonly _scaleTextMats: THREE.MeshBasicMaterial[] = [];
   /** Geometry every tank shares (one size, `TANK_SIZE`), built per layout. */
@@ -683,12 +682,7 @@ export class SupplyView implements SceneView {
     // The marks' figures: mark i reads the same amount on every tank (one scale), so one texture per
     // mark serves them all; `_placeScale` writes the words when a reading lands.
     for (let i = 0; i < SCALE_MARKS_MAX; i++) {
-      const c = document.createElement("canvas"); // event-time
-      c.width = 128; c.height = 64;
-      this._scaleCanvases.push(c);
-      const map = new THREE.CanvasTexture(c); // event-time
-      map.colorSpace = THREE.SRGBColorSpace;
-      const m = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }); // event-time
+      const m = makeFigure();
       this._fades.register(m, MARK_TEXT.op);
       this._scaleTextMats.push(m);
     }
@@ -1492,15 +1486,7 @@ export class SupplyView implements SceneView {
     const key = words.join("|");
     if (key === this._markWords) return;
     this._markWords = key;
-    words.forEach((w, i) => {
-      const c = this._scaleCanvases[i]!;
-      const g = c.getContext("2d")!;
-      g.clearRect(0, 0, c.width, c.height);
-      g.font = "600 40px system-ui, -apple-system, sans-serif";
-      g.textAlign = "left"; g.textBaseline = "middle"; g.fillStyle = "#fff";
-      g.fillText(w, 0, 34);
-      this._scaleTextMats[i]!.map!.needsUpdate = true;
-    });
+    words.forEach((w, i) => setFigureText(this._scaleTextMats[i]!, w));
     this._dirty = true;
   }
 
