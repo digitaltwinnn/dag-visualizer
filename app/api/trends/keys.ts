@@ -82,6 +82,14 @@ export function stakeWalletsKeyOf(): string {
   return `stake:${STORE_NS}:wallets`;
 }
 
+/** THE LEDGER READING (2026-12-08, the Supply view): one hash — `reading` (the ledger, delegated and
+ *  locked supply as JSON, and when `rewards-info` landed), `tried` and `_refused` — written by the same
+ *  10-minute sampler as the wallets (`app/api/supply/stakeSample.ts`) and read by `/api/live/supply`.
+ *  A current reading only, overwritten in place. */
+export function stakeLedgerKeyOf(): string {
+  return `stake:${STORE_NS}:ledger`;
+}
+
 /** provider key → the lookup's provider name (`fleetGeo.ts` `providerNames`), one hash for the
  *  store, so a reader can name a host whose nodes have since gone. */
 export function ispNamesKeyOf(): string {

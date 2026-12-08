@@ -9,28 +9,20 @@ vi.mock("next/server", async (orig) => ({
   connection: async () => {},
   after: (fn: () => unknown) => { pending.push(fn); },
 }));
-// The data cache: the persisted stocks reading is kept across a module reset (a cold instance of the
-// same deployment); every other cached read runs through.
-const dataCache = vi.hoisted(() => new Map<string, unknown>());
-vi.mock("next/cache", () => ({
-  unstable_cache: (fn: () => Promise<unknown>, keys: string[]) => {
-    if (!keys[0]!.startsWith("supply-stocks-last")) return fn;
-    return async () => {
-      const k = keys.join("|");
-      if (dataCache.has(k)) return dataCache.get(k);
-      const v = await fn();
-      dataCache.set(k, v);
-      return v;
-    };
-  },
-}));
+// The data cache runs every cached read through (the labels, the metagraph records).
+vi.mock("next/cache", () => ({ unstable_cache: (fn: () => Promise<unknown>) => fn }));
 
-// The stored stake set (`supply/stakeSample.ts`), as HGETALL would hand it back; null is no hash, a
-// throw the store down.
+// The stored readings (`supply/stakeSample.ts`), as HGETALL would hand them back, by key: the wallets'
+// stake set and the ledger reading. null is no hash, a throw the store down.
 const stakeHash = vi.hoisted(() => ({ value: null as Record<string, unknown> | null, down: false, reads: 0 }));
+const ledgerHash = vi.hoisted(() => ({ value: null as Record<string, unknown> | null, down: false }));
 vi.mock("../../trends/store", () => ({
   readStore: () => ({
-    hgetall: async () => {
+    hgetall: async (key: string) => {
+      if (key.endsWith(":ledger")) {
+        if (ledgerHash.down) throw new Error("store down");
+        return ledgerHash.value;
+      }
       stakeHash.reads++;
       if (stakeHash.down) throw new Error("store down");
       return stakeHash.value;
@@ -42,18 +34,18 @@ let GET: () => Promise<Response>;
 const stocksAnswers: Record<string, unknown> = {
   "/dag/total-supply": { total: 395600000000000000 },
   "/dag/circulated-supply": { circulated: 292470000000000000 },
-  "/delegated-stakes/rewards-info": { totalDagAmount: 404000000000000000, totalDelegatedAmount: 100000000000000000 },
 };
+/** The ledger reading the sampler stored: read a minute before the test's clock starts. */
+const LEDGER = { ledger: 4.04e9, delegated: 1.0e9, locked: 0.084e9, at: 900_000 };
 const KUCOIN = "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2";
 
 /** The whole upstream: the stocks, DAGScan (one exchange wallet), the explorer and the stake reads. */
-type Over = { stocksDown?: boolean; ledgerStatus?: number; total?: number; dagscanDown?: boolean; balancesDown?: boolean; slowMs?: number };
+type Over = { stocksDown?: boolean; total?: number; dagscanDown?: boolean; balancesDown?: boolean; slowMs?: number };
 function upstream(over: Over = {}) {
   return vi.fn(async (u: string) => {
     const url = new URL(u);
     if (over.slowMs && !stocksAnswers[url.pathname]) await new Promise((r) => setTimeout(r, over.slowMs));
     if (stocksAnswers[url.pathname]) {
-      if (over.ledgerStatus && url.pathname.includes("rewards-info")) return new Response("Request blocked", { status: over.ledgerStatus });
       if (over.total != null && url.pathname.includes("total-supply")) return new Response(JSON.stringify({ total: over.total }));
       return over.stocksDown && url.pathname.includes("circulated") ? new Response("", { status: 503 }) : new Response(JSON.stringify(stocksAnswers[url.pathname]));
     }
@@ -74,8 +66,8 @@ function upstream(over: Over = {}) {
 
 beforeEach(async () => {
   vi.resetModules(); // a fresh memo per test
-  dataCache.clear();
   Object.assign(stakeHash, { value: null, down: false, reads: 0 });
+  Object.assign(ledgerHash, { value: { reading: JSON.stringify(LEDGER), tried: LEDGER.at }, down: false });
   pending.length = 0;
   ({ GET } = await import("./route"));
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -93,8 +85,7 @@ describe("/api/live/supply", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe(cacheControl(cacheWindow(60_000)));
     const body = await res.json();
-    expect(body.stocks).toMatchObject({ ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, locked: expect.closeTo(0.084e9, 0) });
-    expect(Math.abs(body.stocks.ledgerAt - body.stocks.at)).toBeLessThan(1000); // read in one pass
+    expect(body.stocks).toMatchObject({ ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, locked: 0.084e9, ledgerAt: LEDGER.at }); // the stored ledger part, as it stands
     expect(body.limits).toEqual({ ledgerAt: body.stocks.ledgerAt, stakeAt: null, breakerOpenUntil: null });
     expect(body.memoAgeMs).toBe(0);
     expect(body.holders.labelsOk).toBe(true);
@@ -175,7 +166,7 @@ describe("/api/live/supply", () => {
     expect(res.status).toBe(503);
     expect(pending.length).toBe(2); // only the pass's and the 30-day read's landings, scheduled before the stocks were read
   });
-  it("never asks L0 for a wallet's stake: the partition takes it from the stored set, once that set has been round", async () => {
+  it("takes each wallet's stake from the stored set, once that set has been round", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(5_000_000);
     const f = upstream();
@@ -207,24 +198,22 @@ describe("/api/live/supply", () => {
     await vi.advanceTimersByTimeAsync(11 * 60_000);
     expect(stakeReads()).toEqual([]);
   });
-  it("a refusal the sampler stored shuts this instance's ledger read too", async () => {
+  it("states a refusal the sampler stored on either key as the path's condition", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(5_000_000);
-    const f = upstream();
-    vi.stubGlobal("fetch", f);
+    vi.stubGlobal("fetch", upstream());
     const ask = async () => {
       const res = GET();
       await vi.advanceTimersByTimeAsync(0);
       return (await res).json();
     };
-    const ledgerReads = () => f.mock.calls.filter((c) => String(c[0]).includes("rewards-info")).length;
-    await ask();
-    expect(ledgerReads()).toBe(1);
+    expect((await ask()).limits.breakerOpenUntil).toBeNull();
     stakeHash.value = { _refused: 5_000_000 + 11 * 60_000 };
-    await vi.advanceTimersByTimeAsync(11 * 60_000);
-    const body = await ask();
-    expect(ledgerReads()).toBe(1); // due, and not asked
-    expect(body.limits.breakerOpenUntil).toBe(5_000_000 + 11 * 60_000 + 60 * 60_000);
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect((await ask()).limits.breakerOpenUntil).toBe(5_000_000 + 11 * 60_000 + 60 * 60_000);
+    ledgerHash.value = { ...ledgerHash.value, _refused: 5_000_000 + 20 * 60_000 };
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect((await ask()).limits.breakerOpenUntil).toBe(5_000_000 + 20 * 60_000 + 60 * 60_000);
   });
   it("answers 200 with the HELD reading and its times when a later pass cannot complete", async () => {
     vi.useFakeTimers();
@@ -237,19 +226,16 @@ describe("/api/live/supply", () => {
       return r;
     };
     const first = await (await ask()).json();
-    await vi.advanceTimersByTimeAsync(11 * 60_000); // the ledger is due again
-    state.ledgerStatus = 403;
-    state.stocksDown = true; // and the open path fails too: the pass cannot complete
+    await vi.advanceTimersByTimeAsync(11 * 60_000);
+    state.stocksDown = true; // the pass cannot complete
     const res = await ask();
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.stocks).toEqual(first.stocks); // the last complete reading, its own times
-    expect(body.stocks.at).toBe(first.stocks.at);
     expect(body.memoAgeMs).toBeGreaterThanOrEqual(11 * 60_000); // never presented as fresh
     expect(body.limits.ledgerAt).toBe(first.stocks.ledgerAt);
-    expect(body.limits.breakerOpenUntil).toBeGreaterThan(Date.now());
   });
-  it("a failed ledger read beside a good flow pass: the fresh total and circulated, the held ledger dated by its own read", async () => {
+  it("a store that fails or lost its reading: the fresh total and circulated, the last ledger reading read here, dated by its own read", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(1_000_000);
     const state: Over = {};
@@ -260,102 +246,51 @@ describe("/api/live/supply", () => {
       return (await r).json();
     };
     const first = await ask();
-    await vi.advanceTimersByTimeAsync(11 * 60_000);
-    state.ledgerStatus = 500;
+    await vi.advanceTimersByTimeAsync(61_000);
+    ledgerHash.down = true;
     state.total = 395700000000000000; // the mint moved the total
     const body = await ask();
     expect(body.stocks.at).toBeGreaterThan(first.stocks.at);
     expect(body.stocks.total).toBeCloseTo(3.957e9, 0);
-    expect(body.stocks.ledgerAt).toBe(first.stocks.ledgerAt);
-    expect(body.stocks.locked).toBe(first.stocks.locked); // held from the ledger's pass, never ledger − the new total
+    expect(body.stocks.ledgerAt).toBe(LEDGER.at);
+    expect(body.stocks.locked).toBe(LEDGER.locked); // the sampler's, never ledger − the new total
+    await vi.advanceTimersByTimeAsync(61_000);
+    ledgerHash.down = false;
+    ledgerHash.value = null; // a hash gone
+    expect((await ask()).stocks.ledgerAt).toBe(LEDGER.at);
   });
-  it("asks rewards-info at most once in 10 minutes however many polls come", async () => {
+  it("takes a newer stored ledger reading as soon as the memo's window has passed", async () => {
     vi.useFakeTimers();
-    const f = upstream();
-    vi.stubGlobal("fetch", f);
-    const ledgerReads = () => f.mock.calls.filter((c) => String(c[0]).includes("rewards-info")).length;
-    for (let i = 0; i < 9; i++) {
-      const r = GET();
-      await vi.advanceTimersByTimeAsync(7000);
-      expect((await r).status).toBe(200);
-      await vi.advanceTimersByTimeAsync(53_000); // a poll a minute, past every memo
-    }
-    expect(ledgerReads()).toBe(1);
-    expect(f.mock.calls.filter((c) => String(c[0]).includes("total-supply")).length).toBe(9); // the open path keeps the window
-    await vi.advanceTimersByTimeAsync(60_000);
-    await GET();
-    expect(ledgerReads()).toBe(2);
-  });
-  it("a 403 on the path opens the breaker: no request on it for 60 minutes, the view stays up", async () => {
-    vi.useFakeTimers();
-    const state: Over = {};
-    const f = upstream(state);
-    vi.stubGlobal("fetch", f);
+    vi.setSystemTime(1_000_000);
+    vi.stubGlobal("fetch", upstream());
     const ask = async () => {
       const r = GET();
       await vi.advanceTimersByTimeAsync(7000);
-      return r;
+      return (await r).json();
     };
     await ask();
-    await vi.advanceTimersByTimeAsync(11 * 60_000);
-    state.ledgerStatus = 403;
-    await ask(); // the ledger read is refused: the breaker opens
-    const onPath = () => f.mock.calls.filter((c) => String(c[0]).includes("/delegated-stakes/")).length;
-    const before = onPath();
-    for (let i = 0; i < 50; i++) {
-      await vi.advanceTimersByTimeAsync(60_000);
-      for (const fn of pending.splice(0)) void fn();
-      const res = await ask();
-      expect(res.status).toBe(200);
-      expect((await res.json()).limits.breakerOpenUntil).not.toBeNull();
-    }
-    expect(onPath()).toBe(before);
+    const next = { ...LEDGER, ledger: 4.05e9, at: 1_500_000 };
+    ledgerHash.value = { reading: next };
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect((await ask()).stocks).toMatchObject({ ledger: 4.05e9, ledgerAt: 1_500_000 });
   });
-  it("a cold start within 10 minutes of a persisted ledger read asks NO rewards-info, however many requests arrive at once", async () => {
+  it("never asks anything on L0's /delegated-stakes/*, however many polls come", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(1_000_000);
     const f = upstream();
     vi.stubGlobal("fetch", f);
-    const first = GET();
-    await vi.advanceTimersByTimeAsync(7000);
-    const warm = await (await first).json();
-    const ledgerReads = () => f.mock.calls.filter((c) => String(c[0]).includes("rewards-info")).length;
-    expect(ledgerReads()).toBe(1);
-    // A cold instance (a restart, a new function instance): fresh modules, the same data cache.
-    vi.resetModules();
-    ({ GET } = await import("./route"));
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
-    const both = Promise.all([GET(), GET()]);
-    await vi.advanceTimersByTimeAsync(7000);
-    const answers = await Promise.all((await both).map((r) => r.json()));
-    expect(ledgerReads()).toBe(1); // the recalled ledger reading holds the read back
-    for (const a of answers) {
-      expect(a.stocks.ledgerAt).toBe(warm.stocks.ledgerAt);
-      expect(a.stocks.at).toBeGreaterThan(warm.stocks.at); // the open path was read afresh
+    for (let i = 0; i < 12; i++) {
+      const r = GET();
+      await vi.advanceTimersByTimeAsync(7000);
+      expect((await r).status).toBe(200);
+      for (const fn of pending.splice(0)) void fn();
+      await vi.advanceTimersByTimeAsync(53_000); // a poll a minute, past every memo
     }
+    expect(f.mock.calls.filter((c) => String(c[0]).includes("/delegated-stakes/")).length).toBe(0);
+    expect(f.mock.calls.filter((c) => String(c[0]).includes("total-supply")).length).toBe(12); // the open path keeps the window
   });
-  it("a cold start serves the persisted reading while the ledger's path refuses", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(1_000_000);
-    const state: Over = {};
-    vi.stubGlobal("fetch", upstream(state));
-    const first = GET();
-    await vi.advanceTimersByTimeAsync(7000);
-    const warm = await (await first).json();
-    vi.resetModules();
-    ({ GET } = await import("./route"));
-    await vi.advanceTimersByTimeAsync(40 * 60_000);
-    state.ledgerStatus = 403;
-    const res = GET();
-    await vi.advanceTimersByTimeAsync(7000);
-    const answer = await res;
-    expect(answer.status).toBe(200);
-    const body = await answer.json();
-    expect(body.stocks.ledgerAt).toBe(warm.stocks.ledgerAt);
-    expect(body.limits.breakerOpenUntil).not.toBeNull();
-  });
-  it("is a 503 only when this instance has never held a complete reading", async () => {
-    vi.stubGlobal("fetch", upstream({ ledgerStatus: 403 }));
+  it("is a 503 only when this instance has never held a complete reading — with no ledger reading stored, none can complete", async () => {
+    vi.stubGlobal("fetch", upstream());
+    ledgerHash.value = null;
     const res = await GET();
     expect(res.status).toBe(503);
     expect(res.headers.get("Cache-Control")).toBe("no-store");

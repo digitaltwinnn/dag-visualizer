@@ -2,13 +2,12 @@ import { NextResponse, after, connection } from "next/server";
 import { partitionHolders, type HolderPartition } from "@/src/data/holderGroups";
 import type { SupplyStocks } from "@/src/data/supplyStocks";
 import { sampledIds } from "@/src/net/lineage";
-import { delegatedStakes } from "../../supply/delegatedStakes";
 import { readMonth } from "../../supply/month";
 import type { MonthRead } from "@/src/data/supplyMonth";
-import { servedStakes, storedStakes, type StoredStakes } from "../../supply/stakeSample";
+import { pathShutUntil, servedStakes, storedLedger, storedStakes, type StoredLedger, type StoredStakes } from "../../supply/stakeSample";
 import { StocksHold, readStocks } from "../../supply/stocks";
 import { readHolderWallets, withStakes } from "../../supply/wallets";
-import { stakeWalletsKeyOf } from "../../trends/keys";
+import { stakeLedgerKeyOf, stakeWalletsKeyOf } from "../../trends/keys";
 import { readStore } from "../../trends/store";
 import { getJson, memo } from "../upstream";
 import { cacheControl, cacheWindow } from "../windows";
@@ -19,12 +18,14 @@ import { cacheControl, cacheWindow } from "../windows";
 // client's 60 s poll.
 //
 // THE VIEW STAYS UP ON ITS LAST READING (2026-12-03, the L0 path limit). A stocks pass that cannot
-// complete is answered 200 with the last COMPLETE reading this instance holds (`StocksHold`, recalled
-// from the data cache on a cold start), carrying when each part was read (`at`, `ledgerAt`); a 503 only
-// when no complete reading has ever been held here. The ledger figure is asked at most once every 10
-// minutes, and only through the one gateway to L0's `/delegated-stakes/*` (`supply/delegatedStakes.ts`);
-// `limits` states the path's condition — when the ledger and the stake were read, and until when the
-// gateway's breaker holds the path shut.
+// complete is answered 200 with the last COMPLETE reading this instance holds (`StocksHold`), carrying
+// when each part was read (`at`, `ledgerAt`); a 503 only when no complete reading has been held here.
+// ⚠️ NO INSTANCE OF THIS ROUTE ASKS ANYTHING ON L0'S `/delegated-stakes/*` (2026-12-08 — user: the ledger
+// read moves to the cron). The ledger figure is the 10-minute sampler's (`supply/stakeSample.ts`),
+// stored in Upstash with any refusal and read here with the read-only token under a memo as long as
+// the edge window; a store read that fails is answered with the last reading this instance read, and
+// with none stored yet no pass can complete. `limits` states the path's condition — when the ledger
+// and the stake were read, and until when a refusal the sampler stored holds the path shut.
 //
 // ONE HOLDER PASS PER WINDOW: the balance reads (~50, 8 in flight, on the block explorer) run under
 // their own memo, as long as the edge window, so one pass serves every tab, and an answer waits
@@ -91,6 +92,20 @@ async function stakesNow(): Promise<StoredStakes> {
   return lastStakes;
 }
 
+/** The stored ledger reading: this window's read, else the last one this instance read, else none
+ *  (no pass can complete). It never throws. */
+let lastLedger: StoredLedger = storedLedger(null);
+async function ledgerNow(): Promise<StoredLedger> {
+  try {
+    const read = (await memo("supply-ledger", HOLDERS_MS, async () => storedLedger(await readStore().hgetall(stakeLedgerKeyOf())))).value;
+    // A store that lost its reading never takes back one this instance holds.
+    lastLedger = read.reading || !lastLedger.reading ? read : { ...read, reading: lastLedger.reading };
+  } catch (e) {
+    console.error("live/supply: the stored ledger reading was not read; serving the last one", e instanceof Error ? e.message : e);
+  }
+  return lastLedger;
+}
+
 /** THE LAST 30 DAYS (`supply/month.ts`): a handful of block-explorer reads and the store's hourly tier,
  *  once an hour per instance; the last reading held when a read fails or runs past the answer's
  *  budget, null only before one has landed here. It never throws. */
@@ -115,19 +130,16 @@ export async function GET() {
   const pass = memo("supply-holders", HOLDERS_MS, () => readHolderWallets(sampledIds(), getJson));
   // A pass past the budget still lands — in the memo, and as the instance's last pass.
   after(() => pass.then((r) => remember(r.value, Date.now() - r.ageMs), () => {}));
-  await hold.recall(); // a cold instance's last reading, from the data cache (once)
-  // The stored stake set, and the sampler's refusal with it: a path that refused the sampler is shut
-  // for this instance's ledger read too.
   // The 30 days wait no longer than the holder pass; a read past it lands (`after`) for the next answer.
   const monthP = monthNow();
   after(() => monthP);
   const monthRead = within(monthP, HOLDER_BUDGET_MS).then((m) => m ?? lastMonth, () => lastMonth);
-  const stakesRead = stakesNow().then((s) => { if (s.refusedAt != null) delegatedStakes.holdFrom(s.refusedAt); return s; });
-  await stakesRead;
+  const stakesRead = stakesNow();
+  const ledger = await ledgerNow();
   let fresh: { value: SupplyStocks; ageMs: number } | null = null;
   try {
-    fresh = await memo(`supply`, WINDOW.memoMs, () => readStocks(getJson, hold.held()));
-    await hold.keep(fresh.value);
+    fresh = await memo(`supply`, WINDOW.memoMs, () => readStocks(getJson, ledger.reading));
+    hold.keep(fresh.value);
   } catch (e) {
     console.error("live/supply: the stocks pass did not complete; serving the held reading", e instanceof Error ? e.message : e);
   }
@@ -145,7 +157,7 @@ export async function GET() {
       console.error("live/supply: holder partition failed", e);
     }
   }
-  const limits = { ledgerAt: stocks.ledgerAt, stakeAt: holders?.stakeAt ?? null, breakerOpenUntil: delegatedStakes.breakerOpenUntil() };
+  const limits = { ledgerAt: stocks.ledgerAt, stakeAt: holders?.stakeAt ?? null, breakerOpenUntil: pathShutUntil([stakes.refusedAt, ledger.refusedAt], Date.now()) };
   // The memo's age dates this pass's reading; a held one is dated by its own `at` (the client reads
   // both, and never reports a held reading as fresh).
   const memoAgeMs = fresh && fresh.value.at === stocks.at ? fresh.ageMs : Math.max(0, Date.now() - stocks.at);

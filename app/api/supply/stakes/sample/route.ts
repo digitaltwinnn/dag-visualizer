@@ -3,12 +3,13 @@ import { sampledIds } from "@/src/net/lineage";
 import { getJson } from "../../../live/upstream";
 import { writeStore } from "../../../trends/store";
 import { delegatedStakes } from "../../delegatedStakes";
-import { runStakeSample } from "../../stakeSample";
+import { readLedger, runStakeSample } from "../../stakeSample";
 import { readStakeWanted } from "../../wallets";
 
-// The holder wallets' STAKE SAMPLER — Vercel Cron hits this every 10 minutes (vercel.json). It reads 2
-// wallets' stake from L0 through the one gateway and writes them to Upstash (`supply/stakeSample.ts`
-// has the design); `/api/live/supply` serves the stored set. Auth: `Authorization: Bearer
+// The supply's SAMPLER — Vercel Cron hits this every 10 minutes (vercel.json). It reads the ledger
+// reading (`rewards-info`, beside that moment's total) and 2 wallets' stake from L0 through the one
+// gateway and writes them to Upstash (`supply/stakeSample.ts` has the design); `/api/live/supply` serves
+// the stored readings. Auth: `Authorization: Bearer
 // ${CRON_SECRET}`, failing closed without the secret (a preview has none, so it never writes). No
 // `force-dynamic`: the wallet list leans on `unstable_cache` (the labels, the metagraph records).
 export const runtime = "nodejs";
@@ -25,6 +26,7 @@ export async function GET(req: Request) {
       wanted,
       complete,
       store: writeStore(),
+      readLedger: () => readLedger(getJson),
       read: (address) => delegatedStakes.stake(address, getJson),
       now: () => Date.now(),
       sleep: (ms) => new Promise((r) => setTimeout(r, ms)),

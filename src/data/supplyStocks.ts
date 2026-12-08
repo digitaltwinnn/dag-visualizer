@@ -11,8 +11,8 @@
 //   at         — ms epoch total and circulated were read
 //
 // TWO PASSES OF DIFFERENT AGES (2026-12-03). The ledger figure comes from L0's rate-limited
-// `/delegated-stakes/rewards-info` and is read at most once every 10 minutes
-// (`app/api/supply/delegatedStakes.ts`); total and circulated come from an open path and keep the
+// `/delegated-stakes/rewards-info`, read once every 10 minutes by the supply's sampler and stored
+// (`app/api/supply/stakeSample.ts`); total and circulated come from an open path and keep the
 // feed's window. So a reading is two readings, each dated. `locked` is HELD from the ledger's pass —
 // never `ledgerOld − totalNew`, which would drift by every $DAG minted since and slowly distort a
 // figure that is really constant. Liquid and Staked come from the fresh pass, and every share takes

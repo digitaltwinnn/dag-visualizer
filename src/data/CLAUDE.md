@@ -331,8 +331,8 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   `at` (its ledger part `ledgerAt`), and the one cut into Liquid, Staked and Locked. **`tankReadings` is the ONE source of every
   tank's amount, share and bound** — the scene's levels, the readouts, the explorer rows and the cards all
   read it, so none can state a figure another does not. **A reading is two passes of different ages**
-  (2026-12-03): the ledger part (`ledger`, `delegated`, `locked`, dated `ledgerAt`) is read at most every
-  10 minutes off a rate-limited path, total and circulated (dated `at`) every window; `locked` is HELD from
+  (2026-12-03): the ledger part (`ledger`, `delegated`, `locked`, dated `ledgerAt`) is read every
+  10 minutes off a rate-limited path by the sampler and stored, total and circulated (dated `at`) every window; `locked` is HELD from
   the ledger's own pass (ledger − that pass's total, never `ledgerOld − totalNew`), shares divide by the
   held ledger, and Σ planes may exceed it by the mint since `ledgerAt` — expected, never a mismatch.
   `newerStocks` takes each part only when newer, so a held or older answer moves no level; the band's

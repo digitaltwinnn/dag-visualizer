@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BREAKER_MS, DelegatedStakes, LEDGER_EVERY_MS, PathRefused, STAKE_BATCH, STAKE_GAP_MS, delegatedStakes } from "./delegatedStakes";
+import { BREAKER_MS, DelegatedStakes, PathRefused, STAKE_BATCH, STAKE_GAP_MS, delegatedStakes } from "./delegatedStakes";
 
 const L0 = "https://l0.test";
 const KUCOIN = "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2";
@@ -30,43 +30,17 @@ describe("the instance's one gateway", () => {
   });
 });
 
-describe("the ledger read — at most once every 10 minutes", () => {
-  it("asks rewards-info once across many calls within the interval, and again after it", async () => {
+describe("the ledger read — one request, as L0 sent it", () => {
+  it("asks rewards-info once per call and answers its body (the sampler's pace is the sampler's)", async () => {
     const f = vi.fn(async (_u: string) => rewards);
     const g = new DelegatedStakes();
-    expect(await g.ledgerIfDue(f, null, L0)).toEqual({ body: rewards, at: T0 });
-    for (let i = 0; i < 20; i++) {
-      vi.setSystemTime(T0 + i * 25_000); // a poll every 25 s for most of the interval
-      expect(await g.ledgerIfDue(f, null, L0)).toBeNull();
-    }
-    expect(f).toHaveBeenCalledTimes(1);
+    expect(await g.ledger(f, L0)).toEqual(rewards);
     expect(paths(f)).toEqual(["/delegated-stakes/rewards-info"]);
-    vi.setSystemTime(T0 + LEDGER_EVERY_MS);
-    expect(await g.ledgerIfDue(f, null, L0)).not.toBeNull();
-    expect(f).toHaveBeenCalledTimes(2);
   });
-  it("shares one request between concurrent callers", async () => {
-    const f = vi.fn(async (_u: string) => rewards);
+  it("a failed read throws, and is no refusal", async () => {
     const g = new DelegatedStakes();
-    const [a, b] = await Promise.all([g.ledgerIfDue(f, null, L0), g.ledgerIfDue(f, null, L0)]);
-    expect(a).toEqual(b);
-    expect(f).toHaveBeenCalledTimes(1);
-  });
-  it("a failed read counts: the next is not asked before the interval", async () => {
-    const f = vi.fn(async (u: string) => { throw new Error(`503 ${u}`); });
-    const g = new DelegatedStakes();
-    await expect(g.ledgerIfDue(f, null, L0)).rejects.toThrow("503");
-    vi.setSystemTime(T0 + LEDGER_EVERY_MS - 1);
-    expect(await g.ledgerIfDue(f, null, L0)).toBeNull();
-    expect(f).toHaveBeenCalledTimes(1);
+    await expect(g.ledger(async (u) => { throw new Error(`503 ${u}`); }, L0)).rejects.toThrow("503");
     expect(g.breakerOpenUntil()).toBeNull(); // a 503 is not a limiter's refusal
-  });
-  it("a reading the caller holds that is younger than the interval is not re-read (a cold start's recalled one)", async () => {
-    const f = vi.fn(async (_u: string) => rewards);
-    const g = new DelegatedStakes();
-    expect(await g.ledgerIfDue(f, T0 - LEDGER_EVERY_MS + 60_000, L0)).toBeNull();
-    expect(f).not.toHaveBeenCalled();
-    expect(await g.ledgerIfDue(f, T0 - LEDGER_EVERY_MS, L0)).not.toBeNull();
   });
 });
 
@@ -74,11 +48,11 @@ describe("the breaker — one for the whole path", () => {
   it("a 403 opens it for 60 minutes: nothing on the path is asked; then one request is allowed, and a second 403 re-opens it", async () => {
     const f = vi.fn(async (u: string): Promise<unknown> => { throw new Error(`403 ${u}`); });
     const g = new DelegatedStakes();
-    await expect(g.ledgerIfDue(f, null, L0)).rejects.toThrow();
+    await expect(g.ledger(f, L0)).rejects.toBeInstanceOf(PathRefused);
     expect(g.breakerOpenUntil()).toBe(T0 + BREAKER_MS);
-    for (const dt of [LEDGER_EVERY_MS, 30 * 60_000, BREAKER_MS - 1]) {
+    for (const dt of [10 * 60_000, 30 * 60_000, BREAKER_MS - 1]) {
       vi.setSystemTime(T0 + dt);
-      expect(await g.ledgerIfDue(f, null, L0)).toBeNull();
+      await expect(g.ledger(f, L0)).rejects.toThrow("breaker open");
       await expect(g.stake(KUCOIN, f, L0)).rejects.toThrow("breaker open");
     }
     expect(f).toHaveBeenCalledTimes(1);
@@ -94,19 +68,9 @@ describe("the breaker — one for the whole path", () => {
     const g = new DelegatedStakes();
     await expect(g.stake(KUCOIN, async (u) => { throw new Error(`429 ${u}`); }, L0)).rejects.toThrow();
     const f = vi.fn(async (_u: string) => rewards);
-    vi.setSystemTime(T0 + LEDGER_EVERY_MS);
-    expect(await g.ledgerIfDue(f, null, L0)).toBeNull();
+    vi.setSystemTime(T0 + 10 * 60_000);
+    await expect(g.ledger(f, L0)).rejects.toBeInstanceOf(PathRefused);
     expect(f).not.toHaveBeenCalled();
-  });
-  it("a stored refusal holds the path as its own would: `holdFrom`", async () => {
-    const g = new DelegatedStakes();
-    g.holdFrom(T0 - 10 * 60_000);
-    expect(g.breakerOpenUntil()).toBe(T0 + BREAKER_MS - 10 * 60_000);
-    const f = vi.fn(async () => noStake);
-    await expect(g.stake(KUCOIN, f, L0)).rejects.toBeInstanceOf(PathRefused);
-    expect(f).not.toHaveBeenCalled();
-    g.holdFrom(T0 - 2 * BREAKER_MS); // an older refusal never shortens the hold
-    expect(g.breakerOpenUntil()).toBe(T0 + BREAKER_MS - 10 * 60_000);
   });
 });
 

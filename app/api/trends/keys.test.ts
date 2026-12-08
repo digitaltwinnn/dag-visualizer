@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { STORE_NS, chainReadField, chainReadsOf, slotOf, fieldOf, slotsInWindow, stepMsOf, cursorKeyOf, lockKeyOf, geoSitesSlotOf, geoSlotOf, ispNamesKeyOf, stakeWalletsKeyOf, TTL_S } from "./keys";
+import { STORE_NS, chainReadField, chainReadsOf, slotOf, fieldOf, slotsInWindow, stepMsOf, cursorKeyOf, lockKeyOf, geoSitesSlotOf, geoSlotOf, ispNamesKeyOf, stakeLedgerKeyOf, stakeWalletsKeyOf, TTL_S } from "./keys";
 
 const T = Date.UTC(2026, 8, 6, 14, 37, 22); // 2026-09-06T14:37:22Z
 
@@ -16,8 +16,9 @@ describe("trends keys", () => {
     expect(slotOf("1h", T)).toEqual({ key: "t:mainnet:1h:2026-09", bucket: "06-14" });
     expect(slotOf("1d", T)).toEqual({ key: "t:mainnet:1d:2026", bucket: "09-06" });
   });
-  it("keys the holder wallets' stake in the stake family", () => {
+  it("keys the holder wallets' stake and the ledger reading in the stake family", () => {
     expect(stakeWalletsKeyOf()).toBe("stake:mainnet:wallets");
+    expect(stakeLedgerKeyOf()).toBe("stake:mainnet:ledger");
   });
   it("builds fields and utility keys", () => {
     expect(fieldOf("14:35", "g.ticks")).toBe("14:35|g.ticks");

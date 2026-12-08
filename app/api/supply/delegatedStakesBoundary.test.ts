@@ -2,22 +2,27 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-// L0'S `/delegated-stakes/*` HAS ONE GATEWAY (2026-12-03 — the signerMatchBoundary idiom). The L0 load
-// balancer's CDN rate-limits that path, the limit is unknown, and it blocked this app twice (2026-12-02
-// and 2026-12-03), taking the Supply view down with it. The budget — `rewards-info` at most once every
-// 10 minutes, the stake sampler's 2 requests per 10 minutes, one breaker that shuts the whole path for an
-// hour on any 403 or 429 — holds only if every request on the path goes through
-// `app/api/supply/delegatedStakes.ts`. A second module building such a URL would be a per-poll read the
-// budget never sees, and it looks like any ordinary fetch, which is why this is a test and not a
-// comment.
+// L0'S `/delegated-stakes/*` HAS ONE GATEWAY, AND ONE CALLER (2026-12-03, the signerMatchBoundary idiom;
+// the caller 2026-12-08). The L0 load balancer's CDN rate-limits that path, the limit is unknown, and it
+// blocked this app twice (2026-12-02 and 2026-12-03), taking the Supply view down with it. The budget —
+// one `rewards-info` and 2 stake requests per 10-minute cron run, one breaker that shuts the whole path
+// for an hour on any 403 or 429 — holds only if every request on the path goes through
+// `app/api/supply/delegatedStakes.ts`, AND only the sampler asks it: a second module building such a
+// URL, or a serving route calling the gateway, would be a per-poll read the budget never sees, and it
+// looks like any ordinary fetch, which is why this is a test and not a comment.
 //
 // Scope: every non-test `.ts`/`.tsx`/`.js`/`.mjs` under `app/`, `src/`, `components/`, `lib/` and
-// `scripts/`, comments stripped (headers there explain the path by name). The token is
-// `delegated-stakes` WITHOUT its slashes, so a URL built from pieces is caught too; it never collides
-// with the camelCase `delegatedStakes*` identifiers. It may appear in the gateway's code and nowhere
-// else. No exemptions.
+// `scripts/`, comments stripped (headers there explain the path by name).
+// 1. The token is `delegated-stakes` WITHOUT its slashes, so a URL built from pieces is caught too; it
+//    never collides with the camelCase `delegatedStakes*` identifiers. It may appear in the gateway's
+//    code and nowhere else. No exemptions.
+// 2. A VALUE import of the gateway module (anything but `import type`) is made by the sampler alone:
+//    `stakeSample.ts` (the run) and the cron route that drives it. A type-only import is free — a shape
+//    is not a request. Read on the raw source, an `import` at a line's start (a commented-out one never
+//    is); the comment stripper above would eat code after a `/*` inside a header's path name.
 const ROOTS = ["app", "src", "components", "lib", "scripts"];
 const HOME = "app/api/supply/delegatedStakes.ts";
+const CALLERS = ["app/api/supply/stakeSample.ts", "app/api/supply/stakes/sample/route.ts"];
 
 const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {
@@ -38,5 +43,13 @@ describe("the delegated-stakes path has one gateway", () => {
       homes,
       `every request on L0's rate-limited /delegated-stakes/* goes through ${HOME} (its breaker and its pacing)`,
     ).toEqual([HOME]);
+  });
+  it("is imported for its values by the sampler alone", () => {
+    const importsGateway = /^import\s+(?!type\b)[^;]*?from\s+["'][^"']*\/delegatedStakes["']/m;
+    const callers = ROOTS.flatMap(walk).map(posix).filter((f) => f !== HOME && importsGateway.test(readFileSync(f, "utf8")));
+    expect(
+      callers.sort(),
+      "only the 10-minute sampler asks L0's /delegated-stakes/* (a serving route reads the stored readings)",
+    ).toEqual([...CALLERS].sort());
   });
 });
