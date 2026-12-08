@@ -174,7 +174,7 @@ export class PlantPorts {
     this.arrive(null);
   }
 
-  /** A fee's bead reached Removed, on the fee line `by` (whose hue its light wears; null: the accent): the
+  /** A fee's bead reached Removed, on the fee line `by` (whose hue its light wears; null — a plain line, or none: the accent): the
    *  rim lights and the Fees clock starts again from now. */
   arrive(by: { hue: number } | null): void {
     this._flash = PORT.flashS;

@@ -327,7 +327,8 @@ export class SupplyView implements SceneView {
       if (t >= PORT.arriveT) {
         const r = this._pipework.rides.get(pipe);
         const q = r ? r.p : p;
-        if (q && q.fee) this._ports.arrive(q);
+        // The plain line (the transfers') lights it in the accent, as its hover does (null: the accent).
+        if (q && q.fee) this._ports.arrive(q.plain ? null : q);
         // A bead entering a tank lights it, and the light fades as the Fees port's does. The ride's own
         // end first: an unstake rides the staking pipe's unit backwards, into the liquid tank.
         const tank = r ? r.end : p?.end;
