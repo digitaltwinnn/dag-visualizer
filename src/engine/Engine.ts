@@ -509,6 +509,7 @@ export class Engine {
   };
   private onResize = () => {
     this.ctx.resize?.();
+    this._canvasBoxOk = false;
     // RE-FRAME ON A MATERIAL ASPECT CHANGE (2026-09-03, closing the portrait-fit gap): the
     // aspectFit lever composes the live aspect into every pose, but resize alone only writes the
     // projection — so rotating a phone held the landscape framing until the next commit. A
@@ -2981,7 +2982,7 @@ export class Engine {
       if (v.z > -0.1) on = false; // behind the camera
       else {
         v.applyMatrix4(this.ctx.camera.projectionMatrix);
-        const r = this.ctx.renderer.domElement.getBoundingClientRect();
+        const r = this._canvasRect();
         const x = Math.round(r.left + (v.x * 0.5 + 0.5) * r.width);
         const y = Math.round(r.top + (-v.y * 0.5 + 0.5) * r.height);
         if (x !== this._braidHintX || y !== this._braidHintY) {
@@ -3159,7 +3160,23 @@ export class Engine {
   private _plantElCount = -1;
   /** The words' presence last written onto the layer (`SupplyView.wordsAlpha`). */
   private _plantWordsA = -1;
-  private readonly _plantRect: PlantLabelRect = { left: 0, top: 0, width: 0, height: 0 };
+  /** THE CANVAS'S BOX ON THE PAGE, for the DOM placed over it late in the frame (the plant's labels and
+   *  hover card, the braid hint). The canvas is fixed at the viewport's corner and sized to it
+   *  (`.scene-canvas`), so its box moves only when the window resizes — the same assumption the camera's
+   *  aspect and the render size rest on (`onResize`). Measured then, never per frame: a
+   *  `getBoundingClientRect` after this frame's DOM writes forced a layout and allocated a DOMRect each
+   *  frame (review, 2026-12-08). */
+  private readonly _canvasBox: PlantLabelRect = { left: 0, top: 0, width: 0, height: 0 };
+  private _canvasBoxOk = false;
+  private _canvasRect(): PlantLabelRect {
+    if (!this._canvasBoxOk) {
+      const r = this.ctx.renderer.domElement.getBoundingClientRect(); // event-time: the first ask after a resize
+      const b = this._canvasBox;
+      b.left = r.left; b.top = r.top; b.width = r.width; b.height = r.height;
+      this._canvasBoxOk = true;
+    }
+    return this._canvasBox;
+  }
   private _syncPlantLabels(): void {
     let root = this._plantRootEl;
     // Outside the plant's view `PlantLabels` renders nothing: no per-frame lookup for an element
@@ -3186,11 +3203,9 @@ export class Engine {
       this._plantEls = els;
       this._plantElCount = root.childElementCount;
     }
-    const r = this.ctx.renderer.domElement.getBoundingClientRect();
-    const rect = this._plantRect;
-    rect.left = r.left; rect.top = r.top; rect.width = r.width; rect.height = r.height;
+    const rect = this._canvasRect();
     this.plantLabels.write(this.ctx.camera, rect, this.plant.labelAnchors(), this._plantEls);
-    this._anchorHoverCard(r);
+    this._anchorHoverCard(rect);
   }
 
   /** THE HOVER CARD STANDS OVER ITS SUBJECT, NEVER ON IT (user, 2026-12-06: "the hover popup actually
@@ -3200,19 +3215,28 @@ export class Engine {
    *  Tooltip skips its own placement while `data-anchored` is "1". */
   private _hoverCardEl: HTMLElement | null = null;
   private readonly _hoverAt = new THREE.Vector3();
-  private _anchorHoverCard(r: DOMRect): void {
+  /** Where the hover card was last written (px): an unchanged place writes no style (rule 5's idle skip). */
+  private _hoverX = NaN;
+  private _hoverY = NaN;
+  private _anchorHoverCard(r: PlantLabelRect): void {
     const hov = useStore.getState().hover;
     const id = hov?.kind === "plant" ? hov.plant ?? null : null;
     let el = this._hoverCardEl;
     if (id == null && (!el || !el.isConnected)) return;
-    if (!el || !el.isConnected) el = this._hoverCardEl = document.getElementById("tooltip"); // event-time: a cache miss only
+    if (!el || !el.isConnected) {
+      el = this._hoverCardEl = document.getElementById("tooltip"); // event-time: a cache miss only
+      this._hoverX = this._hoverY = NaN;
+    }
     if (!el) return;
     const v = this._hoverAt;
     const on = id != null && id !== "deck" && this.plant.calloutAnchor(id, v);
     if (on) {
       v.project(this.ctx.camera);
-      el.style.left = r.left + (v.x * 0.5 + 0.5) * r.width + "px";
-      el.style.top = r.top + (-v.y * 0.5 + 0.5) * r.height + "px";
+      const x = r.left + (v.x * 0.5 + 0.5) * r.width, y = r.top + (-v.y * 0.5 + 0.5) * r.height;
+      if (x !== this._hoverX || el.dataset.anchored !== "1") el.style.left = x + "px";
+      if (y !== this._hoverY || el.dataset.anchored !== "1") el.style.top = y + "px";
+      this._hoverX = x;
+      this._hoverY = y;
     }
     const flag = on ? "1" : "0";
     if (el.dataset.anchored !== flag) el.dataset.anchored = flag;
