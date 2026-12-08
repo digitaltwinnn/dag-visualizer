@@ -881,7 +881,11 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   lists this view): (1) the VESSELS FALL INTO PLACE while the camera flies in — each from `VESSEL_LIFT`
   vessel heights above, fading in on the shared fall (`entryBeat.entryStep`), column after column along
   the plant's long axis, each column's staked tank before its liquid one (`plantLayout.entryStarts`,
-  `PLANT_ENTRY_STAG`); the signs, rules and circles build on the transition's furniture alpha. (2) The
+  `PLANT_ENTRY_STAG`); the signs, rules and circles build on the transition's furniture alpha. **The fall
+  waits for the holders' reading** (user, same day: "Community is already shown, the others pop in while
+  pipes are already being laid"): which tanks stand is that reading's (`tankOnStage`), and on a first
+  visit it lands after the entry begins, so until the Engine says it has (`setReady`), at most
+  `ENTRY_WAIT` (8 s), no vessel is drawn; then the ones that stand fall together. (2) The
   PIPES LAY THEMSELVES once the camera has landed (`cameraRig.FLIGHT_DUR`) and the last vessel stands,
   over `LAY_S`: every pipe's glass is drawn up to one moving FRONT along the flow, with a glowing tip
   behind it — from Issued along the header and down each drop, from each holder up its fee lane and on

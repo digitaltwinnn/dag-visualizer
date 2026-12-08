@@ -209,6 +209,11 @@ const LAY_TOL = 0.12;
  *  stands; the CONTENTS grow once the pipes are laid and the choreography has released the beat. */
 const VESSEL_LIFT = 1.2;
 const LAY_S = 1.1;
+/** THE VESSELS WAIT FOR THEIR READINGS (user, 2026-12-08: "Community is already shown, the others pop in
+ *  while pipes are already being laid"): which tanks stand is the holders' reading's (`tankOnStage`), and
+ *  on a first visit it lands after the entry begins — so the fall holds until the Engine says the
+ *  holders are read (`setReady`), this long at most (seconds), and then plays with what stands. */
+const ENTRY_WAIT = 8;
 function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
   return new THREE.ShaderMaterial({ // event-time
     uniforms: {
@@ -573,10 +578,15 @@ export class SupplyView implements SceneView {
    *  and where it ends. */
   private readonly _layU = { value: LAID };
   private _layTotal = 0;
-  /** The entry (`beginEntry`): seconds since the layout landed (Infinity at rest), and when the pipes
-   *  start laying (the layout's: the camera's landing or the last vessel's, whichever is later). */
-  private _seq = Infinity;
-  private _layAt = FLIGHT_DUR;
+  /** The entry (`beginEntry`): whether one runs; seconds since it began (the camera flies on this);
+   *  seconds since its vessels began to fall (-1 while the readings are awaited, `ENTRY_WAIT`); seconds
+   *  into the pipes' lay (-1 until the camera has landed and the last vessel stands); and whether the
+   *  holders' readings have landed (`setReady`). */
+  private _entering = false;
+  private _entryT = 0;
+  private _fallT = -1;
+  private _layT = -1;
+  private _ready = false;
   /** The contents' beat: seconds into it (Infinity at rest), held until released, and when its last
    *  tank's contents stand (the layout's; the vessels' fall takes the same length). */
   private _entrySec = Infinity;
@@ -673,7 +683,6 @@ export class SupplyView implements SceneView {
 
     const starts = entryStarts(L.tanks, arrangement);
     this._entryEnd = Math.max(0, ...starts.values()) + ENTRY_FALL;
-    this._layAt = Math.max(FLIGHT_DUR, this._entryEnd);
     for (const slot of L.tanks) {
       // Staked and Locked hold frozen $DAG; only the staked tanks have an unbonding compartment.
       const frosted = slot.plane !== "liquid";
@@ -1721,7 +1730,10 @@ export class SupplyView implements SceneView {
    *  beads flow. The level they grow to is the measured one, and every later reading lands whole
    *  (rule 10). */
   beginEntry(): void {
-    this._seq = 0;
+    this._entering = true;
+    this._entryT = 0;
+    this._fallT = -1;
+    this._layT = -1;
     this._entrySec = 0;
     this._entryHold = true;
     this._layU.value = this._layFront();
@@ -1729,24 +1741,32 @@ export class SupplyView implements SceneView {
     this._dirty = true;
   }
 
+  /** Whether the holders' readings have landed, so the tanks that stand are the plant's (Engine,
+   *  event-time). The entry's vessels wait for it (`ENTRY_WAIT`). */
+  setReady(ready: boolean): void {
+    this._ready = ready;
+  }
+
   /** The choreography settled (or there was none) — the contents may grow once the pipes are laid. */
   releaseEntry(): void {
     this._entryHold = false;
   }
 
-  /** The pipes' lay front at `_seq` (`pipeLay`): before the step nothing stands, then the front runs from
+  /** The pipes' lay front at `_layT` (`pipeLay`): before the step nothing stands, then the front runs from
    *  every line's source to the longest ride's end, then rests past everything. Reduced motion lays them
    *  whole (the furniture's fade brings them). */
   private _layFront(): number {
-    if (this._seq === Infinity || this._still) return LAID;
-    const s = (this._seq - this._layAt) / LAY_S;
-    return s <= 0 ? -1 : s >= 1 ? LAID : smooth(s) * (this._layTotal + LAY_TIP);
+    if (!this._entering || this._still) return LAID;
+    if (this._layT < 0) return -1;
+    const s = this._layT / LAY_S;
+    return s >= 1 ? LAID : smooth(s) * (this._layTotal + LAY_TIP);
   }
 
-  /** One tank's place in the entry: its vessel's fall at `_seq`, then how far its contents have grown
-   *  and their presence at `_entrySec`. Reduced motion takes the presences alone: nothing falls or grows. */
+  /** One tank's place in the entry: its vessel's fall at `_fallT` (unseen while the readings are
+   *  awaited), then how far its contents have grown and their presence at `_entrySec`. Reduced motion
+   *  takes the presences alone: nothing falls or grows. */
   private _entryStep(t: Tank): void {
-    const v = this._seq === Infinity || this._still ? null : entryStep(this._seq, t.entryStart);
+    const v = !this._entering || this._still ? null : entryStep(this._fallT, t.entryStart);
     t.land = v ? v.fade : 1;
     t.group.visible = t.shown && (!v || v.p > 0);
     const y = t.slot.y + (v ? v.drop * t.slot.h * VESSEL_LIFT : 0);
@@ -1773,12 +1793,18 @@ export class SupplyView implements SceneView {
     for (const m of this._machines) moving = this._ease(m, k) || moving;
     // The entry (see beginEntry): the vessels fall, the pipes lay, and the contents' beat runs once
     // the pipes are laid and the choreography has released it.
-    if (this._seq !== Infinity) {
+    if (this._entering) {
       const step = Math.min(dt, 0.05);
-      this._seq += step;
-      const laid = this._still || this._seq >= this._layAt + LAY_S;
+      this._entryT += step;
+      // The vessels fall once the holders are read (or the wait runs out); the pipes lay once the last
+      // vessel stands and the camera has landed; the contents grow once they are laid and released.
+      if (this._fallT >= 0) this._fallT += step;
+      else if (this._ready || this._still || this._entryT >= ENTRY_WAIT) this._fallT = 0;
+      if (this._layT >= 0) this._layT += step;
+      else if (this._fallT >= this._entryEnd && this._entryT >= FLIGHT_DUR) this._layT = 0;
+      const laid = this._still ? this._fallT >= 0 : this._layT >= LAY_S;
       if (!this._entryHold && laid) this._entrySec += step;
-      if (this._entrySec >= this._entryEnd) { this._entrySec = Infinity; this._seq = Infinity; } // park — every tank stands full
+      if (this._entrySec >= this._entryEnd) { this._entrySec = Infinity; this._entering = false; } // park — every tank stands full
       this._layU.value = this._layFront();
       for (const t of this._tanks) this._entryStep(t);
       moving = true;
@@ -1829,7 +1855,7 @@ export class SupplyView implements SceneView {
       }
     }
     // The beads ride the pipes' alpha, and wait out the entry.
-    this._beads.write(this._flow, this._beadPath, this._beadTint, this._beadLen, this._seq !== Infinity ? 0 : this._pipeA);
+    this._beads.write(this._flow, this._beadPath, this._beadTint, this._beadLen, this._entering ? 0 : this._pipeA);
     this._slosh(dt);
     if (!moving && !this._dirty) return;
     this._dirty = false;
