@@ -82,6 +82,7 @@ import { ENTRY_FALL, entryStepInto, type EntryStep } from "../../domain/entryBea
 import { layAt, laySegments, segmentsNear } from "../../domain/pipeLay";
 import { pointAt, polyline, reversed, type Polyline } from "../../domain/polyline";
 import { smooth } from "../../domain/nodeLayout";
+import { PORT_WORDS, SIGN_H, holderFitBox, plantFitBox, portWords, type FitBox } from "../../domain/plantFit";
 import { FLIGHT_DUR } from "../../domain/cameraRig";
 import {
   FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, entryStarts, containerStakeOf, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLit, pipeSide, litTerminals, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, tankOnStage, valveTankOf,
@@ -328,13 +329,9 @@ const groupIndex = (id: string): number => STAKE_GROUPS.indexOf(id.slice(id.inde
 
 /** Settled-enough for an eased emphasis value: below it the value snaps and `update` can skip. */
 const EASE_EPS = 0.002;
-/** The signs: the plane's height (the capitals stand about half of it) and their strength. Where each
- *  stands is the layout's (`PlantLayout.signs`). */
-const SIGN: Readonly<{ h: number; op: number }> = { h: 1.5, op: 0.9 };
-/** The widest reading of the words the camera fits (`fitBox`, `holderBox`), world units: half a clock's
- *  line ("epoch 2,988,112", centred over its circle), and on a
- *  phone a holder's name beside its liquid tank (measured: "Community" ends ~4.7 left of the base). */
-const FIT_WORDS: Readonly<{ clockHalf: number; nameTall: number }> = { clockHalf: 3.2, nameTall: 5 };
+/** The signs: their plane's height (`plantFit.SIGN_H`) and their strength. Where each stands is the
+ *  layout's (`PlantLayout.signs`). */
+const SIGN: Readonly<{ h: number; op: number }> = { h: SIGN_H, op: 0.9 };
 /** The pick slab under a bracket: how thick it stands off the frame's floor (world units). */
 const SLAB_H = 0.25;
 
@@ -471,11 +468,10 @@ type Stub = {
 /** THE PORTS' LOOK: the rim's width `t` (world), the lit rim's `arcT`, its segments, the dim rim's
  *  opacity `track`, the lit rim's `arc`, the face's sector `pie`, the epoch head's radius `headR`, the
  *  hub's radius, how long a fee's light holds before it cuts out (`flashS`; a tank's entering-bead light
- *  fades over the same), how far along its ride a bead has ARRIVED (`arriveT`), the names' sign height
- *  and its gap over the port, and the clocks' sign height (`clockH`, `clockHTall` on a phone) and their
- *  gap over the name. */
-const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number; signH: number; signGap: number; clockH: number; clockHTall: number; clockOver: number }> =
-  { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97, clockH: 1.6, clockHTall: 2.1, clockOver: 0.35, signH: 2.1, signGap: -0.35 };
+ *  fades over the same) and how far along its ride a bead has ARRIVED (`arriveT`). Where the names and
+ *  clocks stand over the ports is layout data (`plantFit.PORT_WORDS`, `portWords`). */
+const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number }> =
+  { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97 };
 
 /** A measuring mark: the half-angle of its arc across the vessel's front (rad), and its segments. */
 const MARK_ARC = 0.275;
@@ -1258,8 +1254,8 @@ export class SupplyView implements SceneView {
       // What the deck SHOWS is $DAG entering and leaving the supply; the mint and the fees are what move it
       // (user, 2026-12-06, option A: "Issued" / "Removed"; the mechanism's words left the scene later that day).
       // Centred over its circle (user, 2026-12-06: "should be centered above the circle").
-      const nameY = t.at[1] + r + PORT.signGap + PORT.signH / 2;
-      const sign = makeSign(this._colors, out ? "Removed" : "Issued", t.at[0], nameY, t.at[2], PORT.signH, "center");
+      const words = portWords(t.at, L.arrangement);
+      const sign = makeSign(this._colors, out ? "Removed" : "Issued", t.at[0], words.nameY, t.at[2], PORT_WORDS.signH, "center");
       this._signs.push(sign);
       this.group.add(sign);
       // Its clock, where the layout stands its label.
@@ -1270,10 +1266,7 @@ export class SupplyView implements SceneView {
         // name, centred, on both plants: nothing but the name stands above a circle. On a phone at the
         // name's own size (`clockHTall`; user, 2026-12-08: "The 'epoch' and 'seconds ago' text is very
         // small on phone" — beside the circle it had no room to grow, Issued's ran to the screen's edge).
-        const ch = L.arrangement === "tall" ? PORT.clockHTall : PORT.clockH;
-        // A sign's letters stand about half its plane, so a quarter of each height is half a line.
-        const y = nameY + PORT.signH / 4 + PORT.clockOver + ch / 4;
-        const live = makeLiveSign(this._colors, t.at[0], y, at[2], ch, "center");
+        const live = makeLiveSign(this._colors, t.at[0], words.clockY, at[2], words.clockH, "center");
         this._signs.push(live);
         this.group.add(live);
         if (out) this._ageSign = live; else this._epochSign = live;
@@ -1503,67 +1496,19 @@ export class SupplyView implements SceneView {
     t.unb.position.y = h - band;
   }
 
-  /** THE BOX THE CAMERA FITS (`cameraRig.plantFit`; layout data, rule 6): the tanks on their bases,
-   *  the two circles with their names and clocks over them, the group signs under the tanks and the
-   *  rows' names past the last base. A sign's words are narrower than its plane, so the clocks and
-   *  the row names reach their widest readings (`FIT_WORDS`), not their canvases. Null before a layout. */
-  fitBox(): { min: Vec3; max: Vec3 } | null {
-    const L = this._layout;
-    if (!L || L.tanks.length === 0) return null;
-    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-    const take = (x: number, y: number, z: number) => {
-      min[0] = Math.min(min[0], x); min[1] = Math.min(min[1], y); min[2] = Math.min(min[2], z);
-      max[0] = Math.max(max[0], x); max[1] = Math.max(max[1], y); max[2] = Math.max(max[2], z);
-    };
-    for (const t of L.tanks) {
-      const rb = (t.w / 2) * TANK_BASE.over;
-      take(t.x - rb, t.y - TANK_BASE.h, t.z - rb);
-      take(t.x + rb, t.y + t.h, t.z + rb);
-    }
-    const r = IO_PORT.r;
-    for (const t of L.terminals) {
-      const nameY = t.at[1] + r + PORT.signGap + PORT.signH / 2;
-      const top = nameY + PORT.signH / 4 + PORT.clockOver + (L.arrangement === "tall" ? PORT.clockHTall : PORT.clockH) / 2;
-      const half = Math.max(r, FIT_WORDS.clockHalf);
-      take(t.at[0] - half, t.at[1] - r, t.at[2]);
-      take(t.at[0] + half, top, t.at[2]);
-    }
-    for (const sg of L.signs) take(sg.at[0], sg.at[1] - SIGN.h / 4, sg.at[2]);
-    return { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] };
+  /** THE BOX THE CAMERA FITS (`cameraRig.plantFit`; layout data, rule 6): `plantFit.plantFitBox`. Null
+   *  before a layout. */
+  fitBox(): FitBox | null {
+    return this._layout ? plantFitBox(this._layout) : null;
   }
 
-  /** THE BOX THE CAMERA FITS FOR A HOLDER (user, 2026-12-07: "when we navigate holders, focus the camera
-   *  on the container"; layout data, rule 6): ACROSS, the holder's standing tanks — a container's liquid
-   *  tank and its stake, a group's, the tanks its emphasis lights (`tankOfSubject`); UP, both rows' whole
-   *  height, every standing tank's, so every holder is framed at one zoom (a holder with no stake is not
-   *  brought closer) and stepping holder to holder slides along the plant. On a phone's TALL plant a
-   *  holder is one ROW: UP its own tanks' height down to its hanging tag, ACROSS its name, its liquid
-   *  tank and the staked column (whether a stake stands), so every row is framed at one zoom. Null for a holder with
-   *  nothing on the stage (Locked), or before a layout. */
-  holderBox(holder: PlantId): { min: Vec3; max: Vec3 } | null {
-    if (!this._layout) return null;
-    const tall = this._layout.arrangement === "tall";
-    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-    let n = 0;
-    for (const t of this._tanks) {
-      if (!t.shown) continue;
-      const s = t.slot, rb = (s.w / 2) * TANK_BASE.over;
-      const own = tankOfSubject(t.id as PartId, holder);
-      if (!tall || own) {
-        const tag = tall ? this._layout.tags.get(t.id) : undefined;
-        min[1] = Math.min(min[1], s.y - TANK_BASE.h, tag ? tag[1] - this._layout.tagH : Infinity);
-        max[1] = Math.max(max[1], s.y + s.h);
-      }
-      if (!own) continue;
-      // The phone's names stand beside the liquid tank, to its left: the frame keeps them.
-      min[0] = Math.min(min[0], s.x - rb - (tall && s.plane === "liquid" ? FIT_WORDS.nameTall : 0)); min[2] = Math.min(min[2], s.z - rb);
-      max[0] = Math.max(max[0], s.x + rb); max[2] = Math.max(max[2], s.z + rb);
-      n++;
-    }
-    // On a phone every row is framed at one zoom: across, the staked column too, whether its tank stands.
-    if (tall && n > 0) for (const t of this._tanks) max[0] = Math.max(max[0], t.slot.x + (t.slot.w / 2) * TANK_BASE.over);
-    return n > 0 ? { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] } : null;
+  /** THE BOX THE CAMERA FITS FOR A HOLDER (layout data, rule 6): `plantFit.holderFitBox` over the tanks
+   *  that stand. Null for a holder with nothing on the stage (Locked), or before a layout. */
+  holderBox(holder: PlantId): FitBox | null {
+    return this._layout ? holderFitBox(this._layout, holder, this._shownTank) : null;
   }
+  /** Does this tank stand (shown)? A stable closure. */
+  private readonly _shownTank = (id: PlantId): boolean => this._tankBy.get(id)?.shown === true;
 
   /** The plant's own height, floor to the tallest tank's top (layout data): what a vertical pan of
    *  the camera stays inside. */

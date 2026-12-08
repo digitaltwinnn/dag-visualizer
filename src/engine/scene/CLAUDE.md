@@ -974,7 +974,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   On a tablet the fit keeps clear of the two edge tabs (`gatherLayout.clearGapPx`).
 - **THE WIDE PLANT IS FITTED TO THE RAIL GAP** (user, 2026-12-07: "fit the plant"; it ran under the
   explorer at 1268px): the resting pose keeps `FOCI.supply`'s axis, and `cameraRig.plantFit` solves the
-  distance at which the plant's box (`SupplyView.fitBox` — tanks on their bases, the circles with their
+  distance at which the plant's box (`SupplyView.fitBox`, `plantFit.plantFitBox` — tanks on their bases, the circles with their
   words, the signs; layout data) spans `PLANT_FIT` of the gap between the rails (`railGapPx`, the whole
   width on a tablet) and of the band between the bars, aimed at the box's middle height — History's
   species of fit, flown `dolly: false`. `viewPolicy.railGapCentre` moves the framing centre sideways to
@@ -1590,9 +1590,9 @@ order and the top face keeps its level.
   say "Issued" / "Removed", CENTRED over their circles (same day). The mechanism's words ("by the mint"
   / "as fees") stood on a line under each and LEFT THE SCENE the same day ("we'll mention those details
   elsewhere"), so each clock is one line ("epoch N" / "N seconds ago"). On the wide plant it stands OVER
-  its name, centred (`PORT.clockOver`): under Issued the delegators' drop leaves the circle on a slant and
+  its name, centred (`plantFit.PORT_WORDS.clockOver`): under Issued the delegators' drop leaves the circle on a slant and
   crossed it, and the explorer stands to its left. On a phone Issued's stands beside it, right-aligned,
-  and Removed's under it, both a size down (`PORT.clockHTall`) — one line runs wider than its circle and
+  and Removed's under it, both a size down (`PORT_WORDS.clockHTall`) — one line runs wider than its circle and
   both circles stand near the screen's edges. The deck's card is "Issued and removed".
 - **A phone hangs the plates too** (user, 2026-12-06: "add the % cards on the phone as well instead of the
   css/html text next to it (keep only the team, community etc label)"): the tall plant's tags carry the
@@ -1620,7 +1620,7 @@ order and the top face keeps its level.
   plant with the names beside it (`TALL.off` 0.1), its tags are `TAG.wTall` × the tank wide, and
   `FOCI.supplyTall` stands ~7% closer. **Both clocks stand OVER their names on the phone too** (same day:
   "the 'epoch' and 'seconds ago' text is very small on phone" — beside the circle there was no room to
-  grow them), at the names' size (`PORT.clockHTall` 2.1).
+  grow them), at the names' size (`PORT_WORDS.clockHTall` 2.1).
 - **The accent is the $DAG's, the plant is neutral** (user, 2026-12-07: "treasury, stardust text etc on
   phone are gray but cyan on normal. Overall, there is a lot of cyan in the view"). Every word the scene
   draws (signs, row words, rules, tags, clocks, scale figures) is the HUD's muted ink on both grounds
