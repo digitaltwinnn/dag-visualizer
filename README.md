@@ -118,9 +118,10 @@ budget and a concurrent cluster fan-out, answering an honest 503 if the upstream
 Redis marketplace integration and a `CRON_SECRET` env var: a 15-minute **Vercel Cron** samples
 the chain into tiered timeseries. Crons fire on the **production** deployment only — a PR
 preview renders the /trends charts read-only from the shared store and cannot write to it
-(the sampler fails closed without its secret). The **Supply** view's holder stakes come from a
+(the sampler fails closed without its secret). The **Supply** view's ledger supply and holder stakes come from a
 second cron, `/api/supply/stakes/sample` every 10 minutes, into the same store: L0's
-delegated-stakes path is rate-limited, so no visitor's request ever asks it for a stake. Real-user metrics come from **Vercel Speed
+delegated-stakes path is rate-limited, so only that cron ever asks it anything — visitors read
+what it stored. Real-user metrics come from **Vercel Speed
 Insights + Analytics**, and
 the social card is a frame of the intro tour, `app/opengraph-image.png`. See `CLAUDE.md` →
 *Deploying (Vercel)* for the full checklist (incl. the Pro-only extras to enable as
@@ -144,7 +145,7 @@ Browser ──poll──> /api/live* (edge-cached) ──> Constellation block e
                                   holders, last 30 days and unbonding queue)
 
 Vercel Cron ──15 min──> /api/trends/sample ──> Upstash Redis (5m/1h/1d buckets) ──> /trends
-Vercel Cron ──10 min──> /api/supply/stakes/sample ──> Upstash Redis (holder stakes) ──> /supply
+Vercel Cron ──10 min──> /api/supply/stakes/sample ──> Upstash Redis (ledger supply, holder stakes) ──> /supply
 ```
 
 ## Architecture rules
