@@ -108,8 +108,9 @@ async function ledgerNow(): Promise<StoredLedger> {
 
 /** THE LAST 30 DAYS (`supply/month.ts`): a handful of block-explorer reads and the store's hourly tier,
  *  once an hour per instance; the last reading held when a read fails or runs past the answer's
- *  budget, null only before one has landed here. It never throws. */
-const MONTH_MS = 3_600_000;
+ *  budget, null only before one has landed here. A failed read is retried after two minutes, never
+ *  held for the hour. It never throws. */
+const MONTH_MS = { ok: 3_600_000, fail: 120_000 };
 let lastMonth: MonthRead | null = null;
 async function monthNow(): Promise<MonthRead | null> {
   try {

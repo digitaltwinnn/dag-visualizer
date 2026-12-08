@@ -445,7 +445,8 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   hours whose `g.ticks`, `u.cov` and `x.cov` are all present). Once an hour per instance under its own
   memo, waiting no longer than the holder budget (a slower read lands through `after` for the next
   answer), all or nothing — a failed read or a span with no measured hour throws and the last reading
-  is held; `null` before one has landed. The issued amount is the protocol's rule over the exact
+  is held, the read itself retried after two minutes (the memo's own failure hold, `{ ok, fail }`), not
+  the hour; `null` before one has landed. The issued amount is the protocol's rule over the exact
   epochs, the net inflation annualises at the span's measured epoch pace (~60 s against the 65 s the
   rule's 485,502 a year assumes).
   ⚠️ **L0's `/delegated-stakes/*` is rate-limited BY PATH at its CDN, and the limit is UNKNOWN — do not
