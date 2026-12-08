@@ -9,7 +9,7 @@
  * distances are tuned live.
  * Consumed by the scene adapter, the selection table, the bead system and the holder groups.
  */
-import { MINT_CLASSES, type HolderGroup, type LiquidTank, type MintClass } from "@/src/data/supplyFacts";
+import type { HolderGroup, LiquidTank, MintClass } from "@/src/data/supplyFacts";
 import { UNLISTED_KEY } from "./ledgerBands";
 
 export type Vec3 = readonly [number, number, number];
@@ -180,6 +180,7 @@ export const SIDE_PORT = { low: 0.2, mid: 0.5, high: 0.8 } as const;
  *  `low` across the top. Inside the rim at the header's depth (`STAKED_HEADER_DZ`). */
 export const STAKED_STUB_DX = (SIDE_PORT.mid - SIDE_PORT.low) * TANK_SIZE.w;
 const TEAM_TANKS = ["treasury", "stardust", "foundation", "bridge"] as const;
+const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
 // One z for every plane. THE PLANT DRAWS NO TRANSFERS BETWEEN GROUPS (user, 2026-12-05: "remove the
 // transfer bus, focus on the mint / fees, it logical that it can move between groups no need to show
