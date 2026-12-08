@@ -86,8 +86,8 @@ import { pointAt } from "../../domain/polyline";
 import { EASE_EPS, easeUnit, plantEmphasis, type PlantUnit } from "../../domain/plantEmphasis";
 import { SIGN_H, holderFitBox, plantFitBox, type FitBox } from "../../domain/plantFit";
 import {
-  FILM_MIN, IO_PORT, rideEnd, entryStarts, containerStakeOf, UNLISTED_FEE_LINE, bracketOf, familyOf, tailOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, stubStands, tankOnStage, valveTankOf,
-  type BracketFrame, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
+  FILM_MIN, IO_PORT, rideEnd, entryStarts, containerStakeOf, UNLISTED_FEE_LINE, bracketOf, tailOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, stubStands, tankOnStage, valveTankOf,
+  type BracketFrame, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Terminal, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
@@ -118,6 +118,12 @@ const ROUND_SEG = 64;
 const STAKE_GROUPS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
 /** A plant id's staked-tank index (`stk.treasury`, `valve.treasury`, `lock.treasury` → 0), -1 for none. */
 const groupIndex = (id: string): number => STAKE_GROUPS.indexOf(tailOf(id) as LiquidTank);
+
+/** A layout's terminal by id, with no closure: the callout asks it every frame. */
+function terminalOf(L: PlantLayout, id: Terminal["id"]): Terminal | null {
+  for (const t of L.terminals) if (t.id === id) return t;
+  return null;
+}
 
 /** The signs: their plane's height (`plantFit.SIGN_H`) and their strength. Where each stands is the
  *  layout's (`PlantLayout.signs`). */
@@ -772,7 +778,7 @@ export class SupplyView implements SceneView {
     if (isBracketId(id) && id !== "deck") {
       let found = false;
       for (const t of this._tanks) {
-        if (!t.shown || t.bracket !== id || familyOf(t.id) !== "liq") continue;
+        if (!t.shown || t.bracket !== id || t.slot.plane !== "liquid") continue;
         if (found && t.slot.x <= v.x) continue; // the group's rightmost liquid tank
         found = this._rimSide(t, v) || found;
       }
@@ -781,7 +787,7 @@ export class SupplyView implements SceneView {
       // ISSUED AND REMOVED STANDS ON ISSUED (user, 2026-12-07: "check all callouts positions"): the top
       // of the Issued circle, at the plant's left, where the panel has room on its right. The deck's own
       // anchor, the middle of the line, put it over the right rail.
-      const io = L.terminals.find((t) => t.id === "io.in");
+      const io = terminalOf(L, "io.in");
       if (!io) return false;
       v.set(io.at[0], io.at[1] + IO_PORT.r, io.at[2]);
     } else {
@@ -810,10 +816,10 @@ export class SupplyView implements SceneView {
     if (!L) return 0;
     let n = 0;
     if (id === "deck") {
-      const io = L.terminals.find((t) => t.id === "io.out");
+      const io = terminalOf(L, "io.out");
       if (io && n < out.length) out[n++]!.set(io.at[0], io.at[1] + IO_PORT.r, io.at[2]);
     } else {
-      const stake = isBracketId(id) ? null : containerStakeOf(id);
+      const stake = isBracketId(id) ? null : this._containerStake(id);
       for (const t of this._tanks) {
         if (n >= out.length) break;
         if (!t.shown || t.slot.plane !== "staked") continue;
@@ -823,6 +829,15 @@ export class SupplyView implements SceneView {
     }
     for (let i = 0; i < n; i++) this.group.localToWorld(out[i]!); // event-time read of the plant's own placement. render-state OK
     return n;
+  }
+
+  /** `containerStakeOf`, once per id: the callout asks it every frame, and the domain's answer builds
+   *  strings (rule 5's spirit — nothing allocated per frame). */
+  private readonly _stakeOf = new Map<PlantId, PlantId | null>();
+  private _containerStake(id: PlantId): PlantId | null {
+    let s = this._stakeOf.get(id);
+    if (s === undefined) this._stakeOf.set(id, (s = containerStakeOf(id)));
+    return s;
   }
 
   /** What the pointer may land on: the shown tanks and the brackets' floors. A stable array.
