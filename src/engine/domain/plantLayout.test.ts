@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
+  FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 import { MINT_CLASSES } from "@/src/data/supplyFacts";
+import { polyline } from "./polyline";
 
 /** The fees' collector as one span: its two wide pieces, meeting at its tee, from left to right. */
 const collectorOf = (L: ReturnType<typeof layoutPlant>): Vec3[] => {
@@ -412,7 +413,7 @@ describe("plantLayout", () => {
       const cos = (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(a[0], a[1]) * Math.hypot(b[0], b[1]));
       expect(cos).toBeGreaterThan(0.95);
     }
-    expect(pipeLength(r)).toBeLessThan(pipeLength(path)); // a bend cuts the corner
+    expect(polyline(r).len).toBeLessThan(polyline(path).len); // a bend cuts the corner
   });
   it("roundPath never takes more than half of a short run, and keeps a straight-through point", () => {
     const short = roundPath([[0, 0, 0], [0.4, 0, 0], [0.4, 5, 0]]);
@@ -463,10 +464,6 @@ describe("plantLayout", () => {
         if (arr === "tall") expect(ride.at(-2)).toEqual(neck[0]);
       }
     }
-  });
-  it("pipeLength sums the polyline's segments", () => {
-    expect(pipeLength([[0, 0, 0], [3, 4, 0], [3, 4, 12]])).toBeCloseTo(17);
-    expect(pipeLength([[1, 1, 1]])).toBe(0);
   });
   it("isBracketId tells a bracket from a part, by the bracket table rather than a spelling", () => {
     for (const b of Object.keys(PARTS_OF) as BracketId[]) expect(isBracketId(b)).toBe(true);

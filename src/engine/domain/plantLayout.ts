@@ -758,14 +758,6 @@ export function trimAtTees(
   };
 }
 
-export function pipeLength(path: readonly Vec3[]): number {
-  let len = 0;
-  for (let i = 1; i < path.length; i++) {
-    len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1], path[i][2] - path[i - 1][2]);
-  }
-  return len;
-}
-
 export function layoutPlant(feeNets: readonly string[], arrangement: PlantArrangement = "wide"): PlantLayout {
   return assemblePlant(feeNets, arrangement === "tall" ? placeTall(feeNets) : placeWide(feeNets));
 }
