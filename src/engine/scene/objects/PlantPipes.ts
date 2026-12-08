@@ -106,10 +106,19 @@ export class PlantPipes<E> {
   readonly pipeBy = new Map<PipeId, PlantPipe<E>>();
   /** The rides that are not a pipe's own path. */
   readonly rides = new Map<RideId, PlantRide<E>>();
+  /** Each pipe's own path as a ride, built with it, so `rideOf` answers every ride without allocating. */
+  private readonly _ownRide = new Map<PipeId, PlantRide<E>>();
   /** The pieces lit on their own rule: header pieces, tee sleeves, the staked row's stubs. */
   readonly pieces: PlantPiece<PlantPipe<E>>[] = [];
   /** What a fitting's glass holds over its pipe's body, on this ground (`PLANT_LOOK.fit` / `fitPaper`). */
   fitFill: number = PLANT_LOOK.fit;
+
+  /** THE RIDE A BEAD ON `id` TAKES (per frame, allocation-free): a branch or reversed ride, else the
+   *  pipe's own path — its polyline, the tank it enters and the pipe whose tube it runs in. Null for
+   *  an id the plant does not hold. */
+  rideOf(id: RideId): PlantRide<E> | null {
+    return this.rides.get(id) ?? this._ownRide.get(id as PipeId) ?? null;
+  }
 
   private _layout: PlantLayout | null = null;
   private _geo: THREE.BufferGeometry[] = [];
@@ -150,6 +159,7 @@ export class PlantPipes<E> {
     this.pipes.length = 0;
     this.pipeBy.clear();
     this.rides.clear();
+    this._ownRide.clear();
     this.pieces.length = 0;
     this._layout = null;
   }
@@ -380,6 +390,7 @@ export class PlantPipes<E> {
     for (const t of tubes) t.visible = unit.on;
     this.pipes.push(unit);
     this.pipeBy.set(pipe, unit);
+    this._ownRide.set(pipe, { path: unit.path, end: unit.end, p: unit });
     for (let i = firstStub; i < this.pieces.length; i++) this.pieces[i].own = unit;
     // A pipe ridden BACKWARDS along this tube (`PlantLayout.reverse`, an unstake up the staking
     // pipe): the same polyline reversed, this pipe's own unit, so the tube wakes and lights as one.

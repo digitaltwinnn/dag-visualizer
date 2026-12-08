@@ -307,12 +307,12 @@ export class SupplyView implements SceneView {
     this._beads = new BeadPool(this.group, BEAD_LOOK.capacity);
     this._beads.setColors(colors);
     this._beadPath = (pipe, t, out) => {
-      const p = this._pipework.rides.get(pipe) ?? this._pipework.pipeBy.get(pipe as PipeId);
-      if (p) pointAt(p.path, t, out); else out.set(0, 0, 0);
+      const r = this._pipework.rideOf(pipe);
+      if (r) pointAt(r.path, t, out); else out.set(0, 0, 0);
     };
-    this._beadLen = (pipe) => (this._pipework.rides.get(pipe) ?? this._pipework.pipeBy.get(pipe as PipeId))?.path.len ?? 0;
+    this._beadLen = (pipe) => this._pipework.rideOf(pipe)?.path.len ?? 0;
     this._beadTint = (pipe, out, trail) => {
-      const p = this._pipework.rides.get(pipe)?.p ?? this._pipework.pipeBy.get(pipe as PipeId);
+      const p = this._pipework.rideOf(pipe)?.p;
       // THE BEAD IS THE ACCENT ITSELF on both grounds (user, 2026-12-08: "The colored beads in light
       // mode don't look good, need to be vibrant"): on paper the structure ink is the muted teal the
       // furniture wears, so a bead there takes the vivid accent, as a lit paper pipe does.
@@ -325,18 +325,18 @@ export class SupplyView implements SceneView {
       return Math.min(1, p.presence * p.filterMul + FOCUS_ROWS.supply.boost * p.focus);
     };
     this._markLive = (_slot, pipe, t) => {
-      const p = this._pipework.pipeBy.get(pipe as PipeId);
+      // The ride and the tube it runs in: an unstake's ride is its staking pipe's unit, ridden backwards.
+      const r = this._pipework.rideOf(pipe);
+      const p = r?.p;
       if (p && p.valve) p.live = true;
       // A FEE REACHING THE PORT LIGHTS IT IN ITS NETWORK'S COLOUR (user, 2026-12-06): the bead is
       // $DAG, one colour everywhere; whose fee it is is the pipe's colour and then the port's.
       if (t >= PORT.arriveT) {
-        const r = this._pipework.rides.get(pipe);
-        const q = r ? r.p : p;
         // The plain line (the transfers') lights it in the accent, as its hover does (null: the accent).
-        if (q && q.fee) this._ports.arrive(q.plain ? null : q);
-        // A bead entering a tank lights it, and the light fades as the Fees port's does. The ride's own
-        // end first: an unstake rides the staking pipe's unit backwards, into the liquid tank.
-        const tank = r ? r.end : p?.end;
+        if (p && p.fee) this._ports.arrive(p.plain ? null : p);
+        // A bead entering a tank lights it, and the light fades as the Fees port's does: the ride's own
+        // end (an unstake's, the liquid tank).
+        const tank = r?.end;
         if (tank) tank.arrive = PORT.flashS;
       }
     };
