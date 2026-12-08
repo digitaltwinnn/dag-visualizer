@@ -1420,8 +1420,12 @@ export class SupplyView implements SceneView {
       const on = tankOnStage(tank, shares.get(tank));
       if (on !== p.on) { p.on = on; for (const t of p.tubes) t.visible = on; changed = true; }
     }
-    // A tank newly shown has never had its materials written: the next `update` writes them.
-    if (changed) this._dirty = true;
+    // THE SHOWN SET MOVED, SO THE EMPHASIS IS RESOLVED AGAIN: what is lit under the subject asks which
+    // tanks stand (`pipeLit`'s `standing`, the stubs' tanks, `litTerminals`), so a reading that brings a
+    // staked tank on or off the stage under a hovered or committed holder re-lights its pipes, stubs and
+    // circles now, not at the next change of subject. It also marks the materials dirty: a tank newly
+    // shown has never had them written.
+    if (changed) this._applySubject();
     if (!changed && this._anchors.size) return;
     // The shown set moved: the pick list and the label anchors follow it.
     this._syncPickables();
