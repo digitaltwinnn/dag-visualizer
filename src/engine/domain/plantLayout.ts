@@ -18,7 +18,6 @@ export type BracketId = "deck" | HolderGroup | "locked";
 export type PartId =
   | `liq.${LiquidTank}`
   | `stk.${LiquidTank}`
-  | "manifold"
   | `drop.${MintClass}`
   | `fee.${string}`
   | `valve.${LiquidTank}`;
@@ -189,7 +188,7 @@ const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators"
 // liquid base (8) holds the valve and the delegators' header, which stands clear of the staked tanks
 // under it (user, 2026-12-07: "it sits way to close" — the staked row came down one unit), and both
 // came down 0.6 more so the liquid row's tags stand clear of that header (2026-12-08).
-const LIQ_Y = 8, STK_Y = -1.6, PLANT_Z = 0, DECK_Y = 16, LANE_Y = 14.8;
+const LIQ_Y = 8, STK_Y = -1.6, PLANT_Z = 0, DECK_Y = 16;
 const DECK_Z = PLANT_Z;
 /** THE COLUMNS' ORDER: Team (Treasury, Stardust, Team Foundation, Bridge), Community, Metagraphs —
  *  then, past Removed, Exchanges. THE BRIDGE IS TEAM'S FOURTH CONTAINER (user, 2026-12-05: "The bridge
@@ -299,7 +298,7 @@ const TEE_CLEAR = 0.75;
 const STAKED_HEADER_DZ = -0.9;
 
 export const PARTS_OF: Record<BracketId, readonly PartId[]> = {
-  deck: [...MINT_CLASSES.map((c): PartId => `drop.${c}`), "manifold"],
+  deck: MINT_CLASSES.map((c): PartId => `drop.${c}`),
   // EACH CONTAINER HAS ITS OWN STAKED TANK AND VALVE PAIR (user, 2026-12-04: "split it into three
   // staked tanks" — one shared Team tank lit Treasury with a stake that is Team Foundation's).
   team: [
@@ -397,7 +396,7 @@ const familyOf = (id: string): string => id.split(".")[0];
 
 export function bracketOf(id: PartId): BracketId {
   const family = familyOf(id);
-  if (id === "manifold" || family === "drop" || family === "fee") return "deck";
+  if (family === "drop" || family === "fee") return "deck";
   const name = id.slice(id.indexOf(".") + 1);
   // A container's liquid tank, its staked tank and its valve pair are all Team's.
   if (TEAM_LIQ.has(name)) return "team";
@@ -415,8 +414,8 @@ export function cardKindOf(id: PlantId): "vessel" | "flow" | "deck" {
  *  group of holders, a card for each container, "combine/highlight both liquid + staked"). A CONTAINER
  *  is one of Team's four containers (Treasury, Stardust Collective, Team Foundation, Bridge): its card
  *  states its liquid balance and its stake together, and its own staked tank and valve pair open that
- *  same card. Every other group is ONE container, so its tanks and its valve open the group's own card. A mint drop,
- *  the validators' stop and a fee line stay parts of the deck. Null: the id's bracket is its card. */
+ *  same card. Every other group is ONE container, so its tanks and its valve open the group's own card. A mint drop
+ *  and a fee line stay parts of the deck. Null: the id's bracket is its card. */
 export function cardPartOf(id: PlantId): PartId | null {
   if (isBracketId(id)) return null;
   const family = familyOf(id);
@@ -800,8 +799,8 @@ type Placement = {
   /** THE MINT HEADER, from Issued (`from`) along `run`, its drops leaving it along `branch`, in the
    *  order they are drawn. `headerFirst`: the header is listed before its drops (the scene builds the
    *  pipes in this order). `own`: the delegators' drop, where it is a pipe of its own rather than one of
-   *  the header's drops. `manifold`: the deck's manifold anchor. */
-  mint: { from: Vec3; run: Vec3; branch: Vec3; drops: MintDrop[]; headerFirst: boolean; own?: Vec3[]; manifold: Vec3 };
+   *  the header's drops. */
+  mint: { from: Vec3; run: Vec3; branch: Vec3; drops: MintDrop[]; headerFirst: boolean; own?: Vec3[] };
   channel: StakedChannel;
   /** THE FEES: a network's line (the transfers' is `"transfers"`), from the Metagraphs tank or, via
    *  Community, from Community's side — the drawn pipe, and the way its bead rides on into Removed; the
@@ -883,7 +882,6 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
     pieces.push({ pipe: "mint.header", serves, run: [from, at] });
     from = at;
   });
-  anchors.set("manifold", mint.manifold);
   for (const c of MINT_CLASSES) anchors.set(`drop.${c}`, pipes.get(`drop.${c}`)!.at(-1)!);
 
   // THE DELEGATORS' CHANNEL. The reward is the staked tanks', so a bead PARTS where the tube does (user,
@@ -1036,7 +1034,6 @@ function placeWide(feeNets: readonly string[]): Placement {
         { c: "validators", at: onHeader(comIn[0]), down: [comIn], end: true },
         { c: "delegators", at: onHeader(dx), down: [[dx, STAKED_HEADER_Y, DECK_Z], [dx, STAKED_HEADER_Y, hz]] },
       ],
-      manifold: [comIn[0], LANE_Y, DECK_Z],
     },
     channel: {
       rows: (Object.keys(LIQ_X) as LiquidTank[]).sort((a, b) => LIQ_X[a] - LIQ_X[b]),
@@ -1177,7 +1174,6 @@ function placeTall(feeNets: readonly string[]): Placement {
       from: [Lx, portY - r, Z], run: [0, -1, 0], branch: [1, 0, 0], headerFirst: false,
       drops: [drop("protocol", "treasury"), drop("stardust", "stardust"), drop("validators", "community", true)],
       own: [[Lx + r, portY, Z], [hx, portY, Z], [hx, portY, hz], [hx, stubY(TALL_ROWS[0]), hz]],
-      manifold: [xl, inY("community"), Z],
     },
     // The channel is the delegators' drop carrying on down: it meets the first stub on its own way.
     channel: {

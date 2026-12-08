@@ -24,7 +24,6 @@ describe("plantName — the plant's one home for its words", () => {
     expect(plantName("stk.foundation")).toBe("Team Foundation staked");
     expect(plantName("stk.community")).toBe("Community staked");
     expect(plantName("valve.exchanges")).toBe("Exchanges staking");
-    expect(plantName("manifold")).toBe("Validators");
     expect(plantName("drop.protocol")).toBe("Mint to Treasury");
     expect(plantName("drop.stardust")).toBe("Mint to Stardust");
     expect(plantName("drop.validators")).toBe("Mint to validators");
@@ -91,7 +90,6 @@ describe("plantSceneName — a part's short name on the scene", () => {
     expect(plantKind("stk.community")).toBe("Staked");
     expect(plantKind("valve.treasury")).toBe("Staking");
     expect(plantKind("drop.protocol")).toBe("Mint");
-    expect(plantKind("manifold")).toBe("Mint");
     expect(plantKind("fee.dor")).toBe("Fees");
   });
 });

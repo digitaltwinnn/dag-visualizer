@@ -28,7 +28,6 @@ const NAMES: Readonly<Record<string, string>> = {
   "liq.bridge": "Bridge",
   "liq.metagraphs": "Metagraphs",
   "liq.community": "Community",
-  manifold: "Validators",
   "drop.protocol": "Mint to Treasury",
   "drop.stardust": "Mint to Stardust",
   "drop.validators": "Mint to validators",
@@ -60,8 +59,8 @@ export function plantName(id: PlantId, netName: (netId: string) => string = cata
 
 /** WHAT KIND OF THING A SUBJECT IS, in a reader's words — its card's eyebrow (user, 2026-12-04: "use
  *  external words", for the plant's own "Bracket" and "Part"). A holder group is "Holders", and so is a
- *  container (user, 2026-12-07: "no 'team' grouping at all" — it wore "Team" until then); a mint line and the
- *  validators belong to the Mint, a fee line to the Fees (user, 2026-12-05: "Mint and Fees", for
+ *  container (user, 2026-12-07: "no 'team' grouping at all" — it wore "Team" until then); a mint line belongs
+ *  to the Mint, a fee line to the Fees (user, 2026-12-05: "Mint and Fees", for
  *  "Input" and "Output"); the deck is "Inflation" (user, 2026-12-07: its title is the net rate), the
  *  transfers a flow. */
 export function plantKind(id: PlantId): string {
@@ -82,7 +81,7 @@ export type FlowEnd = { label: string; from: string; to: string };
 const DROP_TO: Readonly<Record<string, string>> = {
   "drop.protocol": NAMES["liq.treasury"]!,
   "drop.stardust": NAMES["liq.stardust"]!,
-  "drop.validators": NAMES.manifold!,
+  "drop.validators": "Validators",
   "drop.delegators": "Staked tanks",
 };
 

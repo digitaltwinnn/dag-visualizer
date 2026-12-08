@@ -854,7 +854,7 @@ export function followToggleActions(
  *  or one of Team's containers is a holder of its own, and a re-click on it releases. A container is
  *  still stored as Team's part (`bracket: "team"`, `part: "liq.X"`), the plant's own address, but Team's
  *  id commits nothing (`isPlantSubject`). ONLY A PART WITH A CARD IS COMMITTED (`cardPartOf`, user
- *  2026-12-04): a Team container, a mint line, the validators' stop, a fee line. Any other tank or a
+ *  2026-12-04): a Team container, a mint line, a fee line. Any other tank or a
  *  valve is its group — the group is one container, liquid and staked together. A mint or fee line
  *  commits under the deck and is read on the deck's card (user, 2026-12-07: "Open Issued and removed"),
  *  the same line again steps back to the deck. Nothing in the plant writes the filter: a fee line is

@@ -112,8 +112,8 @@ describe("plantLayout", () => {
     expect(L.pipes.has(communityLine(UNLISTED_FEE_LINE))).toBe(false);
     expect(layoutPlant([]).pipes.has(UNLISTED_FEE_LINE)).toBe(true);
   });
-  it("the deck is one subject: the mint's drops, the manifold and the fee lines are its parts", () => {
-    expect(partsOf("deck", ["dor"])).toEqual(expect.arrayContaining(["drop.protocol", "drop.delegators", "manifold", "fee.dor", "fee.transfers"]));
+  it("the deck is one subject: the mint's drops and the fee lines are its parts", () => {
+    expect(partsOf("deck", ["dor"])).toEqual(expect.arrayContaining(["drop.protocol", "drop.delegators", "fee.dor", "fee.transfers"]));
     expect(partsOf("team", ["dor"])).toEqual(PARTS_OF.team);
     // Listed networks first, then the unlisted networks' line, then the transfers'.
     expect(partsOf("deck", ["dor", "ded"]).slice(-4)).toEqual(["fee.dor", "fee.ded", UNLISTED_FEE_LINE, "fee.transfers"]);
@@ -199,7 +199,7 @@ describe("plantLayout", () => {
     }
   });
   it("only a container or a deck line has a card of its own; every other tank and valve is its group", () => {
-    for (const id of ["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "drop.protocol", "manifold", "fee.ded"] as const) {
+    for (const id of ["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "drop.protocol", "fee.ded"] as const) {
       expect(cardPartOf(id)).toBe(id);
       expect(cardSubjectOf(id)).toBe(id);
     }
@@ -220,21 +220,20 @@ describe("plantLayout", () => {
   it("a container's stake stands in its own staked tank", () => {
     expect(containerStakeOf("liq.treasury")).toBe("stk.treasury");
     expect(containerStakeOf("liq.foundation")).toBe("stk.foundation");
-    for (const id of ["liq.exchanges", "stk.foundation", "team", "fee.ded", "manifold"] as const) expect(containerStakeOf(id)).toBeNull();
+    for (const id of ["liq.exchanges", "stk.foundation", "team", "fee.ded"] as const) expect(containerStakeOf(id)).toBeNull();
   });
   it("bracketOf places every part in its bracket", () => {
     expect(bracketOf("liq.treasury")).toBe("team");
     expect(bracketOf("liq.exchanges")).toBe("exchanges");
     expect(bracketOf("stk.foundation")).toBe("team");
     expect(bracketOf("valve.bridge")).toBe("team");
-    expect(bracketOf("manifold")).toBe("deck");
     expect(bracketOf("drop.validators")).toBe("deck");
     expect(bracketOf("fee.ded")).toBe("deck");
     for (const b of Object.keys(PARTS_OF) as BracketId[]) for (const p of PARTS_OF[b]) expect(bracketOf(p as PartId)).toBe(b);
   });
   it("anchors cover every plant id, the deck has two frames and Locked none", () => {
     const L: PlantLayout = layoutPlant(["dor"]);
-    const ids: PlantId[] = [...L.tanks.map((t: TankSlot) => t.id), "deck", "manifold", "fee.dor", "valve.treasury", "team", "drop.protocol"];
+    const ids: PlantId[] = [...L.tanks.map((t: TankSlot) => t.id), "deck", "fee.dor", "valve.treasury", "team", "drop.protocol"];
     for (const id of ids) expect(L.anchors.has(id)).toBe(true);
     const deck = L.brackets.filter((b: BracketFrame) => b.id === "deck");
     expect(deck.map((b) => b.side).sort()).toEqual(["in", "out"]);
@@ -469,7 +468,7 @@ describe("plantLayout", () => {
     for (const b of Object.keys(PARTS_OF) as BracketId[]) expect(isBracketId(b)).toBe(true);
     for (const id of ["deck", "team", "exchanges", "metagraphs", "community", "locked"] as const) expect(isBracketId(id)).toBe(true);
     expect(isBracketId("bridge" as PlantId)).toBe(false);
-    for (const id of ["liq.treasury", "stk.treasury", "manifold", "drop.protocol", "fee.dor", "fee.transfers", "valve.bridge"] as const) expect(isBracketId(id)).toBe(false);
+    for (const id of ["liq.treasury", "stk.treasury", "drop.protocol", "fee.dor", "fee.transfers", "valve.bridge"] as const) expect(isBracketId(id)).toBe(false);
   });
   it("Team is no holder, nor Locked: every id is a subject but theirs (2026-12-07)", () => {
     expect(isPlantSubject("team")).toBe(false);

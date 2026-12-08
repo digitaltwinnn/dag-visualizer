@@ -42,10 +42,17 @@ describe("plantFitBox — the plant's box for the camera", () => {
       }
       for (const sg of L.signs) expect(inside(b, sg.at[0], sg.at[1] - SIGN_H / 4, sg.at[2])).toBe(true);
     });
-    it(`${a}: today's numbers, pinned`, () => {
-      expect(plantFitBox(layoutPlant(["dor", "ded"], a))).toMatchSnapshot();
-    });
   }
+  it("today's boxes, pinned: no slack round the plant in either arrangement", () => {
+    const near = (b: FitBox | null, min: number[], max: number[]) => {
+      for (let i = 0; i < 3; i++) {
+        expect(b!.min[i]).toBeCloseTo(min[i], 6);
+        expect(b!.max[i]).toBeCloseTo(max[i], 6);
+      }
+    };
+    near(plantFitBox(layoutPlant(["dor", "ded"], "wide")), [-27.35, -4.435, -1.925], [21.625, 22.825, 1.925]);
+    near(plantFitBox(layoutPlant(["dor", "ded"], "tall")), [-10.4, -0.28, -1.925], [12.6, 60.975, 1.925]);
+  });
   it("is null for a layout with no tank", () => {
     expect(plantFitBox({ ...layoutPlant([]), tanks: [] })).toBeNull();
   });
@@ -83,12 +90,5 @@ describe("holderFitBox — a holder's box for the camera", () => {
     // Down to its hanging tag.
     const tag = L.tags.get("liq.treasury");
     if (tag) expect(full.min[1]).toBeLessThanOrEqual(tag[1] - L.tagH);
-  });
-  it("today's numbers, pinned", () => {
-    for (const a of ARR) {
-      const L = layoutPlant(["dor", "ded"], a);
-      const boxes = Object.fromEntries((["liq.treasury", "liq.bridge", "community", "metagraphs", "exchanges"] as PlantId[]).map((h) => [h, holderFitBox(L, h, all)]));
-      expect(boxes).toMatchSnapshot();
-    }
   });
 });

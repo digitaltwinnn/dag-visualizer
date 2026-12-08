@@ -18,8 +18,8 @@
 // view's invisible pick material (`slabMat`), which the view disposes.
 import * as THREE from "three";
 import {
-  ELBOW_REACH, FITTING_R, PIPE_BEND, bracketOf, elbowSplit, feeNetOf, isBracketId, isCommunityLine, pipeSide, pipeSubject, pipeTanks, roundPath, trimAtTees, valveTankOf,
-  type PartId, type PipeId, type PlantId, type PlantLayout, type PlantSide, type RideId, type Vec3,
+  ELBOW_REACH, FITTING_R, PIPE_BEND, bracketOf, elbowSplit, feeNetOf, isBracketId, isCommunityLine, pipeSide, pipeSubject, roundPath, trimAtTees, valveTankOf,
+  type PipeId, type PlantId, type PlantLayout, type PlantSide, type RideId, type Vec3,
 } from "../../domain/plantLayout";
 import { pointAt, polyline, reversed, type Polyline } from "../../domain/polyline";
 import type { EmphasisPiece, EmphasisPipe } from "../../domain/plantEmphasis";
@@ -96,7 +96,6 @@ export interface PlantPiece<P> extends EmphasisPiece {
  *  ridden backwards (`PlantLayout.reverse`). `p` is the pipe whose tube it runs in. */
 export interface PlantRide<E> {
   path: Polyline;
-  to: PartId;
   end: E | null;
   p: PlantPipe<E>;
 }
@@ -386,12 +385,12 @@ export class PlantPipes<E> {
     // pipe): the same polyline reversed, this pipe's own unit, so the tube wakes and lights as one.
     for (const [rev, of] of this._layout?.reverse ?? []) {
       if (of !== pipe) continue;
-      this.rides.set(rev, { path: reversed(ride), to: (pipeTanks(rev)[0] ?? "manifold") as PartId, end: endOf(rev), p: unit });
+      this.rides.set(rev, { path: reversed(ride), end: endOf(rev), p: unit });
       this.pipeBy.set(rev, unit);
     }
     // Its branch rides (a pipe whose beads part at a tee): the same rounding, one polyline per tank.
     for (const br of this._layout?.branches.get(pipe) ?? []) {
-      this.rides.set(br.ride, { path: polyline(roundPath(br.path, PIPE_BEND)), to: br.to, end: endOf(br.ride), p: unit });
+      this.rides.set(br.ride, { path: polyline(roundPath(br.path, PIPE_BEND)), end: endOf(br.ride), p: unit });
     }
   }
 }
