@@ -96,7 +96,7 @@ import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
 import { joinBloom } from "../SceneContext";
-import { disposeSign, makeLiveSign, makePanel, makeSign, setPanelText, setSignText, retintSign, wordInk } from "../objects/PlantSign";
+import { disposeSign, makeLiveSign, makeLock, makePanel, makeSign, setPanelText, setSignText, retintSign } from "../objects/PlantSign";
 import { panelWords, type TankReading } from "@/src/data/supplyStocks";
 import { plantSceneName } from "@/src/data/plantNames";
 import { compactNumber } from "@/src/util/format";
@@ -129,8 +129,8 @@ export const PLANT_LOOK: Readonly<{
   rindFrozen: number; rindPow: number;
   rough: number; roughFrozen: number; coat: number; env: number; envPaper: number; metal: number; trimRough: number;
   fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
-  cap: number; capLift: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
-  edge: number; scale: number; rule: number; inset: number; plate: number;
+  cap: number; capPaper: number; capLift: number; capLiftPaper: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
+  edge: number; scale: number; inset: number; plate: number;
   fit: number; fitPaper: number;
   pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
@@ -142,8 +142,14 @@ export const PLANT_LOOK: Readonly<{
   rindFrozen: 0.75, rindPow: 3,
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
-  cap: 0.55, capLift: 0.3, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
-  edge: 0.3, scale: 0.35, rule: 0.3, inset: 0.93, plate: 0.35,
+  // ON PAPER THE SURFACE IS SOLID (user, 2026-12-08: "the liquid in the tanks should be more solid in
+  // light mode, in the almost empty tanks i see too much of the dark bottom", and "why is the metagraph
+  // fill so shiny on top while others are not?"): a translucent disc let the base show through a thin
+  // film and the fill's glossy top mirror the studio env white at some angles. Opaque, it is the one
+  // face the liquid shows from above, at every level and angle alike.
+  // Its colour stays the accent's: lifted toward the paper's pale end it went grey (`capLiftPaper`).
+  cap: 0.55, capPaper: 1, capLift: 0.3, capLiftPaper: 0.08, frozen: 0.8, frozenPaper: 0.88, thaw: 0.5, trim: 0.3,
+  edge: 0.3, scale: 0.35, inset: 0.93, plate: 0.35,
   // THE FOCUS LIGHTS THE VESSEL, NEVER ITS CONTENTS (user, 2026-12-06: "instead of highlighting the
   // contents of the container (gets too bright) highlight the container instead (outer rims etc)"):
   // `ring` what the rim hairlines, the base and the rim band gain at full focus (× their own level),
@@ -212,9 +218,22 @@ const LAY_TOL = 0.12;
  *  camera flies; the PIPES lay over `LAY_S` once the camera has landed (`FLIGHT_DUR`) and the last vessel
  *  stands; the CONTENTS grow once the pipes are laid and the choreography has released the beat. */
 const VESSEL_LIFT = 1.2;
-const LAY_S = 1.1;
+/** ALL THE CONTAINERS FALL TOGETHER (user, 2026-12-08: "draw all containers, then input pipes, then
+ *  output pipes, then fills" — Team Foundation's staked tank "enters later than the rest, another
+ *  implementation issue"). Which staked tanks stand is a READING's to say (`tankOnStage`), so the vessels'
+ *  fall waits for the plant's cast to be known (`setLevels`' `castKnown`), at most this long: past it
+ *  the liquid shells fall alone and a staked tank a later reading brings falls in then. A re-entry knows
+ *  its cast at once and never waits. */
+const CAST_WAIT_S = 4;
+/** THE PIPES LAY IN TWO PHASES, EACH ON ITS OWN CLOCK (user, 2026-12-08: "can we draw the pipes first for
+ *  issued, then for removed and they each their own timing?"): the Issued side — the mint header, its
+ *  drops, the delegators' line and the staking pipes — over `LAY_IN_S`, then the Removed side — every
+ *  fee line, the collector and the neck — over `LAY_OUT_S`. */
+const LAY_IN_S = 1.1;
+const LAY_OUT_S = 0.8;
+const LAY_S = LAY_IN_S + LAY_OUT_S;
 /** THE LEGEND COMES LAST (user, 2026-12-08: "Show the circles and text lines & legend as the last
- *  step"): Issued and Removed, every sign and word, the rules, the measuring marks and their figures and
+ *  step"): Issued and Removed, every sign and word, the measuring marks and their figures and
  *  the share tags fade in over this long (seconds) once the contents stand. */
 const LEGEND_S = 0.5;
 function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
@@ -479,9 +498,6 @@ export class SupplyView implements SceneView {
   private _frames: Frame[] = [];
   /** The scale lines: their materials ride the FadeSet, built once per layout. */
   private _scale: THREE.Line[] = [];
-  /** The rows' rules (`PlantLayout.rules`): one hairline per row, in the words' ink. */
-  private readonly _ruleMat: THREE.LineBasicMaterial;
-  private _rules: THREE.Line[] = [];
   /** Each tank's measuring marks (a fixed pool, placed by `_placeScale`) with its base and height, in
    *  the tank's own frame. */
   private _scaleRows: { y: number; h: number; lines: THREE.Line[] }[] = [];
@@ -503,6 +519,8 @@ export class SupplyView implements SceneView {
   private _signs: THREE.Mesh[] = [];
   /** Each tank's panel (`makePanel`), shown while its tank stands; its words from `setReadings`. */
   private _panels = new Map<PlantId, THREE.Mesh>();
+  /** Each staked tank's lock (`PlantLayout.locks`), shown with its tank. */
+  private _locks = new Map<PlantId, THREE.Mesh>();
   private _readings: ReadonlyMap<PlantId, TankReading | null> = new Map();
   /** The last levels handed in, re-applied after a re-layout. */
   private _levels: ReadonlyMap<PlantId, number | null> = new Map();
@@ -586,11 +604,17 @@ export class SupplyView implements SceneView {
    *  and where it ends. */
   private readonly _layU = { value: LAID };
   private _layTotal = 0;
+  /** Where the Issued side's phase ends on the lay front (its longest ride and the tip). */
+  private _layIn = 0;
   /** The entry (`beginEntry`): whether one runs; seconds since it began (the camera flies on this, and
    *  the vessels fall on it); seconds into the pipes' lay (-1 until the camera has landed and the last
    *  vessel stands); seconds into the legend's fade (-1 until the contents stand, `LEGEND_S`). */
   private _entering = false;
   private _entryT = 0;
+  /** Seconds since the entry began, the cast wait included (the camera's flight runs on it). */
+  private _entryAge = 0;
+  /** Whether the levels in hand come from a reading — the plant's cast is known (`CAST_WAIT_S`). */
+  private _castKnown = false;
   private _layT = -1;
   private _legendT = -1;
   /** The transition's furniture alpha (`setViewAlpha`): the vessels and the pipes build on it; the
@@ -612,8 +636,6 @@ export class SupplyView implements SceneView {
     scene.add(this.group);
     this._scaleMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
     this._fades.register(this._scaleMat, PLANT_LOOK.scale);
-    this._ruleMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
-    this._fades.register(this._ruleMat, PLANT_LOOK.rule);
     // The marks' figures: mark i reads the same amount on every tank (one scale), so one texture per
     // mark serves them all; `_placeScale` writes the words when a reading lands.
     for (let i = 0; i < SCALE_MARKS_MAX; i++) {
@@ -690,7 +712,7 @@ export class SupplyView implements SceneView {
     const rindGeo = new THREE.CylinderGeometry(ri * 1.004, ri * 1.004, 1, ROUND_SEG, 1, true).translate(0, 0.5, 0); // event-time
     const capGeo = new THREE.CircleGeometry(ri, ROUND_SEG).rotateX(-Math.PI / 2).translate(0, 1, 0); // event-time
     const baseGeo = new THREE.CylinderGeometry(r * TANK_BASE.over, r * TANK_BASE.over, TANK_BASE.h, ROUND_SEG).translate(0, -TANK_BASE.h / 2, 0); // event-time
-    const bandGeo = new THREE.CylinderGeometry(r * 1.03, r * 1.03, 0.16, ROUND_SEG, 1, true).translate(0, h - 0.08, 0); // event-time
+    const bandGeo = new THREE.CylinderGeometry(r * TANK_BASE.band, r * TANK_BASE.band, 0.16, ROUND_SEG, 1, true).translate(0, h - 0.08, 0); // event-time
     this._geo.push(shellGeo, edgeGeo, fillGeo, rindGeo, capGeo, baseGeo, bandGeo);
 
     const starts = entryStarts(L.tanks, arrangement);
@@ -756,27 +778,25 @@ export class SupplyView implements SceneView {
     // on its tanks, and each row's name stands just past its last base — text in the scene, not over it.
     // Locked is named like the groups (user, 2026-12-05). Furniture: never picked, never emphasised.
     for (const sg of L.signs) this._signs.push(makeSign(this._colors, plantSceneName(sg.name), sg.at[0], sg.at[1], sg.at[2], SIGN.h, sg.align));
-    // EACH TANK'S PANEL hangs from its pad's front edge (`PlantLayout.tags`): its share, a staked tank's
-    // led by the lock (user, 2026-12-08: no "Liquid" / "Staked" words; "The staked icon is very small").
+    // EACH STAKED TANK'S LOCK stands beside it (`PlantLayout.locks`; user, 2026-12-08: no "Liquid" /
+    // "Staked" words, and the lock "large and next to the container"), shown with its tank.
+    for (const [id, at] of L.locks) {
+      const lock = makeLock(this._colors, at[0], at[1], at[2], L.lockSize);
+      lock.visible = false;
+      this._locks.set(id, lock);
+      this._signs.push(lock);
+    }
+    // EACH TANK'S PANEL hangs from its pad's front edge (`PlantLayout.tags`): its share.
     for (const t of L.tanks) {
       const at = L.tags.get(t.id);
       if (!at) continue;
-      const panel = makePanel(this._colors, at[0], at[1], at[2] + 0.02, t.w * L.tagW, L.tagH, L.tagType, t.plane === "staked" ? "lock" : undefined);
+      const panel = makePanel(this._colors, at[0], at[1], at[2] + 0.02, t.w * L.tagW, L.tagH, L.tagType);
       panel.visible = false;
       this._panels.set(t.id, panel);
       this._signs.push(panel);
     }
     this._writePanels();
     for (const sg of this._signs) this.group.add(sg);
-    // THE ROWS' RULES: a hairline along each row's floor into its word; the bases stand over it.
-    for (const [a, b] of L.rules) {
-      const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)]); // event-time
-      this._geo.push(geo);
-      const rule = new THREE.Line(geo, this._ruleMat); // event-time
-      rule.renderOrder = 3;
-      this._rules.push(rule);
-      this.group.add(rule);
-    }
     for (const f of L.brackets) this._frames.push(this._buildFrame(f));
     for (const [id, path] of L.pipes) this._buildPipe(id, path);
     // One bead speed for this plant, set so the LONGEST fee ride takes `FEE_TRIP_S` (`feePace`): the
@@ -1338,8 +1358,9 @@ export class SupplyView implements SceneView {
   /** The tanks' readings as shares of the ledger supply (event-time: a reading landed). A tank
    *  absent from the map is not on the stage; `null` is a tank whose reading has not landed — its
    *  shell stands empty. */
-  setLevels(shares: ReadonlyMap<PlantId, number | null>, ledger: number | null = this._ledger): void {
+  setLevels(shares: ReadonlyMap<PlantId, number | null>, ledger: number | null = this._ledger, castKnown = this._castKnown): void {
     this._levels = shares;
+    this._castKnown = castKnown;
     this._ledger = ledger;
     // One scale for every tank: a full tank is the whole supply. The marks move only here, when the
     // ledger reading lands.
@@ -1358,6 +1379,8 @@ export class SupplyView implements SceneView {
       }
       const panel = this._panels.get(t.id);
       if (panel) panel.visible = shown;
+      const lock = this._locks.get(t.id);
+      if (lock) lock.visible = shown;
       // Three states: no reading (null) is the empty shell; a measured zero is a PLATE, the film
       // drawn muted; anything else is its level.
       const plate = shown && share === 0;
@@ -1735,11 +1758,18 @@ export class SupplyView implements SceneView {
    *  over every ride the beads take and every pipe's own path), so the front reveals each pipe from its
    *  source. */
   private _bakeLay(L: PlantLayout): void {
-    const rides: Vec3[][] = [];
-    for (const [id, path] of L.pipes) rides.push([...(L.beadPaths.get(id) ?? path)]);
-    for (const [, bs] of L.branches) for (const b of bs) rides.push([...b.path]);
-    const { segs, total } = laySegments(rides);
-    this._layTotal = total;
+    // Two phases (`LAY_IN_S`, `LAY_OUT_S`): the Removed side's rides start on the front past the Issued
+    // side's end and its tip, so the front lays them second.
+    const inRides: Vec3[][] = [], outRides: Vec3[][] = [];
+    for (const [id, path] of L.pipes) (pipeSide(id) === "out" ? outRides : inRides).push([...(L.beadPaths.get(id) ?? path)]);
+    for (const [, bs] of L.branches) for (const b of bs) inRides.push([...b.path]);
+    const first = laySegments(inRides);
+    this._layIn = first.total + LAY_TIP;
+    const second = laySegments(outRides, this._layIn);
+    this._layTotal = Math.max(second.total, this._layIn);
+    const segs = new Float64Array(first.segs.length + second.segs.length); // event-time
+    segs.set(first.segs);
+    segs.set(second.segs, first.segs.length);
     const tanks = new Set<THREE.Object3D>(this._tanks.map((t) => t.group));
     const box = new THREE.Box3(), m = new THREE.Matrix4(), v = new THREE.Vector3(); // event-time
     const bake = (mesh: THREE.Mesh, toGroup: THREE.Matrix4) => {
@@ -1769,11 +1799,19 @@ export class SupplyView implements SceneView {
   }
 
   /** The furniture's build (`a`: the vessels and the pipes' presence, and under the legend's own step
-   *  the signs, rules, marks and circles). */
+   *  the signs, marks and circles). */
   setViewAlpha(a: number): void {
     this._furnA = a;
     this._applyLegend();
     if (a !== this._alphaSeen) { this._alphaSeen = a; this._pipeA = a; this._dirty = true; }
+  }
+
+  /** THE PLANT'S WORDS' PRESENCE, 0..1 — the legend's alpha, which every word the scene draws fades on.
+   *  The DOM words over the canvas (`components/PlantLabels.tsx`) read it too, so a name never stands
+   *  before the scene's own words: they are one legend, one step of the entry (user, 2026-12-08: the
+   *  Community label "is drawn before anything else … its just another label"). */
+  wordsAlpha(): number {
+    return this._fades.alpha;
   }
 
   /** The legend's alpha: the furniture's, held at 0 through the entry until the contents stand, then
@@ -1794,6 +1832,7 @@ export class SupplyView implements SceneView {
   beginEntry(): void {
     this._entering = true;
     this._entryT = 0;
+    this._entryAge = 0;
     this._layT = -1;
     this._legendT = -1;
     this._entrySec = 0;
@@ -1815,8 +1854,10 @@ export class SupplyView implements SceneView {
   private _layFront(): number {
     if (!this._entering || this._still) return LAID;
     if (this._layT < 0) return -1;
-    const s = this._layT / LAY_S;
-    return s >= 1 ? LAID : smooth(s) * (this._layTotal + LAY_TIP);
+    if (this._layT >= LAY_S) return LAID;
+    // The Issued side first, then the Removed side, each eased over its own time.
+    if (this._layT < LAY_IN_S) return smooth(this._layT / LAY_IN_S) * this._layIn;
+    return this._layIn + smooth((this._layT - LAY_IN_S) / LAY_OUT_S) * (this._layTotal + LAY_TIP - this._layIn);
   }
 
   /** One tank's place in the entry: its vessel's fall at `_entryT` (from when it came on the stage, if
@@ -1852,11 +1893,13 @@ export class SupplyView implements SceneView {
     // the pipes are laid and the choreography has released it.
     if (this._entering) {
       const step = Math.min(dt, 0.05);
-      this._entryT += step;
-      // The vessels fall from the start; the pipes lay once the last vessel stands and the camera has
-      // landed; the contents grow once they are laid and released; then the legend fades in.
+      this._entryAge += step;
+      // The vessels fall once the cast is known (or `CAST_WAIT_S` has passed), all of them on one clock;
+      // the pipes lay once the last vessel stands and the camera has landed; the contents grow once
+      // they are laid and released; then the legend fades in.
+      if (this._castKnown || this._entryT > 0 || this._entryAge >= CAST_WAIT_S) this._entryT += step;
       if (this._layT >= 0) this._layT += step;
-      else if (this._entryT >= Math.max(this._entryEnd, FLIGHT_DUR)) this._layT = 0;
+      else if (this._entryT >= this._entryEnd && this._entryAge >= FLIGHT_DUR) this._layT = 0;
       const laid = this._still || this._layT >= LAY_S;
       if (this._entrySec !== Infinity) {
         if (!this._entryHold && laid) this._entrySec += step;
@@ -1927,6 +1970,7 @@ export class SupplyView implements SceneView {
     const boost = FOCUS_ROWS.supply.boost;
     const pulseS = PLANT_LOOK.pulseS, pulseK = PLANT_LOOK.pulse;
     const body = isLightGround(this._colors) ? PLANT_LOOK.paperFill : 1;
+    const capOp = isLightGround(this._colors) ? PLANT_LOOK.capPaper : PLANT_LOOK.cap;
     const rimBase = isLightGround(this._colors) ? PLANT_LOOK.glassRimPaper : PLANT_LOOK.glassRim;
     const ringK = isLightGround(this._colors) ? PLANT_LOOK.ringPaper : PLANT_LOOK.ring;
     const shineK = isLightGround(this._colors) ? PLANT_LOOK.shinePaper : PLANT_LOOK.shine;
@@ -1958,7 +2002,7 @@ export class SupplyView implements SceneView {
       }
       const plate = t.plate ? PLANT_LOOK.plate : 1;
       t.fillMat.opacity = Math.min(1, (t.frosted ? PLANT_LOOK.frost : PLANT_LOOK.fill) * body) * pc * plate;
-      t.capMat.opacity = PLANT_LOOK.cap * pc * plate;
+      t.capMat.opacity = capOp * pc * plate;
       t.rindMat.uniforms.uOp.value = pc * plate;
       t.fillMat.emissiveIntensity = PLANT_LOOK.emissive * lift * plate;
     }
@@ -2097,7 +2141,6 @@ export class SupplyView implements SceneView {
     // white); on paper they are ink and keep it all.
     const lit = light ? 1 : PLANT_LOOK.diffuse;
     this._scaleMat.color.setHex(ink);
-    this._ruleMat.color.setHex(wordInk(this._colors));
     for (const m of this._scaleTextMats) m.color.setHex(this._colors.fg);
     for (const t of this._tanks) {
       // The glass is the structure ink; its glint is the pale end of either ground, so on paper it
@@ -2124,7 +2167,7 @@ export class SupplyView implements SceneView {
       if (t.frosted) tone.lerp(pale, light ? PLANT_LOOK.frozenPaper : PLANT_LOOK.frozen);
       t.fillMat.emissive.copy(tone);
       t.fillMat.color.copy(tone).multiplyScalar(lit);
-      t.capMat.color.copy(tone).lerp(pale, PLANT_LOOK.capLift);
+      t.capMat.color.copy(tone).lerp(pale, t.frosted || !light ? PLANT_LOOK.capLift : PLANT_LOOK.capLiftPaper);
       if (t.unbMat) {
         tone.lerp(_ground.setHex(this._colors.core), PLANT_LOOK.thaw);
         t.unbMat.emissive.copy(tone);
@@ -2167,11 +2210,10 @@ export class SupplyView implements SceneView {
       f.slab.removeFromParent();
     }
     for (const l of this._scale) l.removeFromParent();
-    for (const l of this._rules) l.removeFromParent();
-    this._rules = [];
     for (const sg of this._signs) disposeSign(sg);
     this._signs = [];
     this._panels.clear();
+    this._locks.clear();
     this._epochSign = this._ageSign = null;
     for (const p of this._pipes) {
       p.mat.dispose();
@@ -2204,7 +2246,6 @@ export class SupplyView implements SceneView {
     this._clear();
     this._beads.dispose();
     this._scaleMat.dispose();
-    this._ruleMat.dispose();
     for (const m of this._scaleTextMats) { m.map?.dispose(); m.dispose(); }
     this._slabMat.dispose();
     this.group.removeFromParent();

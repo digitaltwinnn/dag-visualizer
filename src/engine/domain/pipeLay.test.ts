@@ -18,6 +18,11 @@ describe("the pipes' lay", () => {
     expect(layAt(segs, 4, -3, 0.05, 0.12)).toBeCloseTo(7, 5); // down the drop: 4 along, 3 down
     expect(layAt(segs, 8, 0, 0, 0.12)).toBeCloseTo(8, 5);
   });
+  it("a later phase's rides start past the earlier phase's end, so one front lays them in turn", () => {
+    const { segs, total } = laySegments([drop], 12);
+    expect(total).toBe(21);
+    expect(layAt(segs, 2, 0, 0, 0.12)).toBeCloseTo(14, 5);
+  });
   it("a pipe flowing the other way is measured from its own source", () => {
     const back: Vec3[] = [[10, 3, 0], [0, 3, 0]];
     const { segs } = laySegments([back]);

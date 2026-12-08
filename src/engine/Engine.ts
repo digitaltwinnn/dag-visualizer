@@ -1404,7 +1404,7 @@ export class Engine {
     // THE SUPPLY STOCKS → the plant's levels. Event-time: a level moves only when a reading lands
     // (rule 10). Seeded from the singleton, which may already hold a reading this Engine missed.
     const onSupply = (supply: SupplyReading) => {
-      this.plant.setLevels(Engine._plantShares(supply), supply.stocks && supply.stocks.ledger > 0 ? supply.stocks.ledger : null);
+      this.plant.setLevels(Engine._plantShares(supply), supply.stocks && supply.stocks.ledger > 0 ? supply.stocks.ledger : null, true);
       this.plant.setReadings(tankReadings(supply.stocks ?? null, supply.holders ?? null));
       this._feePayers(supply);
       this.plant.setUnbonding(Engine._plantUnbonding(supply, net?.unstakes() ?? null));
@@ -3126,7 +3126,15 @@ export class Engine {
   private static _plantShares(supply: SupplyReading | null): Map<PlantId, number | null> {
     const out = new Map<PlantId, number | null>();
     // A remainder the readings drove below zero has no level to draw: its shell stands, as unread.
-    for (const [id, r] of tankReadings(supply?.stocks ?? null, supply?.holders ?? null)) out.set(id, r && !r.disagree ? r.share : null);
+    for (const [id, r] of tankReadings(supply?.stocks ?? null, supply?.holders ?? null)) {
+      // BEFORE ANY READING no staked tank stands — Community's included (user, 2026-12-08: Foundation's
+      // staked tank "enters later than the rest, another implementation issue"): the unread fallback
+      // stood Community's as a shell from boot while every other staked tank waited for the reading,
+      // so the row arrived in two parts. Whether a staked tank stands is a reading's to say, for all
+      // of them alike.
+      if (!supply && id.slice(0, 4) === "stk.") continue;
+      out.set(id, r && !r.disagree ? r.share : null);
+    }
     // A VESSEL IS FURNITURE (user, 2026-12-08: "does not need to wait on any data"): until the holders
     // are read, every liquid tank stands as its empty shell, acquiring (rule 10). A staked tank stands
     // only once a reading says it holds something, and falls in then.
@@ -3149,6 +3157,8 @@ export class Engine {
   private _plantRootEl: HTMLElement | null = null;
   private _plantEls: Map<LabelId, HTMLElement> = new Map();
   private _plantElCount = -1;
+  /** The words' presence last written onto the layer (`SupplyView.wordsAlpha`). */
+  private _plantWordsA = -1;
   private readonly _plantRect: PlantLabelRect = { left: 0, top: 0, width: 0, height: 0 };
   private _syncPlantLabels(): void {
     let root = this._plantRootEl;
@@ -3159,14 +3169,17 @@ export class Engine {
     if (!root || !root.isConnected) {
       root = this._plantRootEl = document.getElementById("plant-labels"); // event-time: a cache miss only, in the plant's view
       this._plantElCount = -1;
+      this._plantWordsA = -1;
     }
     if (!root) return;
-    // Convention 7: the policy flag, and the callout's judgement — a plant still building under a
-    // camera in flight has no place for a label yet. The layer fades on this one attribute.
-    const on = this._policy.show.supplyPlant && is3D(this.mode) && this.transition.furnitureAlpha(this.mode) > 0.999;
-    const flag = on ? "1" : "0";
+    // Convention 7: the policy flag. THE WORDS ARE THE LEGEND'S (`SupplyView.wordsAlpha`): the layer
+    // takes the same presence as every word the scene draws, so it arrives in the entry's last step
+    // with them and leaves with the furniture — never a clock of its own.
+    const a = this._policy.show.supplyPlant && is3D(this.mode) ? this.plant.wordsAlpha() : 0;
+    if (a !== this._plantWordsA) { this._plantWordsA = a; root.style.opacity = String(a); }
+    const flag = a > 0 ? "1" : "0";
     if (root.dataset.on !== flag) root.dataset.on = flag;
-    if (!on) return;
+    if (a <= 0) return;
     if (root.childElementCount !== this._plantElCount) {
       const els = new Map<LabelId, HTMLElement>(); // event-time
       for (const el of root.querySelectorAll<HTMLElement>("[data-plant-anchor]")) els.set(el.dataset.plantAnchor as LabelId, el);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
+  FILM_MIN, IO_PORT, LOCK_MARK, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -802,7 +802,6 @@ describe("the tall arrangement (a phone)", () => {
   });
   it("the tall plant names no column, and a tank's words stand beside it, outside the headers", () => {
     expect(T.signs).toEqual([]);
-    expect(T.rules).toEqual([]);
     // The circles stand over the top tanks, clear of their rims.
     const top = slot(T, "liq.treasury").y + TANK_SIZE.h;
     for (const t of T.terminals) expect(t.at[1] - IO_PORT.r).toBeGreaterThan(top);
@@ -822,18 +821,30 @@ describe("the tall arrangement (a phone)", () => {
       const liq = s.name.startsWith("liq.") ? s.name : `liq.${s.name}`;
       expect(s.at[0]).toBe(W.tanks.find((t) => t.id === liq)!.x);
     }
-    // Each row's rule: a hairline along the floor its bases stand on, first base to last.
-    expect(W.rules).toHaveLength(2);
-    const first = Math.min(...W.tanks.map((t) => t.x - (t.w / 2) * TANK_BASE.over));
-    const last = Math.max(...W.tanks.map((t) => t.x + (t.w / 2) * TANK_BASE.over));
-    W.rules.forEach(([a, b], i) => {
-      const row = W.tanks.filter((t) => t.plane === (i === 0 ? "liquid" : "staked"));
-      expect(a[1]).toBe(row[0].y - TANK_BASE.h);
-      expect(b[1]).toBe(a[1]);
-      expect(a[0]).toBeCloseTo(first, 9);
-      expect(b[0]).toBeCloseTo(last, 9);
-    });
     for (const t of W.tanks) expect(W.labels.get(t.id)![1]).toBe(t.y - TANK_BASE.h);
+  });
+  it("each staked tank's lock stands beside it, its top just under the rim, clear of its neighbours", () => {
+    for (const [L, size, gap] of [[W, LOCK_MARK.size, LOCK_MARK.gap], [T, LOCK_MARK.sizeTall, LOCK_MARK.gapTall]] as const) {
+      const staked = L.tanks.filter((t) => t.plane === "staked");
+      expect([...L.locks.keys()].sort()).toEqual(staked.map((t) => t.id).sort());
+      expect(L.lockSize).toBe(size);
+      for (const t of staked) {
+        const at = L.locks.get(t.id)!;
+        expect(at[0] - size / 2).toBeCloseTo(t.x + (t.w / 2) * TANK_BASE.band + gap, 9);
+        expect(at[1] + size / 2).toBeCloseTo(t.y + t.h - LOCK_MARK.top, 9);
+        expect(at[1] - size / 2).toBeGreaterThan(t.y + t.h / 2 - size / 2);
+        // Clear of every other rim band on its row (the wide plant's next column, staking or not) —
+        // the lock stands up by the rims, above the wider bases.
+        expect(at[1] - size / 2).toBeGreaterThan(t.y + TANK_BASE.h);
+        for (const u of L.tanks) if (u !== t && u.plane === t.plane) {
+          const lo = u.x - (u.w / 2) * TANK_BASE.band, hi = u.x + (u.w / 2) * TANK_BASE.band;
+          expect(at[0] + size / 2 <= lo || at[0] - size / 2 >= hi).toBe(true);
+        }
+      }
+    }
+    // On the phone, short of the first fee riser.
+    const risers = [...T.pipes].filter(([id]) => id.startsWith("fee.") && !isCommunityLine(id)).map(([, run]) => run.at(-1)![0]);
+    for (const at of T.locks.values()) expect(at[0] + LOCK_MARK.sizeTall / 2).toBeLessThan(Math.min(...risers) - FITTING_R);
   });
   it("each tank's panel hangs a gap under its base's front edge (the row's rule), clear of the staked header; the tall plant's a size up", () => {
     expect([...W.tags.keys()].sort()).toEqual(W.tanks.map((t) => t.id).sort());

@@ -31,7 +31,7 @@ export type LabelId = PlantId | IoId;
  *  backwall? It looks distracting at times" — the pads, the uprights and the panes between them went):
  *  the columns' spacing and the group signs say the groups, the staking pipe and the shared highlight
  *  join a column's two tanks, and the tags and signs hang from the bases. */
-export const TANK_BASE = { h: 0.28, over: 1.1 } as const;
+export const TANK_BASE = { h: 0.28, over: 1.1, band: 1.03 } as const;
 /** What a bead rides: a pipe, or one branch of a pipe whose beads part at a tee (`PlantLayout.branches`). */
 export type RideId = PipeId | `${PipeId}>${PartId}`;
 export type PipeId =
@@ -102,18 +102,15 @@ export type PlantLayout = {
    *  "Staked" (user, 2026-12-08, on the phone, then "same for normal mode?"): the liquid reads as liquid
    *  and every staked tank's tag wears the lock. */
   signs: { name: HolderGroup | PartId; at: Vec3; align: "center" }[];
-  /** THE ROWS' RULES (user, 2026-12-07: "Liquid and staked are now just text, how can we show the whole
-   *  row/column relates to it?" → "try the hairline line"): one hairline per row along the FRONT EDGE of
-   *  the floor its tanks' bases stand on (the plane the words and tags stand in, so the line meets its
-   *  word at any camera pitch), from the first column to just short of the row's word.
-   *  On the tall plant each COLUMN's head stands on one instead, as wide as the column. */
-  rules: [Vec3, Vec3][];
   /** WHERE EACH TANK'S AND TERMINAL'S LABEL STANDS (the DOM words, `PlantLabels`): under the base's
    *  front edge in the wide plant, beside the tank in the tall one. */
   labels: Map<LabelId, Vec3>;
   /** WHERE EACH TANK'S PANEL HANGS: the top centre of its tag under the base's front edge (`TAG`), and
    *  how tall the tags are in this arrangement (`tagH`). */
   tags: Map<PlantId, Vec3>;
+  /** WHERE EACH STAKED TANK'S LOCK STANDS (its centre) and how big it is (`LOCK_MARK`). */
+  locks: Map<PlantId, Vec3>;
+  lockSize: number;
   /** The tags' height in this arrangement, their width as a multiple of the tank's, and their figures'
    *  size as a multiple of the wide plant's. */
   tagH: number;
@@ -140,22 +137,35 @@ export const SIGN_PLACE = { drop: 1.0 } as const;
  *  `typeTall` × larger (at the tall plant's scale a 1.0 tag's stood ~6px) on a tag `hTall` tall, hung
  *  `gapTall` under the base — the phone's camera is level, so on a row above it the far edge of the
  *  tank's base shows below its front edge, and a tag hung flush took it across its figures. In the wide
- *  plant it hangs `gap` under the row's rule (user, 2026-12-08: "the plates with % should keep a little
- *  distance from the line"). On a phone `wTall` × the tank's width (2026-12-08: a staked tag leads its
- *  share with the lock, and at the tank's width the pair shrank to fit). */
+ *  plant it hangs `gap` under the base (user, 2026-12-08: "the plates with % should keep a little
+ *  distance from the line"). On a phone `wTall` × the tank's width (2026-12-08: the share's figures
+ *  were squeezed to fit the tank's width). */
 export const TAG = { h: 1.0, gap: 0.18, hTall: 1.2, typeTall: 1.5, gapTall: 0.8, wTall: 1.45 } as const;
 /** The front of a tank's base: where its tag hangs and its label stands. */
 const baseFront = (t: TankSlot): Vec3 => [t.x, t.y - TANK_BASE.h, t.z + (t.w / 2) * TANK_BASE.over];
 /** The top centre of a tank's tag: under its base's front edge. */
 const tagAt = baseFront;
+/** THE STAKED TANKS' LOCK (user, 2026-12-08: the lock on the tag was "too small, should be much more
+ *  clear (perhaps even large and next to the container instead of in small text section?)", then "a bit
+ *  larger and placed more to the top of the container"): lucide's lock, `size` world units square,
+ *  standing `gap` right of the staked tank's rim band, its top `top` under the rim, in the tank's front
+ *  plane. Up there the room is the bands' (the bases stand wider, `TANK_BASE.over`), so in the wide
+ *  plant it fits the gap to Team's next column even where that column stakes too; on a phone (`sizeTall`, `gapTall`) between the tank and the first fee riser (`TALL.rise0`). */
+export const LOCK_MARK = { size: 1.15, gap: 0.12, sizeTall: 1.5, gapTall: 0.15, top: 0.2 } as const;
+const lockAt = (t: TankSlot, size: number, gap: number): Vec3 =>
+  [t.x + (t.w / 2) * TANK_BASE.band + gap + size / 2, t.y + t.h - LOCK_MARK.top - size / 2, t.z + (t.w / 2) * TANK_BASE.over];
+const locksOf = (tanks: readonly TankSlot[], size: number, gap: number): Map<PlantId, Vec3> =>
+  new Map(tanks.filter((t) => t.plane === "staked").map((t): [PlantId, Vec3] => [t.id, lockAt(t, size, gap)]));
 
 /** A tank's box: a ROUND vessel stands in it, so `w` and `d` are both its diameter (design round 1,
  *  user 2026-12-03). */
 export const TANK_SIZE = { w: 3.5, h: 5, d: 3.5 } as const;
 /** The thinnest level drawn, as a fraction of tank height. */
 export const FILM_MIN = 0.01;
-/** Height of the header just above the staked tanks, where the delegators' drop ends. */
-export const STAKED_HEADER_Y = 5.45;
+/** Height of the header just above the staked tanks, where the delegators' drop ends. It and the
+ *  staked row came down 0.6 together (user, 2026-12-08: "the plates with % should stay clear of the
+ *  horizontal stake pipe, its sits too close currently" — the liquid tags hang over it). */
+export const STAKED_HEADER_Y = 4.85;
 
 const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "community", "metagraphs"];
 /** How far left of its column's middle a wide column's one staking pipe stands: centred (user,
@@ -175,8 +185,9 @@ const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators"
 // transfer bus, focus on the mint / fees, it logical that it can move between groups no need to show
 // it"); a group's card still states them. The 4-unit gap between a staked tank's top (4) and the
 // liquid base (8) holds the valve and the delegators' header, which stands clear of the staked tanks
-// under it (user, 2026-12-07: "it sits way to close" — the staked row came down one unit).
-const LIQ_Y = 8, STK_Y = -1, PLANT_Z = 0, DECK_Y = 16, LANE_Y = 14.8;
+// under it (user, 2026-12-07: "it sits way to close" — the staked row came down one unit), and both
+// came down 0.6 more so the liquid row's tags stand clear of that header (2026-12-08).
+const LIQ_Y = 8, STK_Y = -1.6, PLANT_Z = 0, DECK_Y = 16, LANE_Y = 14.8;
 const DECK_Z = PLANT_Z;
 /** THE COLUMNS' ORDER: Team (Treasury, Stardust, Team Foundation, Bridge), Community, Metagraphs —
  *  then, past Output, Exchanges. THE BRIDGE IS TEAM'S FOURTH CONTAINER (user, 2026-12-05: "The bridge
@@ -920,15 +931,13 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
     if (cols.length) for (const c of cols) signs.push({ name: c, at: [LIQ_X[c.slice(4) as LiquidTank], signY, front], align: "center" });
     else signs.push({ name: g, at: [LIQ_X[g as LiquidTank], signY, front], align: "center" });
   }
-  // Each row's rule runs the floor its bases stand on, first base to last (`PlantLayout.rules`).
-  const firstX = Math.min(...Object.values<number>(LIQ_X)) - rb, lastX = Math.max(...Object.values<number>(LIQ_X)) + rb;
-  const rules: PlantLayout["rules"] = [LIQ_Y - TANK_BASE.h, STK_Y - TANK_BASE.h].map((y): [Vec3, Vec3] => [[firstX, y, front], [lastX, y, front]]);
   // A tank's label hangs under the FRONT EDGE of its base (user, 2026-12-03); a terminal's clock under its port.
   const labels: PlantLayout["labels"] = new Map();
   for (const t of tanks) labels.set(t.id, baseFront(t));
   for (const t of terminals) labels.set(t.id, [t.at[0], t.at[1] - IO_PORT.r, t.at[2]]);
   return {
-    arrangement: "wide", signs, rules, labels, reverse, tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = tagAt(t); return [t.id, [at[0], at[1] - TAG.gap, at[2]]]; })), tagH: TAG.h, tagW: 1, tagType: 1,
+    arrangement: "wide", signs, labels, reverse, tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = tagAt(t); return [t.id, [at[0], at[1] - TAG.gap, at[2]]]; })), tagH: TAG.h, tagW: 1, tagType: 1,
+    locks: locksOf(tanks, LOCK_MARK.size, LOCK_MARK.gap), lockSize: LOCK_MARK.size,
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },
@@ -944,7 +953,7 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
  *  up and `feeStep` apart, and come down the channel `feeX0` off the tank and `feeDX` apart. */
 const TALL = {
   S: 4.4, off: 0.1, pitch: 7.8, gap: 1.2, stub: 1.15, inAt: 0.75, stubAt: 0.88, lock: 0.55,
-  feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 1.8,
+  feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 2.4,
   portUp: 1.7, label: 0.5,
 } as const;
 /** The rows, top to bottom; Locked stands under them in the staked column. */
@@ -1115,7 +1124,6 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   // the columns' words and their rules went, and the circles came down onto the tanks (`portUp`). A
   // tank's words stand beside it, outside the headers.
   const signs: PlantLayout["signs"] = [];
-  const rules: PlantLayout["rules"] = [];
   const labels: PlantLayout["labels"] = new Map();
   for (const t of tanks) labels.set(t.id, [t.plane === "liquid" ? Lx - TALL.label : riseMax + TALL.label, t.y + h / 2, Z]);
   labels.set("io.in", [Lx - r - TALL.label, portY, Z]);
@@ -1125,7 +1133,8 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   return {
     // Every tank's tag, its figures a size up and hung clear of the base (`TAG`'s tall values); the rows
     // stand far enough apart for it (`TALL.pitch`). Beside the tank only its name stands (`PlantLabels`).
-    arrangement: "tall", signs, rules, labels, reverse, tagH: TAG.hTall, tagW: TAG.wTall, tagType: TAG.typeTall,
+    arrangement: "tall", signs, labels, reverse, tagH: TAG.hTall, tagW: TAG.wTall, tagType: TAG.typeTall,
+    locks: locksOf(tanks, LOCK_MARK.sizeTall, LOCK_MARK.gapTall), lockSize: LOCK_MARK.sizeTall,
     tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = tagAt(t); return [t.id, [at[0], at[1] - TAG.gapTall, at[2]]]; })),
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors,
     scaleLines: [

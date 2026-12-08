@@ -11,14 +11,16 @@
 import type { Vec3 } from "./plantLayout";
 
 /** The rides as flat segments: per segment `ax ay az bx by bz d0 len` (d0 the ride's distance at `a`),
- *  and the longest ride's length — where the front ends. */
-export function laySegments(rides: readonly (readonly Vec3[])[]): { segs: Float64Array; total: number } {
+ *  and the longest ride's length — where the front ends. `start` is where these rides begin on the
+ *  front: a later PHASE's rides start past an earlier one's end (user, 2026-12-08: "draw the pipes first
+ *  for issued, then for removed and they each their own timing"), so one front lays both in turn. */
+export function laySegments(rides: readonly (readonly Vec3[])[], start = 0): { segs: Float64Array; total: number } {
   let n = 0;
   for (const r of rides) n += Math.max(0, r.length - 1);
   const segs = new Float64Array(n * 8);
-  let i = 0, total = 0;
+  let i = 0, total = start;
   for (const r of rides) {
-    let d = 0;
+    let d = start;
     for (let k = 1; k < r.length; k++) {
       const a = r[k - 1], b = r[k];
       const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);

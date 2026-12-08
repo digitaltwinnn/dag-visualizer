@@ -32,20 +32,38 @@ interface SignPaint { canvas: HTMLCanvasElement; align: "left" | "center" | "rig
 const SS = 2;
 const W = 512 * SS, H = 64 * SS;
 
-/** THE STAKED TAGS' LOCK (user, 2026-12-08: "The staked icon is very small" → the lock on the staked
- *  tags, over 2026-12-07's one lock by the row's word): lucide's `lock`, the app's one glyph set, drawn
- *  in the tag's own ink just before the share, at the figures' size. Its box and the gap after it, as
- *  fractions of the figures' font size. */
-const LOCK_EM = 0.72, LOCK_GAP_EM = 0.22;
 
-/** Lucide's `lock` (24-unit box, 2-unit stroke), `px` square, its left at `x`, centred on `cy`. */
-function drawLock(ctx: CanvasRenderingContext2D, x: number, cy: number, px: number): void {
+/** A STAKED TANK'S LOCK (user, 2026-12-08: "lock icon too small, should be much more clear (perhaps even
+ *  large and next to the container"): lucide's `lock`, the app's one glyph set, `size` world units square
+ *  centred at (`x`, `y`, `z`), white ink tinted by the material like every sign. A heavier stroke on
+ *  paper, as the words take a heavier weight there. */
+export function makeLock(colors: SceneColors, x: number, y: number, z: number, size: number): THREE.Mesh {
+  const c = document.createElement("canvas");
+  c.width = c.height = LOCK_CANVAS;
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.LinearFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(size, size),
+    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(wordInk(colors)), transparent: true, depthWrite: false, toneMapped: false }),
+  );
+  mesh.position.set(x, y, z);
+  mesh.renderOrder = 4;
+  const ctx = c.getContext("2d")!;
+  drawLock(ctx, LOCK_CANVAS * 0.08, LOCK_CANVAS / 2, LOCK_CANVAS * 0.84, isLightGround(colors) ? 2.4 : 2);
+  tex.needsUpdate = true;
+  return mesh;
+}
+const LOCK_CANVAS = 128 * SS;
+
+/** Lucide's `lock` (24-unit box, `stroke`-unit stroke), `px` square, its left at `x`, centred on `cy`. */
+function drawLock(ctx: CanvasRenderingContext2D, x: number, cy: number, px: number, stroke = 2): void {
   const k = px / 24;
   ctx.save();
   ctx.translate(x, cy - px / 2);
   ctx.scale(k, k);
   ctx.strokeStyle = "rgba(255,255,255,1)";
-  ctx.lineWidth = 2;
+  ctx.lineWidth = stroke;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.beginPath();
@@ -119,10 +137,10 @@ export function setSignText(mesh: THREE.Mesh, text: string): void {
 
 /** A TANK'S PANEL (user, 2026-12-06: "a front panel to each place to show the amount + percentage";
  *  then the amount went, the scale marks state it): a tag `w` × `h` world units hanging with its top
- *  centre at (`x`, `y`, `z`) — a faint plate with a hairline edge and the tank's share, a staked tank's
- *  led by the lock (`lead`). White ink tinted by the material, like every sign; its words are written
- *  by `setPanelText`, only when they change. */
-export function makePanel(colors: SceneColors, x: number, y: number, z: number, w: number, h: number, type = 1, lead?: "lock"): THREE.Mesh {
+ *  centre at (`x`, `y`, `z`) — a faint plate with a hairline edge and the tank's share. White ink
+ *  tinted by the material, like every sign; its words are written by `setPanelText`, only when they
+ *  change. */
+export function makePanel(colors: SceneColors, x: number, y: number, z: number, w: number, h: number, type = 1): THREE.Mesh {
   const c = document.createElement("canvas");
   c.width = Math.round(PANEL_PX * (w / h));
   c.height = PANEL_PX;
@@ -136,12 +154,12 @@ export function makePanel(colors: SceneColors, x: number, y: number, z: number, 
   mesh.position.set(x, y - h / 2, z);
   mesh.renderOrder = 4;
   // `type`: the figures' size as a multiple of the shipped fractions (`PANEL_LOOK`).
-  mesh.userData.panel = { canvas: c, text: "\u0000", type, paper: isLightGround(colors), lead } satisfies PanelPaint;
+  mesh.userData.panel = { canvas: c, text: "\u0000", type, paper: isLightGround(colors) } satisfies PanelPaint;
   return mesh;
 }
 
 /** A panel's paint state: its words' key, the figures' size multiple and the ground it was painted for. */
-interface PanelPaint { canvas: HTMLCanvasElement; text: string; type: number; paper: boolean; lead?: "lock" }
+interface PanelPaint { canvas: HTMLCanvasElement; text: string; type: number; paper: boolean }
 
 /** The panel's canvas height (px); its width follows the tag's proportions. */
 const PANEL_PX = 96 * SS;
@@ -181,18 +199,8 @@ function paintPanel(mesh: THREE.Mesh, share: string | null, state: string): void
     ctx.fillText(state, cw / 2, ch / 2, cw - 8 * SS);
   } else {
     (ctx as CanvasRenderingContext2D & { fontVariantNumeric?: string }).fontVariantNumeric = "tabular-nums";
-    const weight = d.paper ? WORD_LOOK.weightPaper : 500;
-    ctx.font = font(PANEL_LOOK.share, weight);
-    if (d.lead) {
-      // The lock and the share as ONE centred line; past the tag's width the pair shrinks together.
-      let fs = Math.round(ch * Math.min(0.8, PANEL_LOOK.share * d.type));
-      const avail = cw - 8 * SS, run = (f: number) => f * (LOCK_EM + LOCK_GAP_EM) + ctx.measureText(share).width * (f / fs);
-      if (run(fs) > avail) { fs = Math.floor(fs * (avail / run(fs))); ctx.font = `${weight} ${fs}px system-ui, -apple-system, sans-serif`; }
-      const tw = ctx.measureText(share).width, lock = fs * LOCK_EM, start = (cw - (lock + fs * LOCK_GAP_EM + tw)) / 2;
-      drawLock(ctx, start, ch / 2, lock);
-      ctx.textAlign = "left";
-      ctx.fillText(share, start + lock + fs * LOCK_GAP_EM, ch / 2);
-    } else ctx.fillText(share, cw / 2, ch / 2, cw - 8 * SS);
+    ctx.font = font(PANEL_LOOK.share, d.paper ? WORD_LOOK.weightPaper : 500);
+    ctx.fillText(share, cw / 2, ch / 2, cw - 8 * SS);
   }
   ((mesh.material as THREE.MeshBasicMaterial).map as THREE.CanvasTexture).needsUpdate = true;
 }

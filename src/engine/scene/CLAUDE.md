@@ -880,22 +880,32 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   Engine arms the begin/release pair (`entryBeatBoundary.test.ts` lists this view): (1) the VESSELS FALL
   INTO PLACE at once, while the camera flies in — each from `VESSEL_LIFT` vessel heights above, fading in
   on the shared fall (`entryBeat.entryStep`), column after column along the plant's long axis, each
-  column's staked tank before its liquid one (`plantLayout.entryStarts`, `PLANT_ENTRY_STAG`). **A vessel
-  is furniture and waits on no data** (same day: "its furniture, so does not need to wait on any data"):
-  until the holders are read every LIQUID tank stands as its empty shell (`Engine._plantShares`); a
-  staked tank stands only once a reading says it holds something (`tankOnStage`), and one a reading puts
-  on the stage mid-entry falls in from then (`Tank.onAt`). (2) The PIPES LAY THEMSELVES once the camera
-  has landed (`cameraRig.FLIGHT_DUR`) and the last vessel stands, over `LAY_S`: every pipe's glass is
-  drawn up to one moving FRONT along the flow, with a glowing tip behind it — from Issued along the
-  header and down each drop, from each holder up its fee lane and on into Removed, along each staking
-  pipe. `domain/pipeLay.ts` measures a point's distance as the earliest any bead ride through it has
+  column's staked tank before its liquid one (`plantLayout.entryStarts`, `PLANT_ENTRY_STAG`). **ALL THE
+  CONTAINERS FALL TOGETHER** (user, 2026-12-08: "draw all containers, then input pipes, then output pipes,
+  then fills" — Foundation's staked tank fell on its own seconds after the rest): which staked tanks stand
+  is a reading's to say (`tankOnStage`), so the fall waits until the plant's CAST is known (`setLevels`'
+  `castKnown`, true from the first supply reading; a re-entry knows it at once), at most `CAST_WAIT_S`
+  (4 s). Before any reading NO staked tank stands, Community's included (`Engine._plantShares`), and
+  every liquid tank stands as its empty shell (rule 10); past the wait the shells fall alone and a staked
+  tank a later reading brings falls in then (`Tank.onAt`). Measured on a cold load: the cast at ~3 s.
+  (2) The PIPES LAY THEMSELVES once the camera has landed (`cameraRig.FLIGHT_DUR`, counted from the
+  entry's start) and the last vessel stands, in TWO PHASES (user, same day: "draw the pipes first for
+  issued, then for removed and they each their own timing"): the Issued side over `LAY_IN_S` (1.1 s), then
+  the Removed side over `LAY_OUT_S` (0.8 s). Every pipe's glass is drawn up to a moving FRONT along the
+  flow, with a glowing tip behind it — from Issued along the header and down each drop and along each
+  staking pipe, then from each holder up its fee lane and on into Removed (the Removed side's rides are
+  measured from where the Issued side ends, `pipeLay.laySegments`' `start`). `domain/pipeLay.ts` measures a point's distance as the earliest any bead ride through it has
   travelled there, baked once per layout into a per-vertex `aLay` (`SupplyView._bakeLay`, ~7 ms) that
   the shared glass shader discards past `uLay`. (3) Once the pipes are laid AND the choreography has
   released the beat, each tank's CONTENTS GROW UP FROM THE VESSEL'S BOTTOM to their level (eased out, the
   same column order). (4) Last, the LEGEND fades in over `LEGEND_S`: Issued and Removed with their
   clocks, every sign and word, the rules, the measuring marks and their figures, the share tags (`_fades`
-  rides the furniture alpha × this step; the vessels and pipes ride the furniture alpha alone). Then the
-  beads flow. Measured from a Geography switch: vessels 0–1.0 s after the boundary, pipes 1.4–2.5 s,
+  rides the furniture alpha × this step; the vessels and pipes ride the furniture alpha alone), and the
+  phone's DOM names with them (`SupplyView.wordsAlpha`, the layer's opacity, set by the Engine: the
+  names rendered from the supply READINGS' keys and showed once the furniture faded in, so before the
+  holders were read Community's name stood alone, before anything else — user: "this points to bad
+  code"; `PlantLabels` now names every liquid tank of the roster and the scene's anchors decide). Then
+  the beads flow. Measured from a Geography switch: vessels 0–1.0 s after the boundary, pipes 1.4–2.5 s,
   contents 2.5–3.5 s, legend 3.5–4.0 s. The rise is the arrival's alone: the level it reaches is the
   measured one, and every later reading lands whole (rule 10). Reduced motion takes the fades alone:
   nothing falls, the pipes stand laid, nothing grows.
@@ -1041,19 +1051,13 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **NOTHING STANDS UNDER THE TANKS** (user, 2026-12-07: "Do we really need the plates and backwall? It
   looks distracting at times"): the pads, the uprights and the faint panes between them are gone. Each
   vessel stands on its own base (`plantLayout.TANK_BASE`, the one home for its size); its tag hangs
-  `TAG.gap` under the row's rule (user, 2026-12-08: "the plates with % should keep a little distance
-  from the line"), each column's sign stands under its staked tags on its tanks — Team's four columns by their
-  containers' names, never "Team" (user, 2026-12-07: "mention the separate container names (like on
-  phone)") — each row's word stands at the end of a HAIRLINE RULE along the front edge of its row's floor
-  (`PlantLayout.rules`, the words' ink at `PLANT_LOOK.rule`; user, same day: "Liquid and staked are now
-  just text, how can we show the whole row/column relates to it?" → "try the hairline line"; the tags
-  hang from it; on the phone each column's head stands on a rule as wide as its column instead, user:
-  "what about phone?") — and
-"Liquid" / "Staked" stood past the last base until 2026-12-08 (below). The columns' spacing says the groups; the staking pipe
-  and the shared highlight join a column's two tanks. **The Staked word wears lucide's lock** (user,
-  2026-12-07, option B: "go with the lock by the label") — drawn into the same sign texture before the
-  word (`PlantSign.makeSign`'s `lead: "lock"`, centred with the word on the tall plant's column head),
-  never a lock per tank; `signLead` widens the fit box by it. The next bullet describes the plant before this.
+  `TAG.gap` under it (user, 2026-12-08: "the plates with % should keep a little distance from the line"),
+  and each column's sign stands under its staked tags — Team's four columns by their containers' names,
+  never "Team" (user, 2026-12-07: "mention the separate container names (like on phone)"). The columns'
+  spacing says the groups; the staking pipe and the shared highlight join a column's two tanks. (Row
+  words on hairline rules, a lock drawn before the Staked word, then a lock on each staked tag stood here
+  from 2026-12-07 to 2026-12-08; the no-words bullet below is what replaced them.) The next bullet
+  describes the plant before this.
 - **A PAD stood under each group in each row, and two UPRIGHTS joined a group's pair** (user,
   2026-12-05: option D in the companion, over the long shelves and the back walls — "I'm not sure
   about showing the actual shelves and backpanels"). `plantLayout.shelves` is one slab per group per
@@ -1266,7 +1270,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   busy and they often overlap"). A tank's label hangs under the FRONT EDGE of its shelf (below the
   tank, clear of the pipes and the deck's title) and states its AMOUNT alone — its level already draws
   the share, and a measured zero says nothing at rest. The column's name and its share (muted) stand
-  at the bracket's foot, under the staked row's amounts; the deck carries no name in the scene (user, 2026-12-04) — its Input and Output terminals name it; one card and one explorer row, "Input and output", cover both (the `deck` bracket). A committed container lights its liquid tank and its group's staked tank (`containerStakeOf`). **Team's slab picks nothing** (user, 2026-12-07: "no 'team' grouping at all"): `isPlantSubject` keeps it out of the pick list, so only its containers answer the pointer. **The staked row stands a unit lower** (`plantLayout` `STK_Y` −1, same day: the delegators' header "sits way to close" to the staked tanks): the header keeps y 5.45, ~1.45 clear of the tanks under it. Team's
+  at the bracket's foot, under the staked row's amounts; the deck carries no name in the scene (user, 2026-12-04) — its Input and Output terminals name it; one card and one explorer row, "Input and output", cover both (the `deck` bracket). A committed container lights its liquid tank and its group's staked tank (`containerStakeOf`). **Team's slab picks nothing** (user, 2026-12-07: "no 'team' grouping at all"): `isPlantSubject` keeps it out of the pick list, so only its containers answer the pointer. **The staked row stands lower** (`plantLayout` `STK_Y` −1.6: a unit on 2026-12-07, the delegators' header "sits way to close" to the staked tanks; 0.6 more on 2026-12-08 with the header, `STAKED_HEADER_Y` 4.85, so the liquid row's share tags stand clear of it — "the plates with % should stay clear of the horizontal stake pipe"). Team's
   liquid tanks are said short on the scene (`plantNames.plantSceneName`: "Stardust", "Foundation"; the
   cards keep the full names). The hovered or committed tank — or every tank of a hovered or committed
   bracket — states the whole line, name, amount and share.
@@ -1592,14 +1596,18 @@ order and the top face keeps its level.
   rows the level camera looks down, so a tank's back rim rises into the plate over it). The phone pose
   sits on the plant's middle (`FOCI.supplyTall`, 0–55.4 since Locked left), back far enough for the
   clocks to stay inside the screen. `PlantLabels` keeps only the names beside the tanks.
-- **No "Liquid" / "Staked" words; the staked tags wear the lock** (user, 2026-12-08, on the phone: "can
-  you place the liquid/staked text elsewhere so we can zoom in the starting position a bit more? The
-  staked icon is very small" → option A, the lock on the staked tags; then "same for normal mode?").
-  Neither plant names a row or a column (`PlantLayout.signs` holds the groups' names alone): the liquid
-  reads as liquid, and every staked tank's tag leads its share with lucide's lock at the figures' size
-  (`makePanel`'s `lead`; the pair shrinks together past the tag's width). The wide plant keeps its row
-  rules, first base to last, since the tags hang from them; the phone's column heads and their rules
-  went, the circles came down onto the tanks (`TALL.portUp` 1.7), the columns moved right to centre the
+- **No "Liquid" / "Staked" words and no rules; a LARGE LOCK stands beside each staked tank** (user,
+  2026-12-08, on the phone: "can you place the liquid/staked text elsewhere so we can zoom in the
+  starting position a bit more?"; then "If we have the locks, remove the thin horizontal line also" and
+  "lock icon too small, should be much more clear (perhaps even large and next to the container …)").
+  Neither plant names a row or a column (`PlantLayout.signs` holds the groups' names alone, the tall
+  plant none) and neither draws a row rule: the liquid reads as liquid, and every staked tank has
+  lucide's lock beside it, in the words' ink (`PlantLayout.locks` / `lockSize`, `LOCK_MARK`;
+  `PlantSign.makeLock`), fading with the legend. It stands up by the RIM (same day: "a bit larger and
+  placed more to the top of the container"), its top `LOCK_MARK.top` under it and measured from the rim
+  band (`TANK_BASE.band`), where Team's columns leave more room than at the wider bases; on the phone
+  the fee bundle stands further right for it (`TALL.rise0` 2.4: "its touching the transfer fees line"). The tags hang `TAG.gap` under the base. On the phone
+  the column heads went, the circles came down onto the tanks (`TALL.portUp` 1.7), the columns moved right to centre the
   plant with the names beside it (`TALL.off` 0.1), its tags are `TAG.wTall` × the tank wide, and
   `FOCI.supplyTall` stands ~7% closer. **Both clocks stand OVER their names on the phone too** (same day:
   "the 'epoch' and 'seconds ago' text is very small on phone" — beside the circle there was no room to
@@ -1618,8 +1626,13 @@ order and the top face keeps its level.
   green/gray; should be more vivid cyan", "the plates with the % are also hardly visible", "the colored
   beads in light mode … need to be vibrant"): paper blends in linear light, so translucent dark ink reads
   pale. There a plain pipe IS the accent (`SceneColors.core`) at a denser body (`tubeBodyPaper` 0.75),
-  lit or not; a bead and a plain pipe's trail are the accent on both grounds, and the trail's fade toward
-  the page runs through `BEAD_LOOK.trailCurvePaper` so it holds its hue; the words take the muted ink
+  lit or not; a bead and a plain pipe's trail are the accent on both grounds — and on paper a bead is
+  DEEPER than its pipe (same day: they were "lighter than the pipe fill instead of darker/vivid"): it and
+  its trail's head take `BEAD_LOOK.deepPaper` of the way to the foreground ink, and the trail fades back
+  into the PIPE'S own colour, never toward the page (that fade read as a pale streak in the dense
+  tube); the liquid's SURFACE DISC is opaque on paper (`PLANT_LOOK.capPaper`) and keeps the accent
+  (`capLiftPaper`; same day: a near-empty tank showed "too much of the dark bottom", and Metagraphs'
+  film mirrored the studio env white — "why is the metagraph fill so shiny on top"); the words take the muted ink
   `WORD_LOOK.inkPaper` of the way to the foreground at weight 600, and the tags' plates a firmer fill,
   edge and line (`WORD_LOOK.plate*`). Measured on the page: words and plates 5.6:1, the header pipe 3.6:1.
 - **A hovered line lights its whole way** (user, 2026-12-06: "hover a pipe from metagraph to fees should
