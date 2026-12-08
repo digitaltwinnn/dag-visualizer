@@ -8,7 +8,14 @@
 // The flow's geometry is the rides the beads take (`PlantLayout.beadPaths`, `.branches`, a pipe's own
 // path): a point on a pipe is reached at the EARLIEST distance any ride passing it has travelled there.
 // Pure arithmetic over plain arrays (rule 1); the scene bakes it once per layout into a vertex attribute.
-import type { Vec3 } from "./plantLayout";
+import { pipeSide, type PlantLayout, type Vec3 } from "./plantLayout";
+
+/** The lay's TIP: how long the glowing stretch behind the front is (world units) — the front also runs
+ *  this far past each phase's end, so a phase's last stretch finishes glowing before the next begins. */
+export const LAY_TIP = 0.9;
+/** How near the nearest ride another must pass to count as running through a point (the rides are
+ *  unrounded polylines; a pipe's corner is rounded at `PIPE_BEND`). */
+export const LAY_TOL = 0.12;
 
 /** The rides as flat segments: per segment `ax ay az bx by bz d0 len` (d0 the ride's distance at `a`),
  *  and the longest ride's length — where the front ends. `start` is where these rides begin on the
@@ -66,4 +73,23 @@ export function layAt(segs: Float64Array, x: number, y: number, z: number, tol: 
   let d = Infinity;
   for (let s = 0; s < n; s++) if (dist[s] <= best + tol) d = Math.min(d, along[s]);
   return Number.isFinite(d) ? d : 0;
+}
+
+/** THE PLANT'S LAY IN TWO PHASES (user, 2026-12-08: "draw the pipes first for issued, then for removed and
+ *  they each their own timing"): every ride on the Issued side — the mint header, its drops, the
+ *  delegators' rides on along the staked row, the staking pipes — measured from 0; then every ride on the
+ *  Removed side — the fee lines, the collector, the neck — measured from where the Issued side ends past
+ *  its tip (`layIn`), so one front lays them in turn. `layTotal` is where the front ends. */
+export function layPhases(L: PlantLayout): { segs: Float64Array; layIn: number; layTotal: number } {
+  const inRides: Vec3[][] = [], outRides: Vec3[][] = [];
+  for (const [id, path] of L.pipes) (pipeSide(id) === "out" ? outRides : inRides).push([...(L.beadPaths.get(id) ?? path)]);
+  for (const [, bs] of L.branches) for (const b of bs) inRides.push([...b.path]);
+  const first = laySegments(inRides);
+  const layIn = first.total + LAY_TIP;
+  const second = laySegments(outRides, layIn);
+  const layTotal = Math.max(second.total, layIn);
+  const segs = new Float64Array(first.segs.length + second.segs.length);
+  segs.set(first.segs);
+  segs.set(second.segs, first.segs.length);
+  return { segs, layIn, layTotal };
 }
