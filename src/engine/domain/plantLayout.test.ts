@@ -3,6 +3,7 @@ import {
   FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
+import { MINT_CLASSES } from "@/src/data/supplyFacts";
 
 /** The fees' collector as one span: its two wide pieces, meeting at its tee, from left to right. */
 const collectorOf = (L: ReturnType<typeof layoutPlant>): Vec3[] => {
@@ -114,6 +115,9 @@ describe("plantLayout", () => {
   });
   it("the deck is one subject: the mint's drops and the fee lines are its parts", () => {
     expect(partsOf("deck", ["dor"])).toEqual(expect.arrayContaining(["drop.protocol", "drop.delegators", "fee.dor", "fee.transfers"]));
+    // The mint's drops are the protocol's own classes, in its order: the layout keeps a copy (domain
+    // imports data TYPES only), held to `supplyFacts.MINT_CLASSES` here.
+    expect(partsOf("deck", []).filter((p) => familyOf(p) === "drop")).toEqual(MINT_CLASSES.map((c) => `drop.${c}`));
     expect(partsOf("team", ["dor"])).toEqual(PARTS_OF.team);
     // Listed networks first, then the unlisted networks' line, then the transfers'.
     expect(partsOf("deck", ["dor", "ded"]).slice(-4)).toEqual(["fee.dor", "fee.ded", UNLISTED_FEE_LINE, "fee.transfers"]);
