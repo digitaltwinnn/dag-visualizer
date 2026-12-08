@@ -112,7 +112,9 @@ import type { SceneView } from "./SceneView";
  *  and the denser frozen stake), `paperFill` the gain both take on the light ground (there the liquid
  *  is ink and needs the body), `diffuse` how much of the lit colour the contents keep on dark (the
  *  rest is `emissive`, their own glow, so the level reads the same under any rig), `cap` the surface
- *  disc, `capLift` how far the disc is lifted toward the pale end, `frozen` how far the stake is (`frozenPaper` on the light ground, where the rind darkens its edges instead of whitening them) and
+ *  disc, `backPaper` the share of the focus row's step back a unit takes on the light ground (user,
+ *  2026-12-08: "reduce the fade/dim effect a bit in light mode" — there the dimmed glass and pipes went
+ *  nearly to the page), `capLift` how far the disc is lifted toward the pale end, `frozen` how far the stake is (`frozenPaper` on the light ground, where the rind darkens its edges instead of whitening them) and
  *  `thaw` how far its unbonding band comes back toward liquid, `trim` the base and the rim band,
  *  `edge` the rim hairlines, `scale` the
  *  scale marks (one per round step of $DAG), and `inset` how much of the vessel's radius the contents fill. `plate` is the gain a MEASURED ZERO's film takes
@@ -129,7 +131,7 @@ export const PLANT_LOOK: Readonly<{
   rindFrozen: number; rindPow: number;
   rough: number; roughFrozen: number; coat: number; env: number; envPaper: number; metal: number; trimRough: number;
   fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
-  cap: number; capPaper: number; capLift: number; capLiftPaper: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
+  backPaper: number; cap: number; capPaper: number; capLift: number; capLiftPaper: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
   edge: number; scale: number; inset: number; plate: number;
   fit: number; fitPaper: number;
   pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
@@ -148,7 +150,7 @@ export const PLANT_LOOK: Readonly<{
   // film and the fill's glossy top mirror the studio env white at some angles. Opaque, it is the one
   // face the liquid shows from above, at every level and angle alike.
   // Its colour stays the accent's: lifted toward the paper's pale end it went grey (`capLiftPaper`).
-  cap: 0.55, capPaper: 1, capLift: 0.3, capLiftPaper: 0.08, frozen: 0.8, frozenPaper: 0.3, thaw: 0.5, trim: 0.3,
+  backPaper: 0.75, cap: 0.55, capPaper: 1, capLift: 0.3, capLiftPaper: 0.08, frozen: 0.8, frozenPaper: 0.3, thaw: 0.5, trim: 0.3,
   edge: 0.3, scale: 0.35, inset: 0.93, plate: 0.35,
   // THE FOCUS LIGHTS THE VESSEL, NEVER ITS CONTENTS (user, 2026-12-06: "instead of highlighting the
   // contents of the container (gets too bright) highlight the container instead (outer rims etc)"):
@@ -1683,8 +1685,9 @@ export class SupplyView implements SceneView {
   private _applySubject(): void {
     // A deck side means something on the deck alone, the staked half on any other subject.
     const s = this._subject, side = s != null && this._side != null && isHolderSide(this._side) !== (s === "deck") ? this._side : null;
-    // What survives of a unit that is not the subject's: the row's `back` is how far it steps back.
-    const back = 1 - FOCUS_ROWS.supply.back;
+    // What survives of a unit that is not the subject's: the row's `back` is how far it steps back, a
+    // little less on paper (`PLANT_LOOK.backPaper`).
+    const back = 1 - FOCUS_ROWS.supply.back * (isLightGround(this._colors) ? PLANT_LOOK.backPaper : 1);
     const sBracket = s == null ? null : isBracketId(s) ? s : bracketOf(s);
     if (s == null && this._allTanks) {
       for (const t of this._tanks) { t.presenceT = 1; t.focusT = 1; }
@@ -2138,6 +2141,7 @@ export class SupplyView implements SceneView {
     this._colors = c;
     this._beads.setColors(c);
     this._restyle();
+    this._applySubject(); // the step back is the ground's (`backPaper`)
   }
 
   /** The identity scene map (network → hue): a fee line and its beads wear their network's hue.

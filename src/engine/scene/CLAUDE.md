@@ -1143,7 +1143,8 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   standing)` is the one rule (tested): a pipe is lit when it is the subject, one of the subject group's
   own lines, or runs to one of the subject's tanks that STANDS (a staked tank at zero is off the stage,
   so the delegators' drop is not that group's). Every other tank and pipe keeps `1 − back` of its
-  presence (`FOCUS_ROWS.supply.back`, 0.7). **The highlight is the tube's BODY, not its opacity** (same
+  presence (`FOCUS_ROWS.supply.back`, 0.85; on paper `PLANT_LOOK.backPaper` 0.75 of it, so an unlit unit
+  keeps ~0.36 — user, 2026-12-08: "reduce the fade/dim effect a bit in light mode"). **The highlight is the tube's BODY, not its opacity** (same
   day: "you only dim or also highlight?" — a pipe rests at 0.8 opacity, so the boost had no room): a lit
   pipe's glass fills with its colour (`PLANT_LOOK.tubeLit` × focus on `uBody`). A valve run stands
   awake while it is the subject's (its focus overrides `idle`). Each piece of the staked row's header
