@@ -823,6 +823,16 @@ describe("the tall arrangement (a phone)", () => {
     }
     for (const t of W.tanks) expect(W.labels.get(t.id)![1]).toBe(t.y - TANK_BASE.h);
   });
+  it("on the phone, every line leaving Community's side stays clear under its staking pipe, however many networks", () => {
+    const many = Array.from({ length: 12 }, (_, i) => `net${i}`) as never[];
+    for (const nets of [["dor", "ded"] as never[], many]) {
+      const L = layoutPlant(nets, "tall");
+      const ly = L.pipes.get("lock.community")![0][1];
+      const leaving = [...L.pipes].filter(([id]) => id === "fee.transfers" || isCommunityLine(id)).map(([, run]) => run[0][1]);
+      expect(leaving.length).toBeGreaterThan(0);
+      for (const y of leaving) expect(y).toBeLessThan(ly - 3 * FITTING_R);
+    }
+  });
   it("each staked tank's lock stands beside it, its top just under the rim, clear of its neighbours", () => {
     for (const [L, size, gap] of [[W, LOCK_MARK.size, LOCK_MARK.gap], [T, LOCK_MARK.sizeTall, LOCK_MARK.gapTall]] as const) {
       const staked = L.tanks.filter((t) => t.plane === "staked");

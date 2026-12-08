@@ -1081,7 +1081,8 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   Metagraphs never fill (same day: "Metagraphs won't stake, so use the space wisely and don't reserve
   room for future unexpected scenario") — and the lanes fan in to ONE collector that rises outside the
   staked column to Fees. Team's rows stand well apart. Community's lines leave low on its side
-  and come down the channel, nested. The view draws whatever the layout returns and knows no
+  and come down the channel, nested, the highest (the transfers') `TALL.lockClear` under the staking pipe
+  leaving the same side (user, 2026-12-08: it overlapped it; the lines' step closes up with many networks). The view draws whatever the layout returns and knows no
   arrangement: sign places (`signs`) and label places (`labels`) are layout data too. The Engine picks
   by tier (`plantArrangement(breakpointOf(width))`), re-lays on a resize that crosses it
   (`_relayPlant`), and the tall plant has the view's one state-keyed pose (`FOCI.supplyTall`).

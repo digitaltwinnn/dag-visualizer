@@ -950,10 +950,13 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
  *  next, `gap` the extra between two groups (1.2: the phone's level camera looks down on the low rows, so a tank's back rim rises into the plate over it), `stub` the length of EVERY level branch from a mainline into a tank's wall — a mint drop off the header outside the liquid column, a stub off the delegators' channel into a staked tank — one length on both sides (user, 2026-12-07: "the length of the vertical pipe section from its mainline should be the same for the liquid and staking containers"), `rise0`/`riseDX` how far outside the staked tanks the first fee riser stands and the risers' pitch. A pipe
  *  meets a tank's SIDE here: `inAt` the height (× tank height) a mint drop or a stub enters at,
  *  `lock` the valve run's. Community's fee lines leave low on its right side, `feeBase`
- *  up and `feeStep` apart, and come down the channel `feeX0` off the tank and `feeDX` apart. */
+ *  up and `feeStep` apart — closer when that would bring the highest (the transfers') within `lockClear`
+ *  of the staking pipe leaving the same side (user, 2026-12-08: the transfers' line "should go down a bit,
+ *  not to overlap with the 'community staking' pipe that already sits at the center") — and come down
+ *  the channel `feeX0` off the tank and `feeDX` apart. */
 const TALL = {
   S: 4.4, off: 0.1, pitch: 7.8, gap: 1.2, stub: 1.15, inAt: 0.75, stubAt: 0.88, lock: 0.55,
-  feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 2.4,
+  feeBase: 0.3, feeStep: 0.2, lockClear: 0.7, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 2.4,
   portUp: 1.7, label: 0.5,
 } as const;
 /** The rows, top to bottom; Locked stands under them in the staked column. */
@@ -1086,8 +1089,9 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   tees.push(mf.tee);
   // `ride`: the bead's way, on along the collector and up the neck; else the drawn pipe, to the collector.
   const up = (rank: number, ride = false): Vec3[] => [[riseX(rank), laneY(rank), Z], ...(ride ? mf.tail(riseX(rank)) : [mf.lane(riseX(rank))])];
+  const comStep = Math.min(TALL.feeStep, (h * TALL.lock - TALL.lockClear - TALL.feeBase) / Math.max(1, n - 1));
   const fromCom = (i: number, rank: number, ride = false): Vec3[] => {
-    const py = base.community + TALL.feeBase + TALL.feeStep * i;
+    const py = base.community + TALL.feeBase + comStep * i;
     return [[xr, py, Z], [downX(i), py, Z], [downX(i), laneY(rank), Z], ...up(rank, ride)];
   };
   fromMet.forEach((net, rank) => {
