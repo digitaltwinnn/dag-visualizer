@@ -75,8 +75,6 @@ export function stakeValidatorsKeyOf(): string {
   return `stake:${STORE_NS}:validators`;
 }
 
-/** provider key → the lookup's provider name (`fleetGeo.ts` `providerNames`), one hash for the
- *  store, so a reader can name a host whose nodes have since gone. */
 /** EACH HOLDER WALLET'S STAKE (2026-12-03, the Supply view): one hash, a field per wallet address
  *  holding its last reading as JSON, `tried.<address>` when it was last asked, and the sampler's two
  *  markers (`app/api/supply/stakeSample.ts`). A current reading only, overwritten in place. */
@@ -84,6 +82,8 @@ export function stakeWalletsKeyOf(): string {
   return `stake:${STORE_NS}:wallets`;
 }
 
+/** provider key → the lookup's provider name (`fleetGeo.ts` `providerNames`), one hash for the
+ *  store, so a reader can name a host whose nodes have since gone. */
 export function ispNamesKeyOf(): string {
   return `geo:${STORE_NS}:isp`;
 }
