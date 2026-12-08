@@ -9,7 +9,7 @@ const of = (rows: [PlantId, TankReading | null][]) => new Map<PlantId, TankReadi
 
 describe("a plant subject's figures", () => {
   it("a tank states its amount and its share", () => {
-    expect(plantFigure("locked", read)).toEqual({ text: "100 $DAG", chip: "10.0%" });
+    expect(plantFigure("liq.community", of([["liq.community", { amount: 100, share: 0.1 }]]))).toEqual({ text: "100 $DAG", chip: "10.0%" });
     expect(plantFigure("liq.community", of([["liq.community", { amount: 5, share: 0.5, floor: true }]]))).toEqual({ text: "at least 5 $DAG", chip: "50.0%" });
   });
   it("a group states what it owns and its share", () => {

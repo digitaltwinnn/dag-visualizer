@@ -38,7 +38,8 @@ describe("the holder cards' facts", () => {
     expect(team.share).toBeCloseTo(488e6 / S.ledger, 12);
     expect(bracketHoldings("team", tankReadings(null, H))).toBeNull();
     expect(bracketHoldings("exchanges", tankReadings(S, partitionHolders(S, WALLETS, false)))).toBeNull(); // folded: off the stage
-    expect(bracketHoldings("locked", R)!.owns.amount).toBeCloseTo(84e6, 0);
+    // Locked is no holder (`isPlantSubject`): it owns no tank, so it has no holdings.
+    expect(bracketHoldings("locked", R)).toBeNull();
     expect(bracketHoldings("deck", R)).toBeNull();
   });
   it("a staked tank not read leaves Can spend whole and Owns and the share a floor of what was read", () => {

@@ -25,15 +25,22 @@ function sweep(t: number): void {
 /** A failed read is HELD for the same window a success is (review, 2026-10-25): with no hold,
  *  every tab's poll during an upstream outage re-ran the whole fan-out (globals + every chain)
  *  exactly while the upstream was struggling. Server-side only — the route still answers 503
- *  no-store, so the edge caches nothing and the next window retries. */
+ *  no-store, so the edge caches nothing and the next window retries. A caller whose success is held
+ *  long (an hour) gives its failure a shorter hold of its own (`{ ok, fail }`), so one blip is not
+ *  an hour without a reading. */
 const failedAt = new Map<string, { at: number; ttlMs: number; err: unknown }>();
+
+/** How long an answer is held: one window for both, or a success's and a failure's apart. */
+export type MemoTtl = number | { ok: number; fail: number };
 
 export async function memo<T>(
   key: string,
-  ttlMs: number,
+  ttl: MemoTtl,
   read: () => Promise<T>,
   now: () => number = Date.now,
 ): Promise<{ value: T; ageMs: number }> {
+  const ttlMs = typeof ttl === "number" ? ttl : ttl.ok;
+  const failMs = typeof ttl === "number" ? ttl : ttl.fail;
   const hit = done.get(key);
   const t = now();
   if (hit) {
@@ -57,7 +64,7 @@ export async function memo<T>(
       },
       (e) => {
         inflight.delete(key);
-        failedAt.set(key, { at: now(), ttlMs, err: e });
+        failedAt.set(key, { at: now(), ttlMs: failMs, err: e });
         throw e;
       },
     );

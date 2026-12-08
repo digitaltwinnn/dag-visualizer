@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import type { Figure, LabelRow, MetagraphRow, WalletRow } from "@/src/data/holderCards";
 import { MINT_SPLIT, type TeamTank } from "@/src/data/supplyFacts";
 import { BRIDGE_CHAINS, DAGSCAN_SITE } from "@/src/engine/config";
-import { compactDag, midHash } from "@/src/util/format";
+import { compactDag, midHash, dagAmount, percentWords } from "@/src/util/format";
 
 // THE HOLDER CARDS' PARTS (2026-12-02): the tables and the credit the Vessel card's holder sections
 // share — a tank's wallets, a labelled breakdown, the Metagraphs card's networks. Every row is one the
@@ -16,15 +16,11 @@ import { compactDag, midHash } from "@/src/util/format";
 // section label ("at least"), the deck card's device. Addresses are the card tables' short mono token
 // (`midHash`, the Block card's transfers'), not copyable in a row, as there.
 
-const dag = (v: number) => `${compactDag(v)} $DAG`;
 /** An amount as a card states it: "at least" when some of what it sums was not read, "at most" for a
  *  remainder that still holds named wallets not read. */
-export const figureWords = (f: Figure): string => `${f.floor ? "at least " : f.ceiling ? "at most " : ""}${dag(f.amount)}`;
+export const figureWords = (f: Figure): string => `${f.floor ? "at least " : f.ceiling ? "at most " : ""}${dagAmount(f.amount)}`;
 const rowAddr = (a: string) => midHash(a, 10);
 const fig = (v: number | null) => (v == null ? "···" : compactDag(v));
-
-/** "N wallet(s)". */
-export const walletsWord = (n: number) => `${n.toLocaleString()} ${n === 1 ? "wallet" : "wallets"}`;
 
 /** A tank's wallets: name, address, balance. */
 export function WalletTable({ rows, label = "Wallets", bare = false }: { rows: readonly WalletRow[]; label?: string; /** In a tab that names it: no section label (a balance not read is its row's dash). */ bare?: boolean }) {
@@ -172,7 +168,7 @@ export function MintShare({ tank }: { tank: TeamTank }) {
   if (share == null) return null;
   return (
     <FactGroup className="mt-2.5">
-      <Fact label="Receives">{`${Math.round(share * 100)}% of each mint`}</Fact>
+      <Fact label="Receives">{`${percentWords(share, { digits: 0 })} of each mint`}</Fact>
     </FactGroup>
   );
 }

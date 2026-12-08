@@ -47,8 +47,10 @@ describe("the supply explorer's rows", () => {
   it("a Community whose liquid tank is not read states no share; a staked tank not read makes it a floor; a measured zero is a reading", () => {
     expect(bracketShare("community", new Map([["liq.community", null], ["stk.community", { amount: 1, share: 0.1 }]]))).toBeNull();
     expect(bracketShare("community", new Map<PlantId, { amount: number; share: number } | null>([["liq.community", { amount: 1, share: 0.1 }], ["stk.community", null]]))).toEqual({ share: 0.1, floor: true });
-    const zero = tankReadings({ ...stocks, locked: 0 });
-    expect(bracketShare("locked", zero)).toEqual({ share: 0 });
+    // Nothing staked: the staked tank reads 0, and Community's share is its liquid tank's alone.
+    const zero = tankReadings({ ...stocks, total: stocks.circulated });
+    expect(zero.get("stk.community")).toEqual({ amount: 0, share: 0 });
+    expect(bracketShare("community", zero)).toEqual({ share: stocks.circulated / stocks.ledger });
   });
   it("a container's share is its liquid and its stake together; a stake not read makes it a floor", () => {
     const m = (e: [PlantId, { amount: number; share: number } | null][]) => new Map(e);
@@ -69,7 +71,9 @@ describe("the supply explorer's rows", () => {
     expect(bracketShare("exchanges", r)!.share).toBeCloseTo(0.1, 9); // a staked plate adds 0
     expect(bracketShare("community", r)!.share).toBeCloseTo((600 - 115 + 300 - 25) / 1000, 9);
     // Every $DAG once: the rows and Locked (the vitals' alone) make the whole ledger.
-    const all = supplyHolderRows([], r).reduce((a, x) => a + (x.share ?? 0), 0) + bracketShare("locked", r)!.share;
+    const all = supplyHolderRows([], r).reduce((a, x) => a + (x.share ?? 0), 0) + r.get("locked")!.share;
+    // Locked is no subject: no row, and no holding.
+    expect(supplyHolderRows([], r).map((x) => x.id)).not.toContain("locked");
     expect(all).toBeCloseTo(1, 9);
     // Labels unavailable: Exchanges' tanks are off the stage, so the bracket states no share.
     const folded = tankReadings(big, partitionHolders(big, wallets, false));

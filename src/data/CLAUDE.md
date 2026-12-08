@@ -331,8 +331,8 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   `at` (its ledger part `ledgerAt`), and the one cut into Liquid, Staked and Locked. **`tankReadings` is the ONE source of every
   tank's amount, share and bound** — the scene's levels, the readouts, the explorer rows and the cards all
   read it, so none can state a figure another does not. **A reading is two passes of different ages**
-  (2026-12-03): the ledger part (`ledger`, `delegated`, `locked`, dated `ledgerAt`) is read at most every
-  10 minutes off a rate-limited path, total and circulated (dated `at`) every window; `locked` is HELD from
+  (2026-12-03): the ledger part (`ledger`, `delegated`, `locked`, dated `ledgerAt`) is read every
+  10 minutes off a rate-limited path by the sampler and stored, total and circulated (dated `at`) every window; `locked` is HELD from
   the ledger's own pass (ledger − that pass's total, never `ledgerOld − totalNew`), shares divide by the
   held ledger, and Σ planes may exceed it by the mint since `ledgerAt` — expected, never a mismatch.
   `newerStocks` takes each part only when newer, so a held or older answer moves no level; the band's
@@ -350,8 +350,8 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   group wallet makes it "at most". 30,165 on 2026-12-07.
 - **The live window** (`supplyWindow.ts`): `foldWindow` over the buffered globals and their exact reads
   gives minted (total and by class), burned (snapshot fees and transfer fees) and net; **`useSupplyWindow`
-  (`components/`) is the one derivation** the deck card, the band, the fee and drop cards and the staking
-  card all read. **The window is WHOLE EPOCHS** (user, 2026-12-07: "ensure that the comparison
+  (`components/`) is the one derivation** every window reader takes — the fees by line (`feeLines`)
+  included, which a held fee line's facts read. **The window is WHOLE EPOCHS** (user, 2026-12-07: "ensure that the comparison
   is valid and take into account they operate at different cadences"): the mint lands once an epoch, on
   the first global of the next (measured: every sixth global, 166 $DAG), the fees in nearly every global,
   so a window cut anywhere held 8 or 9 mints against the same fees. `epochSpan` cuts it at the mints —
@@ -393,7 +393,9 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   (166.40171 $DAG minted against 166.40166), since the store keeps no mint and no upstream serves a past
   supply; its split is `MINT_SPLIT`. REMOVED is History's stored fees over the same 720 hours, exact per
   snapshot (`monthRemoved`), a floor said with the hours read when `measured < hours`.
-  `monthInflation` annualises the mint at the span's measured epoch pace less its fees per measured hour.
+  `monthInflation` annualises the mint at the span's measured epoch pace less its fees per measured hour
+  — the fees paid IN the measured hours (`measuredFees`) over their count, so a partly read hour adds to
+  neither.
   The dagexplorer serves a 90-day fee total only, and L0 no past supply, so this is the one source.
 - **A node's wallet** (`nodeAddress.ts`, SERVER-ONLY, it hashes with `node:crypto`): the address derived from
   a peer id by the protocol's key → address rule. The gate it passed: 32 of the mint fixture's 35 validator

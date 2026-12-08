@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   EPOCHS_PER_YEAR,
   LOCKED_ADDRESSES,
+  MINT_CLASSES,
+  MINT_PER_EPOCH,
   MINT_RATE,
-  MINT_SINCE,
   MINT_SPLIT,
   STRANDED_STARDUST,
   PROTOCOL_WALLET,
   STARDUST_WALLET,
   TEAM_WALLETS,
-  mintPerEpoch,
 } from "./supplyFacts";
 
 describe("supplyFacts", () => {
@@ -17,15 +17,14 @@ describe("supplyFacts", () => {
     expect(MINT_RATE).toBe(0.02);
     expect(EPOCHS_PER_YEAR).toBe(485_502);
   });
-  it("names the UTC day the 2% rule began", () => {
-    expect(MINT_SINCE).toBe("2026-10-16");
-  });
-  it("the split sums to the whole mint", () => {
+  it("the split sums to the whole mint, one class each in the deck's order", () => {
     expect(Object.values(MINT_SPLIT).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12);
+    expect(MINT_CLASSES).toEqual(["protocol", "stardust", "validators", "delegators"]);
+    expect([...MINT_CLASSES].sort()).toEqual(Object.keys(MINT_SPLIT).sort());
   });
   it("mints ≈166 $DAG per epoch at 4.04B", () => {
-    expect(mintPerEpoch(4.04e9)).toBeCloseTo((0.02 * 4.04e9) / 485_502, 6);
-    expect(Math.round(mintPerEpoch(4.04e9))).toBe(166);
+    expect(MINT_PER_EPOCH).toBeCloseTo(0.02 / 485_502, 15);
+    expect(Math.round(MINT_PER_EPOCH * 4.04e9)).toBe(166);
   });
   it("names the protocol and Stardust wallets the mint pays", () => {
     expect(PROTOCOL_WALLET).toBe("DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX");

@@ -1,10 +1,10 @@
-import type { MintClass } from "@/src/data/supplyFacts";
+import { MINT_CLASSES } from "@/src/data/supplyFacts";
 import { UNLISTED_FEE_LINE, communityLine, type PartId, type PipeId } from "@/src/engine/domain/plantLayout";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import type { PlaceOf } from "@/src/data/supplyTransfers";
 import type { MetagraphWallet } from "@/src/data/holderGroups";
 import type { SnapshotExact } from "@/src/data/types";
-import { metagraphById } from "@/src/data/network";
+import { currentIdOf } from "@/src/net/lineage";
 
 // THE SUPPLY VIEW'S EVENTS (2026-12-02): what one global snapshot's exact read releases on the plant's
 // pipes, in $DAG. Pure. The beads are the spec's "direct comparison" — one unit on every pipe — so an
@@ -45,8 +45,6 @@ import { metagraphById } from "@/src/data/network";
 // the mint's `byClass` are already $DAG.
 
 const DATUM = 1e8;
-/** The mint's classes in the deck's order: Treasury, Stardust, validators, delegators. */
-const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
 /** What a staking event is: a token lock, a delegation, a withdrawal started, a lock released
  *  (`unlock`), an unstake's rewards paid (`payout`), a node collateral lock. */
@@ -175,16 +173,16 @@ export function feesByLine(
 }
 
 /** One global's snapshot fees in $DAG: per listed network, and the rest summed as unlisted. A
- *  network's FORMER address is that network (`metagraphById` resolves a retired chain to its catalog
- *  row, as `ledgerStory.storyCount` counts it), so a retired chain's fees burn on its own line. */
+ *  network's FORMER address is that network (`currentIdOf`, the lineage's one rule, resolves a retired
+ *  chain to its catalog id, as `ledgerStory.storyCount` counts it), so a retired chain's fees burn on its own line. */
 function snapshotFees(e: SnapshotExact, feeNets: readonly string[]): { listed: Map<string, number>; unlisted: number } {
   const listedIds = new Set(feeNets);
   const listed = new Map<string, number>();
   let unlisted = 0;
   for (const [id, m] of Object.entries(e.perMeta ?? {})) {
     const fee = m.fee / DATUM;
-    const net = listedIds.has(id) ? id : metagraphById(id)?.id;
-    if (net != null && listedIds.has(net)) listed.set(net, (listed.get(net) ?? 0) + fee);
+    const net = listedIds.has(id) ? id : currentIdOf(id);
+    if (listedIds.has(net)) listed.set(net, (listed.get(net) ?? 0) + fee);
     else unlisted += fee;
   }
   return { listed, unlisted };

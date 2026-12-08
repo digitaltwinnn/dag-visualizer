@@ -19,11 +19,10 @@ type Readings = ReadonlyMap<PlantId, TankReading | null>;
 export type Figure = { amount: number; floor: boolean; ceiling: boolean };
 
 const liquidOf = (id: PlantId) => id.slice(0, 4) === "liq.";
-/** A bracket's tanks (its vessel parts; the manifold holds none). */
-export const bracketTanks = (b: BracketId): readonly PlantId[] => PARTS_OF[b].filter((id) => id !== "manifold" && cardKindOf(id) === "vessel");
+/** A bracket's tanks (its vessel parts); the deck holds flows, never a tank. */
+export const bracketTanks = (b: BracketId): readonly PlantId[] => (b === "deck" ? [] : PARTS_OF[b].filter((id) => cardKindOf(id) === "vessel"));
 
-/** A bracket's holdings: CAN SPEND (its liquid tanks — Locked's own tank for Locked), OWNS (those and
- *  its staked tank) and its SHARE of the ledger supply (what it owns). Rule 10:
+/** A bracket's holdings: CAN SPEND (its liquid tanks), OWNS (those and its staked tank) and its SHARE of the ledger supply (what it owns). Rule 10:
  *    · a liquid tank not read (or none on the stage) leaves the bracket without a reading: null;
  *    · a staked tank not read (the stored stake set not yet round) leaves Owns and the share a FLOOR built from the
  *      tanks that were read — Can spend stands whole;
@@ -31,11 +30,11 @@ export const bracketTanks = (b: BracketId): readonly PlantId[] => PARTS_OF[b].fi
 export type Holdings = { owns: Figure; canSpend: Figure; share: number };
 
 export function bracketHoldings(bracket: BracketId, readings: Readings): Holdings | null {
-  const tanks = bracket === "locked" ? (["locked"] as const) : bracketTanks(bracket);
+  const tanks = bracketTanks(bracket);
   const canSpend: Figure = { amount: 0, floor: false, ceiling: false };
   let share = 0, primary = 0;
   for (const t of tanks) {
-    if (!(t === "locked" || liquidOf(t)) || !readings.has(t)) continue;
+    if (!liquidOf(t) || !readings.has(t)) continue;
     const r = readings.get(t);
     if (!r) return null;
     primary++;
@@ -47,7 +46,7 @@ export function bracketHoldings(bracket: BracketId, readings: Readings): Holding
   if (!primary) return null;
   const owns: Figure = { ...canSpend };
   for (const t of tanks) {
-    if (t === "locked" || liquidOf(t) || !readings.has(t)) continue;
+    if (liquidOf(t) || !readings.has(t)) continue;
     const r = readings.get(t);
     if (!r) { owns.floor = true; continue; } // its stake not read yet: what was read, at least
     owns.amount += r.amount;

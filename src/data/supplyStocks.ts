@@ -11,8 +11,8 @@
 //   at         — ms epoch total and circulated were read
 //
 // TWO PASSES OF DIFFERENT AGES (2026-12-03). The ledger figure comes from L0's rate-limited
-// `/delegated-stakes/rewards-info` and is read at most once every 10 minutes
-// (`app/api/supply/delegatedStakes.ts`); total and circulated come from an open path and keep the
+// `/delegated-stakes/rewards-info`, read once every 10 minutes by the supply's sampler and stored
+// (`app/api/supply/stakeSample.ts`); total and circulated come from an open path and keep the
 // feed's window. So a reading is two readings, each dated. `locked` is HELD from the ledger's pass —
 // never `ledgerOld − totalNew`, which would drift by every $DAG minted since and slowly distort a
 // figure that is really constant. Liquid and Staked come from the fresh pass, and every share takes
@@ -21,7 +21,7 @@
 // and nothing clamps or flags it.
 import type { PlantId } from "@/src/engine/domain/plantLayout";
 import type { LiquidTank } from "./supplyFacts";
-import { compactDag } from "@/src/util/format";
+import { compactDag, percentWords } from "@/src/util/format";
 
 export type SupplyStocks = {
   ledger: number;
@@ -189,7 +189,7 @@ export function supplyTitle(ledger: number): string {
 /** A share of the ledger supply in words, to one decimal ("72.4%") — the plant's readouts and the
  *  rail's cards state a share the same way. */
 export function sharePercent(share: number): string {
-  return `${(share * 100).toFixed(1)}%`;
+  return percentWords(share);
 }
 
 /** A TANK'S PANEL IN THE SCENE (user, 2026-12-06: "a front panel to each place to show the amount +

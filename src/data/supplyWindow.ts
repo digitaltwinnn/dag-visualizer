@@ -1,5 +1,6 @@
-import { EPOCHS_PER_YEAR, MINT_RATE, type MintClass } from "@/src/data/supplyFacts";
+import { MINT_PER_EPOCH, type MintClass } from "@/src/data/supplyFacts";
 import type { SnapshotExact } from "@/src/data/types";
+import { percentWords } from "@/src/util/format";
 
 // THE SUPPLY VIEW'S WINDOW TOTALS: minted, burned and net over the live window's exact reads. Pure.
 // All amounts are $DAG. A snapshot's own fee (`totalFee`) is datum on the wire; a block's `fee` is
@@ -98,24 +99,6 @@ export function windowNote(t: Pick<SupplyWindowTotals, "read" | "ticks" | "compl
   return t.read > 0 && !t.complete ? `${t.read} of ${t.ticks} snapshots read` : null;
 }
 
-/** THE BURN AS A FRACTION OF THE MINT: burned ÷ minted, the one home of the ratio (the deck card's
- *  words and the band's bar both read it). Null when nothing was minted: a ratio over no mint is no
- *  reading, never 0 or ∞ (rule 10). A burn of exactly 0 against a mint is a measured 0. */
-export function burnShare(t: Pick<SupplyWindowTotals, "minted" | "burned">): number | null {
-  return t.minted > 0 ? burnedOf(t) / t.minted : null;
-}
-
-/** THE BURN AS A SHARE OF THE MINT ("fees ÷ mint"), in words with two significant digits so a small
- *  share is never "0%" ("0.18%", "12%"). Null when nothing was minted: a ratio over no mint is no
- *  reading, never "0%" or "∞" (rule 10). A burn of exactly 0 against a mint is a measured "0%". */
-export function burnSharePercent(t: Pick<SupplyWindowTotals, "minted" | "burned">): string | null {
-  const share = burnShare(t);
-  if (share == null) return null;
-  const pct = share * 100;
-  if (pct === 0) return "0%";
-  return `${Number(pct.toPrecision(2)).toLocaleString("en-US", { maximumSignificantDigits: 2 })}%`;
-}
-
 /** THE WINDOW IS WHOLE EPOCHS (user, 2026-12-07: "we need to ensure that the comparison is valid and take
  *  into account they operate at different cadences"). The mint is paid ONCE AN EPOCH, on the first global
  *  of the next epoch (measured live: every sixth global, the same amount each time); fees arrive in nearly
@@ -188,7 +171,8 @@ const HOURS_PER_YEAR = 8766;
 /** One global snapshot's place in time: its ordinal, its epoch (`epochProgress`) and its timestamp (ms). */
 export type EpochMark = { ordinal: number; epoch: number; ts: number };
 /** THE EPOCH PACE (user, 2026-12-07: "so its more than 2% inflation?" → "yes"): two global snapshots
- *  about 30 days apart, read from the block explorer by the supply route (`app/api/supply/pace.ts`). */
+ *  about 30 days apart — the 30-day reading's two ends (`supplyMonth.MonthRead`), read from the block
+ *  explorer by the supply route (`app/api/supply/month.ts`). */
 export type EpochPace = { from: EpochMark; to: EpochMark };
 
 const isMark = (x: unknown): x is EpochMark => {
@@ -212,21 +196,21 @@ export function paceDays(p: EpochPace): number {
   return Math.round((p.to.ts - p.from.ts) / 86_400_000);
 }
 
-/** THE MINT A YEAR, as a share of the supply, at a measured epoch pace. The protocol mints
- *  `MINT_RATE * supply / EPOCHS_PER_YEAR` every epoch — 2% a year only if an epoch takes the 65 seconds
+/** THE MINT A YEAR, as a share of the supply, at a measured epoch pace: the epochs a year at that pace
+ *  times what one mints (`MINT_PER_EPOCH`) — 2% a year only if an epoch takes the 65 seconds the rule's
  *  `EPOCHS_PER_YEAR` assumes. A faster network fits more epochs in a calendar year and issues more. */
 export function mintRate(secPerEpoch: number | null | undefined): number | null {
   if (secPerEpoch == null || !(secPerEpoch > 0) || !Number.isFinite(secPerEpoch)) return null;
-  return (MINT_RATE * (HOURS_PER_YEAR * 3600)) / secPerEpoch / EPOCHS_PER_YEAR;
+  return ((HOURS_PER_YEAR * 3600) / secPerEpoch) * MINT_PER_EPOCH;
 }
 
 /** THE NET INFLATION, the Issued and removed card's title (user, 2026-12-07: "what about inflation, then
  *  the issued vs removed can show a percentage (2% minus the fees distributed)"): the mint a year at the
  *  MEASURED 30-day epoch pace (`mintRate` — the rule's 2% assumes a pace the network does not keep;
- *  user, same day, "so its more than 2% inflation?" → "yes"), less the fees at the live window's rate as
- *  a share of the same supply a year. A few minutes' window holds the mint whole or not at all, so the
- *  mint is read over a month; the fees are the window's. Null with no pace, no fee rate (fewer than two
- *  landed reads) or no supply read (rule 10). */
+ *  user, same day, "so its more than 2% inflation?" → "yes"), less the fees a year at the given hourly
+ *  rate, as a share of the same supply. Its one caller is `supplyMonth.monthInflation`, which hands it
+ *  the 30 days' own fee rate (the fees paid in the measured hours over their count). Null with no pace,
+ *  no fee rate or no supply read (rule 10). */
 export function netInflation(feesPerHour: number | null | undefined, ledgerSupply: number | null | undefined, secPerEpoch: number | null | undefined): number | null {
   const mint = mintRate(secPerEpoch);
   if (mint == null || feesPerHour == null || !Number.isFinite(feesPerHour) || ledgerSupply == null || !(ledgerSupply > 0)) return null;
@@ -244,7 +228,4 @@ export const INFLATION_BASIS = "Based on last 30-day issuance";
 export const inflationPercent = (v: number): string => `${inflationFigure(v)} a year`;
 /** The net inflation's FIGURE alone, "2%" / "1.9%" — the band's large number (user, 2026-12-07: "show
  *  inflation also … otherwise, just a large number"), the card's title wraps it in words. */
-export function inflationFigure(v: number): string {
-  const one = (v * 100).toFixed(1);
-  return `${one.endsWith(".0") ? one.slice(0, -2) : one}%`;
-}
+export const inflationFigure = (v: number): string => percentWords(v, { trim: true });

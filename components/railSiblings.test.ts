@@ -15,7 +15,7 @@ import { rangeBuckets } from "@/src/data/trendWindow";
 import { PLANT_BRACKETS, cohortsLevel, countriesLevel, countryNodes, networksLevel, nodesByCountry, plantPartsLevel, tickNetworksLevel } from "@/src/data/ladderLevels";
 import { plantName } from "@/src/data/plantNames";
 import type { ChannelSnapRow, GlobalSnapshot, MetaInfo, NodeRow, PickDescriptor } from "@/src/data/types";
-import type { PlantId } from "@/src/engine/domain/plantLayout";
+import { isPlantSubject, type PlantId } from "@/src/engine/domain/plantLayout";
 
 // ---------------------------------------------------------------------------
 // Fixtures — realistic shapes, cast where the full interface carries scene baggage.
@@ -709,12 +709,15 @@ describe("one list per level — the rail steps the explorer's own lists", () =>
   // opens the first holder of the explorer's list, and the Holders pager steps that same list — every
   // Team container its own step, Team never one.
   const plant = (over: Partial<SiblingState>) => base({ mode: "supply", feeNets: ["n1", "n2"], ...over });
-  const flat = PLANT_BRACKETS.flatMap((b): PlantId[] => (plantPartsLevel(b, ["n1", "n2"]).length ? [...plantPartsLevel(b, ["n1", "n2"])] : [b]));
+  const flat = PLANT_BRACKETS.flatMap((b): PlantId[] => (plantPartsLevel(b, ["n1", "n2"]).length ? [...plantPartsLevel(b, ["n1", "n2"])] : [b])).filter(isPlantSubject);
   it("supply: with no sorted list given, the ghost and the pager step the holders in plant order, Team spelled as its containers", () => {
     const s = plant({});
     expect(childStep("supply", s)).toBeNull();
     expect(flat).not.toContain("team");
     expect(flat).not.toContain("deck");
+    // Locked has no card: it is no step (review A-m6).
+    expect(flat).not.toContain("locked");
+    expect(siblingSet("bracket", plant({ plantBracket: "exchanges" }))!.items.map((i) => i.key)).not.toContain("locked");
     // The deck is no holder: its card carries no pager, nor does a line held under it.
     expect(siblingSet("bracket", plant({ plantBracket: "deck" }))).toBeNull();
     expect(siblingSet("bracket", plant({ plantBracket: "deck", plantPart: "fee.n1" }))).toBeNull();

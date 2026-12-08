@@ -66,7 +66,6 @@ export function plantName(id: PlantId, netName: (netId: string) => string = cata
  *  transfers a flow. */
 export function plantKind(id: PlantId): string {
   if (id === "deck") return "Inflation";
-  if (id === "locked") return "Protocol";
   if (isBracketId(id)) return "Holders";
   const family = familyOf(id);
   if (family === "liq") return "Holders";

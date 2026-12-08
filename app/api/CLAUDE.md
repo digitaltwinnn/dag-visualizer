@@ -367,12 +367,16 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   instrument for how the model is holding up.
   **The Supply note** (view `supply`, subject `all` only, span `hours`, 2026-12-05; a new kind, no
   `NOTES_VERSION` bump) is warmed hourly on the ledger's clock (`KIND_TIMING.supply`) and is not a
-  Briefing note. Its facts (`src/data/noteFactsSupply.ts`) fold the Data blocks note's own window
-  (`DataWindowRead.exact`, so the two notes cost one set of exact reads) for the mint, the fees and
-  the fees' share of the mint, and read the stocks and holder groups by a SELF-FETCH of
-  `/api/live/supply` (`readSupply`, `selfOrigin`) — never the supply modules directly, so the note
-  adds no second spender on L0's rate-limited path. No stocks or no landed read is no note; a
-  group whose share is a floor or a ceiling is not stated; the note states readings, never a rise.
+  Briefing note. Its facts (`src/data/noteFactsSupply.ts`, on THE LAST 30 DAYS since 2026-12-08) are
+  the Issued and removed card's own: what the 30 days issued and its split by who receives it, what
+  they removed in fees by fee line, and the net inflation a year (`supplyMonth`'s functions), then the
+  supply, its cut and each holder's whole share as the explorer lists them (`supplyHolderRows`, Team's
+  containers each their own). All of it is read by a SELF-FETCH of `/api/live/supply` (`readSupply`,
+  `selfOrigin`, its `month` included) — never the supply modules directly, so the note adds no reader
+  of its own on any upstream; it reads no exact snapshot. Its span is the 30 days' hour edges and its
+  span words "the last 30 days". No stocks, no ledger or no 30-day reading is no note; fees over hours
+  not all read are labelled ", at least" beside the hours read; a holder whose share is a floor or a
+  ceiling is not stated; the note states readings, never a rise.
   **Submitter facts** (2026-11-27): a DED or Dor History/Data note also states who submitted — DED's
   organisations (named, with their start/end inside the span, `readSubmitters` through
   `NoteReads.submitters`) and Dor's active devices (counted, never named; over a History span an
@@ -407,21 +411,21 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   changes under paging or a deck rotation is never written, so browsing cannot burst the Gate.
 - **`/api/live/supply`** (2026-12-02) is the Supply view's stocks and holder groups (`app/api/supply/`):
   the stocks (`/dag/total-supply` and `/dag/circulated-supply` on every pass, under the shared feed's
-  memo and a 60 s poll's edge window; the ledger figure from `rewards-info`, below) and beside them the
+  memo and a 60 s poll's edge window; the ledger figure from `rewards-info`, read by the sampler and
+  STORED, below) and beside them the
   holder partition — DAGScan's labels (a day's `unstable_cache`, key `supply-labels-v2`; a label search
   past its page cap throws, never a partial group; the same read keeps its pages' `holderCount` and
   `frozenHolders`, carried as the partition's `holderCount` for Community's address count — 2026-12-07), each listed network's owner and staking wallet (a day), every grouped
   wallet's balance from the block explorer (~50 wallets, 8 in flight, its own memo as long as the edge
   window, 6.5 s budget from the request's start). **The view stays up on its last reading** (2026-12-03):
   a pass that cannot complete is answered 200 with the last COMPLETE stocks reading the instance holds
-  (`StocksHold`, `supply/stocks.ts`), its parts dated (`at` for total and circulated, `ledgerAt` for the
-  ledger, delegated and `locked`); a 503 `no-store` only when the instance has never held one. The
-  reading is kept in memory and written to the data cache each time its ledger part is refreshed
-  (`unstable_cache`, key `supply-stocks-last-v2` + the 10-minute slot of `ledgerAt` — one closure both
-  reads and writes, because the function's source text is part of that cache's key; a cache failure is
-  logged, never the route's). A cold start recalls the newest of the last 12 slots (two hours), dated
-  as such, and every request on it awaits that ONE recall; a recalled `ledgerAt` under 10 minutes old
-  holds the cold start's own ledger read back, so a restart moments after a read spends none. The
+  (`StocksHold`, `supply/stocks.ts`, in memory), its parts dated (`at` for total and circulated,
+  `ledgerAt` for the ledger, delegated and `locked`); a 503 `no-store` only when the instance has never
+  held one. The ledger part is the STORED reading (`stake:mainnet:ledger`, read with the read-only token
+  under a memo as long as the edge window; a failed store read, or a hash that lost its reading, is
+  answered with the last reading the instance read), so a cold start completes as soon as total and
+  circulated land, and with no reading stored yet (before the sampler's first run with this code) no
+  pass can complete and the route answers 503. The
   client reports the poll's data time from the reading's own `at` (`NetworkData._fetchSupply`), so a
   held reading ages and the pulse strip's row goes stale by its own rule; it takes each part only when
   newer than the one it holds, and a partition only when its wallets were read strictly later (a
@@ -431,8 +435,8 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   instance keeps the last wallet pass that landed and, while a new pass runs late or after one fails,
   answers with it re-partitioned against the stocks served and dated (`holdersAt`); `holders: null` only
   when no pass has ever landed on the instance, and the client keeps its last partition through a null.
-  The answer carries `limits` — `{ ledgerAt, stakeAt, breakerOpenUntil | null }` — so the path's
-  condition is visible. **And `month`** (2026-12-07, `supply/month.ts`; its meaning is `src/data/supplyMonth.ts`): THE LAST
+  The answer carries `limits` — `{ ledgerAt, stakeAt, breakerOpenUntil | null }`, the last from the
+  refusals the sampler stored on either key (`pathShutUntil`) — so the path's condition is visible. **And `month`** (2026-12-07, `supply/month.ts`; its meaning is `src/data/supplyMonth.ts`): THE LAST
   30 DAYS — the 720 whole hours ending an hour before the current one. The epochs from the BLOCK
   EXPLORER, never L0: the newest global, then the last global before each hour edge, found by
   interpolating over the per-ordinal records (`globalBefore`, a handful of ~330 B reads; the list's
@@ -441,7 +445,8 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   hours whose `g.ticks`, `u.cov` and `x.cov` are all present). Once an hour per instance under its own
   memo, waiting no longer than the holder budget (a slower read lands through `after` for the next
   answer), all or nothing — a failed read or a span with no measured hour throws and the last reading
-  is held; `null` before one has landed. The issued amount is the protocol's rule over the exact
+  is held, the read itself retried after two minutes (the memo's own failure hold, `{ ok, fail }`), not
+  the hour; `null` before one has landed. The issued amount is the protocol's rule over the exact
   epochs, the net inflation annualises at the span's measured epoch pace (~60 s against the 65 s the
   rule's 485,502 a year assumes).
   ⚠️ **L0's `/delegated-stakes/*` is rate-limited BY PATH at its CDN, and the limit is UNKNOWN — do not
@@ -451,14 +456,13 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   pacing then in force (each wallet cached 6 h, 12 stake requests per 15-minute refresh, `rewards-info`
   once a ~55 s supply window, and dev-server restarts resetting the in-memory refresh clock). Both
   times the stocks read threw and the view had no levels. So **every request on that path goes through
-  ONE gateway, `supply/delegatedStakes.ts`**, held there by `supply/delegatedStakesBoundary.test.ts`
-  (the token `delegated-stakes` in exactly that one non-test module's code under `app/`, `src/`,
-  `components/`, `lib/` and `scripts/`, `.ts`/`.tsx`/`.js`/`.mjs`), and the budget is the gateway's:
-  **6 `rewards-info` an hour per warm instance, and 12 stake requests an hour IN ALL** (the sampler's,
-  below). A cold instance spends at most one `rewards-info` at once (none when it recalls a persisted
-  reading under 10 minutes old). `rewards-info` is asked at most once every 10 minutes (an attempt
-  counts, landed or not; `ledgerIfDue`), and `locked` is taken in that pass — ledger less THAT pass's
-  total — and carried as a value until the next ledger read (`src/data/supplyStocks.ts`).
+  ONE gateway, `supply/delegatedStakes.ts`, and ONE caller, the sampler** — held so by
+  `supply/delegatedStakesBoundary.test.ts`: the token `delegated-stakes` in exactly that one non-test
+  module's code under `app/`, `src/`, `components/`, `lib/` and `scripts/`, `.ts`/`.tsx`/`.js`/`.mjs`,
+  and a value import of the gateway only in `supply/stakeSample.ts` and its cron route. **No instance
+  of this route asks anything on that path** (2026-12-08 — user: the ledger read moves to the cron): the budget is **6 `rewards-info` and 12 stake requests an hour IN ALL**, the sampler's
+  (below). `locked` is taken in the sampler's pass — the ledger less the total read just before it —
+  and carried as a value until the next ledger read (`src/data/supplyStocks.ts`).
   **Each wallet's stake is SAMPLED AND STORED** (2026-12-03, user: "can't we schedule this and store it
   as a complete fact in upstash"; `supply/stakeSample.ts`): no instance of this route asks L0 for a
   wallet's stake. The route reads the stored set (`stake:mainnet:wallets`, the read-only token, a memo
@@ -466,14 +470,19 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   hands the partition each wanted wallet's reading — and NONE until the set has first been round
   (`_cycle`), so the staked tanks say "reading…" during the one first fill, never a partial sum. After
   that a wallet with no reading (a new label, a read that keeps failing) is its group's stated floor.
-  The partition dates each group's stake (`stakeAtOf`). **One breaker for the path** per instance: any
-  403 or 429 on the ledger read shuts the path for 60 minutes, and a refusal the SAMPLER stored
-  (`_refused`) shuts every instance's ledger read for the same hour (`holdFrom`). **Never add a
+  The partition dates each group's stake (`stakeAtOf`). **One breaker for the path**: any 403 or 429
+  shuts it for 60 minutes in the gateway, and the sampler stores the refusal (`_refused`, on the key
+  whose read drew it) so every later run — a cold instance each — holds for the same hour. **Never add a
   per-poll read on that path** — the gateway makes it impossible by construction, and the boundary test
   keeps it so. The trends sampler's hourly stake read and `/api/node-names` read the delegated-stake
   REGISTRY (`/node-params`), a different path on the same host.
 - **`/api/supply/stakes/sample`** (2026-12-03) is the Vercel Cron behind those stored readings, every 10
-  minutes (`1,11,21,31,41,51 * * * *`, `CRON_SECRET` auth, failing closed, `maxDuration` 60). A run reads
+  minutes (`1,11,21,31,41,51 * * * *`, `CRON_SECRET` auth, failing closed, `maxDuration` 60). **A run
+  first reads the LEDGER** (2026-12-08, `readLedger`): `/dag/total-supply` on the open path, then
+  `rewards-info` through the gateway, paired into `{ ledger, delegated, locked, at }` and written as
+  `reading` in `stake:mainnet:ledger` with `tried` — unless it was asked under 5 minutes ago
+  (`LEDGER_GAP_MS`: every 10-minute run reads one, a re-run or a manual hit reads none); a total that
+  does not land spends no `rewards-info`, and a failed read keeps the last reading. Then it reads
   the stake queue (`readStakeWanted`: the labels and the metagraph records, both cached a day — about
   42 wallets: the team list's 9, Team Foundation's, the exchanges, the bridge, the metagraphs' owner and
   staking wallets, in that order; no balance read), asks L0 through the gateway for the 2 wallets asked
@@ -481,14 +490,16 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   (`{ staked, accrued, unbonding, at }` in $DAG) and `tried.<address>`, so the set goes round in about
   three and a half hours and a wallet whose read fails keeps its last reading and still takes its turn; one left with no reading is asked again on the next run, in one slot only.
   `_cycle` is written once, when every wanted wallet has been asked (never on a short list — the labels
-  or a network's record unread). A refusal ends the run, is stored as `_refused`, and every run answers
-  `held` for the next 60 minutes: the sampler's breaker is stored because each run may be a cold
-  instance. Production only by its secret (a preview has none). **To fill the set before a first
+  or a network's record unread). A refusal ends the run (a refused ledger read asks no wallet), is
+  stored as `_refused` on the key whose read drew it, and every run answers `held` for the next 60
+  minutes on either key's: the sampler's breaker is stored because each run may be a cold instance. Production only by its secret (a preview has none). **To fill the set before a first
   production run**, ask the route on a local dev server with the secret, once every 10 minutes — the
   same pace; never faster.
 - **`/api/supply/unstakes`** (2026-12-03) is the unbonding queue, DAGScan's `/unstakes` (100 a page, paged by
   offset until `total`) mapped to `{ queue: Unbonding[] }` (`supply/unstakes.ts`): `s-maxage=300`, no
-  identifying headers, a failed, malformed or short read a 502 `no-store`.
+  identifying headers, a failed, malformed or short read a 502 `no-store`. The walk is held per instance
+  under a memo (four minutes, a failure 30 s) and starts no page past `UNSTAKES_BUDGET_MS` (20 s), so it
+  ends inside `maxDuration` (30 s) and a cut walk is a 502 like a short one.
   It stands in for L0's `/delegated-stakes/{source}/info` on the exact read: a decoded withdrawal carries
   no amount (`snapshot/decodeStaking.ts`), and the client matches it to the queue (`src/data/unbonding.ts`).
 - **`/api/ledger/window?ordinal=N`** (2026-11-03) is the Snapshots view's PAST WINDOW around an old
@@ -569,7 +580,7 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   decode. **A deterministic miss (the channel provably isn't in this immutable global) is cached
   like a success** — throwing it made every repeat of the same bad `(ordinal, address)` re-download
   the whole global, an anonymous amplification loop; only transient failures throw and retry.
-- **`/api/snapshot/[ordinal]`** also answers the snapshot's `blocks` (parents by height and hash, the transfer totals in DAG and each transfer's `{ from, to, amount, fee }` in `transfers`, signature count; hashes paired by index from the explorer record, `""` where it lists none) — never its `tips`, which nothing reads (`decodeBlocks.ts`; cache key `snapshot-exact-v16` — v7 added the rows' data updates, the hashes read apart and cached on success only; v8 re-keys after an undecodable row's data updates became unknown rather than 0, so no cached entry still states the 0; v9 the state's shape and dL1 signers; v10 one summary per data block; v11 an unreadable data block is `unread` and its snapshot's data updates unknown; v12 each data block's submitters; v13 the mint, decoded from rewards; v14 the staking events (`decodeStaking.ts`) and the global's `epoch`; v15 the validators rewarded by address (`mint.validatorRewards`); v16 an unstake's reward payout, which rides the same `rewards` list, is no longer counted as validators' mint (`decodeRewards.ts`) — `cachedExact.ts` keeps the history).
+- **`/api/snapshot/[ordinal]`** also answers the snapshot's `blocks` (parents by height and hash, the transfer totals in DAG and each transfer's `{ from, to, amount, fee }` in `transfers`, signature count; hashes paired by index from the explorer record, `""` where it lists none) — never its `tips`, which nothing reads (`decodeBlocks.ts`; cache key `snapshot-exact-v17` — v7 added the rows' data updates, the hashes read apart and cached on success only; v8 re-keys after an undecodable row's data updates became unknown rather than 0, so no cached entry still states the 0; v9 the state's shape and dL1 signers; v10 one summary per data block; v11 an unreadable data block is `unread` and its snapshot's data updates unknown; v12 each data block's submitters; v13 the mint, decoded from rewards; v14 the staking events (`decodeStaking.ts`) and the global's `epoch`; v15 the validators rewarded by address (`mint.validatorRewards`); v16 an unstake's reward payout, which rides the same `rewards` list, is no longer counted as validators' mint (`decodeRewards.ts`); v17 the validators an epoch rewards are the previous snapshot's signers, every other non-reserved entry an unstake's payout (`payouts`), and the unlocks listed — `cachedExact.ts` keeps the history).
 - **`/api/network/[address]/snapshots/[ordinal]/blocks`** is a metagraph snapshot's blocks, read from the chain's own L0 (`urls.l0` from the directory, 5 min; `network/metaL0.ts`) through the same `decodeBlocks` (cache key `metagraph-snap-blocks-v3`); the snapshots route's address gate (catalog + unlisted), `public, max-age=86400, s-maxage=86400, immutable`, 503 `no-store` on upstream failure (its
   `route.test.ts` and `snapshot/decodeBlocks.test.ts` pin the answer). The ordinal is a number; anything else, `latest` included, is a 400 — the chain's newest snapshot is read nowhere.
 - **`/api/network/unlisted`** lists the UNLISTED chains — the explorer's `/currency` list less every

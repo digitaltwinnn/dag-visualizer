@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeStore } from "../trends/fakeStore";
-import { stakeWalletsKeyOf } from "../trends/keys";
+import { stakeLedgerKeyOf, stakeWalletsKeyOf } from "../trends/keys";
 import { BREAKER_MS, PathRefused, STAKE_GAP_MS, type StakeAmounts } from "./delegatedStakes";
-import { dueWallets, runStakeSample, servedStakes, storedStakes } from "./stakeSample";
+import { LEDGER_GAP_MS, dueWallets, pathShutUntil, readLedger, runStakeSample, servedStakes, storedLedger, storedStakes } from "./stakeSample";
 
 const KEY = stakeWalletsKeyOf();
+const LEDGER_KEY = stakeLedgerKeyOf();
+const PART = { ledger: 4.04e9, delegated: 1e9, locked: 0.084e9 };
 const [A, B, C, D] = ["DAGa", "DAGb", "DAGc", "DAGd"];
 const amounts = (n: number): StakeAmounts => ({ staked: n, accrued: 1, unbonding: 2 });
 
@@ -12,20 +14,24 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-/** A run over a fake store at a movable clock; `read` answers per address. */
-function rig(read: (a: string) => Promise<StakeAmounts>, t0 = 1_000_000) {
+/** A run over a fake store at a movable clock; `read` answers per address, `ledger` the ledger read. */
+function rig(read: (a: string) => Promise<StakeAmounts>, t0 = 1_000_000, ledger: () => Promise<typeof PART> = async () => PART) {
   const store = fakeStore();
   const clock = { t: t0 };
   const slept: number[] = [];
   const asked: string[] = [];
   const run = (wanted: readonly string[], complete = true) => runStakeSample({
     wanted, complete, store,
+    readLedger: () => { asked.push("ledger"); return ledger(); },
     read: (a) => { asked.push(a); return read(a); },
     now: () => clock.t,
     sleep: async (ms) => { slept.push(ms); clock.t += ms; },
   });
   const stored = async () => storedStakes(await store.hgetall(KEY));
-  return { store, clock, slept, asked, run, stored };
+  const ledgerStored = async () => storedLedger(await store.hgetall(LEDGER_KEY));
+  /** The wallets asked, without the ledger reads. */
+  const wallets = () => asked.filter((a) => a !== "ledger");
+  return { store, clock, slept, asked, wallets, run, stored, ledgerStored };
 }
 
 describe("dueWallets — the wallets asked longest ago", () => {
@@ -47,8 +53,8 @@ describe("dueWallets — the wallets asked longest ago", () => {
 describe("runStakeSample — 2 wallets a run, stored", () => {
   it("reads two wallets a second apart and writes them in one transaction, each with its turn", async () => {
     const r = rig(async (a) => amounts(a === A ? 16 : 0));
-    expect(await r.run([A, B, C])).toEqual({ state: "ran", read: 2, failed: 0, refused: false, wanted: 3, cycle: false });
-    expect(r.asked).toEqual([A, B]);
+    expect(await r.run([A, B, C])).toEqual({ state: "ran", ledger: "read", read: 2, failed: 0, refused: false, wanted: 3, cycle: false });
+    expect(r.asked).toEqual(["ledger", A, B]); // the ledger first
     expect(r.slept).toEqual([STAKE_GAP_MS]);
     expect(r.store.applies.length).toBe(1);
     const s = await r.stored();
@@ -62,7 +68,7 @@ describe("runStakeSample — 2 wallets a run, stored", () => {
     await r.run([A, B, C]);
     r.clock.t += 600_000;
     const second = await r.run([A, B, C]);
-    expect(r.asked).toEqual([A, B, C, A]);
+    expect(r.wallets()).toEqual([A, B, C, A]);
     expect(second).toMatchObject({ cycle: true });
     expect((await r.stored()).cycleAt).toBe(r.clock.t);
     const closed = (await r.stored()).cycleAt;
@@ -92,16 +98,77 @@ describe("runStakeSample — 2 wallets a run, stored", () => {
     let refuse = true;
     const r = rig(async () => { if (refuse) throw new PathRefused("403 x"); return amounts(1); });
     expect(await r.run([A, B])).toMatchObject({ read: 0, refused: true });
-    expect(r.asked).toEqual([A]); // the first refusal ends it
+    expect(r.wallets()).toEqual([A]); // the first refusal ends it
     const s = await r.stored();
     expect(s.refusedAt).toBe(1_000_000);
     expect(s.tried.size).toBe(0); // a refusal is not the wallet's answer: it keeps its turn
     refuse = false;
     r.clock.t += BREAKER_MS - 1;
     expect(await r.run([A, B])).toEqual({ state: "held", until: 1_000_000 + BREAKER_MS });
-    expect(r.asked).toEqual([A]);
+    expect(r.wallets()).toEqual([A]);
     r.clock.t += 1;
     expect(await r.run([A, B])).toMatchObject({ state: "ran", read: 2 });
+  });
+});
+
+describe("runStakeSample — the ledger reading, one a run", () => {
+  it("stores the reading with when it landed, and reads one each 10-minute run but never twice inside the gap", async () => {
+    const r = rig(async () => amounts(1));
+    await r.run([A]);
+    expect(await r.ledgerStored()).toEqual({ reading: { ...PART, at: 1_000_000 }, triedAt: 1_000_000, refusedAt: null });
+    r.clock.t += LEDGER_GAP_MS - 1; // a re-run or a manual hit
+    expect(await r.run([A])).toMatchObject({ ledger: "recent" });
+    r.clock.t += 10 * 60_000;
+    expect(await r.run([A])).toMatchObject({ ledger: "read" });
+    expect(r.asked.filter((a) => a === "ledger").length).toBe(2);
+    expect((await r.ledgerStored()).reading?.at).toBe(r.clock.t);
+  });
+  it("a failed read keeps the last reading and still takes its turn; the wallets are read", async () => {
+    let fail = false;
+    const r = rig(async () => amounts(1), 1_000_000, async () => { if (fail) throw new Error("500 x"); return PART; });
+    await r.run([A]);
+    fail = true;
+    r.clock.t += 10 * 60_000;
+    expect(await r.run([A, B])).toMatchObject({ ledger: "failed", read: 2 });
+    expect(await r.ledgerStored()).toEqual({ reading: { ...PART, at: 1_000_000 }, triedAt: r.clock.t - STAKE_GAP_MS, refusedAt: null });
+  });
+  it("a refusal of the ledger read is stored on its key, ends the run before any wallet, and holds every run for the breaker's hour", async () => {
+    const r = rig(async () => amounts(1), 1_000_000, async () => { throw new PathRefused("403 x"); });
+    expect(await r.run([A, B])).toMatchObject({ ledger: "refused", read: 0, refused: true });
+    expect(r.asked).toEqual(["ledger"]);
+    expect(await r.ledgerStored()).toEqual({ reading: null, triedAt: null, refusedAt: 1_000_000 });
+    r.clock.t += BREAKER_MS - 1;
+    expect(await r.run([A, B])).toEqual({ state: "held", until: 1_000_000 + BREAKER_MS });
+    expect(r.asked).toEqual(["ledger"]);
+  });
+  it("a refusal a wallet's read drew holds the ledger read too", async () => {
+    const r = rig(async () => { throw new PathRefused("429 x"); });
+    await r.run([A]);
+    r.clock.t += 10 * 60_000;
+    expect(await r.run([A])).toEqual({ state: "held", until: 1_000_000 + BREAKER_MS });
+    expect(r.asked).toEqual(["ledger", A]);
+  });
+});
+
+describe("readLedger — the total first, then rewards-info, paired", () => {
+  it("reads /dag/total-supply on the open path before asking the gateway, and pairs locked with it", async () => {
+    const order: string[] = [];
+    const getJson = async (u: string) => { order.push(new URL(u).pathname); return { total: 395600000000000000 }; };
+    const gate = { ledger: async () => { order.push("rewards-info"); return { totalDagAmount: 404000000000000000, totalDelegatedAmount: 100000000000000000 }; } };
+    expect(await readLedger(getJson, gate, "https://l0.test")).toEqual({ ledger: 4.04e9, delegated: 1e9, locked: expect.closeTo(0.084e9, 0) });
+    expect(order).toEqual(["/dag/total-supply", "rewards-info"]);
+    // A total that does not land spends no rewards-info.
+    order.length = 0;
+    await expect(readLedger(async () => { throw new Error("503 x"); }, gate, "https://l0.test")).rejects.toThrow("503");
+    expect(order).toEqual([]);
+  });
+});
+
+describe("pathShutUntil — either key's refusal", () => {
+  it("is the newest refusal's hour, and null once it has passed or with none", () => {
+    expect(pathShutUntil([null, null], 5)).toBeNull();
+    expect(pathShutUntil([10, 100], 200)).toBe(100 + BREAKER_MS);
+    expect(pathShutUntil([10, null], 10 + BREAKER_MS)).toBeNull();
   });
 });
 
@@ -117,6 +184,12 @@ describe("the stored set, read back", () => {
     expect([...s.tried]).toEqual([[A, 4], [C, 9]]);
     expect(s).toMatchObject({ cycleAt: 10, refusedAt: 11 });
     expect(storedStakes(null)).toMatchObject({ cycleAt: null, refusedAt: null });
+  });
+  it("reads the ledger hash in either form, and a reading that is not one is none", () => {
+    expect(storedLedger({ reading: { ...PART, at: 4 }, tried: 4, _refused: 3 })).toEqual({ reading: { ...PART, at: 4 }, triedAt: 4, refusedAt: 3 });
+    expect(storedLedger({ reading: JSON.stringify({ ...PART, at: 4 }) }).reading).toEqual({ ...PART, at: 4 });
+    expect(storedLedger({ reading: { ...PART, at: "x" } }).reading).toBeNull();
+    expect(storedLedger(null)).toEqual({ reading: null, triedAt: null, refusedAt: null });
   });
   it("serves no stake until the set has been round, then each wallet's reading", () => {
     const reading = { staked: 1, accrued: 2, unbonding: 3, at: 4 };

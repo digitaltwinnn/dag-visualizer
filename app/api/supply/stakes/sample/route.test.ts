@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const run = vi.hoisted(() => vi.fn(async (_d: { wanted: string[]; complete: boolean }) => ({ state: "ran", read: 2, failed: 0, refused: false, wanted: 42, cycle: true })));
-vi.mock("../../stakeSample", () => ({ runStakeSample: run }));
+vi.mock("../../stakeSample", () => ({ runStakeSample: run, readLedger: vi.fn() }));
 vi.mock("../../wallets", () => ({ readStakeWanted: async () => ({ wanted: ["DAGa", "DAGb"], complete: true }) }));
 vi.mock("../../../trends/store", () => ({ writeStore: () => ({}) }));
 
@@ -21,12 +21,12 @@ describe("/api/supply/stakes/sample", () => {
     expect((await ask("Bearer wrong")).status).toBe(401);
     expect(run).not.toHaveBeenCalled();
   });
-  it("runs one sample over the stake queue and answers its result", async () => {
+  it("runs one sample — the ledger and the stake queue — and answers its result", async () => {
     vi.stubEnv("CRON_SECRET", "s3cret");
     const res = await ask("Bearer s3cret");
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ state: "ran", read: 2, cycle: true });
     expect(run).toHaveBeenCalledTimes(1);
-    expect(run.mock.calls[0]![0]).toMatchObject({ wanted: ["DAGa", "DAGb"], complete: true });
+    expect(run.mock.calls[0]![0]).toMatchObject({ wanted: ["DAGa", "DAGb"], complete: true, readLedger: expect.any(Function) });
   });
 });

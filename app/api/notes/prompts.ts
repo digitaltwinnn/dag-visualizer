@@ -179,11 +179,13 @@ export const PROMPTS: Record<NoteView, { question: string; questions?: KindQuest
     questionOne: "What data did this network write over the window? Open with the window in the Span line's own words and its end as the Window end fact gives it, as \"Over the last N minutes to HH:MM UTC\", where HH:MM is that fact's own time. Never say \"now\", \"right now\" or \"currently\": the note is read up to an hour after the window. This note does not lead with what changed, whatever the rules above say: the facts hold no earlier figure, so never say anything rose or fell. Say how many data blocks the network carried over the window and how many updates they held, as \"<network> carried N data blocks with M updates\". Say nothing about other networks: the facts hold none. Only when the facts say how many of the window's global snapshots were read, add in one clause that the counts cover those; otherwise say nothing about reading. A data block carries updates, never transactions or transfers.",
     system: (subjectLabel) => `${VOICE}\n\nSubject: ${subjectLabel}.\nQuestion: ${subjectLabel === DATA_WHOLE ? PROMPTS.data.question : PROMPTS.data.questionOne}\n${SUBMITTER_WORDS}`,
   },
-  // THE SUPPLY (the Supply view, 2026-12-05): how much there is, how it is cut and who holds it, and
-  // what the live window minted and took in fees. Readings only: the facts hold no earlier figure.
-  // "Fees", never "burn" (the protocol has no burn operation: a fee is debited and credited to no one).
+  // THE SUPPLY (the Supply view, 2026-12-05; the last 30 days since 2026-12-08): what the 30 days issued
+  // and removed and the net inflation they make, how much there is, how it is cut and who holds it —
+  // the Issued and removed card's, the band's and the explorer's figures. Readings only: the facts hold
+  // no earlier figure. "Removed in fees", never "burn" (the protocol has no burn operation: a fee is
+  // debited and credited to no one).
   supply: {
-    question: "How much $DAG is there, where does it sit, and what came in and went out over the window? This note does not lead with what changed, whatever the rules above say: the facts hold no earlier figure, so never say anything rose or fell. First the window, opening with it in the Span line's own words and its end as the Window end fact gives it, as \"Over the last N minutes to HH:MM UTC, the network minted M $DAG and N $DAG was paid in fees\", where HH:MM is that fact's own time, with the fees' share of the mint when the facts give it. Never say \"now\", \"right now\" or \"currently\": the note is read up to an hour after the window. Then the supply and how it is cut, as \"The supply stands at N $DAG: X% liquid, Y% staked and Z% locked\". Then who holds it: the two groups with the largest shares, each with its share as the facts give it, as \"<group> holds X% of the supply\"; say nothing about holders when the facts give no group. Write every amount and every percentage exactly as its fact writes it, letter and decimals included. A fee is paid, never burned: never write burn or burned. Only when the facts say how many of the window's global snapshots were read, add in one clause that the window's figures cover those.",
+    question: "What came into and left the $DAG supply over the last 30 days, how much is there and where does it sit? This note does not lead with what changed, whatever the rules above say: the facts hold no earlier figure, so never say anything rose or fell. First the 30 days, as \"Over the last 30 days the network issued N $DAG and M $DAG was removed in fees, a net inflation of X% a year\", the net inflation exactly as its fact writes it, a minus sign included. Then, in one sentence, the two fee lines that removed the most, each with its amount. Then the supply and how it is cut, as \"The supply stands at N $DAG: X% liquid, Y% staked and Z% locked\". Then who holds it: the two holders with the largest shares, each with its share as the facts give it, as \"<holder> holds X% of the supply\"; say nothing about holders when the facts give none. Write every amount and every percentage exactly as its fact writes it, letter and decimals included. A fee is paid and removed from the supply, never burned: never write burn or burned. Only when the facts say how many hours' fees were read, say the fees are at least their figures and cover those hours.",
     system: (subjectLabel) => `${VOICE}\n\nSubject: ${subjectLabel}.\nQuestion: ${PROMPTS.supply.question}`,
   },
   trend: {
@@ -227,9 +229,10 @@ const utcDay = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month:
 export function spanWords(view: NoteView, span: NoteSpan, spanFrom: number, spanTo: number): string {
   if (view === "hyper" || view === "geo") return WEEK_WORDS.range;
   if (view === "ledger" || view === "blocks") return DAY_WORDS.range;
-  // The data note's window is the chamber's: a few minutes, measured when the note was written. The
-  // Supply note reads the same window.
-  if (view === "data" || view === "supply") { const min = Math.max(1, Math.round((spanTo - spanFrom) / 60_000)); return `the last ${min} ${min === 1 ? "minute" : "minutes"}`; }
+  // The Supply note reads the last 30 days, the Issued and removed card's span.
+  if (view === "supply") return PILL_WORDS["30d"]!;
+  // The data note's window is the chamber's: a few minutes, measured when the note was written.
+  if (view === "data") { const min = Math.max(1, Math.round((spanTo - spanFrom) / 60_000)); return `the last ${min} ${min === 1 ? "minute" : "minutes"}`; }
   if (span in PILL_WORDS) return PILL_WORDS[span]!;
   const a = utcDay(spanFrom);
   const b = utcDay(Math.max(spanFrom, spanTo - 1));

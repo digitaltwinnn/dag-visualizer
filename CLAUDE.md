@@ -73,8 +73,9 @@ Five views drive the 3D scene:
   exact reads (`/api/snapshot`), the unbonding queue from `/api/supply/unstakes`. The view's own areas: the plant in
   `src/engine/scene/CLAUDE.md`, its selection in `src/engine/domain/CLAUDE.md`, its lane and cards in
   `components/CLAUDE.md`, its reads in `src/data/CLAUDE.md` and `app/api/CLAUDE.md`. **Its Gate AI note** (2026-12-05) is ONE note for the whole plant, whatever the filter
-  (`viewPolicy.noteScope: "whole"`): the live window's mint and fees, then the supply's cut and its largest
-  holder groups (`src/data/noteFactsSupply.ts`), leading the lane like every noted view's. **Not built yet**:
+  (`viewPolicy.noteScope: "whole"`): the last 30 days' issue, fees and net inflation (the Issued and removed
+  card's figures, since 2026-12-08), then the supply's cut and its largest holders as the explorer lists
+  them (`src/data/noteFactsSupply.ts`), leading the lane like every noted view's. **Not built yet**:
   the team trace (the plan's Phase 4, an experiment) and a Briefing stop (the tour keeps its four). The design
   rounds (materials, lighting, the phone's tall plant, the entry, emphasis) ran live with the user through
   2026-12-08; `src/engine/scene/CLAUDE.md`'s "Supply — the plant" records each ruling.
@@ -580,7 +581,7 @@ which merge-writes into Upstash Redis (the Vercel-native marketplace integration
 timeseries, and a quarter-hourly one (`7,22,37,52 * * * *`) hitting `/api/notes/warm`, which rewrites the AI notes
 that are due, under the same `CRON_SECRET`; a third (`3,18,33,48 * * * *`) samples the data
 submitters, a fourth (`0 */2 * * *`) hitting `/api/views/send` signs the visitor record, and a fifth
-(every 10 minutes) hitting `/api/supply/stakes/sample` stores the holder wallets' stake — see
+(every 10 minutes) hitting `/api/supply/stakes/sample` stores the ledger reading and the holder wallets' stake — see
 `app/api/CLAUDE.md`.
 
 ⚠️ **Crons fire on the PRODUCTION deployment only — a PR preview is not production.** The preview
@@ -611,14 +612,16 @@ prod via `?stats`, so it never shows for real users).
 ⚠️ **The Supply view's stocks depend on a RATE-LIMITED upstream path** (2026-12-03). The ledger figure
 comes from L0's `/delegated-stakes/rewards-info`, and the L0 load balancer's CDN blocks that whole path
 for a source that asks too often — twice so far (2026-12-02, 2026-12-03), at a limit nobody knows;
-don't probe it. So every request on it goes through ONE gateway (`app/api/supply/delegatedStakes.ts`,
-held there by `delegatedStakesBoundary.test.ts`): at most 6 ledger reads an hour per warm instance, and
-each wallet's stake read by ONE sampler alone — the cron `/api/supply/stakes/sample`, 2 wallets every 10
-minutes, stored in Upstash (`stake:mainnet:wallets`) and served from there, so no visitor's request asks
-L0 for a stake; a 403 or 429 shuts the path for an hour (the sampler's refusal is stored and holds every
-instance); and the view stays up on its last complete reading (held in memory and persisted per ledger
-read in the data cache, so a cold start recalls it — and skips its own ledger read when that one is under
-ten minutes old), dated, a 503 only for an instance that never had one. The trends stake sampler (`app/api/trends/stake.ts`, called hourly from
+don't probe it. So every request on it goes through ONE gateway (`app/api/supply/delegatedStakes.ts`)
+and is made by ONE sampler alone (both held by `delegatedStakesBoundary.test.ts`): the cron
+`/api/supply/stakes/sample`, every 10 minutes, reads the ledger figure (`rewards-info`, beside that
+moment's total) and 2 wallets' stake, and stores them in Upstash (`stake:mainnet:ledger`,
+`stake:mainnet:wallets`); `/api/live/supply` serves them from there, so no visitor's request, preview or
+dev server asks anything on the path (the ledger read moved to the cron 2026-12-08 — user decision; with
+nothing stored yet the route answers 503, so a fresh store shows no Supply levels until the sampler's
+first run). A 403 or 429 shuts the path for an hour, and the refusal is stored and holds every later
+run; the view stays up on its last complete reading (held in memory), dated, a 503 only for an instance
+that never had one. The trends stake sampler (`app/api/trends/stake.ts`, called hourly from
 `/api/trends/sample`) reads the delegated-stake REGISTRY, `/node-params`, a different path — as does
 `/api/node-names` — and never touches `/delegated-stakes/*`. `app/api/CLAUDE.md` has the detail.
 

@@ -393,7 +393,7 @@ describe("NetworkData supply feed", () => {
     const stocks = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 0, total: 3.9e9, circulated: 2.9e9, at: 0 };
     const month = (toTs: number) => ({
       from: { ordinal: 1, epoch: 10, ts: 1_000 }, to: { ordinal: 7, epoch: 11, ts: toTs }, tipEpoch: 11,
-      hours: 720, measured: 720, fees: { byNet: { dor: 1 }, unlisted: 0, transfers: 0 },
+      hours: 720, measured: 720, measuredFees: 1, fees: { byNet: { dor: 1 }, unlisted: 0, transfers: 0 },
     });
     const answers: unknown[] = [month(70_000), month(60_000), undefined, { from: 1 }];
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ stocks, holders: null, month: answers.shift(), memoAgeMs: 0 }))));

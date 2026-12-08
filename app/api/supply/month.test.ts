@@ -55,6 +55,7 @@ describe("foldMonthFees — the span's fees from the store's hourly payload", ()
     expect(got.fees.transfers).toBeCloseTo(0.3, 9);
     expect(got.hours).toBe(3);
     expect(got.measured).toBe(2); // the middle hour's transfer lists were not read
+    expect(got.measuredFees).toBeCloseTo((former ? 4 : 3) + 0.5 + 0.2, 9); // the measured hours alone: the middle hour adds nothing
   });
 });
 
@@ -88,6 +89,7 @@ describe("readMonth — the whole reading, end to end", () => {
     expect(m.tipEpoch).toBe(Math.floor(tipOrd / 6));
     expect(m.fees.byNet[dor]).toBeCloseTo(720, 6);
     expect(m.fees.transfers).toBeCloseTo(72, 6);
+    expect(m.measuredFees).toBeCloseTo(792, 6);
   });
   it("throws when the store holds no measured hour of the span (the route keeps its last reading)", async () => {
     await expect(readMonth(getJson, async () => null, now, "https://be")).rejects.toThrow(/no measured hour/);

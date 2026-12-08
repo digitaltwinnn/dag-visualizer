@@ -64,11 +64,19 @@ export async function globalBefore(read: (ordinal: number) => Promise<EpochMark>
 }
 
 /** The span's fees from the store's hourly payload: each tracked network's snapshot fees under its
- *  current id, every other chain's as unlisted, the DAG's transfer fees, in $DAG; and the hours whose
- *  every coverage mark is present (the global spine, the unlisted chains, the transfer lists). */
-export function foldMonthFees(p: TrendsPayload): { fees: MonthFees; hours: number; measured: number } {
+ *  current id, every other chain's as unlisted, the DAG's transfer fees, in $DAG; the hours whose
+ *  every coverage mark is present (the global spine, the unlisted chains, the transfer lists); and
+ *  every fee paid IN those hours (`measuredFees`) — the rate's numerator, over the same hours as its
+ *  denominator (a partly read hour's fees would inflate a per-measured-hour rate). */
+export function foldMonthFees(p: TrendsPayload): { fees: MonthFees; hours: number; measured: number; measuredFees: number } {
   const fees: MonthFees = { byNet: {}, unlisted: 0, transfers: 0 };
-  const sum = (s: readonly (number | null)[] | undefined) => (s ?? []).reduce<number>((a, v) => a + (v ?? 0), 0) / DATUM;
+  const marks = ["g.ticks", "u.cov", "x.cov"].map((k) => p.series[k]);
+  const whole = p.buckets.map((_, i) => marks.every((s) => s?.[i] != null));
+  let measuredFees = 0;
+  const sum = (s: readonly (number | null)[] | undefined) => (s ?? []).reduce<number>((a, v, i) => {
+    if (whole[i]) measuredFees += (v ?? 0) / DATUM;
+    return a + (v ?? 0);
+  }, 0) / DATUM;
   for (const [name, s] of Object.entries(p.series)) {
     const m = /^m\.([^.]+)\.fee$/.exec(name);
     if (!m) continue;
@@ -79,9 +87,7 @@ export function foldMonthFees(p: TrendsPayload): { fees: MonthFees; hours: numbe
     } else fees.unlisted += v;
   }
   fees.transfers = sum(p.series["g.txFee"]);
-  const marks = ["g.ticks", "u.cov", "x.cov"].map((k) => p.series[k]);
-  const measured = p.buckets.filter((_, i) => marks.every((s) => s?.[i] != null)).length;
-  return { fees, hours: p.buckets.length, measured };
+  return { fees, hours: p.buckets.length, measured: whole.filter(Boolean).length, measuredFees };
 }
 
 export async function readMonth(
@@ -101,8 +107,8 @@ export async function readMonth(
     const h = await hgetall(k);
     if (h) hashes[k] = h;
   }));
-  const { fees, hours, measured } = foldMonthFees(assembleSpan("tile", "1h", fromMs, toMs, now, hashes));
+  const { fees, hours, measured, measuredFees } = foldMonthFees(assembleSpan("tile", "1h", fromMs, toMs, now, hashes));
   if (hours !== MONTH_HOURS || !(to.epoch > from.epoch)) throw new Error("month: the span did not read whole");
   if (measured === 0) throw new Error("month: the store holds no measured hour in the span");
-  return { from, to, tipEpoch: tip.epoch, hours, measured, fees };
+  return { from, to, tipEpoch: tip.epoch, hours, measured, measuredFees, fees };
 }

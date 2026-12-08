@@ -1,20 +1,17 @@
 "use client";
 
-import { useMemo } from "react";
 import { Empty, Fact, FactGroup, FOOT_HASH, FootRow } from "@/components/inspector/parts";
 import { networkMark } from "@/components/explorer/nodeRow";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { feesByLine } from "@/src/data/supplyEvents";
 import { windowAmount, windowNote } from "@/src/data/supplyWindow";
-import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import Stamp from "@/components/Stamp";
 import { NodeStars } from "@/components/state/StateAtoms";
 import { feePayerFacts } from "@/src/data/holderCards";
 import { flowEnds } from "@/src/data/plantNames";
 import type { MintClass } from "@/src/data/supplyFacts";
 import { UNLISTED_FEE_LINE, feeNetOf, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
-import { compactDag, midHash } from "@/src/util/format";
+import { midHash, dagAmount, percentWords } from "@/src/util/format";
 
 // THE FLOW BODY (2026-12-02, the Supply view's cards): a mint drop, a fee line, a valve pair (whose body
 // is its group's staking) or the transfer bus — where it runs, from → to, read off the layout (`flowEnds`, the plant's one home for
@@ -29,14 +26,12 @@ import { compactDag, midHash } from "@/src/util/format";
 // transfer's sender; the unlisted networks' by each network's own owner wallet, which is not read.
 
 const FEE_RATE = "0.001 $DAG per KB before the staking discount";
-const percent = (v: number) => `${(v * 100).toLocaleString(undefined, { maximumFractionDigits: v < 0.1 ? 1 : 0 })}%`;
 
 /** A drop's or a fee line's amount over the window; `Fees` for a fee line, `Minted` for a drop. */
 function WindowAmountFact({ id }: { id: PlantId }) {
-  const { ticks, exact, w } = useSupplyWindow("Flow card");
-  const lines = useMemo(() => feesByLine(ticks, exact, { feeNets: PLANT_FEE_NETS }), [ticks, exact]);
+  const { w, feeLines } = useSupplyWindow("Flow card");
   const drop = id.slice(0, 5) === "drop.";
-  const amount = drop ? w.mintedByClass[id.slice(5) as MintClass] : (lines.get(id as PipeId) ?? 0);
+  const amount = drop ? w.mintedByClass[id.slice(5) as MintClass] : (feeLines.get(id as PipeId) ?? 0);
   const label = drop ? "Minted" : "Fees";
   const a = windowAmount(amount, w);
   if (a.state === "absent") return <Fact label={label}><NodeStars count={3} /></Fact>;
@@ -44,7 +39,7 @@ function WindowAmountFact({ id }: { id: PlantId }) {
   const note = windowNote(w);
   return (
     <>
-      <Fact label={label}>{`${compactDag(a.amount)} $DAG`}</Fact>
+      <Fact label={label}>{dagAmount(a.amount)}</Fact>
       {note && <Fact label="Read">{note}</Fact>}
     </>
   );
@@ -75,7 +70,7 @@ export default function FlowBody({ id }: { id: PlantId }) {
             <Fact label="Staking discount">
               {facts.staking.discount == null
                 ? <Empty why="Staking wallet not read" />
-                : `${percent(facts.staking.discount)} off, staking wallet holds ${compactDag(facts.staking.balance ?? 0)} $DAG`}
+                : `${percentWords(facts.staking.discount, { fineBelow: 0.1 })} off, staking wallet holds ${dagAmount(facts.staking.balance ?? 0)}`}
             </Fact>
           )}
         </>

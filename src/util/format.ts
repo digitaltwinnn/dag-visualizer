@@ -110,5 +110,23 @@ export function compactDag(v: number): string {
   return v.toLocaleString(undefined, { maximumSignificantDigits: 1 });
 }
 
+/** AN AMOUNT OF THE TOKEN AS A CARD STATES IT: `compactDag` and the unit, "4.3K $DAG" (review A-H2,
+ *  2026-12-08 — six cards each kept their own copy). */
+export const dagAmount = (v: number): string => `${compactDag(v)} $DAG`;
+
+/** A FRACTION AS A PERCENTAGE (review A-H2, 2026-12-08: the same share read "43.4%", "43%" and "43.40%"
+ *  on three cards) — the one percent formatter. ONE decimal by default, so a share of the supply reads
+ *  the same everywhere ("43.4%"); `digits` sets another precision where a figure says why, and `trim`
+ *  drops trailing zeros ("2%", "2.5%", never "2.0%"). `fineBelow` is the fee discount's rule: one decimal
+ *  under that share, none at or above it, trailing zeros trimmed ("7.5%", "5%", "20%"). The decimal mark is
+ *  fixed, as `toFixed` writes it. */
+export function percentWords(v: number, opts: { digits?: number; trim?: boolean; fineBelow?: number } = {}): string {
+  const fine = opts.fineBelow;
+  const digits = fine != null ? (v < fine ? 1 : 0) : (opts.digits ?? 1);
+  let s = (v * 100).toFixed(digits);
+  if ((opts.trim || fine != null) && digits > 0) s = s.replace(/\.?0+$/, "");
+  return `${s}%`;
+}
+
 /** `compactDag` for a value in DATUMS, the chain's unit (`fmtDag`'s short sibling). */
 export const fmtDagShort = (datum: number) => compactDag(toDag(datum));

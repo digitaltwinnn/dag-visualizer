@@ -5,14 +5,20 @@
 /** The mint: 2% a year of the current supply. */
 export const MINT_RATE = 0.02;
 
-/** The UTC day the 2% rule began (the spec's "2%/yr of supply since 2026-10-16"). */
-export const MINT_SINCE = "2026-10-16";
-
 /** Epochs per year, so the per-epoch mint is `MINT_RATE * supply / EPOCHS_PER_YEAR`. */
 export const EPOCHS_PER_YEAR = 485_502;
 
+/** THE MINT RULE'S ONE HOME: the share of the ledger supply ONE epoch mints. Every reading of the mint
+ *  starts here — the 30 days' issued (`supplyMonth.monthIssued`, compounded over the epochs) and the
+ *  mint a year at a measured pace (`supplyWindow.mintRate`). Verified exact on a decoded epoch
+ *  (166.40171 $DAG minted against 166.40166 by the rule, 2026-12-07). */
+export const MINT_PER_EPOCH = MINT_RATE / EPOCHS_PER_YEAR;
+
 /** Who the mint pays. */
 export type MintClass = "protocol" | "stardust" | "validators" | "delegators";
+
+/** The mint's classes in the deck's order: Treasury, Stardust, validators, delegators. */
+export const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
 /** The holder groups the supply view reads. */
 export type HolderGroup = "team" | "exchanges" | "metagraphs" | "community";
@@ -83,8 +89,3 @@ export const LOCKED_ADDRESSES: readonly string[] = [
   "DAG3qccrwmjRcQLa7sRtRioHFE8GRyf2XxC1PJ3j",
   "DAG0y9cvwP9hgTMNoSbXYgjyroCNPirzkHagsuqk",
 ];
-
-/** $DAG minted in one epoch at a given ledger supply. */
-export function mintPerEpoch(ledgerSupply: number): number {
-  return (MINT_RATE * ledgerSupply) / EPOCHS_PER_YEAR;
-}

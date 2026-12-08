@@ -5,13 +5,11 @@ import { cn } from "@/lib/utils";
 import { useStore } from "@/src/store/store";
 import { VIEW_POLICIES } from "@/src/engine/domain/viewPolicy";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { useSupplyWindow } from "@/components/useSupplyWindow";
-import { earnedBy, manifoldReading } from "@/src/data/manifoldRows";
 import { feePayerFacts } from "@/src/data/holderCards";
 import { shortHash, metagraphById, getNetwork, SIGNER_GROUPS, nodeSigned, coLocatedNetworks, filterAccent } from "@/src/data/network";
 import { UNLISTED_ID, observedUnlistedIds } from "@/src/data/unlisted";
 import { identityHudCss } from "@/src/palette/identity";
-import { compactDag, fmtDagShort, fmtKB, midHash } from "@/src/util/format";
+import { fmtDagShort, fmtKB, midHash, dagAmount, percentWords } from "@/src/util/format";
 import { relativeAge } from "@/src/util/relativeAge";
 import type { GlobalSnapshot, MetaCfg, PickDescriptor } from "@/src/data/types";
 import { metaSnapDeepKey } from "@/src/data/types";
@@ -31,7 +29,7 @@ import { NODE_ICON, SNAPSHOT_ICON, COUNTRY_ICON, PROVIDER_ICON, COMPOSITION_ICON
 import { ChevronRight, ExternalLink } from "lucide-react";
 import { useMinHold } from "@/components/useMinHold";
 import { useArchive, archiveFactState, archiveReach, archiveSchedule, archiveSummary, fmtSnapCount, fmtReach, useChainSpan } from "@/components/useArchive";
-import { useNodeNames, nodeName, nodeDelegated, walletOfNode } from "@/components/useNodeNames";
+import { useNodeNames, nodeName, nodeDelegated } from "@/components/useNodeNames";
 import { POLL } from "@/src/engine/config";
 import { cap, Desc, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, SubmitterTable, nameWidth, type SchedulePart } from "./parts";
 import { statusItems } from "@/src/data/nodeStatus";
@@ -771,8 +769,8 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
       ))}
       {staking && (
         <FactGroup className="mt-2.5">
-          <Fact label="Staking balance">{staking.balance != null ? `${compactDag(staking.balance)} $DAG` : <Empty why="The staking wallet's balance is not read yet" />}</Fact>
-          {staking.discount != null && <Fact label="Fee discount">{(staking.discount * 100).toFixed(staking.discount < 0.1 ? 1 : 0)}%</Fact>}
+          <Fact label="Staking balance">{staking.balance != null ? dagAmount(staking.balance) : <Empty why="The staking wallet's balance is not read yet" />}</Fact>
+          {staking.discount != null && <Fact label="Fee discount">{percentWords(staking.discount, { fineBelow: 0.1 })}</Fact>}
         </FactGroup>
       )}
       {/* The site reference LAST, where references sit (the node card's reading order). */}
@@ -939,10 +937,6 @@ function GeoLiveNode({ p }: { p: PickOf<"l0" | "l1" | "metanode"> }) {
   // stands in; a node the registry does not hold has no such fact (omitted, never 0).
   const registry = useNodeNames();
   const delegatedStake = nodeDelegated(registry.delegated, p.node);
-  // EARNED IN THE LIVE WINDOW: the Supply view's exact window, so the fact stands only where the plant
-  // is drawn (`EarnedInWindow` holds the feeds, only there).
-  const onPlantView = useStore((s) => VIEW_POLICIES[s.mode].show.supplyPlant);
-  const nodeWallet = walletOfNode(registry.wallets, p.node);
   const coloReady = metaList.some((m) => m.isRoot) && metaList.some((m) => !m.isRoot);
   const colo = coloReady ? coLocatedNetworks(p.node?.ip, pickNetId(p), metaList) : null;
   // The node's OWN network, in the same shape as a co-tenant so one row lists them all.
@@ -1071,8 +1065,7 @@ function GeoLiveNode({ p }: { p: PickOf<"l0" | "l1" | "metanode"> }) {
             {ownNet == null && (!colo || colo.length === 0) && <Empty why="This node's network is not known." />}
           </span>
         </Fact>
-        {delegatedStake != null && <Fact label="Delegated stake">{compactDag(delegatedStake)} $DAG</Fact>}
-        {onPlantView && nodeWallet && <EarnedInWindow address={nodeWallet} />}
+        {delegatedStake != null && <Fact label="Delegated stake">{dagAmount(delegatedStake)}</Fact>}
       </FactGroup>
       {/* The look-up column: this node's own reference, and nothing else — the unique reference
           LAST, where references sit, which falls out of the grammar rather than being a rule of
@@ -1084,17 +1077,6 @@ function GeoLiveNode({ p }: { p: PickOf<"l0" | "l1" | "metanode"> }) {
       )}
     </>
   );
-}
-
-/** "Earned in the live window": what the node's derived wallet was paid as a validator over the Supply
- *  view's window — the manifold card's own reading, a floor where a mint read listed no recipients; nothing for a
- *  node no read paid (a missing fact, never a 0). */
-function EarnedInWindow({ address }: { address: string }) {
-  const { ticks, exact } = useSupplyWindow("Node card");
-  const m = useMemo(() => manifoldReading(ticks, exact), [ticks, exact]);
-  const earned = earnedBy(m, address);
-  if (earned == null) return null;
-  return <Fact label="Earned in the live window">{!m.complete ? "at least " : ""}{compactDag(earned)} $DAG</Fact>;
 }
 
 // ── The COUNTRY card (Geography · country drill) ────────────────────────────────────────────

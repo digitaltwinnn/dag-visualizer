@@ -5,7 +5,7 @@ import { NoSignalDot } from "@/components/state/StateAtoms";
 import { useUnstakes } from "@/components/useUnstakes";
 import { cn } from "@/lib/utils";
 import { unbondingTotals, type Unbonding } from "@/src/data/unbonding";
-import { compactDag } from "@/src/util/format";
+import { dagAmount } from "@/src/util/format";
 
 // THE UNSTAKE QUEUE ON COMMUNITY'S HOLDERS CARD (2026-12-03; the live window's staking lines left the
 // card, user 2026-12-07: "Remove 'live window' and related staking activity; keep the unstake queue";
@@ -18,7 +18,6 @@ import { compactDag } from "@/src/util/format";
 // the user"). Rule 10: a queue not read is NO SIGNAL, never an empty sum. The card names DAGScan once,
 // at its foot (`SourceCredit`).
 
-const dag = (v: number) => `${compactDag(v)} $DAG`;
 const NO_QUEUE = (
   <span className="inline-flex items-center gap-1.5 text-muted-foreground">
     <NoSignalDot />
@@ -32,7 +31,7 @@ function SumLine({ op, label, amount, total }: { op?: string; label: string; amo
     <div className={cn("flex items-baseline gap-2 text-body tabular-nums", total && "mt-1 border-t border-border pt-1")}>
       <span aria-hidden className="w-2.5 flex-none font-mono text-muted-foreground">{op}</span>
       <span className={cn("min-w-0 flex-1 truncate", total ? "text-foreground" : "text-muted-foreground")}>{label}</span>
-      <span className={cn("flex-none font-mono", total ? "font-semibold text-foreground" : "text-foreground")}>{dag(amount)}</span>
+      <span className={cn("flex-none font-mono", total ? "font-semibold text-foreground" : "text-foreground")}>{dagAmount(amount)}</span>
     </div>
   );
 }

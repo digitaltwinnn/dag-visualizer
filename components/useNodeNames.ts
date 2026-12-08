@@ -82,16 +82,3 @@ export function nodeDelegated(
   }
   return null;
 }
-
-/** A node's derived wallet address from the registry, matched across every layer id it carries. */
-export function walletOfNode(
-  wallets: Record<string, string>,
-  node: { id?: string | null; ids?: string[] } | null | undefined,
-): string | null {
-  if (!node) return null;
-  for (const id of node.ids?.length ? node.ids : node.id ? [node.id] : []) {
-    const v = wallets[id];
-    if (v) return v;
-  }
-  return null;
-}

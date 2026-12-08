@@ -6,21 +6,19 @@
 // `rewards-info` once a ~55 s supply window, and dev-server restarts resetting the refresh clock).
 //
 // So EVERY request on that path is made here, and nowhere else (`delegatedStakesBoundary.test.ts`
-// holds the literal to this one module), which makes the budget a property of the code rather than
-// of each caller's restraint. Per instance:
-//   · `rewards-info` (the ledger supply and the delegated total) at most once every
-//     `LEDGER_EVERY_MS` (10 minutes), an attempt counting whether it lands or not;
-//   · a wallet's stake info is asked ONLY by the stake sampler (`stakeSample.ts`, behind the
-//     production cron `/api/supply/stakes/sample`): 2 wallets a run, 1 s apart, a run every 10 minutes, the readings stored in Upstash (`stake:mainnet:wallets`). No instance that
-//     serves a visitor asks for a wallet's stake at all — the route reads the stored set;
-//   · so at most 6 `rewards-info` an hour per instance, and 12 stake requests an hour IN ALL;
+// holds the literal to this one module, and this module to the path's one SAMPLER), which makes the
+// budget a property of the code rather than of each caller's restraint:
+//   · only the sampler asks (`stakeSample.ts`, behind the production cron `/api/supply/stakes/sample`,
+//     a run every 10 minutes): ONE `rewards-info` a run (the ledger supply and the delegated total,
+//     2026-12-08 — user: the ledger read moves to the cron) and 2 wallets' stake info, 1 s apart, every
+//     reading stored in Upstash. No instance that serves a visitor asks anything on the path — the
+//     route reads the stored readings;
+//   · so at most 6 `rewards-info` and 12 stake requests an hour IN ALL, whatever the traffic;
 //   · ONE BREAKER for the path: any 403 or 429 from any request here opens it for `BREAKER_MS`
-//     (60 minutes), and while it is open nothing on the path is asked at all — the route serves the
-//     readings it holds and the sampler reads nothing. When it closes, one request is allowed; a
-//     refusal of that one opens it again. The breaker is per instance; the SAMPLER'S is stored
-//     beside its readings (`stakeSample.ts`), since each of its runs may be a cold instance.
-// Nothing here runs in a visitor's request path except the ledger read, which the stocks pass makes
-// only when it is due (`app/api/supply/stocks.ts`).
+//     (60 minutes), and while it is open nothing on the path is asked at all. When it closes, one
+//     request is allowed; a refusal of that one opens it again. The breaker is per instance, so the
+//     sampler also STORES each refusal beside its readings and holds every run on it for the same hour
+//     (`stakeSample.pathShutUntil`): each of its runs may be a cold instance.
 import { HOSTS } from "@/src/engine/config";
 
 /** `stocks.ts`' `GetJson`, stated here: the gateway is a leaf of the supply modules (they import it,
@@ -34,8 +32,6 @@ const datumOf = (v: unknown): number | null => {
   return Number.isFinite(n) && n >= 0 ? n / 1e8 : null;
 };
 
-/** How often `rewards-info` may be asked, per instance. */
-export const LEDGER_EVERY_MS = 10 * 60_000;
 /** How long a 403 or 429 shuts the whole path, per instance. */
 export const BREAKER_MS = 60 * 60_000;
 /** The least time between two stake requests of one sampler run. */
@@ -49,13 +45,8 @@ const LIMITED = /^(403|429) /;
 /** The path refused us, or the breaker is open: never a wallet's answer, never cached. */
 export class PathRefused extends Error {}
 
-/** One `rewards-info` answer, as L0 sent it, and when it landed (ms epoch). */
-export type LedgerBody = { body: unknown; at: number };
-
 export class DelegatedStakes {
   private openUntil = -Infinity;
-  private ledgerTriedAt = -Infinity;
-  private ledgerRead: Promise<LedgerBody | null> | null = null;
 
   constructor(private readonly now: () => number = () => Date.now()) {}
 
@@ -79,25 +70,10 @@ export class DelegatedStakes {
     }
   }
 
-  /** `rewards-info`, when it is due: null when it is not — asked within `LEDGER_EVERY_MS` (success or
-   *  not), the breaker open, or the reading the caller already holds (`heldAt`, e.g. one recalled on
-   *  a cold start) younger than the interval. Throws when the read failed. Concurrent callers share
-   *  one request. */
-  ledgerIfDue(getJson: GetJson, heldAt: number | null, l0: string = HOSTS.l0): Promise<LedgerBody | null> {
-    if (this.ledgerRead) return this.ledgerRead;
-    const t = this.now();
-    if (this.breakerOpenUntil() != null) return Promise.resolve(null);
-    if (t - Math.max(this.ledgerTriedAt, heldAt ?? -Infinity) < LEDGER_EVERY_MS) return Promise.resolve(null);
-    this.ledgerTriedAt = t;
-    const read = this.request(getJson, `${l0}/delegated-stakes/rewards-info`).then((body) => ({ body, at: this.now() }));
-    this.ledgerRead = read.finally(() => { this.ledgerRead = null; });
-    return this.ledgerRead;
-  }
-
-  /** Shut the path as a refusal at `refusedAt` (ms epoch) would have: the stake sampler's breaker is
-   *  STORED (its instances are cold each run), and it hands the stored refusal to its gateway here. */
-  holdFrom(refusedAt: number): void {
-    this.openUntil = Math.max(this.openUntil, refusedAt + BREAKER_MS);
+  /** `rewards-info`, as L0 sent it: the ledger supply and the delegated total. Only the sampler asks,
+   *  once a run. Throws `PathRefused` on a refusal, any other error on a failed read. */
+  ledger(getJson: GetJson, l0: string = HOSTS.l0): Promise<unknown> {
+    return this.request(getJson, `${l0}/delegated-stakes/rewards-info`);
   }
 
   /** One wallet's stake, as L0 states it. Only the stake sampler asks, under its pacing. Throws

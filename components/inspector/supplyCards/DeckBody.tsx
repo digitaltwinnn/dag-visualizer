@@ -15,7 +15,7 @@ import { inflationPercent, paceDays, secondsPerEpoch } from "@/src/data/supplyWi
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { UNLISTED_FEE_LINE, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { identityHudCss } from "@/src/palette/identity";
-import { compactDag } from "@/src/util/format";
+import { compactDag, dagAmount, percentWords } from "@/src/util/format";
 
 // THE ISSUED AND REMOVED CARD (2026-12-02; ONE card, user 2026-12-04; design 2B, user 2026-12-07; the
 // LAST 30 DAYS, user, same day: "if we know exact across 30 days, use that instead of saying 'since…' x
@@ -39,9 +39,7 @@ const CLASSES: readonly { cls: MintClass; to: string }[] = [
   { cls: "validators", to: "Validators" },
   { cls: "delegators", to: "Delegators" },
 ];
-const dag = (v: number): string => `${compactDag(v)} $DAG`;
 const signed = (v: number): string => `${v > 0 ? "+" : v < 0 ? "−" : ""}${compactDag(Math.abs(v))}`;
-const pct = (v: number): string => `${(v * 100).toFixed(2)}%`;
 
 /** The fees by fee line, as the plant draws them: each listed fee network on its own line, every other
  *  chain on the unlisted one, the transfers on theirs. */
@@ -106,14 +104,14 @@ export default function DeckBody() {
             )}
             {floor && (
               <FactGroup className="mt-2">
-                <Fact label="Hours read">{`${m.measured.toLocaleString()} of ${m.hours.toLocaleString()}, so at least ${dag(removed)}`}</Fact>
+                <Fact label="Hours read">{`${m.measured.toLocaleString()} of ${m.hours.toLocaleString()}, so at least ${dagAmount(removed)}`}</Fact>
               </FactGroup>
             )}
           </TabsContent>
           <TabsContent value="net">
             <FactGroup>
-              <Fact label="Issued − removed">{dag(net)}</Fact>
-              <Fact label="Removed ÷ issued">{issued > 0 ? pct(removed / issued) : <Empty why="Nothing issued" />}</Fact>
+              <Fact label="Issued − removed">{dagAmount(net)}</Fact>
+              <Fact label="Removed ÷ issued">{issued > 0 ? percentWords(removed / issued, { digits: 2 }) : <Empty why="Nothing issued" />}</Fact>
               <Fact label="Inflation">{inflation != null ? inflationPercent(inflation) : <Empty why="Not read yet" />}</Fact>
             </FactGroup>
           </TabsContent>
