@@ -377,6 +377,8 @@ interface Frame extends Unit {
 
 /** `pipeLit`'s `standing` that counts no tank: asks whether a pipe is lit as ITSELF. */
 const NO_TANK = (): boolean => false;
+/** The pick list while the plant is still arriving: empty, and never written. */
+const NO_PICKS: THREE.Object3D[] = [];
 
 /** One pipe: its line, its pick proxies, and the polyline the beads ride (precomputed at layout
  *  time, so a bead's place is arithmetic per frame). `id` is what it picks and emphasises as. */
@@ -1669,9 +1671,12 @@ export class SupplyView implements SceneView {
     return n;
   }
 
-  /** What the pointer may land on: the shown tanks and the brackets' floors. A stable array. */
+  /** What the pointer may land on: the shown tanks and the brackets' floors. A stable array.
+   *  NOTHING WHILE THE PLANT ARRIVES: through its own entry the vessels are still falling, the pipes
+   *  unlaid and the legend down, so a proxy or a shell would answer for a part not yet drawn. Under
+   *  reduced motion everything stands from the start (nothing falls, the pipes stand laid), so it picks. */
   pickables(): THREE.Object3D[] {
-    return this._pickables;
+    return this._entering && !this._still ? NO_PICKS : this._pickables;
   }
 
   /** The committed part (else bracket), the hovered one, and the network in view (the filter, or
