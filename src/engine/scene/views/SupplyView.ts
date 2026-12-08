@@ -81,8 +81,10 @@ import * as THREE from "three";
 import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow, feePace } from "../../domain/beads";
+import { ENTRY_FALL, entryStep } from "../../domain/entryBeat";
+import { smooth } from "../../domain/nodeLayout";
 import {
-  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, entryStarts, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -227,6 +229,11 @@ function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
  *  `kick` slope-speed per radian of camera turn, `max` the steepest slope; each tank's frequency is
  *  spread a little so the row does not swing as one. Still under reduced motion. */
 export const SLOSH: Readonly<{ omega: number; damp: number; kick: number; max: number; spread: number }> = { omega: 6.5, damp: 0.11, kick: 2.6, max: 0.3, spread: 0.12 };
+/** THE ARRIVAL BEAT'S CONTENTS (`beginEntry`): how far above its place a tank's contents start their
+ *  fall, as a share of the vessel's height (from over the rim), and the surface velocity a liquid
+ *  takes as it lands (the slosh's own spring settles it). */
+const ENTRY_LIFT = 1.05;
+const LAND_KICK = 0.55;
 /** Injects the slosh into a stock material's vertex stage: the unit-high contents' top tips, the
  *  bottom stays on the base. `u` is the tank's shared uniform (slope ÷ the contents' height). */
 function sloshes(mat: THREE.Material, u: { value: THREE.Vector2 }): void {
@@ -298,6 +305,9 @@ interface Tank extends Unit {
   unbFrac: number;
   /** Seconds left of an entering bead's light (`rideEnd`), counted down from `PORT.flashS`. */
   arrive: number;
+  /** THE ARRIVAL BEAT: this tank's start into it (seconds, `entryStarts`), its contents' lift above
+   *  their place (world units) and their presence (0..1, 1 at rest). */
+  entryStart: number; lift: number; entry: number;
 }
 
 interface Frame extends Unit {
@@ -531,6 +541,13 @@ export class SupplyView implements SceneView {
   /** The emphasis or the alpha changed since the last material write. */
   private _dirty = true;
   private _alphaSeen = -1;
+  /** The pipes' alpha: the furniture's build under the IN phase's placement (`setViewAlpha`). */
+  private _pipeA = 1;
+  /** The arrival beat (`beginEntry`): seconds into it (Infinity at rest), held until released, and
+   *  when its last tank lands (the layout's). */
+  private _entrySec = Infinity;
+  private _entryHold = false;
+  private _entryEnd = 0;
 
   constructor(scene: THREE.Scene, colors: SceneColors, spot: StageLight, keyDir: THREE.Vector3, env: THREE.Texture, camera: THREE.Camera) {
     this._camera = camera;
@@ -620,6 +637,8 @@ export class SupplyView implements SceneView {
     const bandGeo = new THREE.CylinderGeometry(r * 1.03, r * 1.03, 0.16, ROUND_SEG, 1, true).translate(0, h - 0.08, 0); // event-time
     this._geo.push(shellGeo, edgeGeo, fillGeo, rindGeo, capGeo, baseGeo, bandGeo);
 
+    const starts = entryStarts(L.tanks, arrangement);
+    this._entryEnd = Math.max(0, ...starts.values()) + ENTRY_FALL;
     for (const slot of L.tanks) {
       // Staked and Locked hold frozen $DAG; only the staked tanks have an unbonding compartment.
       const frosted = slot.plane !== "liquid";
@@ -670,6 +689,7 @@ export class SupplyView implements SceneView {
         gi: slot.plane === "staked" ? groupIndex(slot.id) : -1, unb, unbMat, unbFrac: 0,
         slosh, tx: 0, tz: 0, vx: 0, vz: 0, omega: SLOSH.omega * (1 + SLOSH.spread * Math.sin(this._tanks.length * 2.4)),
         presence: 1, presenceT: 1, focus: 0, focusT: 0, arrive: 0,
+        entryStart: starts.get(slot.id) ?? 0, lift: 0, entry: 1,
       });
       this._tankBy.set(slot.id, this._tanks[this._tanks.length - 1]);
     }
@@ -1376,10 +1396,11 @@ export class SupplyView implements SceneView {
     const h = Math.max(level, 1e-4) * t.slot.h;
     const band = t.unb && t.shown && level > 0 && !t.plate ? t.unbFrac * h : 0;
     t.fill.scale.y = Math.max(h - band, 1e-4);
+    t.fill.position.y = t.lift;
     if (!t.unb) return;
     t.unb.visible = band > 0;
     t.unb.scale.y = Math.max(band, 1e-4);
-    t.unb.position.y = h - band;
+    t.unb.position.y = h - band + t.lift;
   }
 
   /** THE BOX THE CAMERA FITS (`cameraRig.plantFit`; layout data, rule 6): the tanks on their bases,
@@ -1604,10 +1625,43 @@ export class SupplyView implements SceneView {
     this._dirty = true;
   }
 
-  /** The transition's furniture alpha. */
-  setViewAlpha(a: number): void {
+  /** The transition's two clocks: the furniture's build (`a`, the vessels, bases, signs and circles)
+   *  and the IN phase's longer placement (`settle`), which the PIPES ride — the plant's second stage,
+   *  in the place every other view gives its nodes' flight: the vessels stand first, then the pipes
+   *  join them. Leaving, `settle` reads 1 and the pipes go with the furniture. */
+  setViewAlpha(a: number, settle = 1): void {
     this._fades.apply(a);
-    if (a !== this._alphaSeen) { this._alphaSeen = a; this._dirty = true; }
+    const pipeA = a * smooth(Math.min(1, Math.max(0, settle)));
+    if (a !== this._alphaSeen || pipeA !== this._pipeA) { this._alphaSeen = a; this._pipeA = pipeA; this._dirty = true; }
+  }
+
+  /** THE SUBJECT-ARRIVAL BEAT (the Engine's begin/release contract, `entryBeatBoundary.test.ts`): armed
+   *  as the view's layout lands, every tank's contents held above their vessels and dark and the beads
+   *  held; released at the choreography's completion edge, the contents FALL into their vessels on the
+   *  shared fall (`entryBeat.entryStep`), column after column (`entryStarts`), a liquid surface
+   *  sloshing as it lands — the plant's closing beat, as the snapshots' drop is the chamber's. Then the
+   *  beads flow. Only the contents move: the measured level is whole from the first frame (rule 10). */
+  beginEntry(): void {
+    this._entrySec = 0;
+    this._entryHold = true;
+    for (const t of this._tanks) this._entryStep(t);
+    this._dirty = true;
+  }
+
+  /** The choreography settled (or there was none) — the contents drop. */
+  releaseEntry(): void {
+    this._entryHold = false;
+  }
+
+  /** One tank's place in the beat: its contents' lift and presence at `_entrySec`, and a landing
+   *  liquid's kick. Reduced motion takes the presence alone: nothing falls. */
+  private _entryStep(t: Tank): void {
+    const parked = this._entrySec === Infinity;
+    const st = parked ? null : entryStep(this._entrySec, t.entryStart);
+    const lift = st && !this._still ? st.drop * t.slot.h * ENTRY_LIFT : 0;
+    if (t.slosh && t.lift > 0 && lift === 0 && !this._still) { t.vx += LAND_KICK; t.vz += LAND_KICK * 0.4 * Math.sin(t.entryStart * 23); }
+    t.entry = st ? st.fade : 1;
+    if (lift !== t.lift) { t.lift = lift; this._placeFill(t, this._levelOf(t)); }
   }
 
   /** Per frame while the plant is on screen: ease the emphasis and write the materials. Returns
@@ -1623,6 +1677,13 @@ export class SupplyView implements SceneView {
     for (const f of this._frames) moving = this._ease(f, k) || moving;
     for (const p of this._pipes) moving = this._ease(p, k) || moving;
     for (const m of this._machines) moving = this._ease(m, k) || moving;
+    // The arrival beat (see beginEntry): held while the choreography runs, then each column's fall.
+    if (this._entrySec !== Infinity) {
+      if (!this._entryHold) this._entrySec += Math.min(dt, 0.05);
+      if (this._entrySec >= this._entryEnd) this._entrySec = Infinity; // park — the last tank has landed
+      for (const t of this._tanks) this._entryStep(t);
+      moving = true;
+    }
     // The beads move every frame they exist; an empty flow writes an empty pool once and rests.
     this._flow.step(dt);
     // The valves: awake while beads ride them or within `wakeS` of a release, eased like emphasis.
@@ -1668,12 +1729,15 @@ export class SupplyView implements SceneView {
         setSignText(this._ageSign, s < 0 ? "" : `${s === 0 ? "0 seconds" : ageWords(s * 1000)} ago`);
       }
     }
-    this._beads.write(this._flow, this._beadPath, this._beadTint, this._beadLen, this._fades.alpha);
+    // The beads ride the pipes' alpha, and wait out a held arrival beat.
+    this._beads.write(this._flow, this._beadPath, this._beadTint, this._beadLen, this._entryHold && this._entrySec !== Infinity ? 0 : this._pipeA);
     this._slosh(dt);
     if (!moving && !this._dirty) return;
     this._dirty = false;
-    const a = this._fades.alpha;
+    const a = this._fades.alpha, pa = this._pipeA;
     for (const sg of this._signs) (sg.material as THREE.MeshBasicMaterial).opacity = SIGN.op * a;
+    // A tank's panel states its contents' share, so it arrives with them.
+    for (const [id, panel] of this._panels) (panel.material as THREE.MeshBasicMaterial).opacity = SIGN.op * a * (this._tankBy.get(id)?.entry ?? 1);
     // THE FEES PORT POPS, IT DOES NOT FADE (user, 2026-12-06: "drop the fade to make it more pop"):
     // full colour for `PORT.flashS`, then straight back to rest.
     const flash = this._feeFlash > 0 ? 1 : 0;
@@ -1703,14 +1767,16 @@ export class SupplyView implements SceneView {
       const unbPulse = t.gi >= 0 ? this._unbPulse[t.gi] / pulseS : 0;
       const edgePulse = t.gi >= 0 ? Math.max(this._tankPulse[t.gi] / pulseS, t.unb?.visible ? 0 : unbPulse) : 0;
       t.edgeMat.opacity = Math.min(1, PLANT_LOOK.edge * ring * (1 + pulseK * edgePulse)) * a;
+      // The contents arrive on the beat (`entry`); the vessel is furniture.
+      const pc = p * t.entry;
       if (t.unbMat) {
-        t.unbMat.opacity = Math.min(1, PLANT_LOOK.unbonding * body * p * (1 + pulseK * unbPulse));
+        t.unbMat.opacity = Math.min(1, PLANT_LOOK.unbonding * body * pc * (1 + pulseK * unbPulse));
         t.unbMat.emissiveIntensity = PLANT_LOOK.emissive * lift * (1 + pulseK * unbPulse);
       }
       const plate = t.plate ? PLANT_LOOK.plate : 1;
-      t.fillMat.opacity = Math.min(1, (t.frosted ? PLANT_LOOK.frost : PLANT_LOOK.fill) * body) * p * plate;
-      t.capMat.opacity = PLANT_LOOK.cap * p * plate;
-      t.rindMat.uniforms.uOp.value = p * plate;
+      t.fillMat.opacity = Math.min(1, (t.frosted ? PLANT_LOOK.frost : PLANT_LOOK.fill) * body) * pc * plate;
+      t.capMat.opacity = PLANT_LOOK.cap * pc * plate;
+      t.rindMat.uniforms.uOp.value = pc * plate;
       t.fillMat.emissiveIntensity = PLANT_LOOK.emissive * lift * plate;
     }
     const idle = PLANT_LOOK.idle;
@@ -1718,7 +1784,7 @@ export class SupplyView implements SceneView {
     const tubeLit = PLANT_LOOK.tubeLit;
     for (const p of this._pipes) {
       // A valve run is awake while beads ride it, and while it is the subject's (its focus).
-      p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * a * (p.valve ? idle + (1 - idle) * Math.max(p.wake, p.focus) : 1);
+      p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * pa * (p.valve ? idle + (1 - idle) * Math.max(p.wake, p.focus) : 1);
       p.tubeMat.uniforms.uOp.value = p.mat.opacity;
       // The highlight: a lit pipe's glass fills with its colour — a plain pipe's turning to the accent.
       const lit = p.focus;
@@ -1733,7 +1799,7 @@ export class SupplyView implements SceneView {
     for (const st of this._stubs) {
       const p = this._pipeBy.get(st.lit ? st.via ?? st.of : st.of);
       if (!p) continue;
-      st.mat.uniforms.uOp.value = st.lit ? p.mat.opacity : PLANT_LOOK.pipe * stepBack * a;
+      st.mat.uniforms.uOp.value = st.lit ? p.mat.opacity : PLANT_LOOK.pipe * stepBack * pa;
       st.mat.uniforms.uColor.value.copy(st.lit ? p.tubeMat.uniforms.uColor.value : this._pipeBy.get(st.of)!.tubeMat.uniforms.uColor.value);
       st.mat.uniforms.uBody.value = st.lit ? p.tubeMat.uniforms.uBody.value : tubeBody;
     }

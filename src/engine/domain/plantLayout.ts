@@ -1132,3 +1132,19 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
     ],
   };
 }
+
+/** THE PLANT'S ARRIVAL ORDER (user, 2026-12-08: "load the view like others do, same re-usable
+ *  pattern"): the subject-arrival beat drops each tank's contents into its vessel on the shared fall
+ *  (`entryBeat.entryStep`), one COLUMN after another along the plant's long axis — left to right in the
+ *  wide plant (the way the $DAG flows, Issued to Removed), top to bottom in the tall one — the staked
+ *  tank first and its liquid tank `PLANT_ENTRY_STAG / 2` after it, so each column fills bottom up. */
+export const PLANT_ENTRY_STAG = 0.09;
+
+/** Each tank's start into the beat, seconds (event-time: a layout). */
+export function entryStarts(tanks: readonly TankSlot[], arrangement: PlantArrangement): Map<PlantId, number> {
+  const along = (t: TankSlot) => Math.round((arrangement === "wide" ? t.x : -t.y) * 100) / 100;
+  const cols = [...new Set(tanks.map(along))].sort((a, b) => a - b);
+  const out = new Map<PlantId, number>();
+  for (const t of tanks) out.set(t.id, cols.indexOf(along(t)) * PLANT_ENTRY_STAG + (t.plane === "liquid" ? PLANT_ENTRY_STAG / 2 : 0));
+  return out;
+}

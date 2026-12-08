@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, RULE_GAP, FULL_AT, IO_PORT, SCALE_MARKS_MAX, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, lineTerminal, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R,
+  FILM_MIN, RULE_GAP, FULL_AT, IO_PORT, SCALE_MARKS_MAX, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, lineTerminal, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -1057,5 +1057,26 @@ describe("trimAtTees", () => {
       const drop = L.pipes.get("drop.protocol")!;
       expect(trimAtTees(drop[0], drop[1], L.tees, 0.4, 0.5).cutA).toBe(true);
     }
+  });
+});
+
+describe("the plant's arrival order", () => {
+  it("wide: columns land left to right, each column's staked tank before its liquid tank", () => {
+    const L = layoutPlant(["dor"], "wide");
+    const s = entryStarts(L.tanks, "wide");
+    const byX = [...L.tanks].sort((a, b) => a.x - b.x || (a.plane === "staked" ? -1 : 1));
+    for (let i = 1; i < byX.length; i++) expect(s.get(byX[i].id)!).toBeGreaterThanOrEqual(s.get(byX[i - 1].id)!);
+    for (const t of L.tanks) {
+      const pair = L.tanks.find((u) => u !== t && Math.abs(u.x - t.x) < 0.01);
+      if (pair && t.plane === "liquid") expect(s.get(t.id)! - s.get(pair.id)!).toBeCloseTo(PLANT_ENTRY_STAG / 2);
+    }
+    expect(Math.min(...s.values())).toBe(0);
+  });
+  it("tall: rows land top to bottom", () => {
+    const L = layoutPlant(["dor"], "tall");
+    const s = entryStarts(L.tanks, "tall");
+    const top = L.tanks.reduce((a, b) => (b.y > a.y ? b : a));
+    const bottom = L.tanks.reduce((a, b) => (b.y < a.y ? b : a));
+    expect(s.get(top.id)!).toBeLessThan(s.get(bottom.id)!);
   });
 });

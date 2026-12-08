@@ -874,6 +874,18 @@ a naive regex counted the prose, which let the test pass with the fix deliberate
 `docs/superpowers/specs/2026-12-01-supply-view-design.md`). It implements `SceneView`, never writes its
 root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names no `Mode`.
 
+- **It ENTERS in the other views' three stages** (user, 2026-12-08: "load the view like others do, same
+  re-usable pattern, load furniture etc"). (1) The FURNITURE builds on the transition's furniture alpha
+  — vessels, bases, signs, rules, the two circles. (2) The PIPES ride the IN phase's longer placement
+  clock (`settleAlpha`, smoothed — `setViewAlpha(a, settle)`), the place every other view gives its
+  nodes' flight, so the vessels stand first and the pipes join them. (3) The SUBJECT-ARRIVAL BEAT, the
+  Engine's begin/release pair (`entryBeatBoundary.test.ts` lists this view): held through the
+  choreography, released at its completion edge, each tank's CONTENTS fall into their vessel on the
+  shared fall (`entryBeat.entryStep`), column after column along the plant's long axis, each column's
+  staked tank before its liquid one (`plantLayout.entryStarts`, `PLANT_ENTRY_STAG`); a liquid surface
+  sloshes as it lands, a tank's share tag arrives with its contents, and the beads wait out the hold.
+  Only the contents move — the measured level is whole from the first frame (rule 10); reduced motion
+  takes the fade alone.
 - **Its doors, all event-time.** `setLayout(feeNets)` builds the tanks, shelves, bracket pick slabs, pipes and valves
   for the listed networks' fee lines (re-called when the catalog's fee set changes); `setLevels(shares)`
   is the ONE door a tank's level goes through — a tank absent from the map is hidden, unpickable and
