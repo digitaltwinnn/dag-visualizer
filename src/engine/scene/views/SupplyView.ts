@@ -703,10 +703,13 @@ export class SupplyView implements SceneView {
         if (tank) tank.arrive = PORT.flashS;
       }
     };
-    this.setLayout([]);
+    // NOTHING IS BUILT UNTIL THE FIRST LAYOUT: the Engine lays the plant at once, with its fee networks
+    // and its arrangement, so a build here (an empty plant, its lay baked) would be thrown away.
+    this._restyle();
   }
 
-  /** Build the plant from the layout (event-time: construction, a change of the fee networks). */
+  /** Build the plant from the layout (event-time: the Engine's first layout, a change of the fee
+   *  networks, a resize that changes the arrangement). */
   setLayout(feeNets: readonly string[], arrangement: PlantArrangement = "wide"): void {
     this._clear();
     this._feeNets = feeNets;
