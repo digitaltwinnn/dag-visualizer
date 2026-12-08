@@ -587,6 +587,11 @@ export class SupplyView implements SceneView {
   /** The colour of the fee whose light the Fees port is showing: the network of the last bead that
    *  reached it (its fee line's hue), the structure ink when no bead ran (reduced motion). */
   private readonly _flashCol = new THREE.Color();
+  /** The fee line that is the subject (hovered or committed), whose colour the Removed circle wears
+   *  as a landing bead's (user, 2026-12-08: "When we hover a fee pipe, also color the removed circle
+   *  the same way (like when a bead enters it)"); null otherwise. `_lineCol` is its colour, per frame. */
+  private _feeSubject: Pipe | null = null;
+  private readonly _lineCol = new THREE.Color();
   /** The plant's neutral ink, the accent it turns to under focus, and the pale end of the ground
    *  (event-time, `_restyle`; read per frame). */
   private readonly _inkC = new THREE.Color();
@@ -1689,6 +1694,8 @@ export class SupplyView implements SceneView {
     // little less on paper (`PLANT_LOOK.backPaper`).
     const back = 1 - FOCUS_ROWS.supply.back * (isLightGround(this._colors) ? PLANT_LOOK.backPaper : 1);
     const sBracket = s == null ? null : isBracketId(s) ? s : bracketOf(s);
+    const sp = s == null ? undefined : this._pipeBy.get(s as PipeId);
+    this._feeSubject = sp != null && sp.fee ? sp : null;
     if (s == null && this._allTanks) {
       for (const t of this._tanks) { t.presenceT = 1; t.focusT = 1; }
       for (const f of this._frames) { f.presenceT = 1; f.focusT = 0; }
@@ -2057,14 +2064,19 @@ export class SupplyView implements SceneView {
       st.mat.uniforms.uColor.value.copy(st.lit ? p.tubeMat.uniforms.uColor.value : this._pipeBy.get(st.of)!.tubeMat.uniforms.uColor.value);
       st.mat.uniforms.uBody.value = st.lit ? p.tubeMat.uniforms.uBody.value : tubeBody;
     }
+    // A fee line as the subject lights the Removed circle in its own colour, a landing bead's look
+    // eased in with the circle's focus; a bead landing meanwhile still shows its own fee's colour.
+    const fs = this._feeSubject;
+    if (fs) { if (fs.plain) this._lineCol.copy(this._accentC); else this._lineCol.setHex(fs.hue); }
     for (const m of this._machines) {
       const lift = m.presence + boost * m.focus;
-      const glow = m.out ? flash : 0;
+      const line = m.out && fs && !flash ? Math.min(1, m.focus) : 0;
+      const glow = m.out ? Math.max(flash, line) : 0;
       // Each circle arrives with its own side's pipes (`_portIn`), on the furniture's alpha.
       const ca = a * this._portIn(m.out);
       m.mat.opacity = Math.min(1, PLANT_LOOK.machine * lift + PORT.pie * glow * m.presence) * ca;
       m.rimMat.opacity = Math.min(1, PORT.track * lift) * ca;
-      m.arcMat.opacity = PORT.arc * m.presence * ca * (m.out ? flash : 1);
+      m.arcMat.opacity = PORT.arc * m.presence * ca * (m.out ? glow : 1);
       if (m.pieMat) m.pieMat.opacity = PORT.pie * m.presence * ca;
       // The circle rests in the plant's ink and turns to the accent with the deck's focus.
       m.mat.color.copy(this._inkC).lerp(this._accentC, Math.min(1, m.focus));
@@ -2072,8 +2084,9 @@ export class SupplyView implements SceneView {
       // The Fees port wears the arriving fee's colour while its light fades: the rim whole, the
       // face blended back to the structure ink.
       if (m.out) {
-        m.arcMat.color.copy(this._flashCol);
-        m.mat.color.lerp(this._flashCol, glow);
+        const col = flash ? this._flashCol : this._lineCol;
+        m.arcMat.color.copy(col);
+        m.mat.color.lerp(col, glow);
       }
     }
   }

@@ -1656,7 +1656,10 @@ order and the top face keeps its level.
   with its own pipe or with any lit piece whose run meets it (`Stub.meets`), so a lit line has no dark
   joint where another pipe branches off it. And the line lights the TERMINAL it runs to (user, 2026-12-07:
   "light the terminal too"): Issued under a mint line, Removed under a fee line, so the line reads end
-  to end. **A container lights its circles too** (user, 2026-12-08: "When you highlight the pipe and
+  to end. **Under a fee line Removed wears the line's colour** (user, 2026-12-08: "also color the removed
+  circle the same way (like when a bead enters it)"): its rim and face take the network's hue, a landing
+  bead's look, eased in with the circle's focus (`SupplyView._feeSubject`); a bead landing meanwhile shows its own
+  fee's colour, and the transfers' plain line lights it in the accent. **A container lights its circles too** (user, 2026-12-08: "When you highlight the pipe and
   container, also highlight the circle(s) it connects to"): `plantLayout.litTerminals` asks every lit
   pipe which side it runs to, so Community lights both, Metagraphs Removed alone, a staked tank Issued
   through the delegators' drop, Exchanges neither.
