@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, IO_PORT, LOCK_MARK, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
+  FILM_MIN, IO_PORT, LOCK_MARK, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -1115,5 +1115,28 @@ describe("the plant's arrival order", () => {
     const top = L.tanks.reduce((a, b) => (b.y > a.y ? b : a));
     const bottom = L.tanks.reduce((a, b) => (b.y < a.y ? b : a));
     expect(s.get(top.id)!).toBeLessThan(s.get(bottom.id)!);
+  });
+});
+
+describe("stubStands — a piece of pipe stands with the tanks it reaches", () => {
+  const on = (...ids: PlantId[]) => (id: PlantId) => ids.includes(id);
+  it("a piece stands while any tank it serves does", () => {
+    expect(stubStands({ serves: ["stk.treasury", "stk.stardust"] }, on("stk.stardust"))).toBe(true);
+    expect(stubStands({ serves: ["stk.treasury"] }, on())).toBe(false);
+    expect(stubStands({ serves: [] }, on("stk.treasury"))).toBe(false);
+  });
+  it("a filler stands only while the fitting it replaces does not (the header stays one pipe)", () => {
+    const filler = { serves: ["stk.stardust"] as PlantId[], unless: ["stk.treasury"] as PlantId[] };
+    expect(stubStands(filler, on("stk.stardust"))).toBe(true);
+    expect(stubStands(filler, on("stk.stardust", "stk.treasury"))).toBe(false);
+  });
+  it("a fitting stands only while the line runs on past it to a tank that stands (else the last tank takes a bend)", () => {
+    const tee = { serves: ["stk.treasury"] as PlantId[], needs: ["stk.stardust"] as PlantId[] };
+    expect(stubStands(tee, on("stk.treasury"))).toBe(false);
+    expect(stubStands(tee, on("stk.treasury", "stk.stardust"))).toBe(true);
+    expect(stubStands(tee, on("stk.stardust"))).toBe(false);
+    const bend = { serves: ["stk.treasury"] as PlantId[], unless: ["stk.stardust"] as PlantId[] };
+    expect(stubStands(bend, on("stk.treasury"))).toBe(true);
+    expect(stubStands(bend, on("stk.treasury", "stk.stardust"))).toBe(false);
   });
 });

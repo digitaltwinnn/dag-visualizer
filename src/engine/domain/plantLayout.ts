@@ -576,6 +576,22 @@ export function tankOnStage(id: PlantId, share: number | null | undefined): bool
   return !(share === 0 && !isBracketId(id) && familyOf(id) === "stk");
 }
 
+/** WHETHER A PIECE OF PIPE STANDS — a header piece, a stub, a tee's sleeve, a filler, a last bend — from
+ *  which tanks stand (`stands`, `tankOnStage` over the readings): a piece stands while a tank it `serves`
+ *  does (user, 2026-12-04: "hide the stub when its tank is hidden"); a FILLER (`unless`) only while the
+ *  fitting it replaces does not, so the header stays one pipe where a tank is off the stage; a FITTING
+ *  (`needs`) only while the line runs on past it to a tank that stands, else the line's last tank takes a
+ *  bend. */
+export function stubStands(piece: { serves: readonly PlantId[]; unless?: readonly PlantId[]; needs?: readonly PlantId[] }, stands: (id: PlantId) => boolean): boolean {
+  let on = false;
+  for (const id of piece.serves) if (stands(id)) { on = true; break; }
+  // A filler stands only while the fitting it replaces does not.
+  if (on && piece.unless) for (const id of piece.unless) if (stands(id)) { on = false; break; }
+  // A fitting stands only while the line runs on past it to a tank that stands.
+  if (on && piece.needs) { on = false; for (const id of piece.needs) if (stands(id)) { on = true; break; } }
+  return on;
+}
+
 /** THE STAKED TANK A VALVE SERVES: a valve pair's `stk.<tank>`, null for every other id. A valve
  *  pair is drawn only while its staked tank is on the stage (`tankOnStage`): with nothing staked
  *  there is no tank for it to lock into or pay out of. */

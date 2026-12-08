@@ -85,7 +85,7 @@ import { smooth } from "../../domain/nodeLayout";
 import { PORT_WORDS, SIGN_H, holderFitBox, plantFitBox, portWords, type FitBox } from "../../domain/plantFit";
 import { FLIGHT_DUR } from "../../domain/cameraRig";
 import {
-  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, entryStarts, containerStakeOf, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLit, pipeSide, litTerminals, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, tankOnStage, valveTankOf,
+  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, entryStarts, containerStakeOf, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLit, pipeSide, litTerminals, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, stubStands, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -1399,15 +1399,11 @@ export class SupplyView implements SceneView {
       t.fill.visible = shown && level > 0;
       this._placeFill(t, level);
     }
-    // The staked row's header and stubs reach only the tanks that stand.
+    // The staked row's header and stubs reach only the tanks that stand (`stubStands`).
+    const stands = (id: PlantId): boolean => tankOnStage(id, shares.get(id));
     for (const st of this._stubs) {
       if (st.always) continue;
-      let on = false;
-      for (const id of st.serves) if (tankOnStage(id, shares.get(id))) { on = true; break; }
-      // A filler stands only while the fitting it replaces does not.
-      if (on && st.unless) for (const id of st.unless) if (tankOnStage(id, shares.get(id))) { on = false; break; }
-      // A fitting stands only while the line runs on past it to a tank that stands.
-      if (on && st.needs) { on = false; for (const id of st.needs) if (tankOnStage(id, shares.get(id))) { on = true; break; } }
+      const on = stubStands(st, stands);
       if (on !== st.tube.visible) { st.tube.visible = on; changed = true; }
     }
     // A valve pair is drawn only while its staked tank stands.
