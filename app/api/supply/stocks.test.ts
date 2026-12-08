@@ -52,8 +52,10 @@ describe("readStocks", () => {
     }
     await expect(readStocks(() => Promise.resolve(null), LEDGER, L0)).rejects.toThrow();
   });
-  it("with no ledger reading stored, the pass cannot complete", async () => {
-    await expect(readStocks(byPath, null, L0)).rejects.toThrow("no ledger reading");
+  it("with no ledger reading stored, the pass cannot complete, and spends no L0 read", async () => {
+    const f = vi.fn(byPath);
+    await expect(readStocks(f, null, L0)).rejects.toThrow("no ledger reading");
+    expect(f).not.toHaveBeenCalled();
   });
 });
 

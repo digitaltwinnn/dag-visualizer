@@ -51,10 +51,11 @@ export async function readStocks(
   l0: string = HOSTS.l0,
   now: () => number = Date.now,
 ): Promise<SupplyStocks> {
+  // No ledger reading, no complete pass: an empty store spends no L0 read.
+  if (!ledger) throw new Error("supply: no ledger reading stored yet");
   const [t, c] = await Promise.all([getJson(`${l0}/dag/total-supply`), getJson(`${l0}/dag/circulated-supply`)]);
   const total = totalOf(t);
   const circulated = datum(field(c, "circulated"), "circulated");
-  if (!ledger) throw new Error("supply: no ledger reading stored yet");
   return { ledger: ledger.ledger, delegated: ledger.delegated, locked: ledger.locked, ledgerAt: ledger.at, total, circulated, at: now() };
 }
 
