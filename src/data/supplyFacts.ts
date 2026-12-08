@@ -33,6 +33,10 @@ export type LiquidTank =
   | "metagraphs"
   | "community";
 
+/** EVERY LIQUID TANK, ONCE (each has its staked tank under it): the holder partition's keys, the
+ *  tanks the holder groups read and the plant's per-tank timers all walk this one list. */
+export const LIQUID_TANKS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
+
 /** The team's four containers. THE BRIDGE IS THE TEAM'S (user, 2026-12-05: "The bridge is also owned by
  *  the team … add it to the right on their shelf" — his statement; the wallets themselves are DAGScan's
  *  "Bridge" labels, which name what they are and not who runs them). */

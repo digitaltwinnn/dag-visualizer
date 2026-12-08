@@ -91,7 +91,7 @@ import {
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
-import type { LiquidTank } from "@/src/data/supplyFacts";
+import { LIQUID_TANKS, type LiquidTank } from "@/src/data/supplyFacts";
 import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
@@ -114,10 +114,9 @@ const _spotPos = new THREE.Vector3();
 const ROUND_SEG = 64;
 
 
-/** The staked tanks (one under each liquid tank) in the order the per-tank timers index them. */
-const STAKE_GROUPS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
-/** A plant id's staked-tank index (`stk.treasury`, `valve.treasury`, `lock.treasury` → 0), -1 for none. */
-const groupIndex = (id: string): number => STAKE_GROUPS.indexOf(tailOf(id) as LiquidTank);
+/** A plant id's staked-tank index, the per-tank timers' slot: its place in `LIQUID_TANKS`, one staked
+ *  tank under each liquid tank (`stk.treasury`, `valve.treasury`, `lock.treasury` → 0), -1 for none. */
+const groupIndex = (id: string): number => LIQUID_TANKS.indexOf(tailOf(id) as LiquidTank);
 
 /** A layout's terminal by id, with no closure: the callout asks it every frame. */
 function terminalOf(L: PlantLayout, id: Terminal["id"]): Terminal | null {
@@ -242,8 +241,8 @@ export class SupplyView implements SceneView {
   private readonly _beadLen: (pipe: RideId) => number;
   /** Per holder group: seconds left of a delegation's pulse on the staked tank's outline, and of a
    *  withdrawal's on its unbonding compartment. Bounded, allocated once (rule 5). */
-  private readonly _tankPulse = new Float32Array(STAKE_GROUPS.length);
-  private readonly _unbPulse = new Float32Array(STAKE_GROUPS.length);
+  private readonly _tankPulse = new Float32Array(LIQUID_TANKS.length);
+  private readonly _unbPulse = new Float32Array(LIQUID_TANKS.length);
   /** The last unbonding shares handed in, re-applied after a re-layout. */
   private _unbonding: ReadonlyMap<PlantId, number | null> = new Map();
   /** The per-frame live-bead walk's callback, bound once (rule 5): marks the valves beads ride. */
@@ -1006,7 +1005,7 @@ export class SupplyView implements SceneView {
       }
     }
     // The pulses: bounded timers, run down; a running one rewrites the materials.
-    for (let i = 0; i < STAKE_GROUPS.length; i++) {
+    for (let i = 0; i < LIQUID_TANKS.length; i++) {
       if (this._tankPulse[i] > 0) { this._tankPulse[i] = Math.max(0, this._tankPulse[i] - dt); moving = true; }
       if (this._unbPulse[i] > 0) { this._unbPulse[i] = Math.max(0, this._unbPulse[i] - dt); moving = true; }
     }

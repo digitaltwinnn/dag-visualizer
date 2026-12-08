@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   EPOCHS_PER_YEAR,
+  LIQUID_TANKS,
   LOCKED_ADDRESSES,
   MINT_CLASSES,
   MINT_PER_EPOCH,
@@ -21,6 +22,10 @@ describe("supplyFacts", () => {
     expect(Object.values(MINT_SPLIT).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12);
     expect(MINT_CLASSES).toEqual(["protocol", "stardust", "validators", "delegators"]);
     expect([...MINT_CLASSES].sort()).toEqual(Object.keys(MINT_SPLIT).sort());
+  });
+  it("lists every liquid tank once: Team's four containers and the three groups", () => {
+    expect(new Set(LIQUID_TANKS).size).toBe(LIQUID_TANKS.length);
+    expect([...LIQUID_TANKS].sort()).toEqual(["bridge", "community", "exchanges", "foundation", "metagraphs", "stardust", "treasury"]);
   });
   it("mints ≈166 $DAG per epoch at 4.04B", () => {
     expect(MINT_PER_EPOCH).toBeCloseTo(0.02 / 485_502, 15);

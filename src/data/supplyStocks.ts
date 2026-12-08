@@ -20,7 +20,7 @@
 // `ledgerAt`: the planes may exceed the held ledger by that much, which is expected, not a mismatch,
 // and nothing clamps or flags it.
 import { familyOf, tailOf, type PlantId } from "@/src/engine/domain/plantLayout";
-import type { LiquidTank } from "./supplyFacts";
+import { LIQUID_TANKS, type LiquidTank } from "./supplyFacts";
 import { compactDag, percentWords } from "@/src/util/format";
 
 export type SupplyStocks = {
@@ -93,13 +93,11 @@ export type HolderLevels = {
  *  staked plane), and Locked. In this order, which is the plant's left to right. */
 export const READ_TANKS = ["liq.community", "stk.community", "locked"] as const satisfies readonly PlantId[];
 
-const LIQUID_ORDER: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
-
 /** Every tank the holder groups read, in the plant's order: the seven liquid tanks, the staked tank
  *  under each, Locked. */
 export const HOLDER_TANKS: readonly PlantId[] = [
-  ...LIQUID_ORDER.map((t): PlantId => `liq.${t}`),
-  ...LIQUID_ORDER.map((t): PlantId => `stk.${t}`),
+  ...LIQUID_TANKS.map((t): PlantId => `liq.${t}`),
+  ...LIQUID_TANKS.map((t): PlantId => `stk.${t}`),
   "locked",
 ];
 

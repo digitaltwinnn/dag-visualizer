@@ -27,7 +27,7 @@
 //     stage. The team's protocol-named tanks and the Metagraphs tank still stand.
 import type { HolderGroup, LiquidTank } from "./supplyFacts";
 import type { MonthRead } from "./supplyMonth";
-import { LOCKED_ADDRESSES, STRANDED_STARDUST, TEAM_WALLETS } from "./supplyFacts";
+import { LIQUID_TANKS, LOCKED_ADDRESSES, STRANDED_STARDUST, TEAM_WALLETS } from "./supplyFacts";
 import { stockPlanes, type SupplyStocks } from "./supplyStocks";
 
 /**
@@ -87,8 +87,6 @@ export type WalletReading = {
    *  absent when unknown. */
   stakeAt?: number | null;
 };
-
-const LIQUID_TANKS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
 
 const zeros = <K extends string>(keys: readonly K[]): Record<K, number> =>
   Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
