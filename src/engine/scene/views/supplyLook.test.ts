@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { PLANT_LOOK, SLOSH } from "./SupplyView";
+import { PLANT_LOOK } from "./SupplyView";
 
 // THE PLANT'S LOOK, PINNED BY ITS RULES (the look convention, `src/engine/CLAUDE.md`: a look is one plain
 // constant and the test pins the constant). The numbers are the user's and may move; what each rule says
-// about them — which ground takes more, what stays inside 0..1 — is the design and stays.
+// about them — which ground takes more, what stays inside 0..1 — is the design and stays. The slosh's own
+// look (`SLOSH`) lives with its step in `domain/plantSlosh.ts`, and is pinned there.
 
 describe("PLANT_LOOK — the plant's two grounds", () => {
   it("paper steps an unlit unit back LESS than dark (user, 2026-12-08: reduce the dim in light mode)", () => {
@@ -36,21 +37,5 @@ describe("PLANT_LOOK — the plant's two grounds", () => {
     expect(PLANT_LOOK.idle).toBeLessThan(1);
     expect(PLANT_LOOK.fit).toBeGreaterThan(0);
     expect(PLANT_LOOK.fitPaper).toBeGreaterThan(0);
-  });
-});
-
-describe("SLOSH — the liquid's tip settles back level", () => {
-  it("is an underdamped spring: it swings, then settles (rule 10: the level at rest is the measured one)", () => {
-    expect(SLOSH.omega).toBeGreaterThan(0);
-    expect(SLOSH.damp).toBeGreaterThan(0);
-    expect(SLOSH.damp).toBeLessThan(1);
-  });
-
-  it("is kicked by the camera's turn, held under a modest slope, and each tank's frequency spread a little", () => {
-    expect(SLOSH.kick).toBeGreaterThan(0);
-    expect(SLOSH.max).toBeGreaterThan(0);
-    expect(SLOSH.max).toBeLessThan(1);
-    expect(SLOSH.spread).toBeGreaterThanOrEqual(0);
-    expect(SLOSH.spread).toBeLessThan(0.5);
   });
 });

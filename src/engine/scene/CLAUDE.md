@@ -956,7 +956,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   LIGHT is claimed for the subject TANK only (hovered, else committed; `STAGE_LIGHTS.supply`), at the
   tank's eased focus — a bracket, a pipe or the deck claims nothing.
 - **The liquid sloshes; the stake does not** (user, 2026-12-03: "build the slosh"). A liquid tank's
-  surface is a plane that TIPS — a damped spring per tank (`SLOSH`), kicked by the camera's turn
+  surface is a plane that TIPS — a damped spring per tank (`plantSlosh.SLOSH`, `sloshStep`), kicked by the camera's turn
   between frames and settling back level — written as one shared uniform into the fill, its surface
   disc and its rind (`sloshes` injects it into the stock materials). Only the SLOPE moves: the
   surface's mean height is the measured level throughout (rule 10), the slope is held inside the base

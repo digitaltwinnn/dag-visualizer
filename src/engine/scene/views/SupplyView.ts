@@ -80,6 +80,7 @@ import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow, feePace, ridePace } from "../../domain/beads";
 import { ENTRY_FALL } from "../../domain/entryBeat";
 import { LAID, PlantEntry, tankEntry } from "../../domain/plantEntry";
+import { sloshCam, sloshKick, sloshOmega, sloshStep } from "../../domain/plantSlosh";
 import { LAY_TIP, LAY_TOL, layAt, layPhases, segmentsNear } from "../../domain/pipeLay";
 import { pointAt, polyline, reversed, type Polyline } from "../../domain/polyline";
 import { EASE_EPS, easeUnit, plantEmphasis, type EmphasisPiece, type EmphasisPipe, type EmphasisPort, type PlantUnit } from "../../domain/plantEmphasis";
@@ -266,14 +267,8 @@ function vesselGlass(keyDir: THREE.Vector3, lays = true): GlassMaterial {
       }`,
   }) as GlassMaterial;
 }
-/** THE SLOSH (user, 2026-12-03: "build the slosh"). A liquid tank's surface is a plane that TIPS:
- *  `tilt` is its slope along world x and z, a damped spring kicked by the camera's turn — an orbit
- *  pushes the liquid along the camera's right, a pitch along its forward — which swings and settles
- *  back LEVEL, so the level at rest is the measured one (rule 10: the surface's mean height never
- *  moves, only its slope). The frozen stake does not slosh. `omega` rad/s, `damp` the damping ratio,
- *  `kick` slope-speed per radian of camera turn, `max` the steepest slope; each tank's frequency is
- *  spread a little so the row does not swing as one. Still under reduced motion. */
-export const SLOSH: Readonly<{ omega: number; damp: number; kick: number; max: number; spread: number }> = { omega: 6.5, damp: 0.11, kick: 2.6, max: 0.3, spread: 0.12 };
+/** THE SLOSH is `domain/plantSlosh.ts`'s (`SLOSH`, `sloshStep`): a liquid surface's slope, a damped spring
+ *  kicked by the camera's turn, shared by the fill, its surface disc and its rind as one uniform. */
 /** Injects the slosh into a stock material's vertex stage: the unit-high contents' top tips, the
  *  bottom stays on the base. `u` is the tank's shared uniform (slope ÷ the contents' height). */
 function sloshes(mat: THREE.Material, u: { value: THREE.Vector2 }): void {
@@ -537,8 +532,7 @@ export class SupplyView implements SceneView {
   /** The camera the slosh reads (its turn between frames), its last bearing and pitch, and whether
    *  motion is reduced. */
   private readonly _camera: THREE.Camera;
-  private _camAz = NaN;
-  private _camEl = 0;
+  private readonly _sloshCam = sloshCam();
   private _still = false;
   private _clock: EpochClock | null = null;
   private _feeFlash = 0;
@@ -727,7 +721,7 @@ export class SupplyView implements SceneView {
       this._tanks.push({
         id: slot.id, bracket, slot, group: g, shell, shellMat, edgeMat, fill, fillMat, capMat, trimMat, rindMat, frosted, shown: false, plate: false, panel: null, lock: null,
         gi: slot.plane === "staked" ? groupIndex(slot.id) : -1, unb, unbMat, unbFrac: 0,
-        slosh, tx: 0, tz: 0, vx: 0, vz: 0, omega: SLOSH.omega * (1 + SLOSH.spread * Math.sin(this._tanks.length * 2.4)),
+        slosh, tx: 0, tz: 0, vx: 0, vz: 0, omega: sloshOmega(this._tanks.length),
         presence: 1, presenceT: 1, focus: 0, focusT: 0, arrive: 0,
         entryStart: starts.get(slot.id) ?? 0, land: 1, grow: 1, entry: 1, onAt: 0,
       });
@@ -1852,37 +1846,8 @@ export class SupplyView implements SceneView {
   /** The slosh's frame (see `SLOSH`): read the camera's turn, kick every liquid surface, step its
    *  spring and write its slope. Allocation-free (rule 5). */
   private _slosh(dt: number): void {
-    const e = this._camera.matrixWorld.elements;
-    // The camera looks down its −Z: the bearing and pitch of that axis, and its right (column 0).
-    const az = Math.atan2(e[8], e[10]), el = Math.asin(Math.max(-1, Math.min(1, e[9])));
-    let dAz = 0, dEl = 0;
-    if (!Number.isNaN(this._camAz) && !this._still) {
-      dAz = az - this._camAz;
-      if (dAz > Math.PI) dAz -= 2 * Math.PI; else if (dAz < -Math.PI) dAz += 2 * Math.PI;
-      dEl = el - this._camEl;
-    }
-    this._camAz = az;
-    this._camEl = el;
-    const rl = Math.hypot(e[0], e[2]) || 1, rx = e[0] / rl, rz = e[2] / rl;
-    // A turn pushes the liquid along the camera's right; a pitch along its horizontal forward.
-    const kx = SLOSH.kick * (dAz * rx + dEl * rz), kz = SLOSH.kick * (dAz * rz - dEl * rx);
-    const step = Math.min(dt, 0.05), zeta = SLOSH.damp, max = SLOSH.max;
-    for (const t of this._tanks) {
-      const u = t.slosh;
-      if (!u) continue;
-      if (this._still) { t.tx = t.tz = t.vx = t.vz = 0; u.value.set(0, 0); continue; }
-      const w = t.omega;
-      t.vx += kx + (-w * w * t.tx - 2 * zeta * w * t.vx) * step;
-      t.vz += kz + (-w * w * t.tz - 2 * zeta * w * t.vz) * step;
-      t.tx += t.vx * step;
-      t.tz += t.vz * step;
-      if (Math.abs(t.tx) < 1e-4 && Math.abs(t.tz) < 1e-4 && Math.abs(t.vx) < 1e-3 && Math.abs(t.vz) < 1e-3) { t.tx = t.tz = t.vx = t.vz = 0; u.value.set(0, 0); continue; }
-      // The slope the vessel can hold: under `max`, and never through the base or the rim.
-      const S = t.fill.scale.y, r = t.slot.w / 2;
-      const cap = Math.min(max, (0.9 * S) / r, (0.9 * Math.max(t.slot.h - S, 0)) / r);
-      const m = Math.hypot(t.tx, t.tz), k = m > cap && m > 0 ? cap / m : 1;
-      u.value.set((t.tx * k) / S, (t.tz * k) / S);
-    }
+    sloshKick(this._camera.matrixWorld.elements, this._sloshCam, this._still, _kick);
+    for (const t of this._tanks) if (t.slosh) sloshStep(t, _kick, dt, t.fill.scale.y, t.slot.w / 2, t.slot.h, this._still, t.slosh.value);
   }
 
   /** The theme flip. */
@@ -2031,6 +1996,8 @@ export class SupplyView implements SceneView {
 
 /** A tank's place in the entry, written per frame (`PlantEntry.tank`, rule 5). */
 const _tankEntry = tankEntry();
+/** The camera's turn this frame, as the slosh's kick (`sloshKick`, rule 5). */
+const _kick = { x: 0, z: 0 };
 const _pale = new THREE.Color();
 const _ground = new THREE.Color();
 const _tone = new THREE.Color();
