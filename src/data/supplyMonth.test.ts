@@ -9,6 +9,7 @@ const month = (over: Partial<MonthRead> = {}): MonthRead => ({
   tipEpoch: 2_988_200,
   hours: 720,
   measured: 720,
+  measuredFees: 12_312,
   fees: { byNet: { dor: 9_000, ded: 3_000 }, unlisted: 290, transfers: 22 },
   ...over,
 });
@@ -19,6 +20,7 @@ describe("the 30-day reading", () => {
     expect(isMonthRead(month({ measured: 721 }))).toBe(false);
     expect(isMonthRead({ ...month(), fees: { byNet: { dor: -1 }, unlisted: 0, transfers: 0 } })).toBe(false);
     expect(isMonthRead({ ...month(), tipEpoch: undefined })).toBe(false);
+    expect(isMonthRead({ ...month(), measuredFees: undefined })).toBe(false);
     expect(isMonthRead(null)).toBe(false);
   });
   it("counts the epochs in the span and everything removed", () => {
@@ -45,6 +47,9 @@ describe("the 30-day reading", () => {
     // 720 hours over 43,200 epochs is exactly 60 seconds an epoch.
     const mint = (0.02 * 8766 * 3600) / 60 / 485_502;
     expect(monthInflation(month(), 4e9)).toBeCloseTo(mint - ((12_312 / 720) * 8766) / 4e9, 12);
+    // A partly read span: the rate is the measured hours' fees over the measured hours, never every
+    // hour's fees over the measured ones.
+    expect(monthInflation(month({ measured: 360, measuredFees: 6_000 }), 4e9)).toBeCloseTo(mint - ((6_000 / 360) * 8766) / 4e9, 12);
     expect(monthInflation(month({ measured: 0 }), 4e9)).toBeNull();
     expect(monthInflation(null, 4e9)).toBeNull();
     expect(monthInflation(month(), null)).toBeNull();

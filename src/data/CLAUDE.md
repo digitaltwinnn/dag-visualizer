@@ -393,7 +393,9 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   (166.40171 $DAG minted against 166.40166), since the store keeps no mint and no upstream serves a past
   supply; its split is `MINT_SPLIT`. REMOVED is History's stored fees over the same 720 hours, exact per
   snapshot (`monthRemoved`), a floor said with the hours read when `measured < hours`.
-  `monthInflation` annualises the mint at the span's measured epoch pace less its fees per measured hour.
+  `monthInflation` annualises the mint at the span's measured epoch pace less its fees per measured hour
+  — the fees paid IN the measured hours (`measuredFees`) over their count, so a partly read hour adds to
+  neither.
   The dagexplorer serves a 90-day fee total only, and L0 no past supply, so this is the one source.
 - **A node's wallet** (`nodeAddress.ts`, SERVER-ONLY, it hashes with `node:crypto`): the address derived from
   a peer id by the protocol's key → address rule. The gate it passed: 32 of the mint fixture's 35 validator

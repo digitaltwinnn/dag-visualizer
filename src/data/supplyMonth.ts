@@ -10,7 +10,8 @@ import { UNLISTED_FEE_LINE, type PipeId } from "@/src/engine/domain/plantLayout"
 //     the span are exact (`to.epoch − from.epoch`, every mint landing inside it);
 //   · `fees`: the store's hourly buckets over the SAME hours (History's own samples, exact per snapshot):
 //     each listed network's snapshot fees, the unlisted chains' summed, and the DAG's transfer fees, in
-//     $DAG; `measured` of `hours` were fully read (a bucket short of its coverage marks is a floor);
+//     $DAG; `measured` of `hours` were fully read (a bucket short of its coverage marks is a floor), and
+//     `measuredFees` is every fee paid in those measured hours alone — the fee RATE's numerator;
 //   · `tipEpoch`: the newest global's epoch, to carry the ledger supply back to `to`.
 // ISSUED is the exact epoch count under the protocol's rule — every epoch mints `MINT_PER_EPOCH` of the
 // ledger supply (`supplyFacts.ts`, the rule's one home) — compounded back from the ledger reading
@@ -19,7 +20,7 @@ import { UNLISTED_FEE_LINE, type PipeId } from "@/src/engine/domain/plantLayout"
 // derivation, and it is the rule's, not a heuristic. Pure.
 
 export type MonthFees = { byNet: Record<string, number>; unlisted: number; transfers: number };
-export type MonthRead = { from: EpochMark; to: EpochMark; tipEpoch: number; hours: number; measured: number; fees: MonthFees };
+export type MonthRead = { from: EpochMark; to: EpochMark; tipEpoch: number; hours: number; measured: number; measuredFees: number; fees: MonthFees };
 
 const isAmount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
@@ -27,7 +28,7 @@ const isAmount = (v: unknown): v is number => typeof v === "number" && Number.is
 export function isMonthRead(x: unknown): x is MonthRead {
   if (!isEpochPace(x)) return false;
   const o = x as unknown as Record<string, unknown>;
-  if (!isAmount(o.tipEpoch) || !isAmount(o.hours) || !isAmount(o.measured) || o.measured > o.hours) return false;
+  if (!isAmount(o.tipEpoch) || !isAmount(o.hours) || !isAmount(o.measured) || o.measured > o.hours || !isAmount(o.measuredFees)) return false;
   const f = o.fees && typeof o.fees === "object" ? (o.fees as Record<string, unknown>) : null;
   const by = f?.byNet && typeof f.byNet === "object" ? (f.byNet as Record<string, unknown>) : null;
   return !!f && !!by && isAmount(f.unlisted) && isAmount(f.transfers) && Object.values(by).every(isAmount);
@@ -69,9 +70,10 @@ export function monthIssuedBy(issued: number): Record<MintClass, number> {
 }
 
 /** THE NET INFLATION over the 30 days, a year: the mint at the span's measured epoch pace less its fees
- *  per measured hour, as a share of the ledger supply (`netInflation`). Null with no reading, no measured
- *  hour or no ledger (rule 10). */
+ *  per measured hour — the fees paid IN the measured hours over their count, so a partly read hour adds
+ *  to neither — as a share of the ledger supply (`netInflation`). Null with no reading, no measured hour
+ *  or no ledger (rule 10). */
 export function monthInflation(m: MonthRead | null | undefined, ledger: number | null | undefined): number | null {
   if (!m || m.measured === 0) return null;
-  return netInflation(monthRemoved(m) / m.measured, ledger, secondsPerEpoch(m));
+  return netInflation(m.measuredFees / m.measured, ledger, secondsPerEpoch(m));
 }
