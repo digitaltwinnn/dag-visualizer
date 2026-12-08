@@ -61,8 +61,8 @@ Five views drive the 3D scene:
   LIQUID level under it, the STAKED level under that, each liquid tank directly above its own staked tank (Team's three containers each have one — user, 2026-12-04; a staked tank at a measured zero is not drawn), with
   a lock and a payout valve between each pair. Four holder BRACKETS stand across it — Team / Exchanges /
   Metagraphs / Community (**the Bridge is Team's fourth container** — user, 2026-12-05: "The bridge is also owned by the team"; its wallets are DAGScan's "Bridge" labels) — and Locked (the protocol's own locked set) outside them, **not drawn in the scene** (user, 2026-12-06: "it looks disconnected and off in the scene as a container" — it stays in the vitals; since 2026-12-07 the vitals ALONE — "No holder card for protocol (nothing to show on screen). Vitals is enough": no explorer row, no card, no commit, `plantLayout.isPlantSubject`). **Every tank
-  is the same size; its LEVEL is its share of the ledger supply, on one scale that stands the largest
-  tank 90% full, and its readout is the amount**, so a small holder is a thin film that states its real
+  is the same size; its LEVEL is its share of the ledger supply, a full tank the whole supply (user,
+  2026-12-08: "scale to the whole supply"), and its readout is the amount**, so a small holder is a thin film that states its real
   figure. **A bead is one EVENT, never an amount** (user, 2026-12-03:
   sized by power of ten "people will not realise it is a logarithmic type of scale and expect honest
   information"): every bead the same, one speed and one pitch on every pipe, so the scene shows the

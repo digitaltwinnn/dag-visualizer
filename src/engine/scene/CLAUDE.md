@@ -910,11 +910,13 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 - **A level moves only when a reading lands** (rule 10): it is set, never eased toward a value nobody
   measured, and an event (a lock, a delegation) wakes a valve or pulses an outline but never moves a
   level. A share under the film's minimum is drawn at `FILM_MIN` and the readout states the real figure.
-- **One scale, the largest tank 90% full** (user, 2026-12-03: "makes sense to have the biggest tank be
-  90% full, so that they don't all look almost empty"): `plantLayout.scaleTop` takes the largest
-  reading to `FULL_AT`, every tank on both planes stands in proportion (`levelOf(share, top)`), and the
+- **One scale, a full tank the WHOLE supply** (user, 2026-12-08: "scale to the whole supply", over
+  2026-12-03's largest tank 90% full — that drew Community's 43% as a full tank beside its own "43.4%"
+  tag, and the small holders it meant to lift were films either way): `levelOf(share)` is the share
+  itself on both planes, and the
   MEASURING MARKS on each vessel's glass — a short arc across its front — mark each round step of $DAG
-  on that scale (`scaleMarks(top, ledger)`: 1, 2 or 5 × a power of ten, at most 9 — "200M" … "1.8B"; none while the ledger is unread; a fixed pool of 9 per tank, placed in `setLevels`), each with its FIGURE as a patch of the vessel's own curved surface right of the arc (`MARK_TEXT`, nine shared textures written when the figures change; user, 2026-12-05: "instead of % on the container scales use the actual values", "smaller and in the scene on the curved surface"); lines
+  on that scale (`scaleMarks(ledger)`: 1, 2 or 5 × a power of ten, at most 9 — "500M" … "3.5B", none
+  within `SCALE_MARK_TOP` of the rim; none while the ledger is unread; a fixed pool of 9 per tank, placed in `setLevels`), each with its FIGURE as a patch of the vessel's own curved surface right of the arc (`MARK_TEXT`, nine shared textures written when the figures change; user, 2026-12-05: "instead of % on the container scales use the actual values", "smaller and in the scene on the curved surface"); lines
   behind the planes were removed, user 2026-12-03: "distracting"). The scale moves only when a reading lands. The
   plant draws NO transfers between groups (the transfer bus was removed, user 2026-12-05: "focus on the
   mint / fees, it logical that it can move between groups no need to show it"; a group's card still

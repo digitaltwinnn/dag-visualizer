@@ -4,8 +4,8 @@
 // `domain/plantLayout.ts`'s, so this module draws a layout and decides none of it.
 //
 // EVERY TANK IS THE SAME SIZE AND THE LEVEL IS ITS SHARE of the ledger supply, one scale on both
-// planes — the LARGEST tank standing 90% full (`scaleTop`, user 2026-12-03), every other in
-// proportion, and a measuring mark on each vessel's glass at each round step of $DAG, its amount beside it (`scaleMarks`). `levelOf`: a share under
+// planes — a full tank is the WHOLE supply (user, 2026-12-08), so the level is the share itself,
+// and a measuring mark on each vessel's glass at each round step of $DAG, its amount beside it (`scaleMarks`). `levelOf`: a share under
 // the film's minimum is drawn at the film, and the readout states the real figure.
 //
 // GLASS AND LIQUID (design round 1, user 2026-12-03: "glass and liquid", then option C, then the round
@@ -86,7 +86,7 @@ import { layAt, laySegments, segmentsNear } from "../../domain/pipeLay";
 import { smooth } from "../../domain/nodeLayout";
 import { FLIGHT_DUR } from "../../domain/cameraRig";
 import {
-  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, entryStarts, containerStakeOf, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, litTerminals, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, entryStarts, containerStakeOf, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, litTerminals, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -485,8 +485,6 @@ export class SupplyView implements SceneView {
   /** Each tank's measuring marks (a fixed pool, placed by `_placeScale`) with its base and height, in
    *  the tank's own frame. */
   private _scaleRows: { y: number; h: number; lines: THREE.Line[] }[] = [];
-  /** The share of the ledger supply a full tank holds (`scaleTop` of the last readings). */
-  private _top = 1;
   /** The ledger supply in $DAG the marks' amounts are taken of; null while it is not read. */
   private _ledger: number | null = null;
   /** The marks' figures as last drawn, so a reading that moves nothing redraws nothing. */
@@ -803,7 +801,7 @@ export class SupplyView implements SceneView {
     // The MEASURING MARKS: one per round step of $DAG (`scaleMarks`), drawn ON each vessel's glass as a short
     // arc across its front (user, 2026-12-03: the lines behind the planes distracted; "subtle
     // measurement lines on the glass containers itself make more sense"). A fixed pool per tank (at
-    // most `SCALE_MARKS_MAX`), placed when a reading lands (`_placeScale`): the scale follows the largest tank.
+    // most `SCALE_MARKS_MAX`), placed when a reading lands (`_placeScale`): a full tank is the whole supply.
     this._scaleRows = [];
     const arc: number[] = [];
     for (let k = 0; k <= MARK_SEG; k++) {
@@ -1350,9 +1348,8 @@ export class SupplyView implements SceneView {
   setLevels(shares: ReadonlyMap<PlantId, number | null>, ledger: number | null = this._ledger): void {
     this._levels = shares;
     this._ledger = ledger;
-    // One scale for every tank: the largest reading stands 90% full. It moves only here, when a
-    // reading lands, and the scale lines and the unbonding bands move with it.
-    this._top = scaleTop(shares.values());
+    // One scale for every tank: a full tank is the whole supply. The marks move only here, when the
+    // ledger reading lands.
     this._placeScale();
     let changed = false;
     for (const t of this._tanks) {
@@ -1435,13 +1432,13 @@ export class SupplyView implements SceneView {
    *  a plate, else its share (`levelOf`). The one expression `setLevels` and `setUnbonding` read. */
   private _levelOf(t: Tank): number {
     const share = this._levels.get(t.id);
-    return share == null ? 0 : t.plate ? FILM_MIN : levelOf(share, this._top);
+    return share == null ? 0 : t.plate ? FILM_MIN : levelOf(share);
   }
 
   /** The scale marks at each round step of $DAG on the current scale, their figures written when
    *  they change (event-time); the pool's rest hidden, and all of it while the ledger is not read. */
   private _placeScale(): void {
-    const marks = scaleMarks(this._top, this._ledger);
+    const marks = scaleMarks(this._ledger);
     for (const row of this._scaleRows) {
       row.lines.forEach((line, i) => {
         line.visible = i < marks.length;

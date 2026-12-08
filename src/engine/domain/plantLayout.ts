@@ -571,38 +571,31 @@ export function valveTankOf(id: PlantId): PlantId | null {
   return `stk.${id.slice(id.indexOf(".") + 1) as LiquidTank}`;
 }
 
-/** How full the LARGEST tank stands (user, 2026-12-03: "makes sense to have the biggest tank be 90%
- *  full, so that they don't all look almost empty"). */
-export const FULL_AT = 0.9;
 /** The most scale marks a tank carries. */
 export const SCALE_MARKS_MAX = 9;
+/** How close under the top (a fraction of tank height) a mark may stand: nearer, it would crowd the
+ *  rim's band, so it is not drawn. */
+export const SCALE_MARK_TOP = 0.04;
 
-/** The share of the ledger supply a FULL tank would hold: the largest reading stands at `FULL_AT`,
- *  and every tank on both planes shares the one scale. 1 (a tank is the whole supply) while no
- *  reading is above zero. */
-export function scaleTop(shares: Iterable<number | null | undefined>): number {
-  let max = 0;
-  for (const s of shares) if (s != null && s > max) max = s;
-  return max > 0 ? max / FULL_AT : 1;
-}
-
-/** Share of the ledger supply as a fraction of tank height on a scale whose full tank holds `top`:
- *  0 for a plate, else at least the film. */
-export function levelOf(share: number, top: number = 1): number {
+/** Share of the ledger supply as a fraction of tank height. A FULL TANK IS THE WHOLE SUPPLY (user,
+ *  2026-12-08: "scale to the whole supply", over 2026-12-03's largest-tank-90%-full scale, which drew
+ *  Community's 43% as a full tank beside its own "43.4%" tag): the level is the share itself, on both
+ *  planes. 0 for a plate, else at least the film. */
+export function levelOf(share: number): number {
   if (!(share > 0)) return 0;
-  return Math.min(1, Math.max(FILM_MIN, share / top));
+  return Math.min(1, Math.max(FILM_MIN, share));
 }
 
-/** THE SCALE MARKS STATE AMOUNTS (user, 2026-12-05: "instead of % on the container scales use the
- *  actual values"): a full tank holds `top × ledger` $DAG, and a mark stands at each whole STEP of
- *  $DAG under that — the smallest round step (1, 2 or 5 times a power of ten: a 2.5 step would
+/** THE MEASURING MARKS (user, 2026-12-05: "instead of % on the container scales use the
+ *  actual values"): a full tank holds the whole `ledger` in $DAG, and a mark stands at each whole STEP
+ *  of $DAG under that — the smallest round step (1, 2 or 5 times a power of ten: a 2.5 step would
  *  print 1.25B as "1.3B", a figure that is not the mark's) that fits at most `SCALE_MARKS_MAX`
- *  marks, so the figures read "200M", "400M", … "1.8B" exactly. `at` is the mark's
- *  fraction of tank height, `amount` its $DAG. No ledger reading, no marks: an amount is never
- *  drawn off a supply nobody read. A mark AT the top is not drawn. */
-export function scaleMarks(top: number, ledger: number | null | undefined): { at: number; amount: number }[] {
-  if (ledger == null || !(ledger > 0) || !(top > 0)) return [];
-  const full = top * ledger;
+ *  marks, so the figures read "500M", "1B", … "3.5B" exactly. `at` is the mark's fraction of tank
+ *  height, `amount` its $DAG. No ledger reading, no marks: an amount is never drawn off a supply
+ *  nobody read. A mark within `SCALE_MARK_TOP` of the top is not drawn. */
+export function scaleMarks(ledger: number | null | undefined): { at: number; amount: number }[] {
+  if (ledger == null || !(ledger > 0)) return [];
+  const full = ledger;
   let step = 0;
   for (let p = Math.pow(10, Math.floor(Math.log10(full)) - 2); step === 0; p *= 10) {
     for (const m of [1, 2, 5]) {
@@ -610,7 +603,7 @@ export function scaleMarks(top: number, ledger: number | null | undefined): { at
     }
   }
   const out: { at: number; amount: number }[] = [];
-  for (let k = 1; k * step < full * (1 - 1e-9); k++) out.push({ at: (k * step) / full, amount: k * step });
+  for (let k = 1; k * step < full * (1 - SCALE_MARK_TOP); k++) out.push({ at: (k * step) / full, amount: k * step });
   return out;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, RULE_GAP, FULL_AT, IO_PORT, SCALE_MARKS_MAX, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, scaleTop, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
+  FILM_MIN, RULE_GAP, IO_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -27,32 +27,25 @@ describe("plantLayout", () => {
     expect(levelOf(0)).toBe(0);
     expect(levelOf(1.5)).toBe(1);
   });
-  it("the largest tank stands 90% full, and every tank shares that one scale", () => {
-    const shares = [0.433, 0.17, 0.005, null, 0];
-    const top = scaleTop(shares);
-    expect(FULL_AT).toBe(0.9);
-    expect(levelOf(0.433, top)).toBeCloseTo(0.9);
-    expect(levelOf(0.17, top) / levelOf(0.433, top)).toBeCloseTo(0.17 / 0.433); // proportions hold
-    expect(levelOf(0.001, top)).toBe(FILM_MIN);
-    expect(levelOf(0, top)).toBe(0);
-    expect(scaleTop([null, 0])).toBe(1); // no reading above zero: a tank is the whole supply
-    expect(scaleTop([])).toBe(1);
+  it("a full tank is the whole supply: the level is the share itself", () => {
+    expect(levelOf(0.434)).toBeCloseTo(0.434); // Community's 43.4% stands under half full
+    expect(levelOf(0.17) / levelOf(0.434)).toBeCloseTo(0.17 / 0.434); // proportions hold
   });
   it("the scale marks stand at round amounts of $DAG under the tank's top", () => {
-    const top = scaleTop([0.433]); // a full tank holds 48.1% of the ledger
-    const marks = scaleMarks(top, 4e9); // 1.924B $DAG to the top
-    expect(marks.map((m) => m.amount)).toEqual([200e6, 400e6, 600e6, 800e6, 1e9, 1.2e9, 1.4e9, 1.6e9, 1.8e9]);
-    marks.forEach((m) => expect(m.at).toBeCloseTo(m.amount / (top * 4e9)));
-    expect(scaleMarks(1, 1000).map((m) => m.amount)).toEqual([100, 200, 300, 400, 500, 600, 700, 800, 900]); // a mark AT the top is not drawn
+    const marks = scaleMarks(4.04e9); // the whole supply to the top
+    expect(marks.map((m) => m.amount)).toEqual([500e6, 1e9, 1.5e9, 2e9, 2.5e9, 3e9, 3.5e9]); // 4B is at 99%: crowds the rim
+    marks.forEach((m) => expect(m.at).toBeCloseTo(m.amount / 4.04e9));
+    marks.forEach((m) => expect(m.at).toBeLessThan(1 - SCALE_MARK_TOP));
+    expect(scaleMarks(1000).map((m) => m.amount)).toEqual([100, 200, 300, 400, 500, 600, 700, 800, 900]); // a mark AT the top is not drawn
     for (const full of [3.7e9, 1.2e6, 999, 12345678]) {
-      const n = scaleMarks(1, full).length;
+      const n = scaleMarks(full).length;
       expect(n).toBeGreaterThanOrEqual(4);
       expect(n).toBeLessThanOrEqual(SCALE_MARKS_MAX);
     }
   });
   it("no ledger reading, no marks: an amount is never drawn off a supply nobody read", () => {
-    expect(scaleMarks(0.5, null)).toEqual([]);
-    expect(scaleMarks(0.5, 0)).toEqual([]);
+    expect(scaleMarks(null)).toEqual([]);
+    expect(scaleMarks(0)).toEqual([]);
   });
   it("the levels stack straight up: deck above liquid above staked, one z", () => {
     const L = layoutPlant([]);
