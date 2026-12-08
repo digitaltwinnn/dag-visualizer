@@ -544,8 +544,9 @@ export function trendFit(pos: THREE.Vector3, target: THREE.Vector3, distance: nu
 export const PLANT_FIT = 0.94;
 /** A HOLDER'S SHARE OF THE BAND (user, 2026-12-07: "when we navigate holders, focus the camera on the
  *  container"): the same fit over the holder's column, both rows high (`SupplyView.holderBox`), short of
- *  the band so the columns either side stay in the frame and say where in the plant it stands. */
-export const HOLDER_FIT = 0.7;
+ *  the band so the columns either side stay in the frame and say where in the plant it stands (0.7 until
+ *  2026-12-08 — user: "zoom out a bit, its too close now"). */
+export const HOLDER_FIT = 0.52;
 /** HOW HIGH OVER THE PLANT'S MIDDLE THE CAMERA STANDS, per unit of its distance: the view from above
  *  the tuned pose had (~15°, user 2026-12-07: "I don't like the lower angle" of ~8°), kept by a level
  *  camera and a lens shift. */

@@ -1022,7 +1022,11 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   mid-line, put it under the right rail), and the holder framing stands the column left of the rail gap's
   middle by `calloutPlacement.calloutRoomShift` of the MEASURED band (`ChromeBounds`), so the label fits on
   its right (it ran 107px under the explorer). The leader is 56/78 app-wide (user: "make the callouts
-  shorter in most cases").
+  shorter in most cases"). **A callout reaches every part of its subject** (user, 2026-12-08: "draw the
+  line to both issued & removed circle", "holders with both liquid and staked $DAG should be drawn to
+  both containers"): `SupplyView.calloutLegs` hands `CalloutSync`'s multi-leader (Hypergraph's, the one
+  species) its extra legs — Issued and removed's to the top of Removed, a holder's to each of its
+  standing staked tanks (a group's, or a Team container's own). Layout data, read at event time.
 - **On the phone every branch into a tank is ONE length** (user, 2026-12-07: "the length of the vertical
   pipe section from its mainline should be the same for the liquid and staking containers"; the wide
   plant was left as it is — "fine like this"): `TALL.stub` (1.15) is a mint drop's run from the header to
@@ -1208,7 +1212,11 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   beyond — and `setLevels` draws a piece only while one of them stands (user, 2026-12-04: "hide the
   stub when its tank is hidden"), so the header reaches the outermost standing tank and no further.
   The beads end where the drop meets the header: the reward is the staked tanks', and its split
-  between them is not read, so no bead picks a tank.
+  between them is not read, so no bead picks a tank. **In the wide plant a stub enters
+  `STAKED_STUB_DX` left of its column's middle** (user, 2026-12-08: "move the entry point a bit to the
+  left so that it does not overlap with the pipe connecting to its liquid container"), clear of the
+  staking pipe on the middle and inside the rim; the tees, the header's cuts and the delegators' rides
+  follow it. The phone's stubs already meet the tank's side at another height than the staking pipe.
 - **Beads.** `domain/beads.ts`'s `BeadFlow` is the simulation (lanes per pipe segment, so beads on
   disjoint bus segments never serialise; a FIFO for beads waiting for a
   slot; never a dropped bead) and `objects/BeadPool.ts` draws it: ONE `InstancedMesh`, a fixed pool,
@@ -1577,7 +1585,8 @@ order and the top face keeps its level.
   draws (signs, row words, rules, tags, clocks, scale figures) is the HUD's muted ink on both grounds
   (`PlantSign.wordInk`), as the phone's DOM names are. The vessel glass, bases, rims, measuring marks,
   plain pipes and both circles rest in the muted ink taken `PLANT_LOOK.inkTint` (paper `inkTintPaper`; the pipes further, `pipeTint`, user: "bit more cyan back on the pipes")
-  toward the structure ink. The accent stays on the liquid, the beads (a plain pipe's bead trail too),
+  toward the structure ink (one colour for every plain pipe: an accent on the Issued side over neutral
+  fee pipes was tried and undone the same day, user 2026-12-08: "it does not add much value"). The accent stays on the liquid, the beads (a plain pipe's bead trail too),
   Issued's epoch fill and on FOCUS: a hovered or committed tank's vessel, a bead entering it, a lit
   plain pipe and the deck's circles turn from the neutral ink to the accent with their eased focus, per
   frame (`_inkC` → `_accentC`). Fee lines keep their network hues. The staked contents stay frozen pale.

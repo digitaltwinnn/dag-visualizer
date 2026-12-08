@@ -376,7 +376,11 @@ export class CalloutSync {
   private _mlegs: { g: SVGGElement; line: SVGLineElement; ring: SVGCircleElement }[] = [];
   private _mlegShown = 0;
   private _syncCalloutMulti(el: HTMLElement, ax: number, ay: number, r: DOMRect | null, flip: boolean, drop: boolean): void {
-    const want = r != null && this.h.mode === "hyper" && this._calloutNodeAnchor;
+    // Hyper's node reaches its other layer beads; the Supply plant's subject its other parts
+    // (`SupplyView.calloutLegs`: Removed for Issued and removed, a holder's staked tank).
+    const hyper = this.h.mode === "hyper" && this._calloutNodeAnchor;
+    const plantId = this.h.mode === "supply" && this._subjKey != null && this._subjKey.slice(0, 6) === "plant|" ? (this._subjKey.slice(6) as PlantId) : null;
+    const want = r != null && (hyper || plantId != null);
     if (!want && this._mlegShown === 0 && this._mlegHost === el) return;
     if (this._mlegHost !== el) {
       this._mlegHost = el;
@@ -392,10 +396,10 @@ export class CalloutSync {
     const cy = drop ? CALLOUT_OFF_Y - CALLOUT_LEG_INSET : -(CALLOUT_OFF_Y - CALLOUT_LEG_INSET);
     let n = 0;
     if (want && r) {
-      const count = this.h.globe.selectedNodeHyperAnchors(this._calloutSibs);
+      const count = hyper ? this.h.globe.selectedNodeHyperAnchors(this._calloutSibs) : this.h.plant.calloutLegs(plantId!, this._calloutSibs);
       for (let i = 0; i < count && n < legs.length; i++) {
         const v = this._calloutSibs[i]!;
-        this.h.globe.group.localToWorld(v); // the rendered structure transform — a label read. render-state OK
+        if (hyper) this.h.globe.group.localToWorld(v); // the rendered structure transform — a label read. render-state OK
         v.applyMatrix4(this.h.ctx.camera.matrixWorldInverse);
         if (v.z > -0.1) continue; // behind the camera plane — this bead gets no leg this frame
         v.applyMatrix4(this.h.ctx.camera.projectionMatrix);

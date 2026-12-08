@@ -86,7 +86,7 @@ import { layAt, laySegments, segmentsNear } from "../../domain/pipeLay";
 import { smooth } from "../../domain/nodeLayout";
 import { FLIGHT_DUR } from "../../domain/cameraRig";
 import {
-  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, entryStarts, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, entryStarts, containerStakeOf, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -177,7 +177,9 @@ export const PLANT_LOOK: Readonly<{
   // (a hovered or committed tank's vessel, a lit pipe) keep the accent.
   inkTint: 0.22, inkTintPaper: 0.35,
   // The plain pipes keep more of the accent than the vessels (user, same day: "bit more cyan back on
-  // the pipes"): `pipeTint` of the way from the muted ink to the structure ink.
+  // the pipes"): `pipeTint` of the way from the muted ink to the structure ink. One colour for every
+  // plain pipe: an Issued-side accent over neutral fee pipes was tried and undone (user, 2026-12-08: "it
+  // does not add much value").
   pipeTint: 0.5, pipeTintPaper: 0.55,
 };
 
@@ -1586,6 +1588,32 @@ export class SupplyView implements SceneView {
     }
     this.group.localToWorld(v); // event-time read of the plant's own placement. render-state OK
     return true;
+  }
+
+  /** THE CALLOUT'S EXTRA LEGS (the multi-leader, `CalloutSync._syncCalloutMulti`), world points into
+   *  `out`, their count: Issued and removed reaches Removed too (its label stands on Issued — user,
+   *  2026-12-08: "draw the line to both issued & removed circle"), and a holder that holds staked $DAG
+   *  reaches its staked tank too (same day: "holders with both liquid and staked $DAG should be drawn to
+   *  both containers") — a group's standing staked tanks, a Team container's own. None for the rest. */
+  calloutLegs(id: PlantId, out: readonly THREE.Vector3[]): number {
+    const L = this._layout;
+    if (!L) return 0;
+    let n = 0;
+    if (id === "deck") {
+      const io = L.terminals.find((t) => t.id === "io.out");
+      if (io && n < out.length) out[n++]!.set(io.at[0], io.at[1] + IO_PORT.r, io.at[2]);
+    } else {
+      const stake = isBracketId(id) ? null : containerStakeOf(id);
+      for (const t of this._tanks) {
+        if (n >= out.length) break;
+        if (!t.shown || t.slot.plane !== "staked") continue;
+        if (stake != null ? t.id !== stake : !isBracketId(id) || t.bracket !== id) continue;
+        const a = L.anchors.get(t.id);
+        if (a) out[n++]!.set(a[0], a[1], a[2]);
+      }
+    }
+    for (let i = 0; i < n; i++) this.group.localToWorld(out[i]!); // event-time read of the plant's own placement. render-state OK
+    return n;
   }
 
   /** What the pointer may land on: the shown tanks and the brackets' floors. A stable array. */

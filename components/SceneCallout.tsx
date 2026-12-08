@@ -913,7 +913,7 @@ function CalloutMark({ m, id, multi, phone, onDismiss }: { m: Model; id: "callou
           — up to two extra dashed legs from the anchor to the non-primary shells, written per
           frame by CalloutSync's multi-leader (the Tooltip discipline: position never renders
           React). Same leader ink; each leg ends in a smaller identity ring. Hidden until the
-          Engine reveals a leg, and only the hyper node anchor ever does. The svg fades in on
+          Engine reveals a leg: the hyper node, and the Supply plant's Issued and removed and a holder with a stake. The svg fades in on
           the primary leader's draw window (globals.css) — legs fan from the same panel corner,
           so they arrive with the tie rather than pre-drawn (their per-frame geometry can't
           ride the mask draw itself). */}

@@ -156,6 +156,11 @@ const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "community", "metag
 /** How far left of its column's middle a wide column's one staking pipe stands: centred (user,
  *  2026-12-06: "center the in/out staking pipes"). */
 const VALVE_DX = 0;
+/** How far left of its column's middle the staked row's stub enters a wide staked tank's top (user,
+ *  2026-12-08: "move the entry point a bit to the left so that it does not overlap with the pipe
+ *  connecting to its liquid container" — the staking pipe stands on the middle, `VALVE_DX`). Inside
+ *  the rim at the header's depth (`STAKED_HEADER_DZ`). */
+export const STAKED_STUB_DX = 0.75;
 const TEAM_TANKS = ["treasury", "stardust", "foundation", "bridge"] as const;
 const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
@@ -803,25 +808,27 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   drop("delegators", DROP_X.delegators, [DROP_X.delegators, STAKED_HEADER_Y, DECK_Z], [DROP_X.delegators, STAKED_HEADER_Y, hz]);
   const stubs: PlantLayout["stubs"] = [];
   const staked = (Object.keys(LIQ_X) as LiquidTank[]).sort((a, b) => LIQ_X[a] - LIQ_X[b]);
+  // Each stub stands left of its column's middle, clear of the staking pipe (`STAKED_STUB_DX`).
+  const stubX = (t: LiquidTank) => LIQ_X[t] - STAKED_STUB_DX;
   // A delegators' bead parts where the tube does: one ride per staked tank, the drop's own path and
   // on along the header into that tank.
   const branches: PlantLayout["branches"] = new Map();
   branches.set("drop.delegators", staked.map((t) => ({
     ride: `drop.delegators>stk.${t}` as RideId, to: `stk.${t}` as PartId,
-    path: [...beadPaths.get("drop.delegators")!, [LIQ_X[t], STAKED_HEADER_Y, hz], [LIQ_X[t], STK_Y + h, hz]] as Vec3[],
+    path: [...beadPaths.get("drop.delegators")!, [stubX(t), STAKED_HEADER_Y, hz], [stubX(t), STK_Y + h, hz]] as Vec3[],
   })));
   for (const t of staked) {
-    stubs.push({ pipe: "drop.delegators", serves: [`stk.${t}`], run: [[LIQ_X[t], STAKED_HEADER_Y, hz], [LIQ_X[t], STK_Y + h, hz]] });
-    tees.push({ pipe: "drop.delegators", at: [LIQ_X[t], STAKED_HEADER_Y, hz], run: [1, 0, 0], branch: [0, -1, 0], serves: [`stk.${t}`] });
+    stubs.push({ pipe: "drop.delegators", serves: [`stk.${t}`], run: [[stubX(t), STAKED_HEADER_Y, hz], [stubX(t), STK_Y + h, hz]] });
+    tees.push({ pipe: "drop.delegators", at: [stubX(t), STAKED_HEADER_Y, hz], run: [1, 0, 0], branch: [0, -1, 0], serves: [`stk.${t}`] });
   }
   // The drop meets the staked row's header in a tee too.
   tees.push({ pipe: "drop.delegators", at: [DROP_X.delegators, STAKED_HEADER_Y, hz], run: [1, 0, 0], branch: [0, 0, Math.sign(DECK_Z - hz) || 1] });
   // The header, cut at every stub and at the drop: a segment feeds the tanks at its far end and beyond.
-  const cuts = [...new Set([...staked.map((t) => LIQ_X[t]), DROP_X.delegators])].sort((a, b) => a - b);
+  const cuts = [...new Set([...staked.map(stubX), DROP_X.delegators])].sort((a, b) => a - b);
   for (let i = 1; i < cuts.length; i++) {
     const x0 = cuts[i - 1], x1 = cuts[i];
     const left = x1 <= DROP_X.delegators;
-    const serves = staked.filter((t) => (left ? LIQ_X[t] <= x0 : LIQ_X[t] >= x1)).map((t): PlantId => `stk.${t}`);
+    const serves = staked.filter((t) => (left ? stubX(t) <= x0 : stubX(t) >= x1)).map((t): PlantId => `stk.${t}`);
     stubs.push({ pipe: "drop.delegators", serves, run: [[x0, STAKED_HEADER_Y, hz], [x1, STAKED_HEADER_Y, hz]] });
   }
   // The mint header in pieces, cut at every drop that leaves it: a piece serves the tanks of every
