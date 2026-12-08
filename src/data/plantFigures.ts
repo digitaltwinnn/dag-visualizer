@@ -21,13 +21,13 @@ const dag = (v: number) => `${compactDag(v)} $DAG`;
  *  `undefined` for a subject that holds no balance (the deck, a pipe, a valve, the transfers) or has no
  *  reading source. `container` words a Team container's tank as its card does: liquid, then its stake. */
 export function plantFigure(id: PlantId, readings: Readings, container = false): PlantFigure | null | undefined {
-  if (isBracketId(id) && id !== "locked") {
+  if (isBracketId(id)) {
     if (id === "deck") return undefined;
     const h = bracketHoldings(id, readings);
     return h ? { text: `Owns ${boundWords(h.owns, dag(h.owns.amount))}`, chip: sharePercent(h.share) } : null;
   }
   const family = id.slice(0, 4);
-  if (id !== "locked" && family !== "liq." && family !== "stk.") return undefined;
+  if (family !== "liq." && family !== "stk.") return undefined;
   if (!readings.has(id)) return undefined;
   const r = readings.get(id);
   if (!r) return null;

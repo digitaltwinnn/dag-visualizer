@@ -58,7 +58,7 @@ export function supplyHolderRows(feeNets: readonly string[], readings: Readings)
   // Only a subject is a row: Team is spelled as its containers, and Locked is none (`isPlantSubject`).
   const rows = PLANT_BRACKETS.flatMap((b) => {
     const parts = plantPartsLevel(b, feeNets);
-    return parts.length ? parts.map((p) => row(p, containerShare(p, readings))) : [row(b, bracketShare(b, readings))];
-  }).filter((r) => isPlantSubject(r.id));
+    return parts.length ? parts.map((p) => row(p, containerShare(p, readings))) : isPlantSubject(b) ? [row(b, bracketShare(b, readings))] : [];
+  });
   return rows.map((r, i) => ({ r, i })).sort((a, b) => (b.r.share ?? -1) - (a.r.share ?? -1) || a.i - b.i).map((x) => x.r);
 }

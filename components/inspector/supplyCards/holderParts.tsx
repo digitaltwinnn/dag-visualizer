@@ -23,9 +23,6 @@ export const figureWords = (f: Figure): string => `${f.floor ? "at least " : f.c
 const rowAddr = (a: string) => midHash(a, 10);
 const fig = (v: number | null) => (v == null ? "···" : compactDag(v));
 
-/** "N wallet(s)". */
-export const walletsWord = (n: number) => `${n.toLocaleString()} ${n === 1 ? "wallet" : "wallets"}`;
-
 /** A tank's wallets: name, address, balance. */
 export function WalletTable({ rows, label = "Wallets", bare = false }: { rows: readonly WalletRow[]; label?: string; /** In a tab that names it: no section label (a balance not read is its row's dash). */ bare?: boolean }) {
   if (!rows.length) return null;
