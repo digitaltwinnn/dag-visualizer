@@ -232,6 +232,10 @@ const CAST_WAIT_S = 4;
 const LAY_IN_S = 1.1;
 const LAY_OUT_S = 0.8;
 const LAY_S = LAY_IN_S + LAY_OUT_S;
+/** A CIRCLE ARRIVES WITH ITS PIPES (user, 2026-12-08: "when we draw the pipes on view enter, first draw
+ *  the related circle as well (not both at last)"): Issued fades in over `PORT_IN_S` as the Issued side
+ *  starts laying, Removed as the Removed side does. Their words stay the legend's. */
+const PORT_IN_S = 0.35;
 /** THE LEGEND COMES LAST (user, 2026-12-08: "Show the circles and text lines & legend as the last
  *  step"): Issued and Removed, every sign and word, the measuring marks and their figures and
  *  the share tags fade in over this long (seconds) once the contents stand. */
@@ -1853,6 +1857,14 @@ export class SupplyView implements SceneView {
   /** The pipes' lay front at `_layT` (`pipeLay`): before the step nothing stands, then the front runs from
    *  every line's source to the longest ride's end, then rests past everything. Reduced motion lays them
    *  whole (the furniture's fade brings them). */
+  /** How far a circle has arrived (`PORT_IN_S`): 0 before its side's pipes start laying, 1 outside the
+   *  entry and with motion reduced. */
+  private _portIn(out: boolean): number {
+    if (!this._entering || this._still) return 1;
+    if (this._layT < 0) return 0;
+    return smooth(Math.min(1, Math.max(0, (this._layT - (out ? LAY_IN_S : 0)) / PORT_IN_S)));
+  }
+
   private _layFront(): number {
     if (!this._entering || this._still) return LAID;
     if (this._layT < 0) return -1;
@@ -2045,11 +2057,12 @@ export class SupplyView implements SceneView {
     for (const m of this._machines) {
       const lift = m.presence + boost * m.focus;
       const glow = m.out ? flash : 0;
-      // Issued and Removed are the legend's: they arrive last.
-      m.mat.opacity = Math.min(1, PLANT_LOOK.machine * lift + PORT.pie * glow * m.presence) * la;
-      m.rimMat.opacity = Math.min(1, PORT.track * lift) * la;
-      m.arcMat.opacity = PORT.arc * m.presence * la * (m.out ? flash : 1);
-      if (m.pieMat) m.pieMat.opacity = PORT.pie * m.presence * la;
+      // Each circle arrives with its own side's pipes (`_portIn`), on the furniture's alpha.
+      const ca = a * this._portIn(m.out);
+      m.mat.opacity = Math.min(1, PLANT_LOOK.machine * lift + PORT.pie * glow * m.presence) * ca;
+      m.rimMat.opacity = Math.min(1, PORT.track * lift) * ca;
+      m.arcMat.opacity = PORT.arc * m.presence * ca * (m.out ? flash : 1);
+      if (m.pieMat) m.pieMat.opacity = PORT.pie * m.presence * ca;
       // The circle rests in the plant's ink and turns to the accent with the deck's focus.
       m.mat.color.copy(this._inkC).lerp(this._accentC, Math.min(1, m.focus));
       m.rimMat.color.copy(m.mat.color);

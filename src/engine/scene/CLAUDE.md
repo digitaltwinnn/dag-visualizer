@@ -898,8 +898,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   travelled there, baked once per layout into a per-vertex `aLay` (`SupplyView._bakeLay`, ~7 ms) that
   the shared glass shader discards past `uLay`. (3) Once the pipes are laid AND the choreography has
   released the beat, each tank's CONTENTS GROW UP FROM THE VESSEL'S BOTTOM to their level (eased out, the
-  same column order). (4) Last, the LEGEND fades in over `LEGEND_S`: Issued and Removed with their
-  clocks, every sign and word, the rules, the measuring marks and their figures, the share tags (`_fades`
+  same column order). (4) Last, the LEGEND fades in over `LEGEND_S`: the names Issued and Removed with their
+  clocks (the CIRCLES themselves arrive with their pipes, each as its side starts laying — `PORT_IN_S`;
+  user, 2026-12-08: "first draw the related circle as well (not both at last)"), every sign and word, the rules, the measuring marks and their figures, the share tags (`_fades`
   rides the furniture alpha × this step; the vessels and pipes ride the furniture alpha alone), and the
   phone's DOM names with them (`SupplyView.wordsAlpha`, the layer's opacity, set by the Engine: the
   names rendered from the supply READINGS' keys and showed once the furniture faded in, so before the
