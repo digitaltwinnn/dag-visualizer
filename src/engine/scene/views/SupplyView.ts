@@ -81,7 +81,7 @@ import { BeadFlow, feePace, ridePace } from "../../domain/beads";
 import { ENTRY_FALL } from "../../domain/entryBeat";
 import { LAID, PlantEntry, tankEntry } from "../../domain/plantEntry";
 import { sloshCam, sloshKick, sloshOmega, sloshStep } from "../../domain/plantSlosh";
-import { LAY_TIP, LAY_TOL, layAt, layPhases, segmentsNear } from "../../domain/pipeLay";
+import { LAY_TOL, layAt, layPhases, segmentsNear } from "../../domain/pipeLay";
 import { pointAt, polyline, reversed, type Polyline } from "../../domain/polyline";
 import { EASE_EPS, easeUnit, plantEmphasis, type EmphasisPiece, type EmphasisPipe, type EmphasisPort, type PlantUnit } from "../../domain/plantEmphasis";
 import { PORT_WORDS, SIGN_H, holderFitBox, plantFitBox, portWords, type FitBox } from "../../domain/plantFit";
@@ -95,6 +95,8 @@ import type { LiquidTank } from "@/src/data/supplyFacts";
 import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
+import { PLANT_LOOK } from "../objects/plantLook";
+import { sloshes, vesselGlass, type GlassMaterial } from "../objects/plantGlass";
 import { joinBloom } from "../SceneContext";
 import { disposeSign, makeFigure, makeLiveSign, makeLock, makePanel, makeSign, setFigureText, setPanelText, setSignText, retintSign, wordInk } from "../objects/PlantSign";
 import { panelWords, type TankReading } from "@/src/data/supplyStocks";
@@ -105,178 +107,6 @@ import { ageWords } from "@/src/util/relativeAge";
 import type { StageLight } from "../objects/StageLight";
 import type { SceneView } from "./SceneView";
 
-/** THE PLANT'S LOOK — every level a material starts from, before the view alpha and the emphasis.
- *  Opacities unless named otherwise. `glassBody`/`glassRim`/`glassPow` are the vessel's glass (its
- *  flat body, how far it firms at a grazing angle, and how late — the `Paper` pair is the light
- *  ground's, heavier, because there the glass is ink on a bright page and on dark it is added light); `fill`/`frost` its contents (liquid,
- *  and the denser frozen stake), `paperFill` the gain both take on the light ground (there the liquid
- *  is ink and needs the body), `diffuse` how much of the lit colour the contents keep on dark (the
- *  rest is `emissive`, their own glow, so the level reads the same under any rig), `cap` the surface
- *  disc, `backPaper` the share of the focus row's step back a unit takes on the light ground (user,
- *  2026-12-08: "reduce the fade/dim effect a bit in light mode" — there the dimmed glass and pipes went
- *  nearly to the page), `capLift` how far the disc is lifted toward the pale end, `frozen` how far the stake is (`frozenPaper` on the light ground, where the rind darkens its edges instead of whitening them) and
- *  `thaw` how far its unbonding band comes back toward liquid, `trim` the base and the rim band,
- *  `edge` the rim hairlines, `scale` the
- *  scale marks (one per round step of $DAG), and `inset` how much of the vessel's radius the contents fill. `plate` is the gain a MEASURED ZERO's film takes
- *  on its fill: a plate is drawn, at the film's thickness and muted, so it never reads as the empty
- *  shell of a tank still being read (rule 10).
- *  THE FROZEN STAKE: `glint`/`gloss` the strength and tightness
- *  of the highlight the rig's key lays down each vessel; `rindFrozen`/`rindPow` the Fresnel
- *  skin on the frozen block; `rough`/`roughFrozen` the contents' roughness, `coat` the
- *  stake's clear coat, `env`/`envPaper` how much of the studio env the contents and metal mirror;
- *  `metal`/`trimRough` the base and band. */
-export const PLANT_LOOK: Readonly<{
-  glassBody: number; glassRim: number; glassBodyPaper: number; glassRimPaper: number; glassPow: number;
-  glint: number; glintPaper: number; gloss: number;
-  rindFrozen: number; rindPow: number;
-  rough: number; roughFrozen: number; coat: number; env: number; envPaper: number; metal: number; trimRough: number;
-  fill: number; frost: number; paperFill: number; diffuse: number; emissive: number;
-  backPaper: number; cap: number; capPaper: number; capLift: number; capLiftPaper: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
-  edge: number; scale: number; inset: number; plate: number;
-  fit: number; fitPaper: number;
-  pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
-  unbonding: number; wakeS: number; pulseS: number; pulse: number;
-  ring: number; shine: number; ringPaper: number; shinePaper: number; arrive: number;
-  inkTint: number; inkTintPaper: number; pipeTint: number;
-}> = {
-  glassBody: 0.01, glassRim: 0.18, glassBodyPaper: 0.03, glassRimPaper: 0.5, glassPow: 3,
-  glint: 0.6, glintPaper: 0.8, gloss: 260,
-  rindFrozen: 0.75, rindPow: 3,
-  rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
-  fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
-  // ON PAPER THE SURFACE IS SOLID (user, 2026-12-08: "the liquid in the tanks should be more solid in
-  // light mode, in the almost empty tanks i see too much of the dark bottom", and "why is the metagraph
-  // fill so shiny on top while others are not?"): a translucent disc let the base show through a thin
-  // film and the fill's glossy top mirror the studio env white at some angles. Opaque, it is the one
-  // face the liquid shows from above, at every level and angle alike.
-  // Its colour stays the accent's: lifted toward the paper's pale end it went grey (`capLiftPaper`).
-  backPaper: 0.75, cap: 0.55, capPaper: 1, capLift: 0.3, capLiftPaper: 0.08, frozen: 0.8, frozenPaper: 0.3, thaw: 0.5, trim: 0.3,
-  edge: 0.3, scale: 0.35, inset: 0.93, plate: 0.35,
-  // THE FOCUS LIGHTS THE VESSEL, NEVER ITS CONTENTS (user, 2026-12-06: "instead of highlighting the
-  // contents of the container (gets too bright) highlight the container instead (outer rims etc)"):
-  // `ring` what the rim hairlines, the base and the rim band gain at full focus (× their own level),
-  // `shine` what the glass's grazing rim gains. The contents keep their resting glow. Dark takes less
-  // than paper (user, 2026-12-07: "In dark mode, the highlight is a little bit too bright"): a lit rim
-  // is emitted light there and blooms, while on paper the same lift is ink competing with the page.
-  ring: 1.5, shine: 1, ringPaper: 2.2, shinePaper: 1.4,
-  // `arrive` what a bead ENTERING a tank lends its rim, outline and grazing glass at its start (user,
-  // 2026-12-06: "When a bead enters the container highlight/flash the container (same principle as
-  // when it hits the fees circle)"), fading over `PORT.flashS` like the Fees port's light.
-  arrive: 2.2,
-  // `tubeLit` what a lit pipe's glass BODY gains at full focus (the tube fills with its colour: its
-  // opacity is already near 1 at rest, so opacity alone cannot highlight it),
-  // `pipe` a pipe's opacity, `machine` a port's glass face, `pick` the pick proxy's
-  // thickness around a pipe (world units).
-  // `fit` / `fitPaper` what a FITTING's glass body (a tee's sleeves, an elbow) holds over its pipe's
-  // (user, 2026-12-07: "give the connecting elements subtle bit of extra fill"), so a joint reads as
-  // a part of the line, not more of the same tube.
-  fit: 0.07, fitPaper: 0.07,
-  pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.62, tubeRimPaper: 0.95, tubeR: 0.13, machine: 0.16, pick: 0.45,
-  // `idle` the gain an idle valve pair's lines take (no beads on it, no release for `wakeS` seconds).
-  idle: 0.6,
-  // `unbonding` the unbonding compartment's opacity (over the frost tone), `wakeS` how long a valve
-  // stays awake after a release, `pulseS` how long a delegation's or a withdrawal's pulse lasts, and
-  // `pulse` how far it lifts the outline or the compartment at its start.
-  unbonding: 0.7, wakeS: 2, pulseS: 1.2, pulse: 1.4,
-  // THE ACCENT IS THE $DAG'S, THE PLANT IS NEUTRAL (user, 2026-12-07: "there is a lot of cyan in the
-  // view; what could we do to make it look a bit less monotone?"). The glass, the bases and rims, the
-  // idle pipes, the measuring marks and the two circles stand in the muted ink taken `inkTint` of the
-  // way toward the structure ink; the liquid, the beads, Issued's epoch fill and whatever is focused
-  // (a hovered or committed tank's vessel, a lit pipe) keep the accent.
-  inkTint: 0.22, inkTintPaper: 0.35,
-  // The plain pipes keep more of the accent than the vessels (user, same day: "bit more cyan back on
-  // the pipes"): `pipeTint` of the way from the muted ink to the structure ink. One colour for every
-  // plain pipe: an Issued-side accent over neutral fee pipes was tried and undone (user, 2026-12-08: "it
-  // does not add much value"). ON PAPER THE PIPES ARE THE ACCENT ITSELF (user, 2026-12-08: "in light mode,
-  // the pipes are too dark green/gray; should be more vivid cyan"): the page's cyan (`SceneColors.core`)
-  // at rest and lit, the body doing the emphasis; a mix with the muted ink read as grey-green there.
-  pipeTint: 0.5,
-};
-
-/** THE VESSEL'S GLASS: a flat body plus a Fresnel term, so a round wall firms toward the sides the eye
- *  sees at a grazing angle and the vessel reads as glass with no outline — and a GLINT, one Blinn
- *  highlight from the rig's key direction (`uKey`, world space, the rig's own vector by reference), so
- *  every vessel carries the same streak down the same flank. Otherwise unlit on purpose: glass that
- *  took the rig's diffuse would turn the empty vessels into lit columns. `uOp` is the tank's presence.
- *  The contents' RIND is the same material with no glint of its own strength (`uSpec` 0 is allowed). */
-type GlassMaterial = THREE.ShaderMaterial & { uniforms: {
-  uColor: { value: THREE.Color }; uHi: { value: THREE.Color }; uKey: { value: THREE.Vector3 };
-  uOp: { value: number }; uBody: { value: number }; uFill: { value: number }; uRim: { value: number }; uPow: { value: number }; uSpec: { value: number }; uGloss: { value: number };
-  uSlosh: { value: THREE.Vector2 };
-  uLay: { value: number };
-} };
-/** The lay's tip's glow (its length is `pipeLay.LAY_TIP`). THE ENTRY'S STEPS and their clock are
- *  `domain/plantEntry.ts`'s (`PlantEntry`): the vessels fall, the pipes lay, the contents grow, the legend
- *  fades in. */
-const LAY_TIP_GLOW = 0.6;
-/** `lays`: a PIPE'S glass, drawn up to the lay front (`aLay`, baked per vertex by `_bakeLay`); a
- *  vessel's glass passes `false` and compiles without the attribute, so it stands whole by construction
- *  rather than by WebGL's default 0 for a missing attribute. */
-function vesselGlass(keyDir: THREE.Vector3, lays = true): GlassMaterial {
-  return new THREE.ShaderMaterial({ // event-time
-    defines: lays ? { LAYS: "" } : {},
-    uniforms: {
-      uColor: { value: new THREE.Color() }, uHi: { value: new THREE.Color() }, uKey: { value: keyDir }, // event-time
-      uOp: { value: 1 }, uBody: { value: 0 }, uFill: { value: 0 }, uRim: { value: 0 }, uPow: { value: PLANT_LOOK.glassPow }, uSpec: { value: 0 }, uGloss: { value: PLANT_LOOK.gloss },
-      uSlosh: { value: new THREE.Vector2() }, // event-time
-      // The pipes' lay front (`pipeLay`): a pipe's glass shares the plant's one uniform and is drawn up
-      // to it along the flow (`aLay`, baked per vertex); every other glass stands whole.
-      uLay: { value: LAID },
-    },
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    vertexShader: `
-      varying vec3 vN; varying vec3 vW;
-      uniform vec2 uSlosh;
-      #ifdef LAYS
-      attribute float aLay; varying float vLay;
-      #endif
-      void main() {
-        #ifdef LAYS
-        vLay = aLay;
-        #endif
-        vec3 p = position; p.y *= 1.0 + dot(uSlosh, p.xz); vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `
-      uniform vec3 uColor; uniform vec3 uHi; uniform vec3 uKey;
-      uniform float uOp; uniform float uBody; uniform float uFill; uniform float uRim; uniform float uPow; uniform float uSpec; uniform float uGloss;
-      uniform float uLay;
-      varying vec3 vN; varying vec3 vW;
-      #ifdef LAYS
-      varying float vLay;
-      #endif
-      void main() {
-        #ifdef LAYS
-        if (vLay > uLay) discard;
-        #endif
-        vec3 N = normalize(vN); vec3 V = normalize(cameraPosition - vW);
-        float front = dot(N, V) < 0.0 ? 0.0 : 1.0; // the glint lies on the near wall only
-        if (front < 0.5) N = -N;
-        float a = uBody + uFill + uRim * pow(1.0 - dot(N, V), uPow);
-        // A tube's highlight is a STREAK: the half vector is read across the vessel's axis only, so the
-        // key's height slides the glint along the wall and never takes it off it.
-        vec3 H = normalize(uKey) + V;
-        float s = front * uSpec * pow(max(dot(N, normalize(vec3(H.x, 0.0, H.z))), 0.0), uGloss);
-        vec3 col = mix(uColor, uHi, s / (a + s + 1e-4));
-        // The lay's TIP: the last stretch behind a moving front glows, so the pipe reads as growing.
-        float tip = 0.0;
-        #ifdef LAYS
-        tip = (1.0 - smoothstep(0.0, ${LAY_TIP.toFixed(2)}, uLay - vLay)) * ${LAY_TIP_GLOW.toFixed(2)};
-        #endif
-        col = mix(col, uHi, tip);
-        float al = a + s + tip;
-        gl_FragColor = vec4(col, min(1.0, al) * uOp);
-      }`,
-  }) as GlassMaterial;
-}
-/** THE SLOSH is `domain/plantSlosh.ts`'s (`SLOSH`, `sloshStep`): a liquid surface's slope, a damped spring
- *  kicked by the camera's turn, shared by the fill, its surface disc and its rind as one uniform. */
-/** Injects the slosh into a stock material's vertex stage: the unit-high contents' top tips, the
- *  bottom stays on the base. `u` is the tank's shared uniform (slope ÷ the contents' height). */
-function sloshes(mat: THREE.Material, u: { value: THREE.Vector2 }): void {
-  mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uSlosh = u;
-    sh.vertexShader = "uniform vec2 uSlosh;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  transformed.y *= 1.0 + dot(uSlosh, transformed.xz);");
-  };
-}
 /** Where the stage light stands over its tank: above, and toward the resting camera's side. */
 const SPOT_NORMAL = new THREE.Vector3(0.2, 0.82, 0.54).normalize();
 const _spotPos = new THREE.Vector3();

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { PLANT_LOOK } from "./SupplyView";
+import { PLANT_LOOK } from "./plantLook";
 
 // THE PLANT'S LOOK, PINNED BY ITS RULES (the look convention, `src/engine/CLAUDE.md`: a look is one plain
 // constant and the test pins the constant). The numbers are the user's and may move; what each rule says
