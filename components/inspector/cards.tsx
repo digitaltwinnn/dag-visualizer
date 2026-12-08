@@ -9,7 +9,7 @@ import { feePayerFacts } from "@/src/data/holderCards";
 import { shortHash, metagraphById, getNetwork, SIGNER_GROUPS, nodeSigned, coLocatedNetworks, filterAccent } from "@/src/data/network";
 import { UNLISTED_ID, observedUnlistedIds } from "@/src/data/unlisted";
 import { identityHudCss } from "@/src/palette/identity";
-import { compactDag, fmtDagShort, fmtKB, midHash } from "@/src/util/format";
+import { fmtDagShort, fmtKB, midHash, dagAmount, percentWords } from "@/src/util/format";
 import { relativeAge } from "@/src/util/relativeAge";
 import type { GlobalSnapshot, MetaCfg, PickDescriptor } from "@/src/data/types";
 import { metaSnapDeepKey } from "@/src/data/types";
@@ -769,8 +769,8 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
       ))}
       {staking && (
         <FactGroup className="mt-2.5">
-          <Fact label="Staking balance">{staking.balance != null ? `${compactDag(staking.balance)} $DAG` : <Empty why="The staking wallet's balance is not read yet" />}</Fact>
-          {staking.discount != null && <Fact label="Fee discount">{(staking.discount * 100).toFixed(staking.discount < 0.1 ? 1 : 0)}%</Fact>}
+          <Fact label="Staking balance">{staking.balance != null ? dagAmount(staking.balance) : <Empty why="The staking wallet's balance is not read yet" />}</Fact>
+          {staking.discount != null && <Fact label="Fee discount">{percentWords(staking.discount, { fineBelow: 0.1 })}</Fact>}
         </FactGroup>
       )}
       {/* The site reference LAST, where references sit (the node card's reading order). */}
@@ -1065,7 +1065,7 @@ function GeoLiveNode({ p }: { p: PickOf<"l0" | "l1" | "metanode"> }) {
             {ownNet == null && (!colo || colo.length === 0) && <Empty why="This node's network is not known." />}
           </span>
         </Fact>
-        {delegatedStake != null && <Fact label="Delegated stake">{compactDag(delegatedStake)} $DAG</Fact>}
+        {delegatedStake != null && <Fact label="Delegated stake">{dagAmount(delegatedStake)}</Fact>}
       </FactGroup>
       {/* The look-up column: this node's own reference, and nothing else — the unique reference
           LAST, where references sit, which falls out of the grammar rather than being a rule of

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { INFLATION_BASIS, inflationFigure, inflationPercent, isEpochPace, mintRate, netInflation, paceDays, secondsPerEpoch, windowAmount, windowNote, burnShare, burnSharePercent, burnedOf, epochSpan, foldSpan, foldWindow, lastFeeAt, settledWindow, spanRates } from "./supplyWindow";
+import { INFLATION_BASIS, inflationFigure, inflationPercent, isEpochPace, mintRate, netInflation, paceDays, secondsPerEpoch, windowAmount, windowNote, burnedOf, epochSpan, foldSpan, foldWindow, lastFeeAt, settledWindow, spanRates } from "./supplyWindow";
 import type { SnapshotExact } from "./types";
 
 const ex = (ordinal: number, totalFee: number, blockFee: number[], mint?: number): SnapshotExact =>
@@ -57,28 +57,6 @@ describe("foldWindow", () => {
     const t = foldWindow([], {});
     expect(t.since).toBeNull();
     expect(t.complete).toBe(false);
-  });
-});
-
-describe("burnShare", () => {
-  const T = { minted: 0, burned: { snapshots: 0, transfers: 0 } };
-  it("burn share is burned over minted, and null before any mint", () => {
-    expect(burnShare({ ...T, minted: 1000, burned: { snapshots: 1.5, transfers: 0.5 } })).toBeCloseTo(0.002);
-    expect(burnShare({ ...T, minted: 0 })).toBeNull();
-    expect(burnShare({ ...T, minted: 100 })).toBe(0);
-  });
-});
-
-describe("burnSharePercent", () => {
-  const t = (minted: number, snapshots: number, transfers = 0) => ({ minted, burned: { snapshots, transfers } });
-  it("states a small share with enough precision to be non-zero", () => {
-    expect(burnSharePercent(t(1000, 1.8))).toBe("0.18%");
-    expect(burnSharePercent(t(1000, 0.0123))).toBe("0.0012%");
-    expect(burnSharePercent(t(100, 12, 0.3))).toBe("12%");
-  });
-  it("a measured zero burn is 0%, and no mint is no reading", () => {
-    expect(burnSharePercent(t(100, 0))).toBe("0%");
-    expect(burnSharePercent(t(0, 5))).toBeNull();
   });
 });
 

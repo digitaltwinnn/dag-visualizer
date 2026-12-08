@@ -1,5 +1,6 @@
 import { MINT_PER_EPOCH, type MintClass } from "@/src/data/supplyFacts";
 import type { SnapshotExact } from "@/src/data/types";
+import { percentWords } from "@/src/util/format";
 
 // THE SUPPLY VIEW'S WINDOW TOTALS: minted, burned and net over the live window's exact reads. Pure.
 // All amounts are $DAG. A snapshot's own fee (`totalFee`) is datum on the wire; a block's `fee` is
@@ -96,24 +97,6 @@ export function lastFeeAt(
  *  terms). Null when every read landed, and before any has (nothing to qualify). */
 export function windowNote(t: Pick<SupplyWindowTotals, "read" | "ticks" | "complete">): string | null {
   return t.read > 0 && !t.complete ? `${t.read} of ${t.ticks} snapshots read` : null;
-}
-
-/** THE BURN AS A FRACTION OF THE MINT: burned ÷ minted, the one home of the ratio (the deck card's
- *  words and the band's bar both read it). Null when nothing was minted: a ratio over no mint is no
- *  reading, never 0 or ∞ (rule 10). A burn of exactly 0 against a mint is a measured 0. */
-export function burnShare(t: Pick<SupplyWindowTotals, "minted" | "burned">): number | null {
-  return t.minted > 0 ? burnedOf(t) / t.minted : null;
-}
-
-/** THE BURN AS A SHARE OF THE MINT ("fees ÷ mint"), in words with two significant digits so a small
- *  share is never "0%" ("0.18%", "12%"). Null when nothing was minted: a ratio over no mint is no
- *  reading, never "0%" or "∞" (rule 10). A burn of exactly 0 against a mint is a measured "0%". */
-export function burnSharePercent(t: Pick<SupplyWindowTotals, "minted" | "burned">): string | null {
-  const share = burnShare(t);
-  if (share == null) return null;
-  const pct = share * 100;
-  if (pct === 0) return "0%";
-  return `${Number(pct.toPrecision(2)).toLocaleString("en-US", { maximumSignificantDigits: 2 })}%`;
 }
 
 /** THE WINDOW IS WHOLE EPOCHS (user, 2026-12-07: "we need to ensure that the comparison is valid and take
@@ -245,7 +228,4 @@ export const INFLATION_BASIS = "Based on last 30-day issuance";
 export const inflationPercent = (v: number): string => `${inflationFigure(v)} a year`;
 /** The net inflation's FIGURE alone, "2%" / "1.9%" — the band's large number (user, 2026-12-07: "show
  *  inflation also … otherwise, just a large number"), the card's title wraps it in words. */
-export function inflationFigure(v: number): string {
-  const one = (v * 100).toFixed(1);
-  return `${one.endsWith(".0") ? one.slice(0, -2) : one}%`;
-}
+export const inflationFigure = (v: number): string => percentWords(v, { trim: true });

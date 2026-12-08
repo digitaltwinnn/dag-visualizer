@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { compactDag, compactNumber, fmtDagShort, fmtBytes, fmtKB, midHash, fmtShareKB, shortBlockHash, BLOCK_HASH_GLYPHS } from "./format";
+import { compactDag, compactNumber, dagAmount, percentWords, fmtDagShort, fmtBytes, fmtKB, midHash, fmtShareKB, shortBlockHash, BLOCK_HASH_GLYPHS } from "./format";
 
 // The sub-KB boundary is the whole reason `fmtBytes` exists, so it is pinned here: the
 // metagraph-snapshot card states an application state's size, and mainnet states routinely
@@ -82,6 +82,32 @@ describe("compactNumber — a magnitude, shortened", () => {
 // A FEE, SHORTENED (user, 2026-10-07: "fees: instead of 0.0480 we could say 0.05"). Two decimals at
 // most — but a fee under a cent of a DAG keeps ONE significant digit, or 0.003 would print "0.00"
 // and read as free (rule 10: a real value is never shown as nothing).
+describe("dagAmount and percentWords — the cards' one amount and one percentage", () => {
+  it("states an amount with its unit, in compactDag's notation", () => {
+    expect(dagAmount(166.40171)).toBe(`${compactDag(166.40171)} $DAG`);
+    expect(dagAmount(0)).toBe("0 $DAG");
+  });
+  it("writes a share to one decimal by default, so a share of the supply reads the same everywhere", () => {
+    expect(percentWords(0.434)).toBe("43.4%");
+    expect(percentWords(0.02)).toBe("2.0%");
+    expect(percentWords(0)).toBe("0.0%");
+  });
+  it("takes another precision where asked, and trims trailing zeros only when asked", () => {
+    expect(percentWords(0.3, { digits: 0 })).toBe("30%");
+    expect(percentWords(0.0216, { trim: true })).toBe("2.2%");
+    expect(percentWords(0.02, { trim: true })).toBe("2%");
+    expect(percentWords(1, { trim: true })).toBe("100%");
+    expect(percentWords(0.025, { digits: 2, trim: true })).toBe("2.5%");
+  });
+  it("fineBelow: one decimal under the share, none at or above it", () => {
+    expect(percentWords(0.075, { fineBelow: 0.1 })).toBe("7.5%");
+    expect(percentWords(0.05, { fineBelow: 0.1 })).toBe("5%");
+    expect(percentWords(0.2, { fineBelow: 0.1 })).toBe("20%");
+    expect(percentWords(0.1, { fineBelow: 0.1 })).toBe("10%");
+    expect(percentWords(-0.016, { trim: true })).toBe("-1.6%");
+  });
+});
+
 describe("compactDag — a DAG amount, shortened", () => {
   const n = (v: number) => compactDag(v).replace(",", ".");
   it("two decimals at most from a hundredth up", () => {

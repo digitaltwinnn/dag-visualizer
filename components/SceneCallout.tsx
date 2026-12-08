@@ -56,7 +56,7 @@ import { blockLead } from "@/components/inspector/blockLead";
 import { identityHudCss } from "@/src/palette/identity";
 import { displayNetwork } from "@/src/data/unlisted";
 import { coLocatedNetworks, filterAccent, isAnchorSettling, ledgerAnchor, metagraphById } from "@/src/data/network";
-import { fmtKB, fmtShareKB, midHash, shortBlockHash } from "@/src/util/format";
+import { fmtKB, fmtShareKB, midHash, shortBlockHash, dagAmount } from "@/src/util/format";
 import { iconForPick } from "@/components/icons";
 import { SceneMark, type SceneMarkSpec } from "@/components/SceneMark";
 import Odometer from "@/components/Odometer";
@@ -88,7 +88,7 @@ import { plantKind, plantName } from "@/src/data/plantNames";
 import { tankReadings } from "@/src/data/supplyStocks";
 import { inflationPercent } from "@/src/data/supplyWindow";
 import { monthInflation, monthIssued, monthRemoved } from "@/src/data/supplyMonth";
-import { compactDag } from "@/src/util/format";
+
 import { holderOf } from "@/src/engine/domain/plantLayout";
 
 // The panel's standoff from the anchor lives in `src/engine/domain/calloutPlacement.ts`, with the
@@ -103,7 +103,6 @@ import { holderOf } from "@/src/engine/domain/plantLayout";
 // ~111px against an ~82px panel, so the card landed inside its own subject's neighbourhood — in
 // hyper, squarely on the validator shells the selected bead sits on — and the leader read as a stub
 // under it rather than as the thing the card hangs from.
-
 
 // What the panel says — one model, filled per view/rung so the JSX below stays single-sourced.
 // `aside.hue` absent = muted (the country card's ISO-code rule: a place carries no identity);
@@ -170,7 +169,6 @@ const LEADER_STROKE = {
 
 const geoOf = (p: { kind: string }): GeoInfo | undefined =>
   "geo" in p ? (p as { geo?: GeoInfo }).geo : undefined;
-
 
 /** The callout PANEL alone — the eyebrow / title+aside / lead grammar on SCENE_GLASS, placed by
  *  the Engine-anchored `.co-panel`. */
@@ -758,7 +756,7 @@ export default function SceneCallout() {
         m = {
           ...head,
           ...(v != null ? { title: inflationPercent(v) } : {}),
-          lead: !month || issued == null ? { pending: true } : { text: `Issued ${compactDag(issued)} $DAG`, then: `Removed ${compactDag(monthRemoved(month))} $DAG` },
+          lead: !month || issued == null ? { pending: true } : { text: `Issued ${dagAmount(issued)}`, then: `Removed ${dagAmount(monthRemoved(month))}` },
         };
       } else {
         const f = plantFigure(id, tankReadings(supply?.stocks ?? null, supply?.holders ?? null), true);

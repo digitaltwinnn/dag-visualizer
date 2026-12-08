@@ -12,7 +12,7 @@ import { communityAddresses, type HolderPartition } from "@/src/data/holderGroup
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
 import { containerStakeOf, type PlantId } from "@/src/engine/domain/plantLayout";
-import { compactDag } from "@/src/util/format";
+import { dagAmount } from "@/src/util/format";
 
 // THE HOLDERS CARD'S BODY (2026-12-02; design 3A, user 2026-12-07, in the brainstorming companion — "clean
 // information, no large texts, and nice visual … consistency with other view cards and re-use"). One
@@ -38,7 +38,6 @@ import { compactDag } from "@/src/util/format";
 const NOT_READ = "Not read yet";
 const HOLDER_GROUPS: ReadonlySet<string> = new Set<HolderGroup>(["exchanges", "metagraphs", "community"]);
 const stars = <NodeStars count={3} />;
-const dag = (v: number) => `${compactDag(v)} $DAG`;
 
 /** The parts that rest on DAGScan's labels alone: with the labels unavailable they are off the stage,
  *  and their cards say why. */
@@ -63,7 +62,7 @@ function groupHolding(group: HolderGroup, readings: Readings, holders: HolderPar
     liquid: { amount: held && listed ? held.canSpend.amount : null, words: value((h) => figureWords(h.canSpend)) },
     staked: {
       amount: sr && !sr.disagree ? sr.amount : null,
-      words: sr === undefined ? null : !sr ? stars : sr.disagree ? "readings disagree" : boundWords(sr, dag(sr.amount)),
+      words: sr === undefined ? null : !sr ? stars : sr.disagree ? "readings disagree" : boundWords(sr, dagAmount(sr.amount)),
     },
     unread: !holders ? null : group === "community" ? { wallets: holders.unread.wallets, networks: holders.unreadNets.length } : unreadOf(holders, group),
   };
@@ -84,7 +83,7 @@ function containerHolding(id: PlantId, readings: Readings, holders: HolderPartit
     if (x.disagree) return "readings disagree";
     if (!s) return stars;
     const floor = x.floor || !stakeRead || s.unread > 0;
-    return boundWords({ ...x, ...(floor ? { floor: true as const } : {}) }, dag(x.amount + (stakeRead ? stake! : 0)));
+    return boundWords({ ...x, ...(floor ? { floor: true as const } : {}) }, dagAmount(x.amount + (stakeRead ? stake! : 0)));
   };
   const share = (x: TankReading): ReactNode => {
     if (x.disagree) return <Empty why="The readings disagree" />;
@@ -96,10 +95,10 @@ function containerHolding(id: PlantId, readings: Readings, holders: HolderPartit
   return {
     owns: reading(owns),
     share: reading(share),
-    liquid: { amount: r && !r.disagree ? r.amount : null, words: reading((x) => (x.disagree ? "readings disagree" : boundWords(x, dag(x.amount)))) },
+    liquid: { amount: r && !r.disagree ? r.amount : null, words: reading((x) => (x.disagree ? "readings disagree" : boundWords(x, dagAmount(x.amount)))) },
     // A container with no stake source (the Bridge) has no Staked side at all.
     staked: containerStakeOf(id)
-      ? { amount: stakeRead ? stake : null, words: !listed ? absent : !s ? stars : stakeRead ? `${at}${dag(stake!)}` : <Empty why={NOT_READ} /> }
+      ? { amount: stakeRead ? stake : null, words: !listed ? absent : !s ? stars : stakeRead ? `${at}${dagAmount(stake!)}` : <Empty why={NOT_READ} /> }
       : { amount: null, words: null },
     unread: holders && listed ? unreadOf(holders, id) : null,
   };
@@ -162,7 +161,7 @@ function CommunityFacts({ holders }: { holders: HolderPartition | null }) {
     <>
       <Fact label="Addresses">{a ? `${a.atMost ? "at most " : ""}${a.count.toLocaleString()}` : <Empty why={NOT_READ} />}</Fact>
       {!holders.labelsOk && <Fact label="Labels">unavailable</Fact>}
-      {holders.mismatch != null && <Fact label="Readings disagree by">{dag(holders.mismatch)}</Fact>}
+      {holders.mismatch != null && <Fact label="Readings disagree by">{dagAmount(holders.mismatch)}</Fact>}
     </>
   );
 }
@@ -212,7 +211,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
       )}
       {staking && group !== "community" && (
         <>
-          <SectionLabel label="Staking" total={h.staked.amount != null ? dag(h.staked.amount) : undefined} className="mt-4" />
+          <SectionLabel label="Staking" total={h.staked.amount != null ? dagAmount(h.staked.amount) : undefined} className="mt-4" />
           <div className="mt-1.5">
             {group && holders && <GroupStake group={group} holders={holders} plate={plate === true} />}
             {tank && ownStake && <ContainerStake tank={tank} holders={holders} />}
@@ -269,7 +268,7 @@ function GroupStake({ group, holders, plate }: { group: HolderGroup; holders: Ho
     if (holders.stakedMismatch == null && unread === 0) return null;
     return (
       <FactGroup>
-        {holders.stakedMismatch != null && <Fact label="Readings disagree by">{dag(holders.stakedMismatch)}</Fact>}
+        {holders.stakedMismatch != null && <Fact label="Readings disagree by">{dagAmount(holders.stakedMismatch)}</Fact>}
         {unread > 0 && <Fact label="Stake not read">{`${unread.toLocaleString()} ${unread === 1 ? "wallet" : "wallets"}, counted here`}</Fact>}
       </FactGroup>
     );
@@ -291,9 +290,9 @@ function GroupStake({ group, holders, plate }: { group: HolderGroup; holders: Ho
   const at = s.unread > 0 ? "at least " : "";
   return (
     <FactGroup>
-      <Fact label="Principal">{`${at}${dag(s.principal)}`}</Fact>
-      <Fact label="Accruing">{`${at}${dag(s.accruing)}`}</Fact>
-      <Fact label="Unstaking">{`${at}${dag(s.unbonding)}`}</Fact>
+      <Fact label="Principal">{`${at}${dagAmount(s.principal)}`}</Fact>
+      <Fact label="Accruing">{`${at}${dagAmount(s.accruing)}`}</Fact>
+      <Fact label="Unstaking">{`${at}${dagAmount(s.unbonding)}`}</Fact>
       {readAt}
     </FactGroup>
   );
@@ -317,9 +316,9 @@ function ContainerStake({ tank, holders }: { tank: LiquidTank; holders: HolderPa
   const at = s.unread > 0 ? "at least " : "";
   return (
     <FactGroup>
-      <Fact label="Principal">{`${at}${dag(s.principal)}`}</Fact>
-      <Fact label="Accruing">{`${at}${dag(s.accruing)}`}</Fact>
-      <Fact label="Unstaking">{`${at}${dag(s.unbonding)}`}</Fact>
+      <Fact label="Principal">{`${at}${dagAmount(s.principal)}`}</Fact>
+      <Fact label="Accruing">{`${at}${dagAmount(s.accruing)}`}</Fact>
+      <Fact label="Unstaking">{`${at}${dagAmount(s.unbonding)}`}</Fact>
     </FactGroup>
   );
 }
