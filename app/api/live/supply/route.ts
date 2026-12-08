@@ -4,7 +4,7 @@ import type { SupplyStocks } from "@/src/data/supplyStocks";
 import { sampledIds } from "@/src/net/lineage";
 import { readMonth } from "../../supply/month";
 import type { MonthRead } from "@/src/data/supplyMonth";
-import { ledgerCurrent, pathShutUntil, servedStakes, storedLedger, storedStakes, type StoredLedger, type StoredStakes } from "../../supply/stakeStore";
+import { ledgerCurrent, pathShutUntil, servedStakes, storedLedger, storedStakes, type StoredLedger } from "../../supply/stakeStore";
 import { StocksHold, readStocks } from "../../supply/stocks";
 import { readHolderWallets, withStakes } from "../../supply/wallets";
 import { stakeLedgerKeyOf, stakeWalletsKeyOf } from "../../trends/keys";
@@ -83,46 +83,41 @@ async function passFor(pass: Promise<{ value: Pass; ageMs: number }>, deadline: 
   return lastPass;
 }
 
-/** The stored stake set: this window's read, else the last one this instance read, else an empty
- *  set (no stake served). It never throws. */
-let lastStakes: StoredStakes = storedStakes(null);
-async function stakesNow(): Promise<StoredStakes> {
-  try {
-    lastStakes = (await memo("supply-stakes", HOLDERS_MS, async () => storedStakes(await readStore().hgetall(stakeWalletsKeyOf())))).value;
-  } catch (e) {
-    console.error("live/supply: the stored stake set was not read; serving the last one", e instanceof Error ? e.message : e);
-  }
-  return lastStakes;
+/** A READ THAT HOLDS ITS LAST VALUE: `read` (this window's, under its memo), else the last value this
+ *  instance read, else `initial`. `keep` decides what a landed read leaves held (default: the read).
+ *  `now()` never throws; `last()` is the held value without reading. */
+function heldRead<T>(what: string, initial: T, read: () => Promise<T>, keep: (next: T, last: T) => T = (next) => next) {
+  let last = initial;
+  return {
+    async now(): Promise<T> {
+      try {
+        last = keep(await read(), last);
+      } catch (e) {
+        console.error(`live/supply: ${what} was not read; serving the last one`, e instanceof Error ? e.message : e);
+      }
+      return last;
+    },
+    last: () => last,
+  };
 }
 
-/** The stored ledger reading: this window's read, else the last one this instance read, else none
- *  (no pass can complete). It never throws. */
-let lastLedger: StoredLedger = storedLedger(null);
-async function ledgerNow(): Promise<StoredLedger> {
-  try {
-    const read = (await memo("supply-ledger", HOLDERS_MS, async () => storedLedger(await readStore().hgetall(stakeLedgerKeyOf())))).value;
-    // A store that lost its reading never takes back one this instance holds.
-    lastLedger = read.reading || !lastLedger.reading ? read : { ...read, reading: lastLedger.reading };
-  } catch (e) {
-    console.error("live/supply: the stored ledger reading was not read; serving the last one", e instanceof Error ? e.message : e);
-  }
-  return lastLedger;
-}
+/** The stored stake set; before any read an empty set (no stake served). */
+const heldStakes = heldRead("the stored stake set", storedStakes(null),
+  async () => (await memo("supply-stakes", HOLDERS_MS, async () => storedStakes(await readStore().hgetall(stakeWalletsKeyOf())))).value);
+
+/** The stored ledger reading; before any read none (no pass can complete). A store that lost its
+ *  reading never takes back one this instance holds. */
+const heldLedger = heldRead<StoredLedger>("the stored ledger reading", storedLedger(null),
+  async () => (await memo("supply-ledger", HOLDERS_MS, async () => storedLedger(await readStore().hgetall(stakeLedgerKeyOf())))).value,
+  (read, last) => (read.reading || !last.reading ? read : { ...read, reading: last.reading }));
 
 /** THE LAST 30 DAYS (`supply/month.ts`): a handful of block-explorer reads and the store's hourly tier,
  *  once an hour per instance; the last reading held when a read fails or runs past the answer's
  *  budget, null only before one has landed here. A failed read is retried after two minutes, never
- *  held for the hour. It never throws. */
+ *  held for the hour. */
 const MONTH_MS = { ok: 3_600_000, fail: 120_000 };
-let lastMonth: MonthRead | null = null;
-async function monthNow(): Promise<MonthRead | null> {
-  try {
-    lastMonth = (await memo("supply-month", MONTH_MS, () => readMonth(getJson, (k) => readStore().hgetall(k), Date.now()))).value;
-  } catch (e) {
-    console.error("live/supply: the 30-day reading was not read; serving the last one", e instanceof Error ? e.message : e);
-  }
-  return lastMonth;
-}
+const heldMonth = heldRead<MonthRead | null>("the 30-day reading", null,
+  async () => (await memo("supply-month", MONTH_MS, () => readMonth(getJson, (k) => readStore().hgetall(k), Date.now()))).value);
 
 /** The instance's last complete stocks reading. */
 const hold = new StocksHold();
@@ -135,11 +130,11 @@ export async function GET() {
   // A pass past the budget still lands — in the memo, and as the instance's last pass.
   after(() => pass.then((r) => remember(r.value, Date.now() - r.ageMs), () => {}));
   // The 30 days wait no longer than the holder pass; a read past it lands (`after`) for the next answer.
-  const monthP = monthNow();
+  const monthP = heldMonth.now();
   after(() => monthP);
-  const monthRead = within(monthP, HOLDER_BUDGET_MS).then((m) => m ?? lastMonth, () => lastMonth);
-  const stakesRead = stakesNow();
-  const ledger = await ledgerNow();
+  const monthRead = within(monthP, HOLDER_BUDGET_MS).then((m) => m ?? heldMonth.last(), () => heldMonth.last());
+  const stakesRead = heldStakes.now();
+  const ledger = await heldLedger.now();
   // A ledger reading past `LEDGER_MAX_AGE_MS` is ABSENT (the sampler has stopped): no pass completes on
   // it, and a held reading standing on it is no reading — the empty store's 503, never a day-old figure.
   const current = (at: number) => ledgerCurrent(at, Date.now());
