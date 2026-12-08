@@ -1324,6 +1324,12 @@ export class SupplyView implements SceneView {
    *  the cards' (user, 2026-12-03). An event of no amount releases none; a pipe the layout does not
    *  hold carries nothing. */
   release(events: readonly SupplyEvent[]): void {
+    // NOTHING IS RELEASED WHILE THE PLANT ARRIVES. Its beads are drawn at nothing through the entry, yet
+    // they would still run and ARRIVE: a fee's would restart Removed's clock and light its circle, a
+    // drop's light a vessel, for an arrival nobody saw. The events are not lost: the cards and the
+    // vitals count them, and Removed's clock keeps the last fee's paid time from the read (`setFeeAt`)
+    // until a bead the reader sees arrives.
+    if (this._entering) return;
     for (const e of events) {
       const p = this._pipeBy.get(e.pipe);
       // A pipe that is not drawn (a valve whose staked tank is off the stage) carries nothing.
