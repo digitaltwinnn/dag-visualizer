@@ -243,8 +243,12 @@ const PORT_IN_S = 0.35;
  *  step"): Issued and Removed, every sign and word, the measuring marks and their figures and
  *  the share tags fade in over this long (seconds) once the contents stand. */
 const LEGEND_S = 0.5;
-function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
+/** `lays`: a PIPE'S glass, drawn up to the lay front (`aLay`, baked per vertex by `_bakeLay`); a
+ *  vessel's glass passes `false` and compiles without the attribute, so it stands whole by construction
+ *  rather than by WebGL's default 0 for a missing attribute. */
+function vesselGlass(keyDir: THREE.Vector3, lays = true): GlassMaterial {
   return new THREE.ShaderMaterial({ // event-time
+    defines: lays ? { LAYS: "" } : {},
     uniforms: {
       uColor: { value: new THREE.Color() }, uHi: { value: new THREE.Color() }, uKey: { value: keyDir }, // event-time
       uOp: { value: 1 }, uBody: { value: 0 }, uFill: { value: 0 }, uRim: { value: 0 }, uPow: { value: PLANT_LOOK.glassPow }, uSpec: { value: 0 }, uGloss: { value: PLANT_LOOK.gloss },
@@ -255,17 +259,28 @@ function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
     },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `
-      varying vec3 vN; varying vec3 vW; varying float vLay;
+      varying vec3 vN; varying vec3 vW;
       uniform vec2 uSlosh;
-      attribute float aLay;
-      void main() { vLay = aLay; vec3 p = position; p.y *= 1.0 + dot(uSlosh, p.xz); vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      #ifdef LAYS
+      attribute float aLay; varying float vLay;
+      #endif
+      void main() {
+        #ifdef LAYS
+        vLay = aLay;
+        #endif
+        vec3 p = position; p.y *= 1.0 + dot(uSlosh, p.xz); vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
       uniform vec3 uColor; uniform vec3 uHi; uniform vec3 uKey;
       uniform float uOp; uniform float uBody; uniform float uFill; uniform float uRim; uniform float uPow; uniform float uSpec; uniform float uGloss;
       uniform float uLay;
-      varying vec3 vN; varying vec3 vW; varying float vLay;
+      varying vec3 vN; varying vec3 vW;
+      #ifdef LAYS
+      varying float vLay;
+      #endif
       void main() {
+        #ifdef LAYS
         if (vLay > uLay) discard;
+        #endif
         vec3 N = normalize(vN); vec3 V = normalize(cameraPosition - vW);
         float front = dot(N, V) < 0.0 ? 0.0 : 1.0; // the glint lies on the near wall only
         if (front < 0.5) N = -N;
@@ -276,7 +291,10 @@ function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
         float s = front * uSpec * pow(max(dot(N, normalize(vec3(H.x, 0.0, H.z))), 0.0), uGloss);
         vec3 col = mix(uColor, uHi, s / (a + s + 1e-4));
         // The lay's TIP: the last stretch behind a moving front glows, so the pipe reads as growing.
-        float tip = (1.0 - smoothstep(0.0, ${LAY_TIP.toFixed(2)}, uLay - vLay)) * ${LAY_TIP_GLOW.toFixed(2)};
+        float tip = 0.0;
+        #ifdef LAYS
+        tip = (1.0 - smoothstep(0.0, ${LAY_TIP.toFixed(2)}, uLay - vLay)) * ${LAY_TIP_GLOW.toFixed(2)};
+        #endif
         col = mix(col, uHi, tip);
         float al = a + s + tip;
         gl_FragColor = vec4(col, min(1.0, al) * uOp);
@@ -741,7 +759,7 @@ export class SupplyView implements SceneView {
       const g = new THREE.Group(); // event-time
       g.position.set(slot.x, slot.y, slot.z);
       g.visible = false;
-      const shellMat = vesselGlass(this._keyDir);
+      const shellMat = vesselGlass(this._keyDir, false);
       const shell = new THREE.Mesh(shellGeo, shellMat); // event-time
       shell.renderOrder = 2;
       shell.userData.pick = { kind: "plant", id: slot.id, ...(slot.plane === "staked" ? { side: "staked" as const } : {}) } satisfies PickDescriptor;
@@ -759,7 +777,7 @@ export class SupplyView implements SceneView {
       const capMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); // event-time
       const cap = new THREE.Mesh(capGeo, capMat); // event-time
       cap.renderOrder = 2;
-      const rindMat = vesselGlass(this._keyDir);
+      const rindMat = vesselGlass(this._keyDir, false);
       const rind = new THREE.Mesh(rindGeo, rindMat); // event-time
       rind.renderOrder = 2;
       fill.add(cap, rind);
