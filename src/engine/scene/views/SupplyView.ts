@@ -82,11 +82,11 @@ import { ENTRY_FALL } from "../../domain/entryBeat";
 import { LAID, PlantEntry, tankEntry } from "../../domain/plantEntry";
 import { sloshCam, sloshKick, sloshOmega, sloshStep } from "../../domain/plantSlosh";
 import { LAY_TOL, layAt, layPhases, segmentsNear } from "../../domain/pipeLay";
-import { pointAt, polyline, reversed, type Polyline } from "../../domain/polyline";
-import { EASE_EPS, easeUnit, plantEmphasis, type EmphasisPiece, type EmphasisPipe, type PlantUnit } from "../../domain/plantEmphasis";
+import { pointAt } from "../../domain/polyline";
+import { EASE_EPS, easeUnit, plantEmphasis, type PlantUnit } from "../../domain/plantEmphasis";
 import { SIGN_H, holderFitBox, plantFitBox, type FitBox } from "../../domain/plantFit";
 import {
-  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, rideEnd, elbowSplit, entryStarts, containerStakeOf, UNLISTED_FEE_LINE, bracketOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, pipeSubject, pipeTanks, roundPath, trimAtTees, PIPE_BEND, stubStands, tankOnStage, valveTankOf,
+  FILM_MIN, IO_PORT, rideEnd, entryStarts, containerStakeOf, UNLISTED_FEE_LINE, bracketOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, stubStands, tankOnStage, valveTankOf,
   type BracketFrame, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -96,6 +96,7 @@ import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
 import { PORT, PlantPorts } from "../objects/PlantPorts";
+import { PlantPipes, type PlantPipe } from "../objects/PlantPipes";
 import { ScaleMarks } from "../objects/ScaleMarks";
 import { PLANT_LOOK } from "../objects/plantLook";
 import { sloshes, vesselGlass, type GlassMaterial } from "../objects/plantGlass";
@@ -177,69 +178,8 @@ interface Frame extends PlantUnit {
 /** The pick list while the plant is still arriving: empty, and never written. */
 const NO_PICKS: THREE.Object3D[] = [];
 
-/** One pipe: its line, its pick proxies, and the polyline the beads ride (precomputed at layout
- *  time, so a bead's place is arithmetic per frame). `id` is what it picks and emphasises as. */
-interface Pipe extends EmphasisPipe {
-  /** Its opacity this frame (`update`): its glass's, and what a piece lit with it takes. */
-  op: number;
-  /** The pipe's BODY: its glass runs and fittings, swept along its path. */
-  tubes: THREE.Mesh[];
-  tubeMat: GlassMaterial;
-  proxies: THREE.Mesh[];
-  /** The polyline its beads ride (`domain/polyline`), and the tank a bead entering it lights at the
-   *  ride's end (`rideEnd`, resolved once per layout), null for none. */
-  path: Polyline;
-  end: Tank | null;
-  /** A valve pair's run (`lock.<group>` / `payout.<group>`): dim while idle, awake on a release. */
-  valve: boolean;
-  /** A valve's eased wake (0 idle … 1 full), its target, the seconds left of its last release's
-   *  hold, and whether beads ride it this frame. */
-  wake: number; wakeT: number; hold: number; live: boolean;
-  /** The bead and line colour (event-time: a theme flip, the identity map). */
-  hue: number;
-  /** No network hue of its own: rests in the plant's neutral ink and turns to the accent as it is lit. */
-  plain: boolean;
-  /** Drawn and pickable: false for a fee line's Community variant while its network has a payer
-   *  (and true only then), so the pipe set never changes with a reading. */
-  on: boolean;
-}
-
-/** A piece of pipe lit on its own rule (`plantEmphasis.EmphasisPiece`: what it serves, what lights it, the
- *  look it wears), drawn as `tube` in its own glass; `always` stands whatever stands, else `stubStands`
- *  over `serves` / `unless` / `needs`. */
-interface Stub extends EmphasisPiece {
-  tube: THREE.Mesh; mat: GlassMaterial; always?: boolean; proxy?: THREE.Mesh;
-  /** `of`'s pipe (set once it is built) and `via`'s (resolved with the emphasis), so the frame looks
-   *  neither up. */
-  own?: Pipe; viaPipe?: Pipe;
-  unless?: readonly PlantId[]; needs?: readonly PlantId[];
-}
-
-/** A TEE FITTING: its sleeves' radius — EVERY fitting's, the elbows' too (one fitting size, user
- *  2026-12-06; 0.16 lets neighbouring fee risers clear an elbow) — how far the through sleeve reaches
- *  either side of the junction, and how far the branch sleeve reaches down the branch (world units);
- *  `wide`, the size-up for a tee on the fitting-wide manifold. */
-const TEE: Readonly<{ r: number; run: number; branch: number; wide: number }> = { r: FITTING_R, run: 0.42, branch: 0.5, wide: 1.35 };
-/** A swept run's tube: a ring every `step` world units along it (fine enough to turn a bend
- *  smoothly), `max` rings at most. */
-const TUBE_SEG: Readonly<{ step: number; max: number }> = { step: 0.07, max: 700 };
-
-/** A polyline as a curve, parametrised by length (`domain/polyline`): what `TubeGeometry` sweeps a pipe
- *  along. */
-class PolyCurve extends THREE.Curve<THREE.Vector3> {
-  private readonly line: Polyline;
-  constructor(path: readonly Vec3[]) {
-    super();
-    this.line = polyline(path);
-  }
-  get total(): number {
-    return this.line.len;
-  }
-  override getPoint(t: number, target = new THREE.Vector3()): THREE.Vector3 { // event-time
-    pointAt(this.line, t, target);
-    return target;
-  }
-}
+/** A pipe of the plant (`PlantPipes`), a bead entering it lighting a tank. */
+type Pipe = PlantPipe<Tank>;
 
 export class SupplyView implements SceneView {
   /** The view root. ⚠️ Its `visible` is the ENGINE's (rule 6) — never written here. */
@@ -253,16 +193,13 @@ export class SupplyView implements SceneView {
   private readonly _tankBy = new Map<PlantId, Tank>();
   /** Does this tank stand on the stage (shown)? The pipes' lit rule asks it. A stable closure. */
   private _standing = (id: PartId): boolean => this._tankBy.get(id)?.shown === true;
-  /** The pieces lit on their own rule (`Stub`): the header's pieces, the staked row's header and stubs,
-   *  the tees, the fillers and the last bend, each with the tanks it serves. */
-  private _stubs: Stub[] = [];
   private _frames: Frame[] = [];
   /** Every tank's measuring marks (`objects/ScaleMarks`): built per layout, placed when a reading lands;
    *  their materials ride the legend's FadeSet. */
   private readonly _marks: ScaleMarks;
   /** The ledger supply in $DAG the marks' amounts are taken of; null while it is not read. */
   private _ledger: number | null = null;
-  /** Geometry every tank shares (one size, `TANK_SIZE`), built per layout. */
+  /** Geometry every tank shares (one size, `TANK_SIZE`) and the brackets' slabs, built per layout. */
   private _geo: THREE.BufferGeometry[] = [];
   /** The invisible material the pick slabs carry (a raycast ignores `visible`, the slab is never drawn). */
   private readonly _slabMat = new THREE.MeshBasicMaterial();
@@ -276,11 +213,10 @@ export class SupplyView implements SceneView {
   /** The last levels handed in, re-applied after a re-layout. */
   private _levels: ReadonlyMap<PlantId, number | null> = new Map();
   private _subject: PlantId | null = null;
-  private _pipes: Pipe[] = [];
-  private readonly _pipeBy = new Map<PipeId, Pipe>();
-  /** The branch rides of a pipe whose beads part at a tee (`layout.branches`): each one's polyline,
-   *  the tank it ends in and the pipe it belongs to (its colour and emphasis). */
-  private readonly _rides = new Map<RideId, { path: Polyline; to: PartId; end: Tank | null; p: Pipe }>();
+  /** The pipework (`objects/PlantPipes`): every pipe, its fittings, the pieces lit on their own rule
+   *  (header pieces, the staked row's header and stubs, the tees, the fillers and the last bend) and the
+   *  rides its beads take; built per layout. */
+  private readonly _pipework: PlantPipes<Tank>;
   /** The two circles, Issued and Removed, with their clocks (`objects/PlantPorts`). */
   private readonly _ports = new PlantPorts();
   /** The identity scene map (network → hue), handed in by the Engine. */
@@ -361,16 +297,17 @@ export class SupplyView implements SceneView {
     this._env = env;
     this.group = new THREE.Group();
     scene.add(this.group);
+    this._pipework = new PlantPipes(this.group, this._slabMat, keyDir);
     this._marks = new ScaleMarks(this._fades);
     this._beads = new BeadPool(this.group, BEAD_LOOK.capacity);
     this._beads.setColors(colors);
     this._beadPath = (pipe, t, out) => {
-      const p = this._rides.get(pipe) ?? this._pipeBy.get(pipe as PipeId);
+      const p = this._pipework.rides.get(pipe) ?? this._pipework.pipeBy.get(pipe as PipeId);
       if (p) pointAt(p.path, t, out); else out.set(0, 0, 0);
     };
-    this._beadLen = (pipe) => (this._rides.get(pipe) ?? this._pipeBy.get(pipe as PipeId))?.path.len ?? 0;
+    this._beadLen = (pipe) => (this._pipework.rides.get(pipe) ?? this._pipework.pipeBy.get(pipe as PipeId))?.path.len ?? 0;
     this._beadTint = (pipe, out, trail) => {
-      const p = this._rides.get(pipe)?.p ?? this._pipeBy.get(pipe as PipeId);
+      const p = this._pipework.rides.get(pipe)?.p ?? this._pipework.pipeBy.get(pipe as PipeId);
       // THE BEAD IS THE ACCENT ITSELF on both grounds (user, 2026-12-08: "The colored beads in light
       // mode don't look good, need to be vibrant"): on paper the structure ink is the muted teal the
       // furniture wears, so a bead there takes the vivid accent, as a lit paper pipe does.
@@ -383,12 +320,12 @@ export class SupplyView implements SceneView {
       return Math.min(1, p.presence * p.filterMul + FOCUS_ROWS.supply.boost * p.focus);
     };
     this._markLive = (_slot, pipe, t) => {
-      const p = this._pipeBy.get(pipe as PipeId);
+      const p = this._pipework.pipeBy.get(pipe as PipeId);
       if (p && p.valve) p.live = true;
       // A FEE REACHING THE PORT LIGHTS IT IN ITS NETWORK'S COLOUR (user, 2026-12-06): the bead is
       // $DAG, one colour everywhere; whose fee it is is the pipe's colour and then the port's.
       if (t >= PORT.arriveT) {
-        const r = this._rides.get(pipe);
+        const r = this._pipework.rides.get(pipe);
         const q = r ? r.p : p;
         if (q && q.fee) this._ports.arrive(q);
         // A bead entering a tank lights it, and the light fades as the Fees port's does. The ride's own
@@ -508,20 +445,20 @@ export class SupplyView implements SceneView {
     this._writePanels();
     for (const sg of this._signs) this.group.add(sg);
     for (const f of L.brackets) this._frames.push(this._buildFrame(f));
-    for (const [id, path] of L.pipes) this._buildPipe(id, path);
+    this._pipework.build(L, (ride) => this._endOf(ride));
     // One bead speed for this plant, set so the LONGEST fee ride takes `FEE_TRIP_S` (`feePace`): the
     // tall plant's fee lines run far longer than the wide one's, so one fixed speed crawled on a phone.
     let longestFee = 0;
     // A payer-less network's Community variant is drawn only while its owner wallet is unread, so it
     // does not set the pace.
-    for (const [id, unit] of this._pipeBy) if (unit.fee && !isCommunityLine(id)) longestFee = Math.max(longestFee, unit.path.len);
+    for (const [id, unit] of this._pipework.pipeBy) if (unit.fee && !isCommunityLine(id)) longestFee = Math.max(longestFee, unit.path.len);
     const pace = feePace(longestFee, BEAD_LOOK);
     this._flow.setPace(pace.pitch, pace.speed);
     // THE MINT'S RIDES TAKE THE SAME TRIP (`ridePace`): every mint line, and the delegators' rides on
     // along the staked row, at the one multiple that runs the longest of them in `FEE_TRIP_S`.
     let longestMint = 0;
-    for (const [id, unit] of this._pipeBy) if (pipeSide(id) === "in" && id !== "mint.header") longestMint = Math.max(longestMint, unit.path.len);
-    for (const [, r] of this._rides) if (pipeSide(r.p.pipe) === "in") longestMint = Math.max(longestMint, r.path.len);
+    for (const [id, unit] of this._pipework.pipeBy) if (pipeSide(id) === "in" && id !== "mint.header") longestMint = Math.max(longestMint, unit.path.len);
+    for (const [, r] of this._pipework.rides) if (pipeSide(r.p.pipe) === "in") longestMint = Math.max(longestMint, r.path.len);
     this._mintPace = ridePace(longestMint, pace.speed);
     this._ports.build(L, this.group, this._colors, this._signs);
 
@@ -554,237 +491,6 @@ export class SupplyView implements SceneView {
     return { id: f.id, bracket: f.id, slab, presence: 1, presenceT: 1, focus: 0, focusT: 0 };
   }
 
-  /** One glass tube from `a` to `b`, overrunning each end by its radius unless that end is FLUSH
-   *  (`overA` / `overB` false: it meets a fitting's end) (event-time). */
-  private _tube(a: THREE.Vector3, b: THREE.Vector3, mat: THREE.Material, R: number = PLANT_LOOK.tubeR, overA = true, overB = true): THREE.Mesh {
-    const oa = overA ? R : 0, ob = overB ? R : 0;
-    const tg = new THREE.CylinderGeometry(R, R, a.distanceTo(b) + oa + ob, 16, 1, true); // event-time
-    this._geo.push(tg);
-    const tube = new THREE.Mesh(tg, mat); // event-time
-    const dir = b.clone().sub(a).normalize(); // event-time
-    tube.position.copy(a).add(b).multiplyScalar(0.5).addScaledVector(dir, (ob - oa) / 2);
-    tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); // event-time
-    tube.renderOrder = 2;
-    this.group.add(tube);
-    return tube;
-  }
-
-  /** A run of pipe between fittings (event-time): a plain tube when it is straight, else a tube
-   *  swept along it with its gentle corners rounded at the pipe's one bend. Flush at both ends. */
-  private _run(run: readonly Vec3[], mat: THREE.Material): THREE.Mesh {
-    if (run.length === 2) return this._tube(new THREE.Vector3(...run[0]), new THREE.Vector3(...run[1]), mat, PLANT_LOOK.tubeR, false, false); // event-time
-    const curve = new PolyCurve(roundPath(run, PIPE_BEND)); // event-time
-    const tg = new THREE.TubeGeometry(curve, Math.min(TUBE_SEG.max, Math.max(8, Math.ceil(curve.total / TUBE_SEG.step))), PLANT_LOOK.tubeR, 16, false); // event-time
-    this._geo.push(tg);
-    const tube = new THREE.Mesh(tg, mat); // event-time
-    tube.renderOrder = 2;
-    this.group.add(tube);
-    return tube;
-  }
-
-  /** What a fitting's glass holds over its pipe's body, on this ground (`PLANT_LOOK.fit`). */
-  private _fitFill: number = PLANT_LOOK.fit;
-  /** A FITTING'S EXTRA FILL (user, 2026-12-07): a tee or an elbow draws in its PIPE'S OWN glass, so it
-   *  lights and fades with the line; its fill is raised for its own draw alone — set before, cleared
-   *  after, the shared material re-uploaded each time (`uniformsNeedUpdate`). No allocation per frame. */
-  private readonly _fillOn = (_r: THREE.WebGLRenderer, _s: THREE.Scene, _c: THREE.Camera, _g: THREE.BufferGeometry, m: THREE.Material): void => {
-    const g = m as GlassMaterial;
-    if (!g.uniforms?.uFill) return;
-    g.uniforms.uFill.value = this._fitFill;
-    g.uniformsNeedUpdate = true;
-  };
-  private readonly _fillOff = (_r: THREE.WebGLRenderer, _s: THREE.Scene, _c: THREE.Camera, _g: THREE.BufferGeometry, m: THREE.Material): void => {
-    const g = m as GlassMaterial;
-    if (!g.uniforms?.uFill) return;
-    g.uniforms.uFill.value = 0;
-    g.uniformsNeedUpdate = true;
-  };
-  /** Marks a mesh a FITTING: it draws with the fitting's extra fill (event-time). */
-  private _fitting<M extends THREE.Mesh>(mesh: M): M {
-    mesh.onBeforeRender = this._fillOn;
-    mesh.onAfterRender = this._fillOff;
-    return mesh;
-  }
-
-  /** An ELBOW FITTING round one corner (event-time): a sleeve the tees' size swept from `a` round the
-   *  corner to `b`, turning at the pipe's one bend (`PIPE_BEND`), where the beads turn. */
-  private _elbow(way: readonly Vec3[], mat: THREE.Material): THREE.Mesh {
-    const eg = new THREE.TubeGeometry(new PolyCurve(roundPath(way, PIPE_BEND)), 16, TEE.r, 16, false); // event-time
-    this._geo.push(eg);
-    const elbow = new THREE.Mesh(eg, mat); // event-time
-    elbow.renderOrder = 2;
-    this.group.add(elbow);
-    return this._fitting(elbow);
-  }
-
-  /** A straight piece of pipe, STOPPED AT EVERY FITTING it meets (`trimAtTees`): the glass is
-   *  see-through, so a pipe inside a tee's sleeve showed through it. */
-  private _pieceTube(run: readonly Vec3[], mat: THREE.Material, R: number = PLANT_LOOK.tubeR, capped = false, elbowed = false): THREE.Mesh {
-    const c = trimAtTees(run[0], run[1], this._layout?.tees ?? [], TEE.run, TEE.branch);
-    const a = new THREE.Vector3(...c.a), b = new THREE.Vector3(...c.b); // event-time
-    // A CAPPED piece ends AT its end, closed by a disc of the same glass, a child so it stands, fades
-    // and lights with the tube; an end cut at a fitting stays open inside the sleeve.
-    const tube = this._tube(a, b, mat, R, !capped && !c.cutA, !capped && !c.cutB);
-    if (capped) {
-      const len = a.distanceTo(b);
-      // An ELBOWED first end meets an elbow fitting (the wide collector's start): open there.
-      for (const [cut, sign] of [[c.cutA || elbowed, -1], [c.cutB, 1]] as const) {
-        if (cut) continue;
-        const cg = new THREE.CircleGeometry(R, 16); // event-time
-        this._geo.push(cg);
-        const cap = new THREE.Mesh(cg, mat); // event-time
-        // The tube's local axis is +y; the disc faces out along it.
-        cap.position.set(0, (sign * len) / 2, 0);
-        cap.rotation.x = -sign * Math.PI / 2;
-        cap.renderOrder = 2;
-        tube.add(cap);
-      }
-    }
-    return tube;
-  }
-
-  /** One pipe: its tube and, for a pipe that is a subject, a pick proxy along each segment. */
-  private _buildPipe(pipe: PipeId, path: readonly Vec3[]): void {
-    const id = pipeSubject(pipe);
-    const firstStub = this._stubs.length;
-    // The path its beads ride, bends rounded (`roundPath`): the drawn pipe's own, or the longer one
-    // the layout names (`beadPaths` — a mint drop's from the Input, a fee line's into the Output).
-    // Every pipe turns at the one bend (`PIPE_BEND`), tight enough to stay inside a fitting.
-    const bend = PIPE_BEND;
-    const ride = polyline(roundPath(this._layout?.beadPaths.get(pipe) ?? path, bend));
-    // THE PIPE IS A GLASS TUBE (user, 2026-12-03: the pipes were "tiny and simple lines", then "make
-    // them look like glass also, now they are fuzzy"): the vessels' own glass along each segment — a
-    // clear body that firms to a crisp edge where the wall turns away — wide enough that the beads
-    // run INSIDE it. EVERY CORNER WEARS AN ELBOW FITTING (user, 2026-12-06: "A, elbow fittings"; a
-    // swept tube's inner wall turned far tighter than its outer one, and side-by-side lanes' bends did
-    // not nest): the pipe is its straight runs, each stopped at a fitting, and a short sleeve round
-    // each corner (`elbowSplit`), the tees' own size, which the beads turn inside.
-    const tubeMat = vesselGlass(this._keyDir);
-    // The drawn tube stops at a fitting's end where the pipe starts or ends on one (`trimAtTees`).
-    const cutPath = path.map((p): Vec3 => p);
-    if (cutPath.length >= 2) {
-      const all = this._layout?.tees ?? [], n = cutPath.length;
-      cutPath[0] = trimAtTees(cutPath[0], cutPath[1], all, TEE.run, TEE.branch).a;
-      cutPath[n - 1] = trimAtTees(cutPath[n - 2], cutPath[n - 1], all, TEE.run, TEE.branch).b;
-    }
-    // A pipe the layout cuts into PIECES (the mint header) is drawn as those, each in its own glass
-    // and lit with the tanks it serves; its own runs are not drawn.
-    const cut = (this._layout?.pieces ?? []).filter((c) => c.pipe === pipe);
-    const tubes: THREE.Mesh[] = [];
-    if (cut.length === 0) {
-      const split = elbowSplit(cutPath, ELBOW_REACH);
-      for (const r of split.runs) tubes.push(this._run(r, tubeMat));
-      for (const e of split.elbows) tubes.push(this._elbow([e.a, e.at, e.b], tubeMat));
-    }
-    for (const c of cut) {
-      const cm = vesselGlass(this._keyDir);
-      // A WIDE piece is a fitting's width: the fees' manifold.
-      const tube = this._pieceTube(c.run, cm, c.wide ? TEE.r : PLANT_LOOK.tubeR, c.capped, c.elbowed);
-      // A pipe drawn in pieces picks by them (the manifold is not on the pipe's own path).
-      const proxy = this._proxy(c.run[0], c.run[c.run.length - 1], id, id === "deck" ? pipeSide(pipe) ?? undefined : undefined) ?? undefined;
-      this._stubs.push({ serves: c.serves, tube, mat: cm, of: pipe, lit: true, always: true, proxy, run: c.run });
-    }
-    const proxies: THREE.Mesh[] = [];
-    // A header carries its deck side, a valve pipe its own (`valve`: the run and its two tanks).
-    const pickSide: PlantSide | undefined = id === "deck" ? pipeSide(pipe) ?? undefined : valveTankOf(id) != null ? "valve" : undefined;
-    for (let i = 1; i < path.length && cut.length === 0; i++) {
-      const proxy = this._proxy(path[i - 1], path[i], id, pickSide);
-      if (proxy) proxies.push(proxy);
-    }
-    // THE TEES: where this pipe splits off or into another, a fitting — a sleeve round the through
-    // pipe and a shorter one round the branch, in the pipe's own glass, a little wider than the tube.
-    for (const f of this._layout?.tees ?? []) {
-      if (f.pipe !== pipe) continue;
-      const at = new THREE.Vector3(...f.at), run = new THREE.Vector3(...f.run), br = new THREE.Vector3(...f.branch); // event-time
-      // A piece that serves named tanks wears its own copy of the glass, so it lights with THEM.
-      const fm = f.serves ? vesselGlass(this._keyDir) : tubeMat;
-      // The sleeves end flush where the pipes stop, and the branch sleeve starts on the through
-      // sleeve's wall, so no glass stands inside other glass.
-      // A tee on a fitting-wide pipe (the fees' manifold) stands a size up (`TEE.wide`), or its
-      // through sleeve would be the pipe itself and the T would not read as a part (user, 2026-12-06:
-      // "use an actual t-junction for the outgoing line to fees circle").
-      const tr = f.wide ? TEE.r * TEE.wide : TEE.r;
-      const through = this._fitting(this._tube(at.clone().addScaledVector(run, -TEE.run), at.clone().addScaledVector(run, TEE.run), fm, tr, false, false)); // event-time
-      const branch = this._fitting(this._tube(at.clone().addScaledVector(br, tr), at.clone().addScaledVector(br, TEE.branch), fm, tr, false, false)); // event-time
-      if (f.serves) {
-        through.visible = branch.visible = false;
-        // THE HEADER IS ONE PIPE WHERE A TANK IS OFF THE STAGE (user, 2026-12-06: "the bottom
-        // horizontal pipe is not one pipe but has missing sections"): the header's pieces stop at
-        // this fitting's ends, so while its tank does not stand — no fitting — a plain length of pipe
-        // fills its place, standing with the header pieces that meet here.
-        const own = f.serves[0];
-        const meet = (this._layout?.stubs ?? []).filter((st) => st.pipe === pipe && st.run.some((q) => Math.hypot(q[0] - f.at[0], q[1] - f.at[1], q[2] - f.at[2]) < 1e-6));
-        const beyond = [...new Set(meet.flatMap((st) => st.serves))].filter((id) => id !== own);
-        // The through sleeve is part of the LINE: it lights with its own tank and with every tank
-        // the header serves beyond it (`litBy`), in its own glass, so a lit header has no dark joint;
-        // the branch sleeve lights with its own tank alone.
-        const tm = vesselGlass(this._keyDir);
-        through.material = tm;
-        this._stubs.push({ serves: f.serves, needs: beyond, litBy: [...f.serves, ...beyond], tube: through, mat: tm, of: pipe, lit: true }, { serves: f.serves, needs: beyond, tube: branch, mat: fm, of: pipe, lit: true });
-        // THE LINE'S LAST TANK TAKES A BEND, NOT A TEE (user, 2026-12-06: "community stake mint does
-        // not need a t junction"): while no tank beyond this one stands, nothing runs on, so the
-        // fitting is replaced by a plain rounded turn of the pipe into its tank.
-        {
-          const em = vesselGlass(this._keyDir);
-          const elbow = this._elbow([
-            [f.at[0] - f.run[0] * TEE.run, f.at[1] - f.run[1] * TEE.run, f.at[2] - f.run[2] * TEE.run], f.at,
-            [f.at[0] + f.branch[0] * TEE.branch, f.at[1] + f.branch[1] * TEE.branch, f.at[2] + f.branch[2] * TEE.branch],
-          ], em);
-          elbow.visible = false;
-          this._stubs.push({ serves: f.serves, unless: beyond, tube: elbow, mat: em, of: pipe, lit: true });
-        }
-        if (beyond.length) {
-          const gm = vesselGlass(this._keyDir);
-          const fill = this._tube(at.clone().addScaledVector(run, -TEE.run), at.clone().addScaledVector(run, TEE.run), gm, PLANT_LOOK.tubeR, false, false); // event-time
-          fill.visible = false;
-          this._stubs.push({ serves: beyond, unless: f.serves, tube: fill, mat: gm, of: pipe, lit: true });
-        }
-      }
-      else {
-        // Its own glass, so it can light with a line it is not the pipe of (`Stub.meets`).
-        for (const sleeve of [through, branch]) {
-          const om = vesselGlass(this._keyDir);
-          sleeve.material = om;
-          this._stubs.push({ serves: [], tube: sleeve, mat: om, of: pipe, lit: true, always: true, at: f.at });
-        }
-      }
-    }
-    // The staked row's header and stubs, in the pipe's own material, that no bead rides: each piece
-    // stands only while a tank it serves does.
-    for (const st of this._layout?.stubs ?? []) {
-      if (st.pipe !== pipe) continue;
-      const sm = vesselGlass(this._keyDir);
-      const tube = this._pieceTube(st.run, sm);
-      tube.visible = false;
-      // The whole line picks as its pipe (user, 2026-12-06: the mint-to-staking line "has no hover
-      // effect" along the staked row's header): a piece's proxy is in the pick list while it stands.
-      const proxy = this._proxy(st.run[0], st.run[1], id) ?? undefined;
-      this._stubs.push({ serves: st.serves, tube, mat: sm, of: pipe, lit: true, proxy, run: st.run });
-    }
-    const bracket = isBracketId(id) ? id : bracketOf(id);
-    const unit: Pipe = {
-      id, bracket, pipe, op: 0, tubes, tubeMat, proxies, path: ride, end: this._endOf(pipe),
-      fee: feeNetOf(id) != null, filterMul: 1, hue: 0, plain: true, on: !isCommunityLine(pipe),
-      valve: valveTankOf(id) != null, wake: 0, wakeT: 0, hold: 0, live: false,
-      presence: 1, presenceT: 1, focus: 0, focusT: 0,
-    };
-    for (const t of tubes) t.visible = unit.on;
-    this._pipes.push(unit);
-    this._pipeBy.set(pipe, unit);
-    for (let i = firstStub; i < this._stubs.length; i++) this._stubs[i].own = unit;
-    // A pipe ridden BACKWARDS along this tube (`PlantLayout.reverse`, an unstake up the staking
-    // pipe): the same polyline reversed, this pipe's own unit, so the tube wakes and lights as one.
-    for (const [rev, of] of this._layout?.reverse ?? []) {
-      if (of !== pipe) continue;
-      this._rides.set(rev, { path: reversed(ride), to: (pipeTanks(rev)[0] ?? "manifold") as PartId, end: this._endOf(rev), p: unit });
-      this._pipeBy.set(rev, unit);
-    }
-    // Its branch rides (a pipe whose beads part at a tee): the same rounding, one polyline per tank.
-    for (const br of this._layout?.branches.get(pipe) ?? []) {
-      this._rides.set(br.ride, { path: polyline(roundPath(br.path, PIPE_BEND)), to: br.to, end: this._endOf(br.ride), p: unit });
-    }
-  }
-
   /** The tank a ride ends in (`rideEnd`), as drawn (event-time: the tanks are built before the pipes). */
   private _endOf(ride: RideId): Tank | null {
     const end = rideEnd(ride);
@@ -801,34 +507,16 @@ export class SupplyView implements SceneView {
 
   private _applyRouting(): void {
     let changed = false;
-    for (const p of this._pipes) {
+    for (const p of this._pipework.pipes) {
       const net = feeNetOf(p.id);
       if (net == null || !this._feeNets.includes(net) || p.id === UNLISTED_FEE_LINE) continue;
       const community = isCommunityLine(p.pipe);
       const on = community === this._payerless.has(net);
-      if (on !== p.on) { p.on = on; for (const t of p.tubes) t.visible = on; changed = true; }
+      if (this._pipework.setOn(p, on)) changed = true;
     }
     if (!changed) return;
     this._syncPickables();
     this._dirty = true;
-  }
-
-  /** A pick proxy along one straight run of a pipe (event-time): an invisible box a little wider than
-   *  the tube, picking as `id`. Null for a run of no length. */
-  private _proxy(from: Vec3, to: Vec3, id: PlantId, side?: PlantSide): THREE.Mesh | null {
-    const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to); // event-time
-    const seg = a.distanceTo(b);
-    if (!(seg > 0)) return null;
-    const k = PLANT_LOOK.pick;
-    const pg = new THREE.BoxGeometry(seg + k, k, k); // event-time
-    this._geo.push(pg);
-    const proxy = new THREE.Mesh(pg, this._slabMat); // event-time
-    proxy.position.copy(a).add(b).multiplyScalar(0.5);
-    proxy.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.clone().sub(a).normalize()); // event-time
-    proxy.visible = false;
-    proxy.userData.pick = { kind: "plant", id, ...(side ? { side } : {}) } satisfies PickDescriptor;
-    this.group.add(proxy);
-    return proxy;
   }
 
   /** The pick list: the shown tanks, the brackets' floors, the drawn pipes' proxies and standing
@@ -837,8 +525,8 @@ export class SupplyView implements SceneView {
     this._pickables.length = 0;
     for (const t of this._tanks) if (t.shown) this._pickables.push(t.shell);
     for (const f of this._frames) if (isPlantSubject(f.id)) this._pickables.push(f.slab);
-    for (const p of this._pipes) if (p.on) for (const x of p.proxies) this._pickables.push(x);
-    for (const st of this._stubs) if (st.proxy && st.tube.visible) this._pickables.push(st.proxy);
+    for (const p of this._pipework.pipes) if (p.on) for (const x of p.proxies) this._pickables.push(x);
+    for (const st of this._pipework.pieces) if (st.proxy && st.tube.visible) this._pickables.push(st.proxy);
     for (const m of this._ports.units) this._pickables.push(m.mesh);
   }
 
@@ -870,7 +558,7 @@ export class SupplyView implements SceneView {
     // until a bead the reader sees arrives.
     if (this._entry.entering) return;
     for (const e of events) {
-      const p = this._pipeBy.get(e.pipe);
+      const p = this._pipework.pipeBy.get(e.pipe);
       // A pipe that is not drawn (a valve whose staked tank is off the stage) carries nothing.
       if (!p || !p.on) continue;
       // A staking event: a delegation pulses its staked tank's outline (nothing moves, so no beads
@@ -895,7 +583,7 @@ export class SupplyView implements SceneView {
       // A mint line's beads ride at the mint's pace (`ridePace`), every other at the plant's.
       const k = pipeSide(e.pipe) === "in" ? this._mintPace : 1;
       for (const br of this._layout?.branches.get(e.pipe) ?? []) {
-        const r = this._rides.get(br.ride);
+        const r = this._pipework.rides.get(br.ride);
         if (!r || !this._standing(br.to)) continue;
         this._flow.release(br.ride, 1, r.path.len, 0, 1, k);
         parted = true;
@@ -909,7 +597,7 @@ export class SupplyView implements SceneView {
     this._flow.clear();
     this._tankPulse.fill(0);
     this._unbPulse.fill(0);
-    for (const p of this._pipes) { p.hold = 0; p.live = false; p.wakeT = 0; }
+    for (const p of this._pipework.pipes) { p.hold = 0; p.live = false; p.wakeT = 0; }
     for (const t of this._tanks) t.arrive = 0;
     this._ports.resetArrivals();
     this._dirty = true;
@@ -949,17 +637,17 @@ export class SupplyView implements SceneView {
     }
     // The staked row's header and stubs reach only the tanks that stand (`stubStands`).
     const stands = (id: PlantId): boolean => tankOnStage(id, shares.get(id));
-    for (const st of this._stubs) {
+    for (const st of this._pipework.pieces) {
       if (st.always) continue;
       const on = stubStands(st, stands);
       if (on !== st.tube.visible) { st.tube.visible = on; changed = true; }
     }
     // A valve pair is drawn only while its staked tank stands.
-    for (const p of this._pipes) {
+    for (const p of this._pipework.pipes) {
       const tank = p.valve ? valveTankOf(p.id) : null;
       if (tank == null) continue;
       const on = tankOnStage(tank, shares.get(tank));
-      if (on !== p.on) { p.on = on; for (const t of p.tubes) t.visible = on; changed = true; }
+      if (this._pipework.setOn(p, on)) changed = true;
     }
     // THE SHOWN SET MOVED, SO THE EMPHASIS IS RESOLVED AGAIN: what is lit under the subject asks which
     // tanks stand (`pipeLit`'s `standing`, the stubs' tanks, `litTerminals`), so a reading that brings a
@@ -1164,11 +852,11 @@ export class SupplyView implements SceneView {
     const { spot, feeSubject } = plantEmphasis({
       subject: this._subject, side: this._side, allTanks: this._allTanks, backShare: this._light ? PLANT_LOOK.backPaper : 1,
       filterLine: this._filterLine, standing: this._standing,
-      tanks: this._tanks, tankBy: this._tankBy, frames: this._frames, pipes: this._pipes, pipeBy: this._pipeBy, ports: this._ports.units, pieces: this._stubs,
+      tanks: this._tanks, tankBy: this._tankBy, frames: this._frames, pipes: this._pipework.pipes, pipeBy: this._pipework.pipeBy, ports: this._ports.units, pieces: this._pipework.pieces,
     });
     this._spotTank = spot;
     this._feeSubject = feeSubject;
-    for (const st of this._stubs) st.viaPipe = st.via != null ? this._pipeBy.get(st.via) : st.own;
+    for (const st of this._pipework.pieces) st.viaPipe = st.via != null ? this._pipework.pipeBy.get(st.via) : st.own;
     this._dirty = true;
   }
 
@@ -1276,7 +964,7 @@ export class SupplyView implements SceneView {
     let moving = false;
     for (const t of this._tanks) moving = easeUnit(t, k) || moving;
     for (const f of this._frames) moving = easeUnit(f, k) || moving;
-    for (const p of this._pipes) moving = easeUnit(p, k) || moving;
+    for (const p of this._pipework.pipes) moving = easeUnit(p, k) || moving;
     for (const m of this._ports.units) moving = easeUnit(m, k) || moving;
     // The entry (see beginEntry): the vessels fall, the pipes lay, and the contents' beat runs once
     // the pipes are laid and the choreography has released it.
@@ -1289,9 +977,9 @@ export class SupplyView implements SceneView {
     // The beads move every frame they exist; an empty flow writes an empty pool once and rests.
     this._flow.step(dt);
     // The valves: awake while beads ride them or within `wakeS` of a release, eased like emphasis.
-    for (const p of this._pipes) if (p.valve) p.live = false;
+    for (const p of this._pipework.pipes) if (p.valve) p.live = false;
     this._flow.forEachLive(this._markLive);
-    for (const p of this._pipes) {
+    for (const p of this._pipework.pipes) {
       if (!p.valve) continue;
       if (p.hold > 0) p.hold = Math.max(0, p.hold - dt);
       p.wakeT = p.live || p.hold > 0 ? 1 : 0;
@@ -1371,7 +1059,7 @@ export class SupplyView implements SceneView {
     const idle = PLANT_LOOK.idle;
     const tubeBody = g ? PLANT_LOOK.tubeBodyPaper : PLANT_LOOK.tubeBody;
     const tubeLit = PLANT_LOOK.tubeLit;
-    for (const p of this._pipes) {
+    for (const p of this._pipework.pipes) {
       // A valve run is awake while beads ride it, and while it is the subject's (its focus).
       p.op = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * pa * (p.valve ? idle + (1 - idle) * Math.max(p.wake, p.focus) : 1);
       p.tubeMat.uniforms.uOp.value = p.op;
@@ -1382,7 +1070,7 @@ export class SupplyView implements SceneView {
     }
     // A header piece follows its pipe while it is lit with the subject, else it stands back.
     const stepBack = 1 - FOCUS_ROWS.supply.back;
-    for (const st of this._stubs) {
+    for (const st of this._pipework.pieces) {
       const own = st.own;
       if (!own) continue;
       const p = st.lit ? st.viaPipe ?? own : own;
@@ -1431,7 +1119,7 @@ export class SupplyView implements SceneView {
     // THE GROUND IS DECIDED HERE, ONCE PER THEME FLIP: the frame reads `_light` and the look's own
     // numbers, never `isLightGround` again.
     const light = this._light = isLightGround(this._colors);
-    this._fitFill = light ? PLANT_LOOK.fitPaper : PLANT_LOOK.fit;
+    this._pipework.fitFill = light ? PLANT_LOOK.fitPaper : PLANT_LOOK.fit;
     this._accentC.setHex(structureInk(this._colors));
     this._wordC.setHex(wordInk(this._colors));
     this._inkC.setHex(this._colors.muted).lerp(this._accentC, light ? PLANT_LOOK.inkTintPaper : PLANT_LOOK.inkTint);
@@ -1479,7 +1167,7 @@ export class SupplyView implements SceneView {
     }
     // The pipes: structural ink, and a fee line in its network's hue. EVERY OTHER PIPE IS ONE COLOUR
     // (user, 2026-12-05: the staking pipes "the same color as the rest" — they wore a paler frost).
-    for (const p of this._pipes) {
+    for (const p of this._pipework.pipes) {
       // The transfers' line is the DAG's, in the structural colour (the spec's: transfer fees join the
       // header in the structural colour).
       const net = p.pipe === "fee.transfers" ? null : feeNetOf(p.id);
@@ -1490,7 +1178,7 @@ export class SupplyView implements SceneView {
       p.tubeMat.uniforms.uBody.value = light ? PLANT_LOOK.tubeBodyPaper : PLANT_LOOK.tubeBody;
       p.tubeMat.uniforms.uRim.value = light ? PLANT_LOOK.tubeRimPaper : PLANT_LOOK.tubeRim;
     }
-    for (const st of this._stubs) {
+    for (const st of this._pipework.pieces) {
       const p = st.own;
       if (!p) continue;
       st.mat.uniforms.uColor.value.setHex(p.hue);
@@ -1513,22 +1201,13 @@ export class SupplyView implements SceneView {
     this._marks.clear();
     for (const sg of this._signs) disposeSign(sg);
     this._signs = [];
-    for (const p of this._pipes) {
-      p.tubeMat.dispose();
-      for (const t of p.tubes) t.removeFromParent();
-      for (const x of p.proxies) x.removeFromParent();
-    }
+    this._pipework.clear();
     this._ports.clear();
     for (const g of this._geo) g.dispose();
     // A re-layout's pipes are new: beads on the old ones are dropped with them.
     this._flow.clear();
-    this._pipes = [];
-    this._pipeBy.clear();
-    this._rides.clear();
     this._tanks = [];
     this._tankBy.clear();
-    for (const st of this._stubs) { st.tube.removeFromParent(); st.proxy?.removeFromParent(); st.mat.dispose(); }
-    this._stubs = [];
     this._frames = [];
     this._geo = [];
     this._pickables.length = 0;

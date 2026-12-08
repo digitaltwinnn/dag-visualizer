@@ -1026,7 +1026,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   subtle bit of extra fill"): every tee sleeve and elbow adds `PLANT_LOOK.fit` to the glass body. A
   fitting draws in its PIPE'S material (so it lights and fades with the line), so the fill is a `uFill`
   uniform raised around the fitting's own draw (`onBeforeRender` / `onAfterRender` with
-  `uniformsNeedUpdate`; `SupplyView._fitting`), never a second material.
+  `uniformsNeedUpdate`; `objects/PlantPipes.ts`'s `_fitting`), never a second material.
 - **The boxed card is the emphasis when nothing is committed** (user, 2026-12-07: "Inflation should also
   highlight all tubes (works on card hover, but is lost after hover is gone)"; "Likewise, supply should
   (only) highlight all containers"): boxing Issued and removed makes the deck the subject (every line
@@ -1188,7 +1188,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   radius (`FITTING_R`, the tee's too) bent at `PIPE_BEND` 0.2, so a pipe's corner reads as a part, not a
   curve. A gentler turn stays inside its run and is rounded there ("only use it for 90% angles"). The bead
   paths are not cut. **Where a pipe SPLITS it wears a TEE** (`layout.tees`: a sleeve round the through pipe and
-  one round the branch, `TEE`; same day: "when tube splits, shouldn't you use a t-junction instead?") — the mint
+  one round the branch, `PlantPipes.TEE`; same day: "when tube splits, shouldn't you use a t-junction instead?") — the mint
   drops off the header, the staked row's stubs; the header's LAST drop is the header turning, so it is a bend.
   **A bead rides the whole way** (`layout.beadPaths`): a mint drop's leaves the Input, runs the header and turns down its
   own drop; a fee line's runs its lane and on through the neck into the Output; the two headers release no bead of their own.
@@ -1653,9 +1653,9 @@ order and the top face keeps its level.
   also highlight the container", then "t-junctions part of the highlighted pipes should highlight too").
   A FEE LINE lights the tank it leaves (`tankOfSubject`) and the fees' header it runs on into Removed —
   the manifold, its tee and the neck — and no other fee line (`pipeLit`). A piece lit through its tanks
-  wears the look of the subject's line (`Stub.via`), so a hovered mint line lights the header it rides
+  wears the look of the subject's line (`PlantPiece.via`), so a hovered mint line lights the header it rides
   from Issued, not a stepped-back copy of it. A TEE that serves no tank is a piece of its own: it lights
-  with its own pipe or with any lit piece whose run meets it (`Stub.meets`), so a lit line has no dark
+  with its own pipe or with any lit piece whose run meets it (`PlantPiece.meets`), so a lit line has no dark
   joint where another pipe branches off it. And the line lights the TERMINAL it runs to (user, 2026-12-07:
   "light the terminal too"): Issued under a mint line, Removed under a fee line, so the line reads end
   to end. **Under a fee line Removed wears the line's colour** (user, 2026-12-08: "also color the removed
