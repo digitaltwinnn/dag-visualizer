@@ -82,11 +82,12 @@ import { ENTRY_FALL, entryStepInto, type EntryStep } from "../../domain/entryBea
 import { layAt, laySegments, segmentsNear } from "../../domain/pipeLay";
 import { pointAt, polyline, reversed, type Polyline } from "../../domain/polyline";
 import { smooth } from "../../domain/nodeLayout";
+import { EASE_EPS, easeUnit, plantEmphasis, type EmphasisPiece, type EmphasisPipe, type EmphasisPort, type PlantUnit } from "../../domain/plantEmphasis";
 import { PORT_WORDS, SIGN_H, holderFitBox, plantFitBox, portWords, type FitBox } from "../../domain/plantFit";
 import { FLIGHT_DUR } from "../../domain/cameraRig";
 import {
-  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, entryStarts, containerStakeOf, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLit, pipeSide, litTerminals, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, stubStands, tankOnStage, valveTankOf,
-  type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
+  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, rideEnd, elbowSplit, entryStarts, containerStakeOf, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, pipeSubject, pipeTanks, roundPath, trimAtTees, PIPE_BEND, scaleMarks, stubStands, tankOnStage, valveTankOf,
+  type BracketFrame, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
@@ -327,26 +328,15 @@ const STAKE_GROUPS: readonly LiquidTank[] = ["treasury", "stardust", "foundation
 /** A plant id's staked-tank index (`stk.treasury`, `valve.treasury`, `lock.treasury` → 0), -1 for none. */
 const groupIndex = (id: string): number => STAKE_GROUPS.indexOf(id.slice(id.indexOf(".") + 1) as LiquidTank);
 
-/** Settled-enough for an eased emphasis value: below it the value snaps and `update` can skip. */
-const EASE_EPS = 0.002;
 /** The signs: their plane's height (`plantFit.SIGN_H`) and their strength. Where each stands is the
  *  layout's (`PlantLayout.signs`). */
 const SIGN: Readonly<{ h: number; op: number }> = { h: SIGN_H, op: 0.9 };
 /** The pick slab under a bracket: how thick it stands off the frame's floor (world units). */
 const SLAB_H = 0.25;
 
-/** One drawn unit the emphasis reaches: a tank, a bracket's pick slab, a pipe or a port. */
-interface Unit {
-  /** The subject it IS (a tank's id, a frame's bracket, a pipe's subject, the deck for a port). */
-  id: PlantId;
-  /** The bracket it stands in — itself for a frame. */
-  bracket: BracketId;
-  /** Eased presence (1 = full, `back` = stepped back) and focus (0..1, the boost's weight). */
-  presence: number; presenceT: number;
-  focus: number; focusT: number;
-}
-
-interface Tank extends Unit {
+/** One drawn unit the emphasis reaches (`plantEmphasis.PlantUnit`): a tank, a bracket's pick slab, a pipe
+ *  or a port. */
+interface Tank extends PlantUnit {
   slot: TankSlot;
   group: THREE.Group;
   shell: THREE.Mesh;
@@ -390,19 +380,16 @@ interface Tank extends Unit {
   onAt: number;
 }
 
-interface Frame extends Unit {
+interface Frame extends PlantUnit {
   slab: THREE.Mesh;
 }
 
-/** `pipeLit`'s `standing` that counts no tank: asks whether a pipe is lit as ITSELF. */
-const NO_TANK = (): boolean => false;
 /** The pick list while the plant is still arriving: empty, and never written. */
 const NO_PICKS: THREE.Object3D[] = [];
 
 /** One pipe: its line, its pick proxies, and the polyline the beads ride (precomputed at layout
  *  time, so a bead's place is arithmetic per frame). `id` is what it picks and emphasises as. */
-interface Pipe extends Unit {
-  pipe: PipeId;
+interface Pipe extends EmphasisPipe {
   /** Its opacity this frame (`update`): its glass's, and what a piece lit with it takes. */
   op: number;
   /** The pipe's BODY: its glass runs and fittings, swept along its path. */
@@ -413,10 +400,6 @@ interface Pipe extends Unit {
    *  ride's end (`rideEnd`, resolved once per layout), null for none. */
   path: Polyline;
   end: Tank | null;
-  /** A fee line (the transfers' and the unlisted networks' too): dims off the filter's line. */
-  fee: boolean;
-  /** Off-filter multiplier (1, or the row's surviving `1 − dim`). */
-  filterMul: number;
   /** A valve pair's run (`lock.<group>` / `payout.<group>`): dim while idle, awake on a release. */
   valve: boolean;
   /** A valve's eased wake (0 idle … 1 full), its target, the seconds left of its last release's
@@ -433,7 +416,7 @@ interface Pipe extends Unit {
 
 /** An Input or Output terminal's port, picking the deck: its glass disc (`mesh`), the dim rim and
  *  hub (`rimMat`) and the lit rim over it (`arc`) — Input's the epoch's fill, Output's a fee's flash. */
-interface Machine extends Unit {
+interface Machine extends EmphasisPort {
   mesh: THREE.Mesh;
   mat: THREE.MeshBasicMaterial;
   rimMat: THREE.MeshBasicMaterial;
@@ -443,20 +426,17 @@ interface Machine extends Unit {
   pie: THREE.Mesh | null;
   pieMat: THREE.MeshBasicMaterial | null;
   head: THREE.Mesh | null;
-  out: boolean;
 }
-/** A piece of pipe lit on its own rule: a header piece or stub with the tanks it serves, a fitting, a
- *  filler. `via` is the pipe whose look it wears while lit — its own, or the subject line that lights
- *  it through it. A TEE that serves no tank (`at`, its point) lights with its own pipe or with any lit
- *  piece whose run meets it (`meets`, found once), so a lit line has no dark joint (user, 2026-12-06:
- *  "t-junctions part of the highlighted pipes should highlight too"). */
-type Stub = {
-  serves: readonly PlantId[]; tube: THREE.Mesh; mat: GlassMaterial; of: PipeId; lit: boolean; via?: PipeId; always?: boolean; proxy?: THREE.Mesh;
+/** A piece of pipe lit on its own rule (`plantEmphasis.EmphasisPiece`: what it serves, what lights it, the
+ *  look it wears), drawn as `tube` in its own glass; `always` stands whatever stands, else `stubStands`
+ *  over `serves` / `unless` / `needs`. */
+interface Stub extends EmphasisPiece {
+  tube: THREE.Mesh; mat: GlassMaterial; always?: boolean; proxy?: THREE.Mesh;
   /** `of`'s pipe (set once it is built) and `via`'s (resolved with the emphasis), so the frame looks
    *  neither up. */
   own?: Pipe; viaPipe?: Pipe;
-  unless?: readonly PlantId[]; litBy?: readonly PlantId[]; needs?: readonly PlantId[]; run?: readonly Vec3[]; at?: Vec3; meets?: Stub[];
-};
+  unless?: readonly PlantId[]; needs?: readonly PlantId[];
+}
 
 // THE EPOCH'S FILL READS (user, 2026-12-06: "the filling of the mint circle based on epoch is hard
 // to see, needs a bit more design / contrast"): Mint's lit rim is wider than the track it runs over
@@ -523,7 +503,7 @@ export class SupplyView implements SceneView {
   /** Each tank by its id, for the bead that enters it. */
   private readonly _tankBy = new Map<PlantId, Tank>();
   /** Does this tank stand on the stage (shown)? The pipes' lit rule asks it. A stable closure. */
-  private _standing = (id: PartId): boolean => this._tanks.some((t) => t.id === id && t.shown);
+  private _standing = (id: PartId): boolean => this._tankBy.get(id)?.shown === true;
   /** The pieces lit on their own rule (`Stub`): the header's pieces, the staked row's header and stubs,
    *  the tees, the fillers and the last bend, each with the tanks it serves. */
   private _stubs: Stub[] = [];
@@ -1628,89 +1608,17 @@ export class SupplyView implements SceneView {
     this._applySubject();
   }
 
-  /** Resolve each unit's emphasis target from the subject (the hover previews at full strength):
-   *  a bracket subject lights its whole column; a part lights itself and its bracket's frame, and a
-   *  container its group's staked tank with it. */
+  /** Resolve each unit's emphasis target from the subject (`plantEmphasis`; the hover previews at full
+   *  strength), and the look each lit piece wears. Event-time. */
   private _applySubject(): void {
-    // A deck side means something on the deck alone, the staked half on any other subject.
-    const s = this._subject, side = s != null && this._side != null && isHolderSide(this._side) !== (s === "deck") ? this._side : null;
-    // What survives of a unit that is not the subject's: the row's `back` is how far it steps back, a
-    // little less on paper (`PLANT_LOOK.backPaper`).
-    const back = 1 - FOCUS_ROWS.supply.back * (this._light ? PLANT_LOOK.backPaper : 1);
-    const sBracket = s == null ? null : isBracketId(s) ? s : bracketOf(s);
-    const sp = s == null ? undefined : this._pipeBy.get(s as PipeId);
-    this._feeSubject = sp != null && sp.fee ? sp : null;
-    if (s == null && this._allTanks) {
-      for (const t of this._tanks) { t.presenceT = 1; t.focusT = 1; }
-      for (const f of this._frames) { f.presenceT = 1; f.focusT = 0; }
-      for (const p of this._pipes) { p.presenceT = back; p.focusT = 0; }
-      for (const m of this._machines) { m.presenceT = back; m.focusT = 0; }
-      for (const st of this._stubs) { st.lit = false; st.via = st.of; st.viaPipe = st.own; }
-      this._spotTank = null;
-      const off = 1 - FOCUS_ROWS.supply.dim;
-      for (const p of this._pipes) p.filterMul = feeLineDimmed(p.id, this._filterLine) ? off : 1;
-      this._dirty = true;
-      return;
-    }
-    // A container is its liquid tank AND its stake: its group's staked tank is lit with it.
-    for (const t of this._tanks) {
-      const lit = s == null || tankOfSubject(t.id as PartId, s, side);
-      t.presenceT = lit ? 1 : back;
-      // Every tank of the subject is lifted: a group's tanks, a container's liquid tank and its stake.
-      t.focusT = s != null && lit ? 1 : 0;
-    }
-    for (const f of this._frames) {
-      f.presenceT = s == null || f.bracket === sBracket ? 1 : back;
-      f.focusT = s != null && f.id === s ? 1 : 0;
-    }
-    // The machines answer like a tank: lit with their bracket, or as the subject itself.
-    const aim = (u: Unit) => {
-      const lit = s == null || (isBracketId(s) ? u.bracket === s : u.id === s);
-      u.presenceT = lit ? 1 : back;
-      u.focusT = s != null && u.id === s ? 1 : 0;
-    };
-    // A pipe is lit with the tanks it runs to (`pipeLit`): a container's or a group's own pipes stay
-    // with it while every other pipe steps back.
-    for (const p of this._pipes) {
-      const lit = pipeLit(p.pipe, s, this._standing, side);
-      p.presenceT = lit ? 1 : back;
-      p.focusT = s != null && lit ? 1 : 0;
-    }
-    // A subject lights the circles its lit pipes reach (`litTerminals`): Issued under a mint line or a
-    // holder the mint pays, Removed under a fee line or a holder whose fees leave.
-    const term = litTerminals(s, this._pipeBy.keys(), this._standing, side);
-    for (const m of this._machines) {
-      aim(m);
-      // Under one side of the deck only that side's terminal stays lit.
-      if (side != null && m.out !== (side === "out")) { m.presenceT = back; m.focusT = 0; }
-      if (m.out ? term.out : term.in) { m.presenceT = 1; m.focusT = 1; }
-    }
-    // A piece of the staked row's header is lit with the tanks it serves, not with the whole drop.
-    // Lit through its tanks rather than its own pipe, a piece wears the look of the subject's line when
-    // the subject is one (a mint line lights the header it rides), else its own pipe's.
-    const subjectPipe = s != null && this._pipeBy.has(s as PipeId) ? (s as PipeId) : null;
-    for (const st of this._stubs) {
-      if (st.at) continue;
-      // With its pipe when the subject is that pipe or its group's own; else with its tanks.
-      const own = s == null || pipeLit(st.of, s, NO_TANK, side);
-      st.lit = own;
-      for (const id of st.litBy ?? st.serves) if ((side == null || side === "staked") && tankOfSubject(id as PartId, s, side) && this._standing(id as PartId)) st.lit = true;
-      st.via = own ? st.of : subjectPipe ?? st.of;
-      st.viaPipe = this._pipeBy.get(st.via);
-    }
-    // A tee lights with its own pipe, else with a lit piece that runs through it.
-    for (const st of this._stubs) {
-      if (!st.at) continue;
-      st.meets ??= this._stubs.filter((o) => o.run != null && o.run.some((q) => Math.hypot(q[0] - st.at![0], q[1] - st.at![1], q[2] - st.at![2]) < 1e-6));
-      const own = s == null || pipeLit(st.of, s, this._standing, side);
-      const through = own ? null : st.meets.find((o) => o.lit) ?? null;
-      st.lit = own || through != null;
-      st.via = through ? through.via : st.of;
-      st.viaPipe = st.via != null ? this._pipeBy.get(st.via) : st.own;
-    }
-    this._spotTank = (s != null && this._tanks.find((t) => t.id === s)) || null;
-    const off = 1 - FOCUS_ROWS.supply.dim;
-    for (const p of this._pipes) p.filterMul = feeLineDimmed(p.id, this._filterLine) ? off : 1;
+    const { spot, feeSubject } = plantEmphasis({
+      subject: this._subject, side: this._side, allTanks: this._allTanks, backShare: this._light ? PLANT_LOOK.backPaper : 1,
+      filterLine: this._filterLine, standing: this._standing,
+      tanks: this._tanks, tankBy: this._tankBy, frames: this._frames, pipes: this._pipes, pipeBy: this._pipeBy, ports: this._machines, pieces: this._stubs,
+    });
+    this._spotTank = spot;
+    this._feeSubject = feeSubject;
+    for (const st of this._stubs) st.viaPipe = st.via != null ? this._pipeBy.get(st.via) : st.own;
     this._dirty = true;
   }
 
@@ -1855,10 +1763,10 @@ export class SupplyView implements SceneView {
     const lit = this._spotTank;
     if (lit && lit.shown) this._spot.claim("supply", _spotPos.set(lit.slot.x, lit.slot.y + lit.slot.h * 0.5, lit.slot.z), SPOT_NORMAL, STAGE_LIGHTS.supply.height, lit.focus);
     let moving = false;
-    for (const t of this._tanks) moving = this._ease(t, k) || moving;
-    for (const f of this._frames) moving = this._ease(f, k) || moving;
-    for (const p of this._pipes) moving = this._ease(p, k) || moving;
-    for (const m of this._machines) moving = this._ease(m, k) || moving;
+    for (const t of this._tanks) moving = easeUnit(t, k) || moving;
+    for (const f of this._frames) moving = easeUnit(f, k) || moving;
+    for (const p of this._pipes) moving = easeUnit(p, k) || moving;
+    for (const m of this._machines) moving = easeUnit(m, k) || moving;
     // The entry (see beginEntry): the vessels fall, the pipes lay, and the contents' beat runs once
     // the pipes are laid and the choreography has released it.
     if (this._entering) {
@@ -2075,22 +1983,6 @@ export class SupplyView implements SceneView {
       const m = Math.hypot(t.tx, t.tz), k = m > cap && m > 0 ? cap / m : 1;
       u.value.set((t.tx * k) / S, (t.tz * k) / S);
     }
-  }
-
-  /** One unit's eased step toward its targets; true while it is still moving. */
-  private _ease(u: Unit, k: number): boolean {
-    let moving = false;
-    if (u.presence !== u.presenceT) {
-      u.presence += (u.presenceT - u.presence) * k;
-      if (Math.abs(u.presenceT - u.presence) < EASE_EPS) u.presence = u.presenceT;
-      moving = true;
-    }
-    if (u.focus !== u.focusT) {
-      u.focus += (u.focusT - u.focus) * k;
-      if (Math.abs(u.focusT - u.focus) < EASE_EPS) u.focus = u.focusT;
-      moving = true;
-    }
-    return moving;
   }
 
   /** The theme flip. */
