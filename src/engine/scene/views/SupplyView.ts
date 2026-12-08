@@ -385,9 +385,9 @@ const NO_PICKS: THREE.Object3D[] = [];
  *  time, so a bead's place is arithmetic per frame). `id` is what it picks and emphasises as. */
 interface Pipe extends Unit {
   pipe: PipeId;
-  line: THREE.Line;
-  mat: THREE.LineBasicMaterial;
-  /** The pipe's BODY: a glass tube along each segment with a ball at each bend; the line is its axis. */
+  /** Its opacity this frame (`update`): its glass's, and what a piece lit with it takes. */
+  op: number;
+  /** The pipe's BODY: its glass runs and fittings, swept along its path. */
   tubes: THREE.Mesh[];
   tubeMat: GlassMaterial;
   proxies: THREE.Mesh[];
@@ -982,14 +982,6 @@ export class SupplyView implements SceneView {
     // Every pipe turns at the one bend (`PIPE_BEND`), tight enough to stay inside a fitting.
     const bend = PIPE_BEND;
     const ride = polyline(roundPath(this._layout?.beadPaths.get(pipe) ?? path, bend));
-    const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(ride.pts, 3)); // event-time
-    this._geo.push(geo);
-    // The axis line is never drawn (the tube is the pipe); it carries the pipe's colour material.
-    const mat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false }); // event-time
-    const line = new THREE.Line(geo, mat); // event-time
-    line.visible = false;
-    line.renderOrder = 3;
-    this.group.add(line);
     // THE PIPE IS A GLASS TUBE (user, 2026-12-03: the pipes were "tiny and simple lines", then "make
     // them look like glass also, now they are fuzzy"): the vessels' own glass along each segment — a
     // clear body that firms to a crisp edge where the wall turns away — wide enough that the beads
@@ -1106,7 +1098,7 @@ export class SupplyView implements SceneView {
     }
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: Pipe = {
-      id, bracket, pipe, line, mat, tubes, tubeMat, proxies, path: ride,
+      id, bracket, pipe, op: 0, tubes, tubeMat, proxies, path: ride,
       fee: feeNetOf(id) != null, filterMul: 1, hue: 0, plain: true, on: !isCommunityLine(pipe),
       valve: valveTankOf(id) != null, wake: 0, wakeT: 0, hold: 0, live: false,
       presence: 1, presenceT: 1, focus: 0, focusT: 0,
@@ -2033,22 +2025,19 @@ export class SupplyView implements SceneView {
     const tubeLit = PLANT_LOOK.tubeLit;
     for (const p of this._pipes) {
       // A valve run is awake while beads ride it, and while it is the subject's (its focus).
-      p.mat.opacity = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * pa * (p.valve ? idle + (1 - idle) * Math.max(p.wake, p.focus) : 1);
-      p.tubeMat.uniforms.uOp.value = p.mat.opacity;
+      p.op = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * pa * (p.valve ? idle + (1 - idle) * Math.max(p.wake, p.focus) : 1);
+      p.tubeMat.uniforms.uOp.value = p.op;
       // The highlight: a lit pipe's glass fills with its colour — a plain pipe's turning to the accent.
       const lit = p.focus;
       p.tubeMat.uniforms.uBody.value = tubeBody + tubeLit * lit;
-      if (p.plain) {
-        p.tubeMat.uniforms.uColor.value.copy(this._pipeInkC).lerp(this._pipeLitC, Math.min(1, lit));
-        p.mat.color.copy(p.tubeMat.uniforms.uColor.value);
-      }
+      if (p.plain) p.tubeMat.uniforms.uColor.value.copy(this._pipeInkC).lerp(this._pipeLitC, Math.min(1, lit));
     }
     // A header piece follows its pipe while it is lit with the subject, else it stands back.
     const stepBack = 1 - FOCUS_ROWS.supply.back;
     for (const st of this._stubs) {
       const p = this._pipeBy.get(st.lit ? st.via ?? st.of : st.of);
       if (!p) continue;
-      st.mat.uniforms.uOp.value = st.lit ? p.mat.opacity : PLANT_LOOK.pipe * stepBack * pa;
+      st.mat.uniforms.uOp.value = st.lit ? p.op : PLANT_LOOK.pipe * stepBack * pa;
       st.mat.uniforms.uColor.value.copy(st.lit ? p.tubeMat.uniforms.uColor.value : this._pipeBy.get(st.of)!.tubeMat.uniforms.uColor.value);
       st.mat.uniforms.uBody.value = st.lit ? p.tubeMat.uniforms.uBody.value : tubeBody;
     }
@@ -2214,7 +2203,6 @@ export class SupplyView implements SceneView {
       const hue = net != null ? this._sceneMap[net] : undefined;
       p.plain = hue == null;
       p.hue = hue ?? this._pipeInkC.getHex();
-      p.mat.color.setHex(p.hue);
       p.tubeMat.uniforms.uColor.value.setHex(p.hue);
       p.tubeMat.uniforms.uBody.value = light ? PLANT_LOOK.tubeBodyPaper : PLANT_LOOK.tubeBody;
       p.tubeMat.uniforms.uRim.value = light ? PLANT_LOOK.tubeRimPaper : PLANT_LOOK.tubeRim;
@@ -2247,10 +2235,8 @@ export class SupplyView implements SceneView {
     this._locks.clear();
     this._epochSign = this._ageSign = null;
     for (const p of this._pipes) {
-      p.mat.dispose();
       p.tubeMat.dispose();
       for (const t of p.tubes) t.removeFromParent();
-      p.line.removeFromParent();
       for (const x of p.proxies) x.removeFromParent();
     }
     for (const m of this._machines) { m.mat.dispose(); m.rimMat.dispose(); m.arcMat.dispose(); m.pieMat?.dispose(); m.mesh.removeFromParent(); }
