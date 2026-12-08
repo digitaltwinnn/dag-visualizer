@@ -18,11 +18,13 @@
 //     (60 minutes), and while it is open nothing on the path is asked at all. When it closes, one
 //     request is allowed; a refusal of that one opens it again. The breaker is per instance, so the
 //     sampler also STORES each refusal beside its readings and holds every run on it for the same hour
-//     (`stakeSample.pathShutUntil`): each of its runs may be a cold instance.
+//     (`stakeStore.pathShutUntil`): each of its runs may be a cold instance.
 import { HOSTS } from "@/src/engine/config";
+import { BREAKER_MS, type StakeReading } from "./stakeStore";
 
-/** `stocks.ts`' `GetJson`, stated here: the gateway is a leaf of the supply modules (they import it,
- *  never the reverse — `src/data/noImportCycles.test.ts`). */
+/** `stocks.ts`' `GetJson`, stated here: the gateway imports from the supply modules only the stored
+ *  readings' leaf, `stakeStore.ts` (they import it, never the reverse —
+ *  `src/data/noImportCycles.test.ts`). */
 type GetJson = (url: string) => Promise<unknown>;
 
 /** A datum amount, a number or a numeric string, in $DAG; null when it is not one (`wallets.ts`'
@@ -32,8 +34,6 @@ const datumOf = (v: unknown): number | null => {
   return Number.isFinite(n) && n >= 0 ? n / 1e8 : null;
 };
 
-/** How long a 403 or 429 shuts the whole path, per instance. */
-export const BREAKER_MS = 60 * 60_000;
 /** The least time between two stake requests of one sampler run. */
 export const STAKE_GAP_MS = 1000;
 /** At most this many stake requests a sampler run makes: a set of ~42 wallets is read round in about
@@ -93,10 +93,9 @@ export const delegatedStakes = new DelegatedStakes();
 //            all in datum. Principal = Σ active `amount`; accruing = Σ active `rewardAmount`;
 //            unbonding = Σ pending `amount + rewardAmount` (a withdrawal pays both out at its end epoch).
 
-/** One wallet's stake as the L0 states it, in $DAG. */
-export type StakeAmounts = { staked: number; accrued: number; unbonding: number };
-/** The same, and when it was read (ms epoch). */
-export type StakeReading = StakeAmounts & { at: number };
+/** One wallet's stake as the L0 states it, in $DAG (the stored reading, `stakeStore.StakeReading`,
+ *  is the same and when it was read). */
+export type StakeAmounts = Omit<StakeReading, "at">;
 
 const obj = (j: unknown): Record<string, unknown> | null => (j && typeof j === "object" ? (j as Record<string, unknown>) : null);
 

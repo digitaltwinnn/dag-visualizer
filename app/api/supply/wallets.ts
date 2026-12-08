@@ -21,7 +21,7 @@ import { unstable_cache } from "next/cache";
 import { HOSTS } from "@/src/engine/config";
 import { groupOf, type HolderCount, type MetagraphWallet, type WalletReading } from "@/src/data/holderGroups";
 import { LOCKED_ADDRESSES, TEAM_WALLETS } from "@/src/data/supplyFacts";
-import type { StakeReading } from "./delegatedStakes";
+import type { StakeReading } from "./stakeStore";
 import type { GetJson } from "./stocks";
 import { readLabels, type WalletLabel } from "./labels";
 

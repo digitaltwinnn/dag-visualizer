@@ -12,7 +12,7 @@ vi.mock("next/server", async (orig) => ({
 // The data cache runs every cached read through (the labels, the metagraph records).
 vi.mock("next/cache", () => ({ unstable_cache: (fn: () => Promise<unknown>) => fn }));
 
-// The stored readings (`supply/stakeSample.ts`), as HGETALL would hand them back, by key: the wallets'
+// The stored readings (`supply/stakeSample.ts` writes them, `supply/stakeStore.ts` parses them), as HGETALL would hand them back, by key: the wallets'
 // stake set and the ledger reading. null is no hash, a throw the store down.
 const stakeHash = vi.hoisted(() => ({ value: null as Record<string, unknown> | null, down: false, reads: 0 }));
 const ledgerHash = vi.hoisted(() => ({ value: null as Record<string, unknown> | null, down: false }));

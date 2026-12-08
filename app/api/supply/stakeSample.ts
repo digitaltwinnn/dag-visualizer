@@ -25,94 +25,23 @@
 // with NO reading is asked again on the next run, in one slot only, so one bad wallet never starves
 // the rest. A refusal ends the run, is stored on the key whose read drew it (`_refused`), and either
 // key's refusal holds every run for `BREAKER_MS` — the breaker is stored because each cron run may be
-// a cold instance (`pathShutUntil` is the one reading of the two).
+// a cold instance (`stakeStore.pathShutUntil` is the one reading of the two).
 //
 // THE SET IS SERVED ONLY ONCE IT HAS BEEN ROUND (`_cycle`): until then the route hands the partition
 // no stake at all and the staked tanks say "reading…", never a partial sum. After that a wallet with no
 // reading (a new label, a read that keeps failing) is that group's stated floor, as any failed read is.
-import type { StoredHash, TrendsStore } from "../trends/store";
+// THE READ SIDE (the parse, the stored breaker, what the route serves) is `stakeStore.ts`: the serving
+// route imports that, never this module, which reaches the gateway.
+import type { TrendsStore } from "../trends/store";
 import { stakeLedgerKeyOf, stakeWalletsKeyOf } from "../trends/keys";
 import { HOSTS } from "@/src/engine/config";
-import { BREAKER_MS, PathRefused, STAKE_BATCH, STAKE_GAP_MS, delegatedStakes, type DelegatedStakes, type StakeAmounts, type StakeReading } from "./delegatedStakes";
+import { PathRefused, STAKE_BATCH, STAKE_GAP_MS, delegatedStakes, type DelegatedStakes, type StakeAmounts } from "./delegatedStakes";
+import { FIELD, pathShutUntil, storedLedger, storedStakes, type StakeReading } from "./stakeStore";
 import { ledgerPartOf, totalOf, type GetJson, type LedgerReading } from "./stocks";
-
-const TRIED = "tried.";
-const CYCLE = "_cycle";
-const REFUSED = "_refused";
-const READING = "reading";
-const LEDGER_TRIED = "tried";
 
 /** The least time between two `rewards-info` reads: under the cron's 10 minutes, so every run reads
  *  one, and a re-run or a manual hit inside it reads none. */
 export const LEDGER_GAP_MS = 5 * 60_000;
-
-/** The stored set, read back: each wallet's last reading, when each was last asked, and the markers. */
-export type StoredStakes = {
-  readings: Map<string, StakeReading>;
-  tried: Map<string, number>;
-  /** When the set had first been round (ms epoch); null while its first cycle is still running. */
-  cycleAt: number | null;
-  refusedAt: number | null;
-};
-
-const num = (v: unknown): number | null => {
-  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
-  return Number.isFinite(n) && n >= 0 ? n : null;
-};
-
-/** A stored reading in either form the client hands back (an object, or the JSON string). */
-function readingOf(v: unknown): StakeReading | null {
-  let o: unknown = v;
-  if (typeof v === "string") {
-    try { o = JSON.parse(v); } catch { return null; }
-  }
-  if (!o || typeof o !== "object") return null;
-  const r = o as Record<string, unknown>;
-  const staked = num(r.staked), accrued = num(r.accrued), unbonding = num(r.unbonding), at = num(r.at);
-  return staked == null || accrued == null || unbonding == null || at == null ? null : { staked, accrued, unbonding, at };
-}
-
-/** The hash as HGETALL hands it back, parsed. An absent hash is an empty set. */
-export function storedStakes(hash: StoredHash | null): StoredStakes {
-  const out: StoredStakes = { readings: new Map(), tried: new Map(), cycleAt: null, refusedAt: null };
-  for (const [field, v] of Object.entries(hash ?? {})) {
-    if (field === CYCLE) out.cycleAt = num(v);
-    else if (field === REFUSED) out.refusedAt = num(v);
-    else if (field.slice(0, TRIED.length) === TRIED) {
-      const at = num(v);
-      if (at != null) out.tried.set(field.slice(TRIED.length), at);
-    } else {
-      const r = readingOf(v);
-      if (r) out.readings.set(field, r);
-    }
-  }
-  return out;
-}
-
-/** The stored ledger reading, read back: the last reading that landed, when it was last asked and
- *  when the path last refused it. */
-export type StoredLedger = { reading: LedgerReading | null; triedAt: number | null; refusedAt: number | null };
-
-/** The ledger hash as HGETALL hands it back, parsed. An absent hash, or a reading that is not one, is
- *  no reading. */
-export function storedLedger(hash: StoredHash | null): StoredLedger {
-  const h = hash ?? {};
-  let o: unknown = h[READING];
-  if (typeof o === "string") {
-    try { o = JSON.parse(o); } catch { o = null; }
-  }
-  const r = o && typeof o === "object" ? (o as Record<string, unknown>) : {};
-  const ledger = num(r.ledger), delegated = num(r.delegated), locked = num(r.locked), at = num(r.at);
-  const reading = ledger == null || delegated == null || locked == null || at == null ? null : { ledger, delegated, locked, at };
-  return { reading, triedAt: num(h[LEDGER_TRIED]), refusedAt: num(h[REFUSED]) };
-}
-
-/** Until when the path stands shut by a refusal either key stored (ms epoch), or null when neither
- *  holds it now. */
-export function pathShutUntil(refusals: readonly (number | null)[], now: number): number | null {
-  const last = Math.max(...refusals.map((r) => r ?? -Infinity));
-  return now < last + BREAKER_MS ? last + BREAKER_MS : null;
-}
 
 /** The ledger part as one sampler run reads it: `/dag/total-supply` first (an open path), then
  *  `rewards-info` through the gateway, paired (`ledgerPartOf`). Throws `PathRefused` on a refusal. */
@@ -143,12 +72,6 @@ export function dueWallets(
   return (retry == null ? queue : [retry, ...queue.filter((a) => a !== retry)]).slice(0, n);
 }
 
-/** What the route serves from a stored set: each wallet's reading once the set has been round, and
- *  nothing before (a partial set is never summed). */
-export function servedStakes(s: StoredStakes): { get(address: string): StakeReading | null } {
-  return { get: (address) => (s.cycleAt == null ? null : s.readings.get(address) ?? null) };
-}
-
 export type StakeSampleResult =
   | { state: "held"; until: number }
   | { state: "ran"; ledger: "read" | "failed" | "refused" | "recent"; read: number; failed: number; refused: boolean; wanted: number; cycle: boolean };
@@ -176,11 +99,11 @@ export async function runStakeSample(d: {
   if (ledgerStored.triedAt == null || d.now() - ledgerStored.triedAt >= LEDGER_GAP_MS) {
     try {
       const got = await d.readLedger();
-      ledgerMap[READING] = JSON.stringify({ ...got, at: d.now() } satisfies LedgerReading);
+      ledgerMap[FIELD.reading] = JSON.stringify({ ...got, at: d.now() } satisfies LedgerReading);
       ledger = "read";
     } catch (e) {
       if (e instanceof PathRefused) {
-        ledgerMap[REFUSED] = d.now();
+        ledgerMap[FIELD.refused] = d.now();
         refused = true;
         ledger = "refused";
       } else {
@@ -189,7 +112,7 @@ export async function runStakeSample(d: {
       }
     }
     // A refusal is not the ledger's answer: like a wallet's, it leaves `tried` where it was.
-    if (!refused) ledgerMap[LEDGER_TRIED] = d.now();
+    if (!refused) ledgerMap[FIELD.ledgerTried] = d.now();
   }
 
   const map: Record<string, string | number> = {};
@@ -204,18 +127,18 @@ export async function runStakeSample(d: {
     } catch (e) {
       if (e instanceof PathRefused) {
         // Not this wallet's answer: it keeps its turn, and every run holds for the breaker's hour.
-        map[REFUSED] = d.now();
+        map[FIELD.refused] = d.now();
         refused = true;
         break;
       }
       console.error(`supply/stake: ${address} unread`, e instanceof Error ? e.message : "");
       failed++;
     }
-    map[`${TRIED}${address}`] = d.now();
+    map[`${FIELD.tried}${address}`] = d.now();
     tried.set(address, d.now());
   }
   const cycle = stored.cycleAt != null || (d.complete && d.wanted.length > 0 && d.wanted.every((a) => tried.has(a)));
-  if (cycle && stored.cycleAt == null) map[CYCLE] = d.now();
+  if (cycle && stored.cycleAt == null) map[FIELD.cycle] = d.now();
   await d.store.applyWrites([{ key: ledgerKey, map: ledgerMap, ttlS: null }, { key, map, ttlS: null }]);
   return { state: "ran", ledger, read, failed, refused, wanted: new Set(d.wanted).size, cycle };
 }

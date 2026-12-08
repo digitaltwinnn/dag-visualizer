@@ -4,7 +4,7 @@ import type { SupplyStocks } from "@/src/data/supplyStocks";
 import { sampledIds } from "@/src/net/lineage";
 import { readMonth } from "../../supply/month";
 import type { MonthRead } from "@/src/data/supplyMonth";
-import { pathShutUntil, servedStakes, storedLedger, storedStakes, type StoredLedger, type StoredStakes } from "../../supply/stakeSample";
+import { pathShutUntil, servedStakes, storedLedger, storedStakes, type StoredLedger, type StoredStakes } from "../../supply/stakeStore";
 import { StocksHold, readStocks } from "../../supply/stocks";
 import { readHolderWallets, withStakes } from "../../supply/wallets";
 import { stakeLedgerKeyOf, stakeWalletsKeyOf } from "../../trends/keys";
@@ -22,7 +22,9 @@ import { cacheControl, cacheWindow } from "../windows";
 // when each part was read (`at`, `ledgerAt`); a 503 only when no complete reading has been held here.
 // ⚠️ NO INSTANCE OF THIS ROUTE ASKS ANYTHING ON L0'S `/delegated-stakes/*` (2026-12-08 — user: the ledger
 // read moves to the cron). The ledger figure is the 10-minute sampler's (`supply/stakeSample.ts`),
-// stored in Upstash with any refusal and read here with the read-only token under a memo as long as
+// stored in Upstash with any refusal and read here — through `supply/stakeStore.ts`, the read side,
+// never the sampler module, which reaches the gateway (`delegatedStakesBoundary.test.ts` follows the
+// value imports) — with the read-only token under a memo as long as
 // the edge window; a store read that fails is answered with the last reading this instance read, and
 // with none stored yet no pass can complete. `limits` states the path's condition — when the ledger
 // and the stake were read, and until when a refusal the sampler stored holds the path shut.

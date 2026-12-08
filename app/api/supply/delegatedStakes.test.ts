@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BREAKER_MS, DelegatedStakes, PathRefused, STAKE_BATCH, STAKE_GAP_MS, delegatedStakes } from "./delegatedStakes";
+import { DelegatedStakes, PathRefused, STAKE_BATCH, STAKE_GAP_MS, delegatedStakes } from "./delegatedStakes";
+import { BREAKER_MS } from "./stakeStore";
 
 const L0 = "https://l0.test";
 const KUCOIN = "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2";

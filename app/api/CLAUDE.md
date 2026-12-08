@@ -459,7 +459,10 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   ONE gateway, `supply/delegatedStakes.ts`, and ONE caller, the sampler** — held so by
   `supply/delegatedStakesBoundary.test.ts`: the token `delegated-stakes` in exactly that one non-test
   module's code under `app/`, `src/`, `components/`, `lib/` and `scripts/`, `.ts`/`.tsx`/`.js`/`.mjs`,
-  and a value import of the gateway only in `supply/stakeSample.ts` and its cron route. **No instance
+  and a value import of the gateway only in `supply/stakeSample.ts` and its cron route — followed
+  TRANSITIVELY, so no other module reaches the gateway through any chain of value imports. The route
+  reads the stored readings through `supply/stakeStore.ts` (the parse, the stored breaker, what may be
+  served), which imports nothing from the gateway; the sampler module is the cron's alone. **No instance
   of this route asks anything on that path** (2026-12-08 — user: the ledger read moves to the cron): the budget is **6 `rewards-info` and 12 stake requests an hour IN ALL**, the sampler's
   (below). `locked` is taken in the sampler's pass — the ledger less the total read just before it —
   and carried as a value until the next ledger read (`src/data/supplyStocks.ts`).
