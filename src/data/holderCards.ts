@@ -19,8 +19,8 @@ type Readings = ReadonlyMap<PlantId, TankReading | null>;
 export type Figure = { amount: number; floor: boolean; ceiling: boolean };
 
 const liquidOf = (id: PlantId) => id.slice(0, 4) === "liq.";
-/** A bracket's tanks (its vessel parts; the manifold holds none). */
-export const bracketTanks = (b: BracketId): readonly PlantId[] => PARTS_OF[b].filter((id) => id !== "manifold" && cardKindOf(id) === "vessel");
+/** A bracket's tanks (its vessel parts); the deck holds flows, never a tank. */
+export const bracketTanks = (b: BracketId): readonly PlantId[] => (b === "deck" ? [] : PARTS_OF[b].filter((id) => cardKindOf(id) === "vessel"));
 
 /** A bracket's holdings: CAN SPEND (its liquid tanks — Locked's own tank for Locked), OWNS (those and
  *  its staked tank) and its SHARE of the ledger supply (what it owns). Rule 10:

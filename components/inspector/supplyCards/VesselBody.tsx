@@ -5,7 +5,6 @@ import { Empty, Fact, FactGroup, SectionLabel } from "@/components/inspector/par
 import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import ManifoldBody from "@/components/inspector/supplyCards/ManifoldBody";
 import { CommunityUnstakes } from "@/components/inspector/supplyCards/StakingParts";
 import { BridgeChains, LABEL_CREDITED, LabelTable, MintShare, SourceCredit, SplitBar, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
 import { bracketHoldings, bracketTanks, groupStakeAt, groupStaked, exchangeRows, metagraphRows, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type Unread } from "@/src/data/holderCards";
@@ -35,7 +34,6 @@ import { compactDag } from "@/src/util/format";
 // the readings do not name is the dash, "not read yet" — never a 0; a sum over wallets some of which
 // were not read is a floor, said in its words, with the count not read in "Not read"; a measured zero
 // is stated. The prose that explained the remainders left the card (the copy belongs to /about).
-// The manifold holds no balance of its own (`ManifoldBody` states what passed through it).
 
 const NOT_READ = "Not read yet";
 const HOLDER_GROUPS: ReadonlySet<string> = new Set<HolderGroup>(["exchanges", "metagraphs", "community"]);
@@ -178,9 +176,8 @@ function plateOf(group: HolderGroup, readings: Readings): boolean | undefined {
 }
 
 export default function VesselBody({ id }: { id: PlantId }) {
-  const supply = useSupplyStocks("Vessel card", id !== "manifold");
+  const supply = useSupplyStocks("Vessel card");
   const holders = supply?.holders ?? null;
-  if (id === "manifold") return <ManifoldBody />;
   const readings = tankReadings(supply?.stocks ?? null, holders);
   const credit = holders?.labelsOk === true && LABEL_CREDITED.has(id);
   const absent = absentWords(id, supply);

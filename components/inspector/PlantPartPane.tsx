@@ -93,7 +93,7 @@ export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { 
         subtitle={kind === "deck" ? <DeckBasis /> : undefined}
         // What a holder owns is its head chip (user, 2026-12-07: "next to the title mention the amount");
         // its share of the supply leads the body.
-        aside={kind !== "deck" && id !== "manifold" ? <QualifierChip><HolderAmount id={id} /></QualifierChip> : undefined}
+        aside={kind !== "deck" ? <QualifierChip><HolderAmount id={id} /></QualifierChip> : undefined}
         onClose={onClose}
         collapsed={collapsed}
         onToggle={onToggle}

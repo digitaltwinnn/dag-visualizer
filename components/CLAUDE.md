@@ -2616,9 +2616,9 @@ snapshot card, so a global is a group, not a subject: its plate folds and commit
 records that neither commit nor hover. `recordPartyLabel` decides a party's name by the record's KIND
 (a fee row says "<Network> owner wallet", never the alias a wallet's other role would win).
 
-**The validators' card** (`ManifoldBody`) resolves each mint recipient to its node by the wallet address
-derived from the peer id (`/api/node-names`' `wallets`); a row commits the node only when the node list
-holds it, any other recipient is a plain address row.
+**A mint recipient is named by its node** in RAW (`manifoldRows.peerByAddress`): the wallet address
+derived from the peer id (`/api/node-names`' `wallets`) resolves it to a registered validator, any other
+recipient is a plain address. There is no validators' card (the manifold is no subject).
 
 ## The subject callout & furniture labels
 
