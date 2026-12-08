@@ -448,6 +448,9 @@ interface Machine extends Unit {
  *  "t-junctions part of the highlighted pipes should highlight too"). */
 type Stub = {
   serves: readonly PlantId[]; tube: THREE.Mesh; mat: GlassMaterial; of: PipeId; lit: boolean; via?: PipeId; always?: boolean; proxy?: THREE.Mesh;
+  /** `of`'s pipe (set once it is built) and `via`'s (resolved with the emphasis), so the frame looks
+   *  neither up. */
+  own?: Pipe; viaPipe?: Pipe;
   unless?: readonly PlantId[]; litBy?: readonly PlantId[]; needs?: readonly PlantId[]; run?: readonly Vec3[]; at?: Vec3; meets?: Stub[];
 };
 
@@ -608,6 +611,8 @@ export class SupplyView implements SceneView {
   private _arcSegs = -1;
   /** The tank the stage light is claimed for: the subject, when it is a shown tank. */
   private _spotTank: Tank | null = null;
+  /** The ground is paper (`_restyle`, event-time): which of the look's two numbers the frame reads. */
+  private _light = false;
   /** The emphasis or the alpha changed since the last material write. */
   private _dirty = true;
   private _alphaSeen = -1;
@@ -980,6 +985,7 @@ export class SupplyView implements SceneView {
   /** One pipe: its tube and, for a pipe that is a subject, a pick proxy along each segment. */
   private _buildPipe(pipe: PipeId, path: readonly Vec3[]): void {
     const id = pipeSubject(pipe);
+    const firstStub = this._stubs.length;
     // The path its beads ride, bends rounded (`roundPath`): the drawn pipe's own, or the longer one
     // the layout names (`beadPaths` — a mint drop's from the Input, a fee line's into the Output).
     // Every pipe turns at the one bend (`PIPE_BEND`), tight enough to stay inside a fitting.
@@ -1104,6 +1110,7 @@ export class SupplyView implements SceneView {
     for (const t of tubes) t.visible = unit.on;
     this._pipes.push(unit);
     this._pipeBy.set(pipe, unit);
+    for (let i = firstStub; i < this._stubs.length; i++) this._stubs[i].own = unit;
     // A pipe ridden BACKWARDS along this tube (`PlantLayout.reverse`, an unstake up the staking
     // pipe): the same polyline reversed, this pipe's own unit, so the tube wakes and lights as one.
     for (const [rev, of] of this._layout?.reverse ?? []) {
@@ -1675,7 +1682,7 @@ export class SupplyView implements SceneView {
     const s = this._subject, side = s != null && this._side != null && isHolderSide(this._side) !== (s === "deck") ? this._side : null;
     // What survives of a unit that is not the subject's: the row's `back` is how far it steps back, a
     // little less on paper (`PLANT_LOOK.backPaper`).
-    const back = 1 - FOCUS_ROWS.supply.back * (isLightGround(this._colors) ? PLANT_LOOK.backPaper : 1);
+    const back = 1 - FOCUS_ROWS.supply.back * (this._light ? PLANT_LOOK.backPaper : 1);
     const sBracket = s == null ? null : isBracketId(s) ? s : bracketOf(s);
     const sp = s == null ? undefined : this._pipeBy.get(s as PipeId);
     this._feeSubject = sp != null && sp.fee ? sp : null;
@@ -1684,7 +1691,7 @@ export class SupplyView implements SceneView {
       for (const f of this._frames) { f.presenceT = 1; f.focusT = 0; }
       for (const p of this._pipes) { p.presenceT = back; p.focusT = 0; }
       for (const m of this._machines) { m.presenceT = back; m.focusT = 0; }
-      for (const st of this._stubs) { st.lit = false; st.via = st.of; }
+      for (const st of this._stubs) { st.lit = false; st.via = st.of; st.viaPipe = st.own; }
       this._spotTank = null;
       const off = 1 - FOCUS_ROWS.supply.dim;
       for (const p of this._pipes) p.filterMul = feeLineDimmed(p.id, this._filterLine) ? off : 1;
@@ -1735,6 +1742,7 @@ export class SupplyView implements SceneView {
       st.lit = own;
       for (const id of st.litBy ?? st.serves) if ((side == null || side === "staked") && tankOfSubject(id as PartId, s, side) && this._standing(id as PartId)) st.lit = true;
       st.via = own ? st.of : subjectPipe ?? st.of;
+      st.viaPipe = this._pipeBy.get(st.via);
     }
     // A tee lights with its own pipe, else with a lit piece that runs through it.
     for (const st of this._stubs) {
@@ -1744,6 +1752,7 @@ export class SupplyView implements SceneView {
       const through = own ? null : st.meets.find((o) => o.lit) ?? null;
       st.lit = own || through != null;
       st.via = through ? through.via : st.of;
+      st.viaPipe = st.via != null ? this._pipeBy.get(st.via) : st.own;
     }
     this._spotTank = (s != null && this._tanks.find((t) => t.id === s)) || null;
     const off = 1 - FOCUS_ROWS.supply.dim;
@@ -1986,11 +1995,12 @@ export class SupplyView implements SceneView {
     const flash = this._feeFlash > 0 ? 1 : 0;
     const boost = FOCUS_ROWS.supply.boost;
     const pulseS = PLANT_LOOK.pulseS, pulseK = PLANT_LOOK.pulse;
-    const body = isLightGround(this._colors) ? PLANT_LOOK.paperFill : 1;
-    const capOp = isLightGround(this._colors) ? PLANT_LOOK.capPaper : PLANT_LOOK.cap;
-    const rimBase = isLightGround(this._colors) ? PLANT_LOOK.glassRimPaper : PLANT_LOOK.glassRim;
-    const ringK = isLightGround(this._colors) ? PLANT_LOOK.ringPaper : PLANT_LOOK.ring;
-    const shineK = isLightGround(this._colors) ? PLANT_LOOK.shinePaper : PLANT_LOOK.shine;
+    const g = this._light;
+    const body = g ? PLANT_LOOK.paperFill : 1;
+    const capOp = g ? PLANT_LOOK.capPaper : PLANT_LOOK.cap;
+    const rimBase = g ? PLANT_LOOK.glassRimPaper : PLANT_LOOK.glassRim;
+    const ringK = g ? PLANT_LOOK.ringPaper : PLANT_LOOK.ring;
+    const shineK = g ? PLANT_LOOK.shinePaper : PLANT_LOOK.shine;
     for (const t of this._tanks) {
       if (!t.shown) continue;
       const p = t.presence * a * t.land;
@@ -2024,7 +2034,7 @@ export class SupplyView implements SceneView {
       t.fillMat.emissiveIntensity = PLANT_LOOK.emissive * lift * plate;
     }
     const idle = PLANT_LOOK.idle;
-    const tubeBody = isLightGround(this._colors) ? PLANT_LOOK.tubeBodyPaper : PLANT_LOOK.tubeBody;
+    const tubeBody = g ? PLANT_LOOK.tubeBodyPaper : PLANT_LOOK.tubeBody;
     const tubeLit = PLANT_LOOK.tubeLit;
     for (const p of this._pipes) {
       // A valve run is awake while beads ride it, and while it is the subject's (its focus).
@@ -2038,10 +2048,11 @@ export class SupplyView implements SceneView {
     // A header piece follows its pipe while it is lit with the subject, else it stands back.
     const stepBack = 1 - FOCUS_ROWS.supply.back;
     for (const st of this._stubs) {
-      const p = this._pipeBy.get(st.lit ? st.via ?? st.of : st.of);
-      if (!p) continue;
+      const own = st.own;
+      if (!own) continue;
+      const p = st.lit ? st.viaPipe ?? own : own;
       st.mat.uniforms.uOp.value = st.lit ? p.op : PLANT_LOOK.pipe * stepBack * pa;
-      st.mat.uniforms.uColor.value.copy(st.lit ? p.tubeMat.uniforms.uColor.value : this._pipeBy.get(st.of)!.tubeMat.uniforms.uColor.value);
+      st.mat.uniforms.uColor.value.copy(p.tubeMat.uniforms.uColor.value);
       st.mat.uniforms.uBody.value = st.lit ? p.tubeMat.uniforms.uBody.value : tubeBody;
     }
     // A fee line as the subject lights the Removed circle in its own colour, a landing bead's look
@@ -2130,7 +2141,6 @@ export class SupplyView implements SceneView {
 
   /** The theme flip. */
   setColors(c: SceneColors): void {
-    this._fitFill = isLightGround(c) ? PLANT_LOOK.fitPaper : PLANT_LOOK.fit;
     this._colors = c;
     this._beads.setColors(c);
     this._restyle();
@@ -2150,7 +2160,10 @@ export class SupplyView implements SceneView {
    *  dark, the page on paper), its unbonding band part-way back. */
   private _restyle(): void {
     for (const sg of this._signs) retintSign(sg, this._colors);
-    const light = isLightGround(this._colors);
+    // THE GROUND IS DECIDED HERE, ONCE PER THEME FLIP: the frame reads `_light` and the look's own
+    // numbers, never `isLightGround` again.
+    const light = this._light = isLightGround(this._colors);
+    this._fitFill = light ? PLANT_LOOK.fitPaper : PLANT_LOOK.fit;
     this._accentC.setHex(structureInk(this._colors));
     this._wordC.setHex(wordInk(this._colors));
     this._inkC.setHex(this._colors.muted).lerp(this._accentC, light ? PLANT_LOOK.inkTintPaper : PLANT_LOOK.inkTint);
@@ -2211,7 +2224,7 @@ export class SupplyView implements SceneView {
       p.tubeMat.uniforms.uRim.value = light ? PLANT_LOOK.tubeRimPaper : PLANT_LOOK.tubeRim;
     }
     for (const st of this._stubs) {
-      const p = this._pipeBy.get(st.of);
+      const p = st.own;
       if (!p) continue;
       st.mat.uniforms.uColor.value.setHex(p.hue);
       st.mat.uniforms.uRim.value = light ? PLANT_LOOK.tubeRimPaper : PLANT_LOOK.tubeRim;
