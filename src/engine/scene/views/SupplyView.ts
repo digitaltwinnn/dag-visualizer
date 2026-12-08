@@ -80,8 +80,9 @@
 import * as THREE from "three";
 import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
-import { BeadFlow, feePace } from "../../domain/beads";
+import { BeadFlow, feePace, ridePace } from "../../domain/beads";
 import { ENTRY_FALL, entryStep } from "../../domain/entryBeat";
+import { layAt, laySegments, segmentsNear } from "../../domain/pipeLay";
 import { smooth } from "../../domain/nodeLayout";
 import {
   FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, entryStarts, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
@@ -189,24 +190,39 @@ type GlassMaterial = THREE.ShaderMaterial & { uniforms: {
   uColor: { value: THREE.Color }; uHi: { value: THREE.Color }; uKey: { value: THREE.Vector3 };
   uOp: { value: number }; uBody: { value: number }; uFill: { value: number }; uRim: { value: number }; uPow: { value: number }; uSpec: { value: number }; uGloss: { value: number };
   uSlosh: { value: THREE.Vector2 };
+  uLay: { value: number };
 } };
+/** The lay front's resting value: past every pipe, so all glass stands whole. */
+const LAID = 1e9;
+/** The lay's tip: how long the glowing stretch behind the front is (world units), and how strongly it
+ *  glows; and how near the nearest ride another must pass to count as running through a point (the
+ *  rides are unrounded polylines; a pipe's corner is rounded at `PIPE_BEND`). */
+const LAY_TIP = 0.9;
+const LAY_TIP_GLOW = 0.6;
+const LAY_TOL = 0.12;
 function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
   return new THREE.ShaderMaterial({ // event-time
     uniforms: {
       uColor: { value: new THREE.Color() }, uHi: { value: new THREE.Color() }, uKey: { value: keyDir }, // event-time
       uOp: { value: 1 }, uBody: { value: 0 }, uFill: { value: 0 }, uRim: { value: 0 }, uPow: { value: PLANT_LOOK.glassPow }, uSpec: { value: 0 }, uGloss: { value: PLANT_LOOK.gloss },
       uSlosh: { value: new THREE.Vector2() }, // event-time
+      // The pipes' lay front (`pipeLay`): a pipe's glass shares the plant's one uniform and is drawn up
+      // to it along the flow (`aLay`, baked per vertex); every other glass stands whole.
+      uLay: { value: LAID },
     },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `
-      varying vec3 vN; varying vec3 vW;
+      varying vec3 vN; varying vec3 vW; varying float vLay;
       uniform vec2 uSlosh;
-      void main() { vec3 p = position; p.y *= 1.0 + dot(uSlosh, p.xz); vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      attribute float aLay;
+      void main() { vLay = aLay; vec3 p = position; p.y *= 1.0 + dot(uSlosh, p.xz); vec4 w = modelMatrix * vec4(p, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
       uniform vec3 uColor; uniform vec3 uHi; uniform vec3 uKey;
       uniform float uOp; uniform float uBody; uniform float uFill; uniform float uRim; uniform float uPow; uniform float uSpec; uniform float uGloss;
-      varying vec3 vN; varying vec3 vW;
+      uniform float uLay;
+      varying vec3 vN; varying vec3 vW; varying float vLay;
       void main() {
+        if (vLay > uLay) discard;
         vec3 N = normalize(vN); vec3 V = normalize(cameraPosition - vW);
         float front = dot(N, V) < 0.0 ? 0.0 : 1.0; // the glint lies on the near wall only
         if (front < 0.5) N = -N;
@@ -216,7 +232,10 @@ function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
         vec3 H = normalize(uKey) + V;
         float s = front * uSpec * pow(max(dot(N, normalize(vec3(H.x, 0.0, H.z))), 0.0), uGloss);
         vec3 col = mix(uColor, uHi, s / (a + s + 1e-4));
-        float al = a + s;
+        // The lay's TIP: the last stretch behind a moving front glows, so the pipe reads as growing.
+        float tip = (1.0 - smoothstep(0.0, ${LAY_TIP.toFixed(2)}, uLay - vLay)) * ${LAY_TIP_GLOW.toFixed(2)};
+        col = mix(col, uHi, tip);
+        float al = a + s + tip;
         gl_FragColor = vec4(col, min(1.0, al) * uOp);
       }`,
   }) as GlassMaterial;
@@ -541,8 +560,13 @@ export class SupplyView implements SceneView {
   /** The emphasis or the alpha changed since the last material write. */
   private _dirty = true;
   private _alphaSeen = -1;
-  /** The pipes' alpha: the furniture's build under the IN phase's placement (`setViewAlpha`). */
+  /** The mint lines' bead pace, a multiple of the plant's (`ridePace`; a layout's). */
+  private _mintPace = 1;
+  /** The pipes' alpha: the furniture's build (`setViewAlpha`). */
   private _pipeA = 1;
+  /** The pipes' lay front, one uniform every pipe's glass shares (`setViewAlpha`), and where it ends. */
+  private readonly _layU = { value: LAID };
+  private _layTotal = 0;
   /** The arrival beat (`beginEntry`): seconds into it (Infinity at rest), held until released, and
    *  when its last tank lands (the layout's). */
   private _entrySec = Infinity;
@@ -734,6 +758,12 @@ export class SupplyView implements SceneView {
     for (const [id, unit] of this._pipeBy) if (unit.fee && !isCommunityLine(id)) longestFee = Math.max(longestFee, unit.len);
     const pace = feePace(longestFee, BEAD_LOOK);
     this._flow.setPace(pace.pitch, pace.speed);
+    // THE MINT'S RIDES TAKE THE SAME TRIP (`ridePace`): every mint line, and the delegators' rides on
+    // along the staked row, at the one multiple that runs the longest of them in `FEE_TRIP_S`.
+    let longestMint = 0;
+    for (const [id, unit] of this._pipeBy) if (pipeSide(id) === "in" && id !== "mint.header") longestMint = Math.max(longestMint, unit.len);
+    for (const [, r] of this._rides) if (pipeSide(r.p.pipe) === "in") longestMint = Math.max(longestMint, r.len);
+    this._mintPace = ridePace(longestMint, pace.speed);
     this._buildMachines(L);
 
     // The MEASURING MARKS: one per round step of $DAG (`scaleMarks`), drawn ON each vessel's glass as a short
@@ -778,6 +808,7 @@ export class SupplyView implements SceneView {
 
     this._applyRouting();
     this._restyle();
+    this._bakeLay(L);
     this.setLevels(this._levels);
     this.setUnbonding(this._unbonding);
     this._applySubject();
@@ -1256,13 +1287,15 @@ export class SupplyView implements SceneView {
       // ride, released together, so they travel as one until the tee where their ways part. A pipe
       // with no standing branch runs its own path.
       let parted = false;
+      // A mint line's beads ride at the mint's pace (`ridePace`), every other at the plant's.
+      const k = pipeSide(e.pipe) === "in" ? this._mintPace : 1;
       for (const br of this._layout?.branches.get(e.pipe) ?? []) {
         const r = this._rides.get(br.ride);
         if (!r || !this._standing(br.to)) continue;
-        this._flow.release(br.ride, 1, r.len);
+        this._flow.release(br.ride, 1, r.len, 0, 1, k);
         parted = true;
       }
-      if (!parted) this._flow.release(e.pipe, 1, p.len);
+      if (!parted) this._flow.release(e.pipe, 1, p.len, 0, 1, k);
     }
   }
 
@@ -1625,14 +1658,56 @@ export class SupplyView implements SceneView {
     this._dirty = true;
   }
 
+  /** THE PIPES' LAY, baked (event-time: a layout). Every pipe's glass — its runs, elbows, tees, header
+   *  pieces and caps: the vessel glass standing straight in the plant's group, not in a tank's — shares
+   *  the one lay uniform and carries, per vertex, how far along the flow that point is (`pipeLay.layAt`
+   *  over every ride the beads take and every pipe's own path), so the front reveals each pipe from its
+   *  source. */
+  private _bakeLay(L: PlantLayout): void {
+    const rides: Vec3[][] = [];
+    for (const [id, path] of L.pipes) rides.push([...(L.beadPaths.get(id) ?? path)]);
+    for (const [, bs] of L.branches) for (const b of bs) rides.push([...b.path]);
+    const { segs, total } = laySegments(rides);
+    this._layTotal = total;
+    const tanks = new Set<THREE.Object3D>(this._tanks.map((t) => t.group));
+    const box = new THREE.Box3(), m = new THREE.Matrix4(), v = new THREE.Vector3(); // event-time
+    const bake = (mesh: THREE.Mesh, toGroup: THREE.Matrix4) => {
+      const mat = mesh.material as GlassMaterial;
+      if (!mat.uniforms?.uLay) return;
+      mat.uniforms.uLay = this._layU;
+      const pos = mesh.geometry.getAttribute("position");
+      box.setFromBufferAttribute(pos as THREE.BufferAttribute).applyMatrix4(toGroup);
+      const near = segmentsNear(segs, [box.min.x, box.min.y, box.min.z], [box.max.x, box.max.y, box.max.z], 0.6);
+      const lay = new Float32Array(pos.count); // event-time
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(toGroup);
+        lay[i] = layAt(near, v.x, v.y, v.z, LAY_TOL);
+      }
+      mesh.geometry.setAttribute("aLay", new THREE.BufferAttribute(lay, 1)); // event-time
+    };
+    for (const child of this.group.children) {
+      if (tanks.has(child) || !(child instanceof THREE.Mesh)) continue;
+      child.updateMatrix();
+      bake(child, child.matrix);
+      for (const cap of child.children) {
+        if (!(cap instanceof THREE.Mesh)) continue;
+        cap.updateMatrix();
+        bake(cap, m.multiplyMatrices(child.matrix, cap.matrix));
+      }
+    }
+  }
+
   /** The transition's two clocks: the furniture's build (`a`, the vessels, bases, signs and circles)
    *  and the IN phase's longer placement (`settle`), which the PIPES ride — the plant's second stage,
    *  in the place every other view gives its nodes' flight: the vessels stand first, then the pipes
    *  join them. Leaving, `settle` reads 1 and the pipes go with the furniture. */
   setViewAlpha(a: number, settle = 1): void {
     this._fades.apply(a);
-    const pipeA = a * smooth(Math.min(1, Math.max(0, settle)));
-    if (a !== this._alphaSeen || pipeA !== this._pipeA) { this._alphaSeen = a; this._pipeA = pipeA; this._dirty = true; }
+    // The pipes LAY along the flow on the placement clock (`pipeLay`): the front runs from every line's
+    // source to the longest ride's end, then rests past everything. They fade with the furniture.
+    const s = Math.min(1, Math.max(0, settle));
+    this._layU.value = s >= 1 ? LAID : smooth(s) * (this._layTotal + LAY_TIP);
+    if (a !== this._alphaSeen) { this._alphaSeen = a; this._pipeA = a; this._dirty = true; }
   }
 
   /** THE SUBJECT-ARRIVAL BEAT (the Engine's begin/release contract, `entryBeatBoundary.test.ts`): armed

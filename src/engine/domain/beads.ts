@@ -31,6 +31,7 @@ export class BeadFlow {
   private readonly slotLen: Float64Array;
   private readonly slotT0: Float64Array; // where on the pipe the bead starts (0..1)
   private readonly slotDt: Float64Array; // signed span to its end (t1 - t0): a segment may run backwards
+  private readonly slotK: Float64Array; // the ride's pace as a multiple of the plant's (`release`'s `pace`)
   private readonly free: Int32Array; // stack of free slot indices
   private freeCount: number;
   private liveCount = 0;
@@ -41,6 +42,7 @@ export class BeadFlow {
   private pLen: Float64Array;
   private pT0: Float64Array;
   private pDt: Float64Array;
+  private pK: Float64Array;
   private pHead = 0;
   private pCount = 0;
 
@@ -63,6 +65,7 @@ export class BeadFlow {
     this.slotLen = new Float64Array(n);
     this.slotT0 = new Float64Array(n);
     this.slotDt = new Float64Array(n);
+    this.slotK = new Float64Array(n);
     this.free = new Int32Array(n);
     for (let i = 0; i < n; i++) this.free[i] = n - 1 - i;
     this.freeCount = n;
@@ -72,6 +75,7 @@ export class BeadFlow {
     this.pLen = new Float64Array(q);
     this.pT0 = new Float64Array(q);
     this.pDt = new Float64Array(q);
+    this.pK = new Float64Array(q);
   }
 
   get live(): number {
@@ -83,8 +87,10 @@ export class BeadFlow {
 
   /** Release `count` beads on a pipe (one per event; a fraction or a non-number releases none). Event time: may grow the pipe table and the ring. A train
    *  may run on a SEGMENT of the pipe, from `t0` to `t1` (each 0..1, `t1 < t0` runs it backwards):
-   *  `pathLength` is the whole pipe's, and the beads travel only the segment's share of it. */
-  release(pipe: RideId, count: number, pathLength: number, t0 = 0, t1 = 1): void {
+   *  `pathLength` is the whole pipe's, and the beads travel only the segment's share of it. `pace` is
+   *  the ride's speed as a multiple of the flow's (`ridePace`); the time between two beads on a lane is
+   *  the flow's whatever the pace, so a train reads the same however fast it rides. */
+  release(pipe: RideId, count: number, pathLength: number, t0 = 0, t1 = 1, pace = 1): void {
     if (!(pathLength > 0)) return;
     const travel = pathLength * Math.abs(t1 - t0);
     if (!(travel > 0)) return;
@@ -114,6 +120,7 @@ export class BeadFlow {
       this.pLen[at] = travel;
       this.pT0[at] = t0;
       this.pDt[at] = t1 - t0;
+      this.pK[at] = pace > 0 ? pace : 1;
       this.pCount++;
     }
     this.fill();
@@ -133,7 +140,7 @@ export class BeadFlow {
     const adv = this.speed * dt;
     for (let s = 0; s < this.capacity; s++) {
       if (this.active[s] === 0) continue;
-      const d = this.dist[s] + adv;
+      const d = this.dist[s] + adv * this.slotK[s];
       if (d >= this.slotLen[s]) this.freeSlot(s);
       else this.dist[s] = d;
     }
@@ -166,7 +173,7 @@ export class BeadFlow {
   private fill(): void {
     while (this.pCount > 0) {
       const h = this.pHead;
-      const d = (this.now - this.pEntry[h]) * this.speed;
+      const d = (this.now - this.pEntry[h]) * this.speed * this.pK[h];
       if (d >= this.pLen[h]) {
         this.popPending();
         continue;
@@ -179,6 +186,7 @@ export class BeadFlow {
       this.slotLen[s] = this.pLen[h];
       this.slotT0[s] = this.pT0[h];
       this.slotDt[s] = this.pDt[h];
+      this.slotK[s] = this.pK[h];
       this.liveCount++;
       this.popPending();
     }
@@ -199,6 +207,7 @@ export class BeadFlow {
     const nLen = new Float64Array(next); // event-time
     const nT0 = new Float64Array(next); // event-time
     const nDt = new Float64Array(next); // event-time
+    const nK = new Float64Array(next); // event-time
     for (let i = 0; i < this.pCount; i++) {
       const at = (this.pHead + i) % cap;
       nPipe[i] = this.pPipe[at];
@@ -206,21 +215,22 @@ export class BeadFlow {
       nLen[i] = this.pLen[at];
       nT0[i] = this.pT0[at];
       nDt[i] = this.pDt[at];
+      nK[i] = this.pK[at];
     }
     this.pPipe = nPipe;
     this.pEntry = nEntry;
     this.pLen = nLen;
     this.pT0 = nT0;
     this.pDt = nDt;
+    this.pK = nK;
     this.pHead = 0;
   }
 }
 
 /** THE FEE TRIP (user, 2026-12-07: the fee beads "take a long time to enter on phone while on normal
  *  they are a bit too quick, because the tubes are placed differently" → "Yes, 3sec"): a bead takes
- *  `FEE_TRIP_S` seconds over the LONGEST fee line of the plant on screen. Still ONE speed on every pipe
- *  of that plant (a bead is an event, so no pipe runs faster than another); the wide plant and the tall
- *  one each get their own. */
+ *  `FEE_TRIP_S` seconds over the LONGEST fee line of the plant on screen; the wide plant and the tall
+ *  one each get their own. The mint's lines ride at their own multiple of it (`ridePace`). */
 export const FEE_TRIP_S = 3;
 
 /** The plant's pace: the speed that runs its longest fee ride in `FEE_TRIP_S`, and the pitch that keeps
@@ -230,4 +240,17 @@ export function feePace(longestFee: number, base: { pitch: number; speed: number
   if (!(longestFee > 0)) return { pitch: base.pitch, speed: base.speed };
   const speed = longestFee / FEE_TRIP_S;
   return { speed, pitch: (base.pitch / base.speed) * speed };
+}
+
+/** THE MINT'S TRIP (user, 2026-12-08: "On normal mode, the issued bead animations is much slower than
+ *  the fee output. On phone its fine"): the wide plant's mint rides (Issued along the header and down a
+ *  drop, the delegators' rides on along the staked row) run up to ~59 units against its fee lines' ~15,
+ *  so at the fee pace an Issued bead took up to 11 seconds; the tall plant's two families are nearly one
+ *  length, which is why the phone read right. So each FAMILY of lines takes `FEE_TRIP_S` over its own
+ *  longest ride: the multiple of the plant's pace (the fees') a family's rides run at. Every ride of a
+ *  family keeps one speed, so the delegators' beads released together still part together at each tee.
+ *  1 with no ride of the family, or no fee pace to compare with. */
+export function ridePace(longestRide: number, plantSpeed: number): number {
+  if (!(longestRide > 0) || !(plantSpeed > 0)) return 1;
+  return longestRide / FEE_TRIP_S / plantSpeed;
 }

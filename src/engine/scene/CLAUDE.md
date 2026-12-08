@@ -876,9 +876,14 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
 
 - **It ENTERS in the other views' three stages** (user, 2026-12-08: "load the view like others do, same
   re-usable pattern, load furniture etc"). (1) The FURNITURE builds on the transition's furniture alpha
-  — vessels, bases, signs, rules, the two circles. (2) The PIPES ride the IN phase's longer placement
-  clock (`settleAlpha`, smoothed — `setViewAlpha(a, settle)`), the place every other view gives its
-  nodes' flight, so the vessels stand first and the pipes join them. (3) The SUBJECT-ARRIVAL BEAT, the
+  — vessels, bases, signs, rules, the two circles. (2) The PIPES LAY THEMSELVES on the IN phase's longer
+  placement clock (`settleAlpha`, smoothed — `setViewAlpha(a, settle)`), the place every other view gives
+  its nodes' flight (user, same day: "Make the pipes lay themselves along their runs"): every pipe's glass
+  is drawn up to one moving FRONT along the flow, with a glowing tip behind it — from Issued along the
+  header and down each drop as the front reaches its tee, from each holder up its fee lane and on into
+  Removed, along each staking pipe. `domain/pipeLay.ts` measures a point's distance as the earliest any
+  bead ride through it has travelled there, baked once per layout into a per-vertex `aLay`
+  (`SupplyView._bakeLay`, ~7 ms) that the shared glass shader discards past `uLay`. (3) The SUBJECT-ARRIVAL BEAT, the
   Engine's begin/release pair (`entryBeatBoundary.test.ts` lists this view): held through the
   choreography, released at its completion edge, each tank's CONTENTS fall into their vessel on the
   shared fall (`entryBeat.entryStep`), column after column along the plant's long axis, each column's
@@ -979,6 +984,13 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   it ends in an ELBOW and the collector starts where that elbow ends (`ELBOW_REACH`, `elbowed`: open
   there, capped at Removed) instead of butting into a capped stub; `elbowSplit` lets a path's LAST leg be
   all elbow for it. A payer-less network's Community riser stands clear of that elbow (`FEE_COM_OFF`).
+- **THE MINT'S RIDES TAKE THE SAME 3-SECOND TRIP** (user, 2026-12-08: "On normal mode, the issued
+  bead animations is much slower than the fee output. On phone its fine"): the wide plant's mint rides
+  run up to ~59 units against its fee lines' ~15, so at the fee pace an Issued bead took up to 11 s; the
+  tall plant's two families are nearly one length. Every mint line (and the delegators' rides on along
+  the staked row) rides at one multiple of the plant's pace (`beads.ridePace`, `BeadFlow.release`'s
+  `pace`) that runs the longest of them in `FEE_TRIP_S` — ~3.8× in the wide plant, ~1 on the phone — so
+  the delegators' beads still part together. The bullet below is the fee half of it.
 - **ONE BEAD SPEED PER PLANT, from a 3-second fee trip** (user, 2026-12-07: the fee beads "take a long
   time to enter on phone while on normal they are a bit too quick, because the tubes are placed
   differently" → "Yes, 3sec"): `setLayout` sets the flow's pace (`beads.feePace`, `BeadFlow.setPace`) so a

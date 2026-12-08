@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BeadFlow, FEE_TRIP_S, feePace } from "./beads";
+import { BeadFlow, FEE_TRIP_S, feePace, ridePace } from "./beads";
 
 type Probe = { [k: string]: unknown };
 const collect = (f: BeadFlow) => {
@@ -188,5 +188,24 @@ describe("the fee trip", () => {
     f.setPace(1, 4);
     f.step(1);
     expect(collect(f)[0].t * 10).toBeCloseTo(6, 10);
+  });
+});
+
+describe("the mint's trip", () => {
+  it("a family's longest ride takes FEE_TRIP_S at its multiple of the plant's pace", () => {
+    const plant = feePace(15, { pitch: 0.7, speed: 8 }).speed; // 5 units/s
+    const k = ridePace(60, plant);
+    expect(k).toBeCloseTo(4, 10);
+    expect(60 / (plant * k)).toBeCloseTo(FEE_TRIP_S, 10);
+    expect(ridePace(0, plant)).toBe(1);
+    expect(ridePace(60, 0)).toBe(1);
+  });
+  it("a ride released at a pace runs that many times faster, its lane's gap in time unchanged", () => {
+    const f = new BeadFlow(16, 0.5, 2);
+    f.release("drop.protocol", 2, 40, 0, 1, 3); // 6 units/s, entries 0.25 s apart
+    f.step(1);
+    const ts = collect(f).map((b) => b.t * 40).sort((a, b) => b - a);
+    expect(ts[0]).toBeCloseTo(6, 10);
+    expect(ts[1]).toBeCloseTo(4.5, 10);
   });
 });
