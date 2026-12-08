@@ -74,21 +74,18 @@ export type PlantLayout = {
    *  t-junction instead?"): a branch off a pipe that carries on is a fitting, a bend is for a pipe
    *  that turns. `at` the junction, `run` the through pipe's direction, `branch` the direction the
    *  branch leaves in (unit vectors); drawn as part of `pipe`, and only while a tank it `serves`
-   *  stands when it names any. */
-  /** `wide`: a tee on a fitting-wide pipe (the fees' manifold), drawn a size up so it reads as a part. */
+   *  stands when it names any. `wide`: a tee on a fitting-wide pipe (the fees' manifold), drawn a size
+   *  up so it reads as a part. */
   tees: { pipe: PipeId; at: Vec3; run: Vec3; branch: Vec3; serves?: PlantId[]; wide?: boolean }[];
   /** A pipe DRAWN IN PIECES instead of one tube, each piece lit with the tanks it `serves` (user,
    *  2026-12-05: under Treasury "the top tube extends too long"): the mint header, cut at every drop —
    *  a piece carries the mint of every drop beyond it, so under a container the header is lit from
-   *  Input to that container's drop and no further. The pieces always stand. */
-  /** `wide`: a fitting's width (the fees' manifold); `capped`: its far end (one not on a fitting) is
-   *  closed; `elbowed`: its first end meets an elbow fitting, so it stays open there, capped or not. */
+   *  Input to that container's drop and no further. The pieces always stand. `wide`: a fitting's width
+   *  (the fees' collector); `capped`: its far end (one not on a fitting) is closed; `elbowed`: its first
+   *  end meets an elbow fitting, so it stays open there, capped or not. */
   pieces: { pipe: PipeId; serves: PlantId[]; run: Vec3[]; wide?: boolean; capped?: boolean; elbowed?: boolean }[];
   /** The Issued and Removed terminals' centres: one height, each over its pipe. */
   terminals: Terminal[];
-  /** Each plane's scale lines: the base (`y`) and height (`h`) of its tanks; where the lines stand
-   *  between is the readings' (`scaleMarks`). */
-  scaleLines: { plane: "liquid" | "staked"; y: number; h: number }[];
   /** A PIPE RIDDEN BACKWARDS ALONG ANOTHER'S TUBE (user, 2026-12-06: "Instead of the in/out pipes for
    *  staking, use one pipe (it can just flow in two directions if needed)"): a container's lock and
    *  its unstake share ONE tube between its liquid and its staked tank — `lock.<tank>` is the pipe
@@ -168,9 +165,6 @@ export const FILM_MIN = 0.01;
 export const STAKED_HEADER_Y = 4.85;
 
 const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "community", "metagraphs"];
-/** How far left of its column's middle a wide column's one staking pipe stands: centred (user,
- *  2026-12-06: "center the in/out staking pipes"). */
-const VALVE_DX = 0;
 /** WHERE A PIPE MEETS A TANK'S FACE, as a fraction across it (user, 2026-12-08: "a consistent rule
  *  where to place if middle section is taken, e.g. at 20% and 80%"): at its MIDDLE, and where the
  *  middle is taken, at `low` or `high`. On the phone a face is a tank's side and the fractions are of
@@ -180,7 +174,7 @@ const VALVE_DX = 0;
 export const SIDE_PORT = { low: 0.2, mid: 0.5, high: 0.8 } as const;
 /** How far left of its column's middle the staked row's stub enters a wide staked tank's top (user,
  *  2026-12-08: "move the entry point a bit to the left so that it does not overlap with the pipe
- *  connecting to its liquid container" — the staking pipe stands on the middle, `VALVE_DX`): `SIDE_PORT`'s
+ *  connecting to its liquid container" — the staking pipe stands on the column's middle): `SIDE_PORT`'s
  *  `low` across the top. Inside the rim at the header's depth (`STAKED_HEADER_DZ`). */
 export const STAKED_STUB_DX = (SIDE_PORT.mid - SIDE_PORT.low) * TANK_SIZE.w;
 const TEAM_TANKS = ["treasury", "stardust", "foundation", "bridge"] as const;
@@ -919,8 +913,9 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   const reverse: PlantLayout["reverse"] = new Map();
   for (const g of Object.keys(LIQ_X) as LiquidTank[]) {
     const sx = LIQ_X[g];
-    // ONE tube, straight down the column's middle; an unstake rides it back up (`reverse`).
-    pipes.set(`lock.${g}`, [[sx - VALVE_DX, LIQ_Y, PLANT_Z], [sx - VALVE_DX, STK_Y + h, PLANT_Z]]);
+    // ONE tube, straight down the column's middle (user, 2026-12-06: "center the in/out staking
+    // pipes"); an unstake rides it back up (`reverse`).
+    pipes.set(`lock.${g}`, [[sx, LIQ_Y, PLANT_Z], [sx, STK_Y + h, PLANT_Z]]);
     reverse.set(`payout.${g}`, `lock.${g}`);
     anchors.set(`valve.${g}`, [sx, valveY, PLANT_Z]);
   }
@@ -946,10 +941,6 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
     arrangement: "wide", signs, labels, reverse, tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = tagAt(t); return [t.id, [at[0], at[1] - TAG.gap, at[2]]]; })), tagH: TAG.h, tagW: 1, tagType: 1,
     locks: locksOf(tanks, LOCK_MARK.size, LOCK_MARK.gap), lockSize: LOCK_MARK.size,
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors,
-    scaleLines: [
-      { plane: "liquid", y: LIQ_Y, h },
-      { plane: "staked", y: STK_Y, h },
-    ],
   };
 }
 
@@ -1148,10 +1139,6 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
     locks: locksOf(tanks, LOCK_MARK.sizeTall, LOCK_MARK.gapTall), lockSize: LOCK_MARK.sizeTall,
     tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = tagAt(t); return [t.id, [at[0], at[1] - TAG.gapTall, at[2]]]; })),
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors,
-    scaleLines: [
-      { plane: "liquid", y: base.treasury, h },
-      { plane: "staked", y: base.treasury, h },
-    ],
   };
 }
 

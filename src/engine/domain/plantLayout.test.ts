@@ -239,7 +239,6 @@ describe("plantLayout", () => {
     const deck = L.brackets.filter((b: BracketFrame) => b.id === "deck");
     expect(deck.map((b) => b.side).sort()).toEqual(["in", "out"]);
     expect(L.brackets.some((b) => b.id === "locked")).toBe(false);
-    expect(L.scaleLines).toHaveLength(2);
   });
   it("nothing stands under the tanks: the layout names no pad, upright or pane; Locked has no tank in the scene", () => {
     for (const arrangement of ["wide", "tall"] as const) {

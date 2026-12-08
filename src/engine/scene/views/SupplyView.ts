@@ -449,16 +449,6 @@ interface Machine extends Unit {
   head: THREE.Mesh | null;
   out: boolean;
 }
-/** THE PORTS' LOOK: the rim's width `t` (world), its segments, the dim rim's opacity `track`, the lit
- *  rim's `arc`, the hub's radius, how long a fee's light holds before it cuts out (`flashS`; a tank's entering-bead light fades over the same), and the names'
- *  sign height and its gap over the port. */
-// THE EPOCH'S FILL READS (user, 2026-12-06: "the filling of the mint circle based on epoch is hard
-// to see, needs a bit more design / contrast"): Mint's lit rim is wider than the track it runs over
-// (`arcT`), the face fills behind it as a sector (`pie`), and a bright head (`headR`)
-// marks where the epoch stands now, the one part that glows; the track steps back (`track`) so the two read apart.
-// Fees answers the same way (user, same day: "same outer ring width and color … good contrast like
-// you fixed for the mint"): a landing fee lights the same wide rim whole in its network's colour,
-// over the same faint face.
 /** A piece of pipe lit on its own rule: a header piece or stub with the tanks it serves, a fitting, a
  *  filler. `via` is the pipe whose look it wears while lit — its own, or the subject line that lights
  *  it through it. A TEE that serves no tank (`at`, its point) lights with its own pipe or with any lit
@@ -472,6 +462,19 @@ type Stub = {
   unless?: readonly PlantId[]; litBy?: readonly PlantId[]; needs?: readonly PlantId[]; run?: readonly Vec3[]; at?: Vec3; meets?: Stub[];
 };
 
+// THE EPOCH'S FILL READS (user, 2026-12-06: "the filling of the mint circle based on epoch is hard
+// to see, needs a bit more design / contrast"): Mint's lit rim is wider than the track it runs over
+// (`arcT`), the face fills behind it as a sector (`pie`), and a bright head (`headR`)
+// marks where the epoch stands now, the one part that glows; the track steps back (`track`) so the two read apart.
+// Fees answers the same way (user, same day: "same outer ring width and color … good contrast like
+// you fixed for the mint"): a landing fee lights the same wide rim whole in its network's colour,
+// over the same faint face.
+/** THE PORTS' LOOK: the rim's width `t` (world), the lit rim's `arcT`, its segments, the dim rim's
+ *  opacity `track`, the lit rim's `arc`, the face's sector `pie`, the epoch head's radius `headR`, the
+ *  hub's radius, how long a fee's light holds before it cuts out (`flashS`; a tank's entering-bead light
+ *  fades over the same), how far along its ride a bead has ARRIVED (`arriveT`), the names' sign height
+ *  and its gap over the port, and the clocks' sign height (`clockH`, `clockHTall` on a phone) and their
+ *  gap over the name. */
 const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number; signH: number; signGap: number; clockH: number; clockHTall: number; clockOver: number }> =
   { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97, clockH: 1.6, clockHTall: 2.1, clockOver: 0.35, signH: 2.1, signGap: -0.35 };
 
@@ -524,16 +527,17 @@ export class SupplyView implements SceneView {
   private _tanks: Tank[] = [];
   /** Each tank by its id, for the bead that enters it. */
   private readonly _tankBy = new Map<PlantId, Tank>();
-  /** The staked row's header pieces and stubs, each with the staked tanks it serves. */
   /** Does this tank stand on the stage (shown)? The pipes' lit rule asks it. A stable closure. */
   private _standing = (id: PartId): boolean => this._tanks.some((t) => t.id === id && t.shown);
+  /** The pieces lit on their own rule (`Stub`): the header's pieces, the staked row's header and stubs,
+   *  the tees, the fillers and the last bend, each with the tanks it serves. */
   private _stubs: Stub[] = [];
   private _frames: Frame[] = [];
   /** The scale lines: their materials ride the FadeSet, built once per layout. */
   private _scale: THREE.Line[] = [];
-  /** Each tank's measuring marks (a fixed pool, placed by `_placeScale`) with its base and height, in
-   *  the tank's own frame. */
-  private _scaleRows: { y: number; h: number; lines: THREE.Line[] }[] = [];
+  /** Each tank's measuring marks (a fixed pool, placed by `_placeScale`) and its height; the marks stand
+   *  in the tank's own frame, whose origin is its base. */
+  private _scaleRows: { h: number; lines: THREE.Line[] }[] = [];
   /** The ledger supply in $DAG the marks' amounts are taken of; null while it is not read. */
   private _ledger: number | null = null;
   /** The marks' figures as last drawn, so a reading that moves nothing redraws nothing. */
@@ -888,7 +892,7 @@ export class SupplyView implements SceneView {
         this._scale.push(line);
         t.group.add(line);
       }
-      this._scaleRows.push({ y: 0, h: t.slot.h, lines });
+      this._scaleRows.push({ h: t.slot.h, lines });
     }
 
     this._applyRouting();
@@ -1481,7 +1485,7 @@ export class SupplyView implements SceneView {
     for (const row of this._scaleRows) {
       row.lines.forEach((line, i) => {
         line.visible = i < marks.length;
-        if (i < marks.length) line.position.y = row.y + marks[i]!.at * row.h;
+        if (i < marks.length) line.position.y = marks[i]!.at * row.h;
       });
     }
     const words = marks.map((m) => compactNumber(m.amount));
@@ -1879,9 +1883,6 @@ export class SupplyView implements SceneView {
     this._entryHold = false;
   }
 
-  /** The pipes' lay front at `_layT` (`pipeLay`): before the step nothing stands, then the front runs from
-   *  every line's source to the longest ride's end, then rests past everything. Reduced motion lays them
-   *  whole (the furniture's fade brings them). */
   /** How far a circle has arrived (`PORT_IN_S`): 0 before its side's pipes start laying, 1 outside the
    *  entry and with motion reduced. */
   private _portIn(out: boolean): number {
@@ -1890,6 +1891,9 @@ export class SupplyView implements SceneView {
     return smooth(Math.min(1, Math.max(0, (this._layT - (out ? LAY_IN_S : 0)) / PORT_IN_S)));
   }
 
+  /** The pipes' lay front at `_layT` (`pipeLay`): before the step nothing stands, then the front runs from
+   *  every line's source to the longest ride's end, then rests past everything. Reduced motion lays them
+   *  whole (the furniture's fade brings them). */
   private _layFront(): number {
     if (!this._entering || this._still) return LAID;
     if (this._layT < 0) return -1;
@@ -2252,7 +2256,6 @@ export class SupplyView implements SceneView {
       st.mat.uniforms.uColor.value.setHex(p.hue);
       st.mat.uniforms.uRim.value = light ? PLANT_LOOK.tubeRimPaper : PLANT_LOOK.tubeRim;
     }
-    this._dirty = true;
     // Issued's epoch fill is a live instrument and keeps the accent; Removed's rim is the fee's colour.
     for (const m of this._machines) { m.mat.color.setHex(ink); m.rimMat.color.setHex(ink); m.arcMat.color.copy(this._accentC); m.pieMat?.color.copy(this._accentC); }
     this._dirty = true;
