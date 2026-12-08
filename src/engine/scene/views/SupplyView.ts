@@ -589,8 +589,10 @@ export class SupplyView implements SceneView {
   private _feeAt: number | null = null;
   private _feeArrived = false;
   private _ageS = -1;
-  /** The colour of the fee whose light the Fees port is showing: the network of the last bead that
-   *  reached it (its fee line's hue), the structure ink when no bead ran (reduced motion). */
+  /** Whose fee the Fees port's light is showing: the fee line of the last bead that reached it, null
+   *  when no bead ran (reduced motion) — then the accent. Its colour is read per frame (`_flashCol`), so a
+   *  theme flip mid-flash re-tints it with the line's hue or the accent of the new ground. */
+  private _flashBy: Pipe | null = null;
   private readonly _flashCol = new THREE.Color();
   /** The fee line that is the subject (hovered or committed), whose colour the Removed circle wears
    *  as a landing bead's (user, 2026-12-08: "When we hover a fee pipe, also color the removed circle
@@ -696,7 +698,7 @@ export class SupplyView implements SceneView {
       if (t >= PORT.arriveT) {
         const r = this._rides.get(pipe);
         const q = r ? r.p : p;
-        if (q && q.fee) { this._feeFlash = PORT.flashS; this._flashCol.setHex(q.hue); this._feeArrives(); }
+        if (q && q.fee) { this._feeFlash = PORT.flashS; this._flashBy = q; this._feeArrives(); }
         // A bead entering a tank lights it, and the light fades as the Fees port's does. The ride's own
         // end first: an unstake rides the staking pipe's unit backwards, into the liquid tank.
         const tank = r ? r.end : p?.end;
@@ -1287,7 +1289,7 @@ export class SupplyView implements SceneView {
   /** A fee landed (event-time, reduced motion: no bead runs): Output's rim lights and fades. */
   feeLanded(): void {
     this._feeFlash = PORT.flashS;
-    this._flashCol.copy(this._accentC);
+    this._flashBy = null;
     this._feeArrives();
   }
 
@@ -2078,7 +2080,7 @@ export class SupplyView implements SceneView {
       // The Fees port wears the arriving fee's colour while its light fades: the rim whole, the
       // face blended back to the structure ink.
       if (m.out) {
-        const col = flash ? this._flashCol : this._lineCol;
+        const col = !flash ? this._lineCol : this._flashBy ? this._flashCol.setHex(this._flashBy.hue) : this._accentC;
         m.arcMat.color.copy(col);
         m.mat.color.lerp(col, glow);
       }
@@ -2260,6 +2262,7 @@ export class SupplyView implements SceneView {
     for (const g of this._geo) g.dispose();
     // A re-layout's pipes are new: beads on the old ones are dropped with them.
     this._flow.clear();
+    this._flashBy = null;
     this._pipes = [];
     this._pipeBy.clear();
     this._rides.clear();
