@@ -1056,16 +1056,11 @@ export class SupplyView implements SceneView {
         // fitting is replaced by a plain rounded turn of the pipe into its tank.
         {
           const em = vesselGlass(this._keyDir);
-          const way = roundPath([
+          const elbow = this._elbow([
             [f.at[0] - f.run[0] * TEE.run, f.at[1] - f.run[1] * TEE.run, f.at[2] - f.run[2] * TEE.run], f.at,
             [f.at[0] + f.branch[0] * TEE.branch, f.at[1] + f.branch[1] * TEE.branch, f.at[2] + f.branch[2] * TEE.branch],
-          ], PIPE_BEND); // event-time
-          const eg = new THREE.TubeGeometry(new PolyCurve(way), 16, TEE.r, 16, false); // event-time
-          this._geo.push(eg);
-          const elbow = this._fitting(new THREE.Mesh(eg, em)); // event-time
-          elbow.renderOrder = 2;
+          ], em);
           elbow.visible = false;
-          this.group.add(elbow);
           this._stubs.push({ serves: f.serves, unless: beyond, tube: elbow, mat: em, of: pipe, lit: true });
         }
         if (beyond.length) {
