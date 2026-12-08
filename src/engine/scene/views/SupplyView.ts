@@ -81,7 +81,7 @@ import * as THREE from "three";
 import { FOCUS_ROWS, emphasisK } from "../../domain/dimModel";
 import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow, feePace, ridePace } from "../../domain/beads";
-import { ENTRY_FALL, entryStep } from "../../domain/entryBeat";
+import { ENTRY_FALL, entryStepInto, type EntryStep } from "../../domain/entryBeat";
 import { layAt, laySegments, segmentsNear } from "../../domain/pipeLay";
 import { pointAt, polyline, reversed, type Polyline } from "../../domain/polyline";
 import { smooth } from "../../domain/nodeLayout";
@@ -355,6 +355,10 @@ interface Tank extends Unit {
   shown: boolean;
   /** A measured zero: the fill stands at the film, muted by `PLANT_LOOK.plate`. */
   plate: boolean;
+  /** Its panel (`makePanel`, its share, words from `setReadings`) and a staked tank's lock
+   *  (`PlantLayout.locks`), both shown while it stands; null where the layout hangs none. */
+  panel: THREE.Mesh | null;
+  lock: THREE.Mesh | null;
   /** A staked tank's holder-group index (the pulse timers'), -1 for every other tank. */
   gi: number;
   /** A staked tank's unbonding compartment (null on every other tank), and its share of the fill. */
@@ -391,8 +395,10 @@ interface Pipe extends Unit {
   tubes: THREE.Mesh[];
   tubeMat: GlassMaterial;
   proxies: THREE.Mesh[];
-  /** The polyline its beads ride (`domain/polyline`). */
+  /** The polyline its beads ride (`domain/polyline`), and the tank a bead entering it lights at the
+   *  ride's end (`rideEnd`, resolved once per layout), null for none. */
   path: Polyline;
+  end: Tank | null;
   /** A fee line (the transfers' and the unlisted networks' too): dims off the filter's line. */
   fee: boolean;
   /** Off-filter multiplier (1, or the row's surviving `1 − dim`). */
@@ -523,10 +529,6 @@ export class SupplyView implements SceneView {
   private _anchors: ReadonlyMap<LabelId, Vec3> = new Map();
   /** The signs: each holder group's name under its column, each shelf's at its right end. */
   private _signs: THREE.Mesh[] = [];
-  /** Each tank's panel (`makePanel`), shown while its tank stands; its words from `setReadings`. */
-  private _panels = new Map<PlantId, THREE.Mesh>();
-  /** Each staked tank's lock (`PlantLayout.locks`), shown with its tank. */
-  private _locks = new Map<PlantId, THREE.Mesh>();
   private _readings: ReadonlyMap<PlantId, TankReading | null> = new Map();
   /** The last levels handed in, re-applied after a re-layout. */
   private _levels: ReadonlyMap<PlantId, number | null> = new Map();
@@ -535,7 +537,7 @@ export class SupplyView implements SceneView {
   private readonly _pipeBy = new Map<PipeId, Pipe>();
   /** The branch rides of a pipe whose beads part at a tee (`layout.branches`): each one's polyline,
    *  the tank it ends in and the pipe it belongs to (its colour and emphasis). */
-  private readonly _rides = new Map<RideId, { path: Polyline; to: PartId; p: Pipe }>();
+  private readonly _rides = new Map<RideId, { path: Polyline; to: PartId; end: Tank | null; p: Pipe }>();
   private _machines: Machine[] = [];
   /** The identity scene map (network → hue), handed in by the Engine. */
   private _sceneMap: Readonly<Record<string, number>> = {};
@@ -687,11 +689,12 @@ export class SupplyView implements SceneView {
       // A FEE REACHING THE PORT LIGHTS IT IN ITS NETWORK'S COLOUR (user, 2026-12-06): the bead is
       // $DAG, one colour everywhere; whose fee it is is the pipe's colour and then the port's.
       if (t >= PORT.arriveT) {
-        const q = this._rides.get(pipe)?.p ?? p;
+        const r = this._rides.get(pipe);
+        const q = r ? r.p : p;
         if (q && q.fee) { this._feeFlash = PORT.flashS; this._flashCol.setHex(q.hue); this._feeArrives(); }
-        // A bead entering a tank lights it, and the light fades as the Fees port's does.
-        const end = rideEnd(pipe);
-        const tank = end != null ? this._tankBy.get(end) : undefined;
+        // A bead entering a tank lights it, and the light fades as the Fees port's does. The ride's own
+        // end first: an unstake rides the staking pipe's unit backwards, into the liquid tank.
+        const tank = r ? r.end : p?.end;
         if (tank) tank.arrive = PORT.flashS;
       }
     };
@@ -768,7 +771,7 @@ export class SupplyView implements SceneView {
       this.group.add(g);
       const bracket = isBracketId(slot.id) ? slot.id : bracketOf(slot.id);
       this._tanks.push({
-        id: slot.id, bracket, slot, group: g, shell, shellMat, edgeMat, fill, fillMat, capMat, trimMat, rindMat, frosted, shown: false, plate: false,
+        id: slot.id, bracket, slot, group: g, shell, shellMat, edgeMat, fill, fillMat, capMat, trimMat, rindMat, frosted, shown: false, plate: false, panel: null, lock: null,
         gi: slot.plane === "staked" ? groupIndex(slot.id) : -1, unb, unbMat, unbFrac: 0,
         slosh, tx: 0, tz: 0, vx: 0, vz: 0, omega: SLOSH.omega * (1 + SLOSH.spread * Math.sin(this._tanks.length * 2.4)),
         presence: 1, presenceT: 1, focus: 0, focusT: 0, arrive: 0,
@@ -786,18 +789,18 @@ export class SupplyView implements SceneView {
     // EACH STAKED TANK'S LOCK stands beside it (`PlantLayout.locks`; user, 2026-12-08: no "Liquid" /
     // "Staked" words, and the lock "large and next to the container"), shown with its tank.
     for (const [id, at] of L.locks) {
-      const lock = makeLock(this._colors, at[0], at[1], at[2], L.lockSize);
+      const t = this._tankBy.get(id);
+      if (!t) continue;
+      const lock = t.lock = makeLock(this._colors, at[0], at[1], at[2], L.lockSize);
       lock.visible = false;
-      this._locks.set(id, lock);
       this._signs.push(lock);
     }
     // EACH TANK'S PANEL hangs from its pad's front edge (`PlantLayout.tags`): its share.
-    for (const t of L.tanks) {
+    for (const t of this._tanks) {
       const at = L.tags.get(t.id);
       if (!at) continue;
-      const panel = makePanel(this._colors, at[0], at[1], at[2] + 0.02, t.w * L.tagW, L.tagH, L.tagType);
+      const panel = t.panel = makePanel(this._colors, at[0], at[1], at[2] + 0.02, t.slot.w * L.tagW, L.tagH, L.tagType);
       panel.visible = false;
-      this._panels.set(t.id, panel);
       this._signs.push(panel);
     }
     this._writePanels();
@@ -1093,7 +1096,7 @@ export class SupplyView implements SceneView {
     }
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: Pipe = {
-      id, bracket, pipe, op: 0, tubes, tubeMat, proxies, path: ride,
+      id, bracket, pipe, op: 0, tubes, tubeMat, proxies, path: ride, end: this._endOf(pipe),
       fee: feeNetOf(id) != null, filterMul: 1, hue: 0, plain: true, on: !isCommunityLine(pipe),
       valve: valveTankOf(id) != null, wake: 0, wakeT: 0, hold: 0, live: false,
       presence: 1, presenceT: 1, focus: 0, focusT: 0,
@@ -1105,13 +1108,19 @@ export class SupplyView implements SceneView {
     // pipe): the same polyline reversed, this pipe's own unit, so the tube wakes and lights as one.
     for (const [rev, of] of this._layout?.reverse ?? []) {
       if (of !== pipe) continue;
-      this._rides.set(rev, { path: reversed(ride), to: (pipeTanks(rev)[0] ?? "manifold") as PartId, p: unit });
+      this._rides.set(rev, { path: reversed(ride), to: (pipeTanks(rev)[0] ?? "manifold") as PartId, end: this._endOf(rev), p: unit });
       this._pipeBy.set(rev, unit);
     }
     // Its branch rides (a pipe whose beads part at a tee): the same rounding, one polyline per tank.
     for (const br of this._layout?.branches.get(pipe) ?? []) {
-      this._rides.set(br.ride, { path: polyline(roundPath(br.path, PIPE_BEND)), to: br.to, p: unit });
+      this._rides.set(br.ride, { path: polyline(roundPath(br.path, PIPE_BEND)), to: br.to, end: this._endOf(br.ride), p: unit });
     }
+  }
+
+  /** The tank a ride ends in (`rideEnd`), as drawn (event-time: the tanks are built before the pipes). */
+  private _endOf(ride: RideId): Tank | null {
+    const end = rideEnd(ride);
+    return end != null ? this._tankBy.get(end) ?? null : null;
   }
 
   /** WHICH OF EACH FEE LINE'S TWO PATHS A NETWORK USES (event-time: the wallets reading changed): a
@@ -1358,10 +1367,8 @@ export class SupplyView implements SceneView {
         if (this._entering) this._entryStep(t);
         changed = true;
       }
-      const panel = this._panels.get(t.id);
-      if (panel) panel.visible = shown;
-      const lock = this._locks.get(t.id);
-      if (lock) lock.visible = shown;
+      if (t.panel) t.panel.visible = shown;
+      if (t.lock) t.lock.visible = shown;
       // Three states: no reading (null) is the empty shell; a measured zero is a PLATE, the film
       // drawn muted; anything else is its level.
       const plate = shown && share === 0;
@@ -1408,10 +1415,11 @@ export class SupplyView implements SceneView {
   }
 
   private _writePanels(): void {
-    for (const [id, panel] of this._panels) {
-      const w = panelWords(this._readings.get(id));
+    for (const t of this._tanks) {
+      if (!t.panel) continue;
+      const w = panelWords(this._readings.get(t.id));
       // The share alone: the scale marks already state the amount.
-      setPanelText(panel, w.share, w.amount);
+      setPanelText(t.panel, w.share, w.amount);
     }
   }
 
@@ -1863,13 +1871,13 @@ export class SupplyView implements SceneView {
    *  later), then how far its contents have grown and their presence at `_entrySec`. Reduced motion
    *  takes the presences alone: nothing falls or grows. */
   private _entryStep(t: Tank): void {
-    const v = !this._entering || this._still ? null : entryStep(this._entryT, Math.max(t.entryStart, t.onAt));
+    const v = !this._entering || this._still ? null : entryStepInto(this._entryT, Math.max(t.entryStart, t.onAt), _fall);
     t.land = v ? v.fade : 1;
     t.group.visible = t.shown && (!v || v.p > 0);
     const y = t.slot.y + (v ? v.drop * t.slot.h * VESSEL_LIFT : 0);
     if (t.group.position.y !== y) t.group.position.y = y;
     const parked = this._entrySec === Infinity;
-    const st = parked ? null : entryStep(this._entrySec, t.entryStart);
+    const st = parked ? null : entryStepInto(this._entrySec, t.entryStart, _grow);
     const grow = st && !this._still ? 1 - (1 - st.p) * (1 - st.p) : 1;
     t.entry = st ? st.fade : 1;
     if (grow !== t.grow) { t.grow = grow; this._placeFill(t, this._levelOf(t)); }
@@ -1964,15 +1972,15 @@ export class SupplyView implements SceneView {
     // A STAKED TANK'S LOCK ANSWERS ITS TANK (user, 2026-12-08: "dim/highlight the lock icon as well"):
     // it steps back with the vessel's presence and turns from the words' ink to the accent with its
     // eased focus, the vessel's own two channels — so a lit holder's lock lights with it.
-    for (const [id, lock] of this._locks) {
-      const t = this._tankBy.get(id);
-      if (!t) continue;
-      const m = lock.material as THREE.MeshBasicMaterial;
-      m.opacity = SIGN.op * la * t.entry * Math.min(1, t.presence + t.focus);
-      m.color.copy(this._wordC).lerp(this._accentC, Math.min(1, t.focus));
-    }
     // A tank's panel states its contents' share, so it never stands before them.
-    for (const [id, panel] of this._panels) (panel.material as THREE.MeshBasicMaterial).opacity = SIGN.op * la * (this._tankBy.get(id)?.entry ?? 1);
+    for (const t of this._tanks) {
+      if (t.lock) {
+        const m = t.lock.material as THREE.MeshBasicMaterial;
+        m.opacity = SIGN.op * la * t.entry * Math.min(1, t.presence + t.focus);
+        m.color.copy(this._wordC).lerp(this._accentC, Math.min(1, t.focus));
+      }
+      if (t.panel) (t.panel.material as THREE.MeshBasicMaterial).opacity = SIGN.op * la * t.entry;
+    }
     // THE FEES PORT POPS, IT DOES NOT FADE (user, 2026-12-06: "drop the fade to make it more pop"):
     // full colour for `PORT.flashS`, then straight back to rest.
     const flash = this._feeFlash > 0 ? 1 : 0;
@@ -2226,8 +2234,6 @@ export class SupplyView implements SceneView {
     for (const l of this._scale) l.removeFromParent();
     for (const sg of this._signs) disposeSign(sg);
     this._signs = [];
-    this._panels.clear();
-    this._locks.clear();
     this._epochSign = this._ageSign = null;
     for (const p of this._pipes) {
       p.tubeMat.dispose();
@@ -2264,6 +2270,9 @@ export class SupplyView implements SceneView {
   }
 }
 
+/** The entry's two per-tank steps, written per frame (`entryStepInto`, rule 5). */
+const _fall: EntryStep = { p: 0, drop: 0, fade: 0 };
+const _grow: EntryStep = { p: 0, drop: 0, fade: 0 };
 const _pale = new THREE.Color();
 const _ground = new THREE.Color();
 const _tone = new THREE.Color();

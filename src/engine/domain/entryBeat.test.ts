@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ENTRY_FALL, ENTRY_STAG, REGISTER_BEAT, entryStep, entryTotal } from "./entryBeat";
+import { ENTRY_FALL, ENTRY_STAG, REGISTER_BEAT, entryStep, entryStepInto, entryTotal } from "./entryBeat";
 
 describe("entryBeat — the arrival drop's shape, shared by the chamber and the base rings", () => {
   it("a row is held high and dark before its start, lands at its fall's end", () => {
@@ -12,6 +12,13 @@ describe("entryBeat — the arrival drop's shape, shared by the chamber and the 
     expect(half.drop).toBeCloseTo(0.75, 9); // 1 − p²: still three quarters up at half time
     expect(half.fade).toBeCloseTo(0.8, 9); // p × 1.6
     expect(entryStep(ENTRY_FALL * 0.7, 0).fade).toBe(1);
+  });
+  it("entryStepInto writes the same state into the caller's object and hands it back", () => {
+    const out = { p: -1, drop: -1, fade: -1 };
+    for (const t of [0, 0.1, 0.3, 1]) {
+      expect(entryStepInto(t, 0.05, out)).toBe(out);
+      expect(out).toEqual(entryStep(t, 0.05));
+    }
   });
   it("the whole beat is one fall plus the stagger of every row after the first", () => {
     expect(entryTotal(1)).toBe(ENTRY_FALL);
