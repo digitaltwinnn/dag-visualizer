@@ -4,7 +4,7 @@
 // never an id or an instrument code. Pure: the catalog is static data.
 import { METAGRAPHS } from "@/src/engine/config";
 import type { HolderGroup } from "@/src/data/supplyFacts";
-import { UNLISTED_FEE_LINE, isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
+import { UNLISTED_FEE_LINE, familyOf, isBracketId, tailOf, type PlantId } from "@/src/engine/domain/plantLayout";
 
 const GROUP_NAMES: Readonly<Record<HolderGroup, string>> = {
   team: "Team",
@@ -39,11 +39,8 @@ const NAMES: Readonly<Record<string, string>> = {
 /** A network's name from the catalog, else what it is called on the wire (an unlisted address). */
 const catalogName = (netId: string): string => METAGRAPHS.find((m) => m.id === netId)?.name ?? netId;
 
-/** The family of a part id — the part before its first dot ("stk", "valve", "fee"), "" for none. */
-const familyOf = (id: string): string => (id.includes(".") ? id.slice(0, id.indexOf(".")) : "");
-
 /** Whose a staked tank or a valve pair is: its liquid tank's name ("Treasury", "Exchanges"). */
-const groupOf = (id: string): string => NAMES[`liq.${id.slice(id.indexOf(".") + 1)}`] ?? id;
+const groupOf = (id: string): string => NAMES[`liq.${tailOf(id)}`] ?? id;
 
 /** What the plant calls this bracket or part. A fee line is its network's ("Dor fees"), named by
  *  `netName` (the catalog's by default). */
@@ -53,7 +50,7 @@ export function plantName(id: PlantId, netName: (netId: string) => string = cata
   const family = familyOf(id);
   if (family === "stk") return `${groupOf(id)} staked`;
   if (family === "valve") return `${groupOf(id)} staking`;
-  if (family === "fee") return `${netName(id.slice(4))} fees`;
+  if (family === "fee") return `${netName(tailOf(id))} fees`;
   return id;
 }
 
@@ -129,6 +126,6 @@ const ROW_NAMES: Readonly<Record<string, string>> = {
 export function plantRowName(id: PlantId, netName: (netId: string) => string = catalogName): string {
   const fixed = ROW_NAMES[id];
   if (fixed) return fixed;
-  if (familyOf(id) === "fee") return netName(id.slice(4));
+  if (familyOf(id) === "fee") return netName(tailOf(id));
   return plantName(id, netName);
 }

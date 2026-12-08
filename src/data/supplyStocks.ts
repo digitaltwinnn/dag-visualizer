@@ -19,7 +19,7 @@
 // the held ledger as its denominator. Σ planes = total_now + locked = ledger + the mint since
 // `ledgerAt`: the planes may exceed the held ledger by that much, which is expected, not a mismatch,
 // and nothing clamps or flags it.
-import type { PlantId } from "@/src/engine/domain/plantLayout";
+import { familyOf, tailOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import type { LiquidTank } from "./supplyFacts";
 import { compactDag, percentWords } from "@/src/util/format";
 
@@ -156,11 +156,10 @@ export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | nul
   const nets = holders.unreadNets.length;
   for (const id of ids) {
     if (id === "locked") { out.set(id, reading(p.locked)); continue; }
-    const dot = id.indexOf(".");
-    const name = id.slice(dot + 1);
+    const name = tailOf(id);
     if (name === "community") {
       // The remainder: a ceiling while any named wallet (or network) it subtracts was not read.
-      const liq = id.slice(0, dot) === "liq";
+      const liq = familyOf(id) === "liq";
       const missing = nets + sumNamed(liq ? holders.unread.liquid : holders.unread.staked);
       const r = reading(liq ? holders.liquid.community : holders.staked.community);
       if (missing > 0) r.ceiling = true;
@@ -169,7 +168,7 @@ export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | nul
       continue;
     }
     const extra = name === "metagraphs" ? nets : 0;
-    if (id.slice(0, dot) === "liq") {
+    if (familyOf(id) === "liq") {
       const t = name as LiquidTank;
       out.set(id, named(holders.liquid[t], holders.unread.liquid[t], holders.read.liquid[t], extra));
     } else {

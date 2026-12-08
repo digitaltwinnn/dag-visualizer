@@ -13,7 +13,7 @@ import type { MintClass } from "@/src/data/supplyFacts";
 import { monthEpochs, monthFeeLines, monthInflation, monthIssued, monthIssuedBy, monthRemoved, type MonthRead } from "@/src/data/supplyMonth";
 import { inflationPercent, paceDays, secondsPerEpoch } from "@/src/data/supplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { UNLISTED_FEE_LINE, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
+import { UNLISTED_FEE_LINE, tailOf, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { identityHudCss } from "@/src/palette/identity";
 import { compactDag, dagAmount, percentWords } from "@/src/util/format";
 
@@ -45,7 +45,7 @@ const signed = (v: number): string => `${v > 0 ? "+" : v < 0 ? "−" : ""}${comp
  *  chain on the unlisted one, the transfers on theirs. */
 function feeRows(m: MonthRead) {
   const hueOf = (id: PipeId): string | null =>
-    id === UNLISTED_FEE_LINE ? null : id === "fee.transfers" ? "var(--primary)" : identityHudCss(id.slice(4));
+    id === UNLISTED_FEE_LINE ? null : id === "fee.transfers" ? "var(--primary)" : identityHudCss(tailOf(id));
   return [...monthFeeLines(m, PLANT_FEE_NETS)]
     .map(([id, n]) => ({ id, label: plantRowName(id as PlantId), hue: hueOf(id), n }))
     .sort((a, b) => b.n - a.n);

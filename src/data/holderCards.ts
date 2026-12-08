@@ -6,7 +6,7 @@
 // Rule 10 throughout: a sum over wallets some of which were not read is a FLOOR (`floor: true`, the
 // card says "at least") and states how many were not read; a tank the readings do not name is off the
 // stage and has no figure (null), never a 0.
-import { PARTS_OF, cardKindOf, type BracketId, type PlantId } from "@/src/engine/domain/plantLayout";
+import { PARTS_OF, cardKindOf, familyOf, tailOf, type BracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { exchangeName, feeDiscount, groupOf, type HolderPartition, type MetagraphWallet, type WalletReading } from "./holderGroups";
 import { TEAM_WALLETS, type HolderGroup, type LiquidTank } from "./supplyFacts";
 import type { TankReading } from "./supplyStocks";
@@ -18,7 +18,7 @@ type Readings = ReadonlyMap<PlantId, TankReading | null>;
  *  that still holds named wallets not read). */
 export type Figure = { amount: number; floor: boolean; ceiling: boolean };
 
-const liquidOf = (id: PlantId) => id.slice(0, 4) === "liq.";
+const liquidOf = (id: PlantId) => familyOf(id) === "liq";
 /** A bracket's tanks (its vessel parts); the deck holds flows, never a tank. */
 export const bracketTanks = (b: BracketId): readonly PlantId[] => (b === "deck" ? [] : PARTS_OF[b].filter((id) => cardKindOf(id) === "vessel"));
 
@@ -234,7 +234,7 @@ export function unbondingFractions(h: HolderPartition, queue: readonly Unbonding
  *  `undefined` when none of them has a reading source (off the stage), null while any is not read
  *  yet, else the sum with every bound and `disagree` carried. The group card's "Staked" line. */
 export function groupStaked(group: HolderGroup, readings: Readings): TankReading | null | undefined {
-  const tanks = bracketTanks(group).filter((t) => t.slice(0, 4) === "stk." && readings.has(t));
+  const tanks = bracketTanks(group).filter((t) => familyOf(t) === "stk" && readings.has(t));
   if (!tanks.length) return undefined;
   const out: TankReading = { amount: 0, share: 0 };
   for (const t of tanks) {
@@ -253,8 +253,8 @@ export function groupStaked(group: HolderGroup, readings: Readings): TankReading
 export function groupStakeAt(h: HolderPartition, group: HolderGroup): number | null {
   let at: number | null = null;
   for (const t of bracketTanks(group)) {
-    if (t.slice(0, 4) !== "stk.") continue;
-    const v = h.stakeAtOf[t.slice(4) as LiquidTank];
+    if (familyOf(t) !== "stk") continue;
+    const v = h.stakeAtOf[tailOf(t) as LiquidTank];
     if (v != null) at = at == null ? v : Math.min(at, v);
   }
   return at;
@@ -271,11 +271,10 @@ export function unreadOf(h: HolderPartition, id: PlantId): Unread {
     const wallets = h.wallets.filter((w) => place(w)?.group === id && (w.liquid == null || w.staked == null)).length;
     return { wallets, networks: networks(id) };
   }
-  const dot = id.indexOf(".");
-  const name = id.slice(dot + 1);
+  const name = tailOf(id);
   if (name === "community") return { wallets: 0, networks: 0 };
-  if (id.slice(0, dot) === "liq") return { wallets: h.unread.liquid[name as LiquidTank], networks: networks(name) };
-  if (id.slice(0, dot) === "stk") return { wallets: h.unread.staked[name as LiquidTank], networks: networks(name) };
+  if (familyOf(id) === "liq") return { wallets: h.unread.liquid[name as LiquidTank], networks: networks(name) };
+  if (familyOf(id) === "stk") return { wallets: h.unread.staked[name as LiquidTank], networks: networks(name) };
   return { wallets: 0, networks: 0 };
 }
 

@@ -2,7 +2,7 @@
 
 import { useStore } from "@/src/store/store";
 import { HOLDER_TANKS } from "@/src/data/supplyStocks";
-import { type PlantId } from "@/src/engine/domain/plantLayout";
+import { familyOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import { plantSceneName } from "@/src/data/plantNames";
 import { cn } from "@/lib/utils";
 import { VIEW_POLICIES } from "@/src/engine/domain/viewPolicy";
@@ -36,7 +36,7 @@ import { useBreakpoint } from "@/components/useBreakpoint";
  *  tank's and Locked's to its right — the name alone. */
 const BESIDE_LEFT = "-translate-x-full -translate-y-1/2 text-right";
 const BESIDE_RIGHT = "-translate-y-1/2 text-left";
-const besideOf = (id: PlantId): string => (id.slice(0, 4) === "liq." ? BESIDE_LEFT : BESIDE_RIGHT);
+const besideOf = (id: PlantId): string => (familyOf(id) === "liq" ? BESIDE_LEFT : BESIDE_RIGHT);
 
 export default function PlantLabels() {
   // Convention 7: the view this layer is FOR, read from the allow-list.
@@ -46,7 +46,7 @@ export default function PlantLabels() {
 }
 
 /** The tanks that carry a name on the tall plant: every liquid tank of the roster. */
-const NAMED_TANKS: readonly PlantId[] = HOLDER_TANKS.filter((id) => id.slice(0, 4) === "liq.");
+const NAMED_TANKS: readonly PlantId[] = HOLDER_TANKS.filter((id) => familyOf(id) === "liq");
 
 function PlantLabelLayer() {
   // A PHONE HAS NO GROUP SIGNS, so there the tanks keep their names beside them.

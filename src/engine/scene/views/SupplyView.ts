@@ -86,7 +86,7 @@ import { pointAt } from "../../domain/polyline";
 import { EASE_EPS, easeUnit, plantEmphasis, type PlantUnit } from "../../domain/plantEmphasis";
 import { SIGN_H, holderFitBox, plantFitBox, type FitBox } from "../../domain/plantFit";
 import {
-  FILM_MIN, IO_PORT, rideEnd, entryStarts, containerStakeOf, UNLISTED_FEE_LINE, bracketOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, stubStands, tankOnStage, valveTankOf,
+  FILM_MIN, IO_PORT, rideEnd, entryStarts, containerStakeOf, UNLISTED_FEE_LINE, bracketOf, familyOf, tailOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, stubStands, tankOnStage, valveTankOf,
   type BracketFrame, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -117,7 +117,7 @@ const ROUND_SEG = 64;
 /** The staked tanks (one under each liquid tank) in the order the per-tank timers index them. */
 const STAKE_GROUPS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
 /** A plant id's staked-tank index (`stk.treasury`, `valve.treasury`, `lock.treasury` → 0), -1 for none. */
-const groupIndex = (id: string): number => STAKE_GROUPS.indexOf(id.slice(id.indexOf(".") + 1) as LiquidTank);
+const groupIndex = (id: string): number => STAKE_GROUPS.indexOf(tailOf(id) as LiquidTank);
 
 /** The signs: their plane's height (`plantFit.SIGN_H`) and their strength. Where each stands is the
  *  layout's (`PlantLayout.signs`). */
@@ -771,7 +771,7 @@ export class SupplyView implements SceneView {
     if (isBracketId(id) && id !== "deck") {
       let found = false;
       for (const t of this._tanks) {
-        if (!t.shown || t.bracket !== id || t.id.slice(0, 4) !== "liq.") continue;
+        if (!t.shown || t.bracket !== id || familyOf(t.id) !== "liq") continue;
         if (found && t.slot.x <= v.x) continue; // the group's rightmost liquid tank
         found = this._rimSide(t, v) || found;
       }

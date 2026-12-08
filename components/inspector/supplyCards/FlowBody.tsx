@@ -10,7 +10,7 @@ import { NodeStars } from "@/components/state/StateAtoms";
 import { feePayerFacts } from "@/src/data/holderCards";
 import { flowEnds } from "@/src/data/plantNames";
 import type { MintClass } from "@/src/data/supplyFacts";
-import { UNLISTED_FEE_LINE, feeNetOf, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
+import { UNLISTED_FEE_LINE, familyOf, feeNetOf, tailOf, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { midHash, dagAmount, percentWords } from "@/src/util/format";
 
 // THE FLOW BODY (2026-12-02, the Supply view's cards): a mint drop, a fee line, a valve pair (whose body
@@ -30,8 +30,8 @@ const FEE_RATE = "0.001 $DAG per KB before the staking discount";
 /** A drop's or a fee line's amount over the window; `Fees` for a fee line, `Minted` for a drop. */
 function WindowAmountFact({ id }: { id: PlantId }) {
   const { w, feeLines } = useSupplyWindow("Flow card");
-  const drop = id.slice(0, 5) === "drop.";
-  const amount = drop ? w.mintedByClass[id.slice(5) as MintClass] : (feeLines.get(id as PipeId) ?? 0);
+  const drop = familyOf(id) === "drop";
+  const amount = drop ? w.mintedByClass[tailOf(id) as MintClass] : (feeLines.get(id as PipeId) ?? 0);
   const label = drop ? "Minted" : "Fees";
   const a = windowAmount(amount, w);
   if (a.state === "absent") return <Fact label={label}><NodeStars count={3} /></Fact>;

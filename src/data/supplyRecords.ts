@@ -4,7 +4,7 @@ import { feesByLine, payerOf, transferSource } from "@/src/data/supplyEvents";
 import { classifyTransfers, type PlaceOf } from "@/src/data/supplyTransfers";
 import type { SnapshotExact } from "@/src/data/types";
 import { withdrawalAmount, type Unbonding } from "@/src/data/unbonding";
-import { UNLISTED_FEE_LINE } from "@/src/engine/domain/plantLayout";
+import { UNLISTED_FEE_LINE, tailOf } from "@/src/engine/domain/plantLayout";
 import { plantRowName } from "@/src/data/plantNames";
 
 // THE SUPPLY VIEW'S RAW RECORDS (2026-12-03, Task 20): the live window's supply events as ROWS, one per
@@ -131,7 +131,7 @@ function feeRows(
     } else if (pipe === UNLISTED_FEE_LINE) {
       push({ kind: "fee", from: null, to: null, fromGroup: ctx.metaWallets ? "metagraphs" : null, toGroup: "burn", amount, note: plantRowName(pipe, ctx.netName) });
     } else {
-      const net = pipe.slice(4);
+      const net = tailOf(pipe);
       const payer = payerOf(net, ctx.metaWallets) ?? null;
       // An owner wallet is a Metagraphs wallet BY CONSTRUCTION (`holderGroups.groupOf` places every
       // metagraph wallet there), so it is true even with no placement; no payer known is Community's.

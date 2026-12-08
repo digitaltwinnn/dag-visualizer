@@ -11,7 +11,7 @@ import { bracketHoldings, bracketTanks, groupStakeAt, groupStaked, exchangeRows,
 import { communityAddresses, type HolderPartition } from "@/src/data/holderGroups";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
-import { containerStakeOf, type PlantId } from "@/src/engine/domain/plantLayout";
+import { containerStakeOf, tailOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import { dagAmount } from "@/src/util/format";
 
 // THE HOLDERS CARD'S BODY (2026-12-02; design 3A, user 2026-12-07, in the brainstorming companion — "clean
@@ -73,7 +73,7 @@ function containerHolding(id: PlantId, readings: Readings, holders: HolderPartit
   const listed = readings.has(id);
   const r = readings.get(id) ?? null;
   const reading = (say: (r: TankReading) => ReactNode): ReactNode => (!listed ? absent : r ? say(r) : stars);
-  const tank = id.slice(id.indexOf(".") + 1) as LiquidTank;
+  const tank = tailOf(id) as LiquidTank;
   const s = holders && listed && containerStakeOf(id) ? tankStakeFacts(holders, tank) : null;
   const stake = s ? s.principal + s.accruing + s.unbonding : null;
   // A stake some of whose wallets were not read is a floor; none read is no reading.
@@ -182,7 +182,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
   const absent = absentWords(id, supply);
   const h = holdingOf(id, readings, holders, absent);
   const group = HOLDER_GROUPS.has(id) ? (id as HolderGroup) : null;
-  const tank = group ? null : (id.slice(id.indexOf(".") + 1) as LiquidTank);
+  const tank = group ? null : (tailOf(id) as LiquidTank);
   const listed = group ? bracketTanks(group).some((t) => readings.has(t)) : readings.has(id);
 
   // THE HOLDER'S OWN LIST, under its own heading.

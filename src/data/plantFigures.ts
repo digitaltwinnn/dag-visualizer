@@ -1,6 +1,6 @@
 import { bracketHoldings } from "@/src/data/holderCards";
 import { boundWords, sharePercent, type tankReadings } from "@/src/data/supplyStocks";
-import { containerStakeOf, isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
+import { containerStakeOf, familyOf, isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { compactDag, dagAmount } from "@/src/util/format";
 
 // THE FIGURES A PLANT SUBJECT STATES OFF THE SCENE (user, 2026-12-04: "lots of texts hovering around
@@ -25,8 +25,8 @@ export function plantFigure(id: PlantId, readings: Readings, container = false):
     const h = bracketHoldings(id, readings);
     return h ? { text: `Owns ${boundWords(h.owns, dagAmount(h.owns.amount))}`, chip: sharePercent(h.share) } : null;
   }
-  const family = id.slice(0, 4);
-  if (family !== "liq." && family !== "stk.") return undefined;
+  const family = familyOf(id);
+  if (family !== "liq" && family !== "stk") return undefined;
   if (!readings.has(id)) return undefined;
   const r = readings.get(id);
   if (!r) return null;

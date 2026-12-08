@@ -359,7 +359,7 @@ export function partsOf(bracket: BracketId, feeNets: readonly string[]): readonl
 export function feeNetOf(id: PlantId): string | null {
   if (familyOf(id) !== "fee") return null;
   if (id === "fee.transfers") return "dag";
-  return id.slice(id.indexOf(".") + 1);
+  return tailOf(id);
 }
 
 /** THE SUBJECT A PIPE PICKS AND EMPHASISES AS: a drop or a fee line is its own part, a valve's two
@@ -368,7 +368,7 @@ export function pipeSubject(pipe: PipeId): PlantId {
   if (pipe === "mint.header" || pipe === "burn.header") return "deck";
   if (isCommunityLine(pipe)) return pipe.slice(0, -COMMUNITY_SUFFIX.length) as PlantId;
   const family = familyOf(pipe);
-  if (family === "lock" || family === "payout") return `valve.${pipe.slice(pipe.indexOf(".") + 1) as LiquidTank}`;
+  if (family === "lock" || family === "payout") return `valve.${tailOf(pipe) as LiquidTank}`;
   return pipe as PlantId;
 }
 
@@ -390,13 +390,22 @@ export function feeLineDimmed(pipe: string, filterLine: PipeId | null): boolean 
 }
 
 const TEAM_LIQ = new Set<string>(TEAM_TANKS);
-/** The family of an id: the part before its first dot ("liq", "stk", "valve", "drop", "fee"). */
-const familyOf = (id: string): string => id.split(".")[0];
+/** THE ID GRAMMAR: a plant id, a pipe or a ride is `family.tail` (`liq.treasury`, `fee.ded`,
+ *  `drop.protocol`, `payout.bridge`). Its FAMILY is the part before the first dot ("liq", "stk",
+ *  "valve", "drop", "fee", "lock", "payout"), "" for an id with none (a bracket). */
+export function familyOf(id: string): string {
+  const dot = id.indexOf(".");
+  return dot < 0 ? "" : id.slice(0, dot);
+}
+/** Its TAIL: the part after the first dot (a tank, a mint class, a network), the id itself with none. */
+export function tailOf(id: string): string {
+  return id.slice(id.indexOf(".") + 1);
+}
 
 export function bracketOf(id: PartId): BracketId {
   const family = familyOf(id);
   if (family === "drop" || family === "fee") return "deck";
-  const name = id.slice(id.indexOf(".") + 1);
+  const name = tailOf(id);
   // A container's liquid tank, its staked tank and its valve pair are all Team's.
   if (TEAM_LIQ.has(name)) return "team";
   return name as HolderGroup;
@@ -419,7 +428,7 @@ export function cardPartOf(id: PlantId): PartId | null {
   if (isBracketId(id)) return null;
   const family = familyOf(id);
   if (family === "liq" || family === "stk" || family === "valve") {
-    return bracketOf(id) === "team" ? `liq.${id.slice(id.indexOf(".") + 1) as LiquidTank}` : null;
+    return bracketOf(id) === "team" ? `liq.${tailOf(id) as LiquidTank}` : null;
   }
   return id;
 }
@@ -440,7 +449,7 @@ export function cardPartsOf(bracket: BracketId, feeNets: readonly string[]): rea
  *  the container. Null for every id that is not a container. */
 export function containerStakeOf(id: PlantId): PlantId | null {
   if (isBracketId(id) || familyOf(id) !== "liq" || cardPartOf(id) == null) return null;
-  return `stk.${id.slice(id.indexOf(".") + 1) as LiquidTank}`;
+  return `stk.${tailOf(id) as LiquidTank}`;
 }
 
 /** THE TANKS A PIPE STARTS OR ENDS ON — what makes it one of a container's pipes (user, 2026-12-05:
@@ -452,7 +461,7 @@ export function containerStakeOf(id: PlantId): PlantId | null {
 export function pipeTanks(pipe: PipeId): readonly PartId[] {
   if (pipe === "mint.header") return MINT_CLASSES.flatMap((c) => pipeTanks(`drop.${c}`));
   if (pipe === "burn.header") return ["liq.community", "liq.metagraphs"];
-  const family = familyOf(pipe), name = pipe.slice(pipe.indexOf(".") + 1);
+  const family = familyOf(pipe), name = tailOf(pipe);
   if (family === "lock" || family === "payout") return [`liq.${name as LiquidTank}`, `stk.${name as LiquidTank}`];
   if (family === "fee") return [pipe === "fee.transfers" || isCommunityLine(pipe) ? "liq.community" : "liq.metagraphs"];
   if (pipe === "drop.protocol") return ["liq.treasury"];
@@ -469,7 +478,7 @@ export function pipeTanks(pipe: PipeId): readonly PartId[] {
 export function rideEnd(ride: RideId): PartId | null {
   const at = ride.indexOf(">");
   if (at >= 0) return ride.slice(at + 1) as PartId;
-  const family = familyOf(ride), name = ride.slice(ride.indexOf(".") + 1) as LiquidTank;
+  const family = familyOf(ride), name = tailOf(ride) as LiquidTank;
   if (family === "lock") return `stk.${name}`;
   if (family === "payout") return `liq.${name}`;
   if (family === "drop" && ride !== "drop.delegators") return pipeTanks(ride as PipeId)[0] ?? null;
@@ -595,7 +604,7 @@ export function stubStands(piece: { serves: readonly PlantId[]; unless?: readonl
  *  there is no tank for it to lock into or pay out of. */
 export function valveTankOf(id: PlantId): PlantId | null {
   if (familyOf(id) !== "valve") return null;
-  return `stk.${id.slice(id.indexOf(".") + 1) as LiquidTank}`;
+  return `stk.${tailOf(id) as LiquidTank}`;
 }
 
 /** The most scale marks a tank carries. */
@@ -1006,7 +1015,7 @@ function placeWide(feeNets: readonly string[]): Placement {
   const signs: PlantLayout["signs"] = [];
   for (const g of GROUPS) {
     const cols = cardPartsOf(g, feeNets);
-    if (cols.length) for (const c of cols) signs.push({ name: c, at: [LIQ_X[c.slice(4) as LiquidTank], signY, front], align: "center" });
+    if (cols.length) for (const c of cols) signs.push({ name: c, at: [LIQ_X[tailOf(c) as LiquidTank], signY, front], align: "center" });
     else signs.push({ name: g, at: [LIQ_X[g as LiquidTank], signY, front], align: "center" });
   }
 
