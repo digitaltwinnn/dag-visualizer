@@ -83,8 +83,8 @@ import { LAID, PlantEntry, tankEntry } from "../../domain/plantEntry";
 import { sloshCam, sloshKick, sloshOmega, sloshStep } from "../../domain/plantSlosh";
 import { LAY_TOL, layAt, layPhases, segmentsNear } from "../../domain/pipeLay";
 import { pointAt, polyline, reversed, type Polyline } from "../../domain/polyline";
-import { EASE_EPS, easeUnit, plantEmphasis, type EmphasisPiece, type EmphasisPipe, type EmphasisPort, type PlantUnit } from "../../domain/plantEmphasis";
-import { PORT_WORDS, SIGN_H, holderFitBox, plantFitBox, portWords, type FitBox } from "../../domain/plantFit";
+import { EASE_EPS, easeUnit, plantEmphasis, type EmphasisPiece, type EmphasisPipe, type PlantUnit } from "../../domain/plantEmphasis";
+import { SIGN_H, holderFitBox, plantFitBox, type FitBox } from "../../domain/plantFit";
 import {
   FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, rideEnd, elbowSplit, entryStarts, containerStakeOf, UNLISTED_FEE_LINE, bracketOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, pipeSubject, pipeTanks, roundPath, trimAtTees, PIPE_BEND, stubStands, tankOnStage, valveTankOf,
   type BracketFrame, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
@@ -95,15 +95,14 @@ import type { LiquidTank } from "@/src/data/supplyFacts";
 import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
+import { PORT, PlantPorts } from "../objects/PlantPorts";
 import { ScaleMarks } from "../objects/ScaleMarks";
 import { PLANT_LOOK } from "../objects/plantLook";
 import { sloshes, vesselGlass, type GlassMaterial } from "../objects/plantGlass";
-import { joinBloom } from "../SceneContext";
-import { disposeSign, makeLiveSign, makeLock, makePanel, makeSign, setPanelText, setSignText, retintSign, wordInk } from "../objects/PlantSign";
+import { disposeSign, makeLock, makePanel, makeSign, setPanelText, retintSign, wordInk } from "../objects/PlantSign";
 import { panelWords, type TankReading } from "@/src/data/supplyStocks";
 import { plantSceneName } from "@/src/data/plantNames";
-import { epochProgress, type EpochClock } from "@/src/data/supplyStaking";
-import { ageWords } from "@/src/util/relativeAge";
+import type { EpochClock } from "@/src/data/supplyStaking";
 import type { StageLight } from "../objects/StageLight";
 import type { SceneView } from "./SceneView";
 
@@ -205,19 +204,6 @@ interface Pipe extends EmphasisPipe {
   on: boolean;
 }
 
-/** An Input or Output terminal's port, picking the deck: its glass disc (`mesh`), the dim rim and
- *  hub (`rimMat`) and the lit rim over it (`arc`) — Input's the epoch's fill, Output's a fee's flash. */
-interface Machine extends EmphasisPort {
-  mesh: THREE.Mesh;
-  mat: THREE.MeshBasicMaterial;
-  rimMat: THREE.MeshBasicMaterial;
-  arc: THREE.Mesh;
-  arcMat: THREE.MeshBasicMaterial;
-  /** Mint's alone: the face's filled sector and the bright head at the fill's leading edge. */
-  pie: THREE.Mesh | null;
-  pieMat: THREE.MeshBasicMaterial | null;
-  head: THREE.Mesh | null;
-}
 /** A piece of pipe lit on its own rule (`plantEmphasis.EmphasisPiece`: what it serves, what lights it, the
  *  look it wears), drawn as `tube` in its own glass; `always` stands whatever stands, else `stubStands`
  *  over `serves` / `unless` / `needs`. */
@@ -228,21 +214,6 @@ interface Stub extends EmphasisPiece {
   own?: Pipe; viaPipe?: Pipe;
   unless?: readonly PlantId[]; needs?: readonly PlantId[];
 }
-
-// THE EPOCH'S FILL READS (user, 2026-12-06: "the filling of the mint circle based on epoch is hard
-// to see, needs a bit more design / contrast"): Mint's lit rim is wider than the track it runs over
-// (`arcT`), the face fills behind it as a sector (`pie`), and a bright head (`headR`)
-// marks where the epoch stands now, the one part that glows; the track steps back (`track`) so the two read apart.
-// Fees answers the same way (user, same day: "same outer ring width and color … good contrast like
-// you fixed for the mint"): a landing fee lights the same wide rim whole in its network's colour,
-// over the same faint face.
-/** THE PORTS' LOOK: the rim's width `t` (world), the lit rim's `arcT`, its segments, the dim rim's
- *  opacity `track`, the lit rim's `arc`, the face's sector `pie`, the epoch head's radius `headR`, the
- *  hub's radius, how long a fee's light holds before it cuts out (`flashS`; a tank's entering-bead light
- *  fades over the same) and how far along its ride a bead has ARRIVED (`arriveT`). Where the names and
- *  clocks stand over the ports is layout data (`plantFit.PORT_WORDS`, `portWords`). */
-const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number }> =
-  { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97 };
 
 /** A TEE FITTING: its sleeves' radius — EVERY fitting's, the elbows' too (one fitting size, user
  *  2026-12-06; 0.16 lets neighbouring fee risers clear an elbow) — how far the through sleeve reaches
@@ -310,7 +281,8 @@ export class SupplyView implements SceneView {
   /** The branch rides of a pipe whose beads part at a tee (`layout.branches`): each one's polyline,
    *  the tank it ends in and the pipe it belongs to (its colour and emphasis). */
   private readonly _rides = new Map<RideId, { path: Polyline; to: PartId; end: Tank | null; p: Pipe }>();
-  private _machines: Machine[] = [];
+  /** The two circles, Issued and Removed, with their clocks (`objects/PlantPorts`). */
+  private readonly _ports = new PlantPorts();
   /** The identity scene map (network → hue), handed in by the Engine. */
   private _sceneMap: Readonly<Record<string, number>> = {};
   /** The fee line the network in view keeps lit (null under All). */
@@ -344,29 +316,10 @@ export class SupplyView implements SceneView {
   private readonly _camera: THREE.Camera;
   private readonly _sloshCam = sloshCam();
   private _still = false;
-  private _clock: EpochClock | null = null;
-  private _feeFlash = 0;
-  /** THE CLOCKS, signs in the scene: the epoch's number at Mint, and at Fees how long ago a fee last
-   *  ARRIVED. THE FEES CLOCK RESETS WHEN A FEE'S BEAD ENTERS THE PORT (user, 2026-12-06: "should go to
-   *  0", chosen over the fee's on-chain age, which is ~15 s older because a fee is replayed once its
-   *  snapshot is read): until a bead has arrived it states the last fee's paid time (`setFeeAt`; unread,
-   *  no words — rule 10), from the first arrival on, the arrivals alone (`_feeArrived`), so a read
-   *  landing ahead of its bead never moves the words. `_ageS` is the whole seconds the sign states. */
-  private _epochSign: THREE.Mesh | null = null;
-  private _ageSign: THREE.Mesh | null = null;
-  private _feeAt: number | null = null;
-  private _feeArrived = false;
-  private _ageS = -1;
-  /** Whose fee the Fees port's light is showing: the fee line of the last bead that reached it, null
-   *  when no bead ran (reduced motion) — then the accent. Its colour is read per frame (`_flashCol`), so a
-   *  theme flip mid-flash re-tints it with the line's hue or the accent of the new ground. */
-  private _flashBy: Pipe | null = null;
-  private readonly _flashCol = new THREE.Color();
   /** The fee line that is the subject (hovered or committed), whose colour the Removed circle wears
    *  as a landing bead's (user, 2026-12-08: "When we hover a fee pipe, also color the removed circle
-   *  the same way (like when a bead enters it)"); null otherwise. `_lineCol` is its colour, per frame. */
+   *  the same way (like when a bead enters it)"); null otherwise. */
   private _feeSubject: Pipe | null = null;
-  private readonly _lineCol = new THREE.Color();
   /** The plant's neutral ink, the accent it turns to under focus, and the pale end of the ground
    *  (event-time, `_restyle`; read per frame). */
   private readonly _inkC = new THREE.Color();
@@ -378,7 +331,6 @@ export class SupplyView implements SceneView {
   private readonly _paleC = new THREE.Color();
   /** The words' ink, the locks' at rest (event-time, `_restyle`). */
   private readonly _wordC = new THREE.Color();
-  private _arcSegs = -1;
   /** The tank the stage light is claimed for: the subject, when it is a shown tank. */
   private _spotTank: Tank | null = null;
   /** The ground is paper (`_restyle`, event-time): which of the look's two numbers the frame reads. */
@@ -438,7 +390,7 @@ export class SupplyView implements SceneView {
       if (t >= PORT.arriveT) {
         const r = this._rides.get(pipe);
         const q = r ? r.p : p;
-        if (q && q.fee) { this._feeFlash = PORT.flashS; this._flashBy = q; this._feeArrives(); }
+        if (q && q.fee) this._ports.arrive(q);
         // A bead entering a tank lights it, and the light fades as the Fees port's does. The ride's own
         // end first: an unstake rides the staking pipe's unit backwards, into the liquid tank.
         const tank = r ? r.end : p?.end;
@@ -571,7 +523,7 @@ export class SupplyView implements SceneView {
     for (const [id, unit] of this._pipeBy) if (pipeSide(id) === "in" && id !== "mint.header") longestMint = Math.max(longestMint, unit.path.len);
     for (const [, r] of this._rides) if (pipeSide(r.p.pipe) === "in") longestMint = Math.max(longestMint, r.path.len);
     this._mintPace = ridePace(longestMint, pace.speed);
-    this._buildMachines(L);
+    this._ports.build(L, this.group, this._colors, this._signs);
 
     // The MEASURING MARKS on each vessel's glass (`ScaleMarks`), placed when a reading lands.
     this._marks.build(r, this._tanks.map((t) => ({ group: t.group, h: t.slot.h })));
@@ -880,125 +832,30 @@ export class SupplyView implements SceneView {
   }
 
   /** The pick list: the shown tanks, the brackets' floors, the drawn pipes' proxies and standing
-   *  pieces', the machines. */
+   *  pieces', the circles. */
   private _syncPickables(): void {
     this._pickables.length = 0;
     for (const t of this._tanks) if (t.shown) this._pickables.push(t.shell);
     for (const f of this._frames) if (isPlantSubject(f.id)) this._pickables.push(f.slab);
     for (const p of this._pipes) if (p.on) for (const x of p.proxies) this._pickables.push(x);
     for (const st of this._stubs) if (st.proxy && st.tube.visible) this._pickables.push(st.proxy);
-    for (const m of this._machines) this._pickables.push(m.mesh);
+    for (const m of this._ports.units) this._pickables.push(m.mesh);
   }
 
-  /** THE INPUT AND OUTPUT TERMINALS ARE GLASS PORTS (user, 2026-12-04, option B: the words on the
-   *  pointed plates were "hard to read" and the two ends "need attention"). A round port at each end
-   *  of the deck, facing the front, touching its pipe: a film of glass, a dim rim and a hub. INPUT's
-   *  rim FILLS clockwise from the top as the epoch runs out (`setEpochClock`; the mint is paid once an
-   *  epoch) and stands empty unmeasured; OUTPUT's rim LIGHTS when a fee lands and fades (`feeLanded`;
-   *  fees have no schedule). The names are signs over the ports. Both pick the deck. The protocol has
-   *  no burn operation, so nothing here is a flame. */
-  private _buildMachines(L: PlantLayout): void {
-    const r = IO_PORT.r;
-    const disc = new THREE.CircleGeometry(r, PORT.seg), hub = new THREE.CircleGeometry(PORT.hub, 24); // event-time
-    const ring = new THREE.RingGeometry(r - PORT.t, r, PORT.seg, 1); // event-time
-    // The lit rim is the same width on both ports (Fees lights it whole when a fee lands); Mint's
-    // copy draws only the epoch's fill, with the face's sector inside it and the head at its edge.
-    const wideRing = new THREE.RingGeometry(r - PORT.arcT, r + 0.03, PORT.seg, 1); // event-time
-    const fillRing = wideRing.clone(); // event-time
-    const sector = new THREE.CircleGeometry(r - PORT.arcT, PORT.seg); // event-time
-    const headGeo = new THREE.CircleGeometry(PORT.headR, 20); // event-time
-    fillRing.setDrawRange(0, 0);
-    sector.setDrawRange(0, 0);
-    this._geo.push(disc, hub, ring, wideRing, fillRing, sector, headGeo);
-    for (const t of L.terminals) {
-      const out = t.id === "io.out";
-      const basic = () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); // event-time
-      const mat = basic(), rimMat = basic(), arcMat = basic();
-      const mesh = new THREE.Mesh(disc, mat); // event-time
-      mesh.position.set(t.at[0], t.at[1], t.at[2]);
-      mesh.renderOrder = 3;
-      mesh.userData.pick = { kind: "plant", id: "deck", side: out ? "out" : "in" } satisfies PickDescriptor;
-      const track = new THREE.Mesh(ring, rimMat), dot = new THREE.Mesh(hub, rimMat); // event-time
-      // The lit rim has its own geometry (its draw range is the epoch's fill), turned to start at
-      // the top and run clockwise.
-      const arc = new THREE.Mesh(out ? wideRing : fillRing, arcMat); // event-time
-      arc.rotation.set(0, Math.PI, Math.PI / 2);
-      track.renderOrder = dot.renderOrder = 4;
-      arc.renderOrder = 5;
-      mesh.add(track, dot, arc);
-      let pie: THREE.Mesh | null = null, pieMat: THREE.MeshBasicMaterial | null = null, head: THREE.Mesh | null = null;
-      if (!out) {
-        pieMat = basic();
-        pie = new THREE.Mesh(sector, pieMat); // event-time
-        pie.rotation.copy(arc.rotation);
-        pie.renderOrder = 4;
-        head = new THREE.Mesh(headGeo, arcMat); // event-time
-        head.position.z = 0.01;
-        head.renderOrder = 6;
-        head.visible = false;
-        arc.add(head);
-        mesh.add(pie);
-        joinBloom(head);
-      }
-      this.group.add(mesh);
-      this._machines.push({ id: "deck", bracket: "deck", mesh, mat, rimMat, arc, arcMat, pie, pieMat, head, out, presence: 1, presenceT: 1, focus: 0, focusT: 0 });
-      // What the deck SHOWS is $DAG entering and leaving the supply; the mint and the fees are what move it
-      // (user, 2026-12-06, option A: "Issued" / "Removed"; the mechanism's words left the scene later that day).
-      // Centred over its circle (user, 2026-12-06: "should be centered above the circle").
-      const words = portWords(t.at, L.arrangement);
-      const sign = makeSign(this._colors, out ? "Removed" : "Issued", t.at[0], words.nameY, t.at[2], PORT_WORDS.signH, "center");
-      this._signs.push(sign);
-      this.group.add(sign);
-      // Its clock, where the layout stands its label.
-      const at = L.labels.get(t.id);
-      if (at) {
-        // The clock alone ("epoch N", "N seconds ago"): the mechanism's words ("by the mint" / "as
-        // fees") left the scene (user, 2026-12-06: "we'll mention those details elsewhere"). OVER its
-        // name, centred, on both plants: nothing but the name stands above a circle. On a phone at the
-        // name's own size (`clockHTall`; user, 2026-12-08: "The 'epoch' and 'seconds ago' text is very
-        // small on phone" — beside the circle it had no room to grow, Issued's ran to the screen's edge).
-        const live = makeLiveSign(this._colors, t.at[0], words.clockY, at[2], words.clockH, "center");
-        this._signs.push(live);
-        this.group.add(live);
-        if (out) this._ageSign = live; else this._epochSign = live;
-      }
-    }
-    this._ageS = -1;
-    this._writeEpoch();
-    this._arcSegs = -1;
-  }
-
-  /** The epoch's clock (event-time: a read landed): when the epoch on screen began and how long an
-   *  epoch runs; unmeasured, the ring stands empty (rule 10, `epochProgress`). */
+  /** The epoch's clock (event-time: a read landed): Issued's fill and its words (`PlantPorts`). */
   setEpochClock(clock: EpochClock | null): void {
-    this._clock = clock;
-    this._writeEpoch();
-  }
-
-  private _writeEpoch(): void {
-    if (this._epochSign) setSignText(this._epochSign, this._clock ? `epoch ${this._clock.epoch.toLocaleString("en-US")}` : "");
+    this._ports.setEpochClock(clock);
   }
 
   /** When the last fee was paid (event-time: a read landed); null while none is read. Stands only
    *  until a fee has arrived at the port. */
   setFeeAt(at: number | null): void {
-    if (this._feeArrived) return;
-    this._feeAt = at;
-    this._ageS = -1;
+    this._ports.setFeeAt(at);
   }
 
-  /** A fee landed (event-time, reduced motion: no bead runs): Output's rim lights and fades. */
+  /** A fee landed (event-time, reduced motion: no bead runs): Removed's rim lights. */
   feeLanded(): void {
-    this._feeFlash = PORT.flashS;
-    this._flashBy = null;
-    this._feeArrives();
-  }
-
-  /** A fee reached the port: the Fees clock starts again from now. */
-  private _feeArrives(): void {
-    this._feeArrived = true;
-    this._feeAt = Date.now();
-    this._ageS = -1;
+    this._ports.feeLanded();
   }
 
   /** A global's events (event-time: an exact read arrived for a global newer than the view's entry).
@@ -1054,7 +911,7 @@ export class SupplyView implements SceneView {
     this._unbPulse.fill(0);
     for (const p of this._pipes) { p.hold = 0; p.live = false; p.wakeT = 0; }
     for (const t of this._tanks) t.arrive = 0;
-    this._feeArrived = false;
+    this._ports.resetArrivals();
     this._dirty = true;
   }
 
@@ -1307,7 +1164,7 @@ export class SupplyView implements SceneView {
     const { spot, feeSubject } = plantEmphasis({
       subject: this._subject, side: this._side, allTanks: this._allTanks, backShare: this._light ? PLANT_LOOK.backPaper : 1,
       filterLine: this._filterLine, standing: this._standing,
-      tanks: this._tanks, tankBy: this._tankBy, frames: this._frames, pipes: this._pipes, pipeBy: this._pipeBy, ports: this._machines, pieces: this._stubs,
+      tanks: this._tanks, tankBy: this._tankBy, frames: this._frames, pipes: this._pipes, pipeBy: this._pipeBy, ports: this._ports.units, pieces: this._stubs,
     });
     this._spotTank = spot;
     this._feeSubject = feeSubject;
@@ -1420,7 +1277,7 @@ export class SupplyView implements SceneView {
     for (const t of this._tanks) moving = easeUnit(t, k) || moving;
     for (const f of this._frames) moving = easeUnit(f, k) || moving;
     for (const p of this._pipes) moving = easeUnit(p, k) || moving;
-    for (const m of this._machines) moving = easeUnit(m, k) || moving;
+    for (const m of this._ports.units) moving = easeUnit(m, k) || moving;
     // The entry (see beginEntry): the vessels fall, the pipes lay, and the contents' beat runs once
     // the pipes are laid and the choreography has released it.
     if (this._entry.step(dt, this._castKnown, this._still)) {
@@ -1449,31 +1306,9 @@ export class SupplyView implements SceneView {
       if (this._tankPulse[i] > 0) { this._tankPulse[i] = Math.max(0, this._tankPulse[i] - dt); moving = true; }
       if (this._unbPulse[i] > 0) { this._unbPulse[i] = Math.max(0, this._unbPulse[i] - dt); moving = true; }
     }
-    // The ports: Input's rim draws the epoch's fill (a draw range, no material write), Output's a
-    // fee's fading light.
-    const span = this._clock ? epochProgress(this._clock, Date.now()) ?? 0 : 0;
-    const segs = Math.round(span * PORT.seg);
-    if (segs !== this._arcSegs) {
-      this._arcSegs = segs;
-      // The head stands at the fill's leading edge, mid-rim, in the arc's own (turned) frame.
-      const ang = (segs / PORT.seg) * Math.PI * 2, hr = IO_PORT.r - PORT.arcT / 2 + 0.015;
-      for (const m of this._machines) {
-        if (m.out) continue;
-        m.arc.geometry.setDrawRange(0, segs * 6);
-        m.pie?.geometry.setDrawRange(0, segs * 3);
-        if (m.head) { m.head.visible = segs > 0; m.head.position.set(hr * Math.cos(ang), hr * Math.sin(ang), 0.01); }
-      }
-    }
-    if (this._feeFlash > 0) { this._feeFlash = Math.max(0, this._feeFlash - dt); moving = true; }
+    // The circles: Issued's epoch fill, Removed's light and its clock.
+    if (this._ports.update(dt)) moving = true;
     for (const t of this._tanks) if (t.arrive > 0) { t.arrive = Math.max(0, t.arrive - dt); moving = true; }
-    // The fee's age counts up in whole seconds; its words are redrawn only when the second changes.
-    if (this._ageSign) {
-      const s = this._feeAt == null ? -2 : Math.max(0, Math.floor((Date.now() - this._feeAt) / 1000));
-      if (s !== this._ageS) {
-        this._ageS = s;
-        setSignText(this._ageSign, s < 0 ? "" : `${s === 0 ? "0 seconds" : ageWords(s * 1000)} ago`);
-      }
-    }
     // The beads ride the pipes' alpha, and wait out the entry.
     this._beads.write(this._flow, this._beadPath, this._beadTint, this._beadLen, this._entry.entering ? 0 : this._pipeA);
     this._slosh(dt);
@@ -1493,9 +1328,6 @@ export class SupplyView implements SceneView {
       }
       if (t.panel) (t.panel.material as THREE.MeshBasicMaterial).opacity = SIGN.op * la * t.entry;
     }
-    // THE FEES PORT POPS, IT DOES NOT FADE (user, 2026-12-06: "drop the fade to make it more pop"):
-    // full colour for `PORT.flashS`, then straight back to rest.
-    const flash = this._feeFlash > 0 ? 1 : 0;
     const boost = FOCUS_ROWS.supply.boost;
     const pulseS = PLANT_LOOK.pulseS, pulseK = PLANT_LOOK.pulse;
     const g = this._light;
@@ -1558,31 +1390,9 @@ export class SupplyView implements SceneView {
       st.mat.uniforms.uColor.value.copy(p.tubeMat.uniforms.uColor.value);
       st.mat.uniforms.uBody.value = st.lit ? p.tubeMat.uniforms.uBody.value : tubeBody;
     }
-    // A fee line as the subject lights the Removed circle in its own colour, a landing bead's look
-    // eased in with the circle's focus; a bead landing meanwhile still shows its own fee's colour.
-    const fs = this._feeSubject;
-    if (fs) { if (fs.plain) this._lineCol.copy(this._accentC); else this._lineCol.setHex(fs.hue); }
-    for (const m of this._machines) {
-      const lift = m.presence + boost * m.focus;
-      const line = m.out && fs && !flash ? Math.min(1, m.focus) : 0;
-      const glow = m.out ? Math.max(flash, line) : 0;
-      // Each circle arrives with its own side's pipes (`PlantEntry.portIn`), on the furniture's alpha.
-      const ca = a * this._entry.portIn(m.out, this._still);
-      m.mat.opacity = Math.min(1, PLANT_LOOK.machine * lift + PORT.pie * glow * m.presence) * ca;
-      m.rimMat.opacity = Math.min(1, PORT.track * lift) * ca;
-      m.arcMat.opacity = PORT.arc * m.presence * ca * (m.out ? glow : 1);
-      if (m.pieMat) m.pieMat.opacity = PORT.pie * m.presence * ca;
-      // The circle rests in the plant's ink and turns to the accent with the deck's focus.
-      m.mat.color.copy(this._inkC).lerp(this._accentC, Math.min(1, m.focus));
-      m.rimMat.color.copy(m.mat.color);
-      // The Fees port wears the arriving fee's colour while its light fades: the rim whole, the
-      // face blended back to the structure ink.
-      if (m.out) {
-        const col = !flash ? this._lineCol : this._flashBy ? this._flashCol.setHex(this._flashBy.hue) : this._accentC;
-        m.arcMat.color.copy(col);
-        m.mat.color.lerp(col, glow);
-      }
-    }
+    // Each circle arrives with its own side's pipes (`PlantEntry.portIn`), on the furniture's alpha; under a
+    // fee line as the subject Removed wears its colour.
+    this._ports.write(a * this._entry.portIn(false, this._still), a * this._entry.portIn(true, this._still), boost, this._inkC, this._accentC, this._feeSubject);
   }
 
   /** Reduced motion: the liquid stands level. */
@@ -1687,7 +1497,7 @@ export class SupplyView implements SceneView {
       st.mat.uniforms.uRim.value = light ? PLANT_LOOK.tubeRimPaper : PLANT_LOOK.tubeRim;
     }
     // Issued's epoch fill is a live instrument and keeps the accent; Removed's rim is the fee's colour.
-    for (const m of this._machines) { m.mat.color.setHex(ink); m.rimMat.color.setHex(ink); m.arcMat.color.copy(this._accentC); m.pieMat?.color.copy(this._accentC); }
+    this._ports.restyle(ink, this._accentC);
     this._dirty = true;
   }
 
@@ -1703,21 +1513,18 @@ export class SupplyView implements SceneView {
     this._marks.clear();
     for (const sg of this._signs) disposeSign(sg);
     this._signs = [];
-    this._epochSign = this._ageSign = null;
     for (const p of this._pipes) {
       p.tubeMat.dispose();
       for (const t of p.tubes) t.removeFromParent();
       for (const x of p.proxies) x.removeFromParent();
     }
-    for (const m of this._machines) { m.mat.dispose(); m.rimMat.dispose(); m.arcMat.dispose(); m.pieMat?.dispose(); m.mesh.removeFromParent(); }
+    this._ports.clear();
     for (const g of this._geo) g.dispose();
     // A re-layout's pipes are new: beads on the old ones are dropped with them.
     this._flow.clear();
-    this._flashBy = null;
     this._pipes = [];
     this._pipeBy.clear();
     this._rides.clear();
-    this._machines = [];
     this._tanks = [];
     this._tankBy.clear();
     for (const st of this._stubs) { st.tube.removeFromParent(); st.proxy?.removeFromParent(); st.mat.dispose(); }

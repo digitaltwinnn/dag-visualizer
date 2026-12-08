@@ -1218,7 +1218,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   replaced a pump box and a flare cone on 2026-12-03). `plantLayout.terminals` places two round ports
   (`IO_PORT`) at one height, each touching its pipe's end: the mint header's, which is the fee lanes'
   MIDDLE (`ioY`), the manifold's middle. A port is a film of glass, a dim
-  rim and a hub (`SupplyView._buildMachines`, `PORT`); both pick the deck. **Input's rim IS the epoch
+  rim and a hub (`objects/PlantPorts.ts`, `PORT`); both pick the deck. **Input's rim IS the epoch
   clock**: it fills clockwise from the top as the epoch runs out (a draw range, `setEpochClock` —
   the Engine's `_syncPlantClock` hands it `epochClock` over the settled window, the fold the label
   reads) and stands empty unmeasured. **Output's rim lights when a fee lands**
