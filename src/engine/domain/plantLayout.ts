@@ -728,6 +728,13 @@ export function roundPath(path: readonly Vec3[], bend: number = PIPE_BEND, segs 
   return out;
 }
 
+/** WHERE TWO RUNS MEET: two points within a millionth of a world unit are one place (a tee's centre
+ *  and a pipe's end, a piece's run and a tee, each computed its own way). The one tolerance the plant
+ *  matches points with; `samePoint` below is the exact twin for points built alike. */
+export function nearPoint(a: Vec3, b: Vec3): boolean {
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-6;
+}
+
 /** A PIPE STOPS AT A FITTING'S END AND STARTS AGAIN PAST IT (user, 2026-12-06: the tees "look messy
  *  because the semi-transparency show the pipes within; stop / start the pipes at the end of each
  *  junction so pipe & junction don't overlap"). The straight piece `a`→`b`, shortened wherever an end
@@ -743,7 +750,7 @@ export function trimAtTees(
   // How far the end at `p` is cut, `s` the sign that points from that end into the piece.
   const cutAt = (p: Vec3, s: number): number => {
     for (const t of tees) {
-      if (Math.hypot(p[0] - t.at[0], p[1] - t.at[1], p[2] - t.at[2]) > 1e-6) continue;
+      if (!nearPoint(p, t.at)) continue;
       const along = s * (d[0] * t.run[0] + d[1] * t.run[1] + d[2] * t.run[2]);
       if (Math.abs(along) > 0.99) return Math.min(run, len / 2);
       if (s * (d[0] * t.branch[0] + d[1] * t.branch[1] + d[2] * t.branch[2]) > 0.99) return Math.min(branch, len / 2);
@@ -827,6 +834,8 @@ type Placement = {
 
 /** A point `by` back along `run` from `p`. */
 const back = (p: Vec3, run: Vec3, by: number): Vec3 => [p[0] - run[0] * by, p[1] - run[1] * by, p[2] - run[2] * by];
+/** The SAME point, exactly: two places the layout built from the same arithmetic (a ride's end and a
+ *  junction). Where a point is MET by a fitting or a piece computed another way, ask `nearPoint`. */
 const samePoint = (a: Vec3, b: Vec3): boolean => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 
 /** THE ONE ASSEMBLER: the plant's tanks, frames, pipes, rides, fittings, pieces, tags, locks and labels,

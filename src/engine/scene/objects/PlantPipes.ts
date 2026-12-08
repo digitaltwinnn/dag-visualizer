@@ -18,7 +18,7 @@
 // view's invisible pick material (`slabMat`), which the view disposes.
 import * as THREE from "three";
 import {
-  ELBOW_REACH, FITTING_R, PIPE_BEND, bracketOf, elbowSplit, feeNetOf, isBracketId, isCommunityLine, pipeSide, pipeSubject, roundPath, trimAtTees, valveTankOf,
+  ELBOW_REACH, FITTING_R, PIPE_BEND, bracketOf, elbowSplit, feeNetOf, isBracketId, isCommunityLine, nearPoint, pipeSide, pipeSubject, roundPath, trimAtTees, valveTankOf,
   type PipeId, type PlantId, type PlantLayout, type PlantSide, type RideId, type Vec3,
 } from "../../domain/plantLayout";
 import { pointAt, polyline, reversed, type Polyline } from "../../domain/polyline";
@@ -322,7 +322,7 @@ export class PlantPipes<E> {
         // this fitting's ends, so while its tank does not stand — no fitting — a plain length of pipe
         // fills its place, standing with the header pieces that meet here.
         const own = f.serves[0];
-        const meet = (this._layout?.stubs ?? []).filter((st) => st.pipe === pipe && st.run.some((q) => Math.hypot(q[0] - f.at[0], q[1] - f.at[1], q[2] - f.at[2]) < 1e-6));
+        const meet = (this._layout?.stubs ?? []).filter((st) => st.pipe === pipe && st.run.some((q) => nearPoint(q, f.at)));
         const beyond = [...new Set(meet.flatMap((st) => st.serves))].filter((id) => id !== own);
         // The through sleeve is part of the LINE: it lights with its own tank and with every tank
         // the header serves beyond it (`litBy`), in its own glass, so a lit header has no dark joint;

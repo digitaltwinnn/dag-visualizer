@@ -10,7 +10,7 @@
 // (`easeUnit`) and writes its materials. Event-time: a change of subject, side, filter or shown set.
 import { FOCUS_ROWS } from "./dimModel";
 import {
-  bracketOf, feeLineDimmed, isBracketId, isHolderSide, litTerminals, pipeLit, tankOfSubject,
+  bracketOf, feeLineDimmed, isBracketId, isHolderSide, litTerminals, nearPoint, pipeLit, tankOfSubject,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantSide, type Vec3,
 } from "./plantLayout";
 
@@ -142,7 +142,7 @@ export function plantEmphasis<T extends PlantUnit, P extends EmphasisPipe>(u: Em
   for (const st of u.pieces) {
     const at = st.at;
     if (!at) continue;
-    st.meets ??= u.pieces.filter((o) => o.run != null && o.run.some((q) => Math.hypot(q[0] - at[0], q[1] - at[1], q[2] - at[2]) < 1e-6));
+    st.meets ??= u.pieces.filter((o) => o.run != null && o.run.some((q) => nearPoint(q, at)));
     const own = !all && (s == null || pipeLit(st.of, s, u.standing, side));
     const through = own ? null : st.meets.find((o) => o.lit) ?? null;
     st.lit = own || through != null;
