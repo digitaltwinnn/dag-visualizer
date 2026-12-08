@@ -620,7 +620,8 @@ moment's total) and 2 wallets' stake, and stores them in Upstash (`stake:mainnet
 dev server asks anything on the path (the ledger read moved to the cron 2026-12-08 — user decision; with
 nothing stored yet the route answers 503, so a fresh store shows no Supply levels until the sampler's
 first run). A 403 or 429 shuts the path for an hour, and the refusal is stored and holds every later
-run; the view stays up on its last complete reading (held in memory), dated, a 503 only for an instance
+run; a ledger reading more than a day old (`LEDGER_MAX_AGE_MS`: the sampler stopped) is treated as none;
+the view stays up on its last complete reading (held in memory), dated, a 503 only for an instance
 that never had one. The trends stake sampler (`app/api/trends/stake.ts`, called hourly from
 `/api/trends/sample`) reads the delegated-stake REGISTRY, `/node-params`, a different path — as does
 `/api/node-names` — and never touches `/delegated-stakes/*`. `app/api/CLAUDE.md` has the detail.

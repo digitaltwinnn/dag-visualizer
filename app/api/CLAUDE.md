@@ -425,7 +425,11 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   under a memo as long as the edge window; a failed store read, or a hash that lost its reading, is
   answered with the last reading the instance read), so a cold start completes as soon as total and
   circulated land, and with no reading stored yet (before the sampler's first run with this code) no
-  pass can complete and the route answers 503. The
+  pass can complete and the route answers 503. **A ledger reading more than a day old is none**
+  (`LEDGER_MAX_AGE_MS`, `supply/stakeStore.ts` `ledgerCurrent`, 2026-12-08): the sampler has stopped,
+  so the stored reading, the instance's last one and the held stocks standing on it are all treated as
+  absent — the same 503 as an empty store, and a tab keeps its own last reading, aging on the pulse
+  strip. The
   client reports the poll's data time from the reading's own `at` (`NetworkData._fetchSupply`), so a
   held reading ages and the pulse strip's row goes stale by its own rule; it takes each part only when
   newer than the one it holds, and a partition only when its wallets were read strictly later (a

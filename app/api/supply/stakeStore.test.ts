@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BREAKER_MS, pathShutUntil, servedStakes, storedLedger, storedStakes } from "./stakeStore";
+import { BREAKER_MS, LEDGER_MAX_AGE_MS, ledgerCurrent, pathShutUntil, servedStakes, storedLedger, storedStakes } from "./stakeStore";
 
 const PART = { ledger: 4.04e9, delegated: 1e9, locked: 0.084e9 };
 const [A, B, C] = ["DAGa", "DAGb", "DAGc"];
@@ -37,5 +37,14 @@ describe("the stored set, read back", () => {
     const round = servedStakes(storedStakes({ [A]: reading, _cycle: 9 }));
     expect(round.get(A)).toEqual(reading);
     expect(round.get(B)).toBeNull(); // no reading: that wallet is unread, never a zero
+  });
+});
+
+describe("ledgerCurrent — the stored ledger reading's age limit", () => {
+  it("serves a reading up to a day old, and none past it", () => {
+    expect(LEDGER_MAX_AGE_MS).toBe(24 * 3_600_000);
+    expect(ledgerCurrent(1_000, 1_000)).toBe(true);
+    expect(ledgerCurrent(1_000, 1_000 + LEDGER_MAX_AGE_MS)).toBe(true);
+    expect(ledgerCurrent(1_000, 1_000 + LEDGER_MAX_AGE_MS + 1)).toBe(false);
   });
 });

@@ -20,6 +20,12 @@ import type { LedgerReading } from "./stocks";
  *  refusal across every instance (`pathShutUntil`). */
 export const BREAKER_MS = 60 * 60_000;
 
+/** The oldest ledger reading the route serves (2026-12-08). The sampler writes one every 10 minutes;
+ *  past a day it has stopped, and the reading is ABSENT — the same instrument state as an empty store
+ *  (no stocks reading can complete, a 503 where none is held), never a figure dated only in a field
+ *  nobody reads. */
+export const LEDGER_MAX_AGE_MS = 24 * 3_600_000;
+
 /** One wallet's stake as the L0 states it, in $DAG, and when it was read (ms epoch). */
 export type StakeReading = { staked: number; accrued: number; unbonding: number; at: number };
 
@@ -110,4 +116,10 @@ export function pathShutUntil(refusals: readonly (number | null)[], now: number)
  *  nothing before (a partial set is never summed). */
 export function servedStakes(s: StoredStakes): { get(address: string): StakeReading | null } {
   return { get: (address) => (s.cycleAt == null ? null : s.readings.get(address) ?? null) };
+}
+
+/** Whether a ledger reading dated `at` may still be served at `now`: no older than
+ *  `LEDGER_MAX_AGE_MS`. Past it the reading is absent, whether the store or the instance holds it. */
+export function ledgerCurrent(at: number, now: number): boolean {
+  return now - at <= LEDGER_MAX_AGE_MS;
 }

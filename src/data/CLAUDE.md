@@ -389,7 +389,8 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   ONLY this (user, 2026-12-07: "if we know exact across 30 days, use that … skip the entire short-term
   numbers"). The epochs are exact (`to.epoch − from.epoch`, the last global before each hour edge);
   ISSUED is those epochs under the protocol's rule, `MINT_RATE / EPOCHS_PER_YEAR` of the ledger each,
-  compounded back from the ledger read (`monthIssued`) — the rule verified exact on a decoded epoch
+  compounded back from the ledger read (`monthIssued`; the route serves that read no older than a day,
+  `LEDGER_MAX_AGE_MS`) — the rule verified exact on a decoded epoch
   (166.40171 $DAG minted against 166.40166), since the store keeps no mint and no upstream serves a past
   supply; its split is `MINT_SPLIT`. REMOVED is History's stored fees over the same 720 hours, exact per
   snapshot (`monthRemoved`), a floor said with the hours read when `measured < hours`.

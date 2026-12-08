@@ -4,7 +4,7 @@ import type { SupplyStocks } from "@/src/data/supplyStocks";
 import { sampledIds } from "@/src/net/lineage";
 import { readMonth } from "../../supply/month";
 import type { MonthRead } from "@/src/data/supplyMonth";
-import { pathShutUntil, servedStakes, storedLedger, storedStakes, type StoredLedger, type StoredStakes } from "../../supply/stakeStore";
+import { ledgerCurrent, pathShutUntil, servedStakes, storedLedger, storedStakes, type StoredLedger, type StoredStakes } from "../../supply/stakeStore";
 import { StocksHold, readStocks } from "../../supply/stocks";
 import { readHolderWallets, withStakes } from "../../supply/wallets";
 import { stakeLedgerKeyOf, stakeWalletsKeyOf } from "../../trends/keys";
@@ -26,7 +26,8 @@ import { cacheControl, cacheWindow } from "../windows";
 // never the sampler module, which reaches the gateway (`delegatedStakesBoundary.test.ts` follows the
 // value imports) — with the read-only token under a memo as long as
 // the edge window; a store read that fails is answered with the last reading this instance read, and
-// with none stored yet no pass can complete. `limits` states the path's condition — when the ledger
+// with none stored yet no pass can complete. A ledger reading more than a day old (`LEDGER_MAX_AGE_MS`,
+// the sampler stopped) is treated as none, the held one included: the same 503. `limits` states the path's condition — when the ledger
 // and the stake were read, and until when a refusal the sampler stored holds the path shut.
 //
 // ONE HOLDER PASS PER WINDOW: the balance reads (~50, 8 in flight, on the block explorer) run under
@@ -139,14 +140,19 @@ export async function GET() {
   const monthRead = within(monthP, HOLDER_BUDGET_MS).then((m) => m ?? lastMonth, () => lastMonth);
   const stakesRead = stakesNow();
   const ledger = await ledgerNow();
+  // A ledger reading past `LEDGER_MAX_AGE_MS` is ABSENT (the sampler has stopped): no pass completes on
+  // it, and a held reading standing on it is no reading — the empty store's 503, never a day-old figure.
+  const current = (at: number) => ledgerCurrent(at, Date.now());
+  const reading = ledger.reading && current(ledger.reading.at) ? ledger.reading : null;
   let fresh: { value: SupplyStocks; ageMs: number } | null = null;
   try {
-    fresh = await memo(`supply`, WINDOW.memoMs, () => readStocks(getJson, ledger.reading));
+    fresh = await memo(`supply`, WINDOW.memoMs, () => readStocks(getJson, reading));
     hold.keep(fresh.value);
   } catch (e) {
     console.error("live/supply: the stocks pass did not complete; serving the held reading", e instanceof Error ? e.message : e);
   }
-  const stocks: SupplyStocks | null = hold.held();
+  const held = hold.held();
+  const stocks: SupplyStocks | null = held && current(held.ledgerAt) ? held : null;
   if (!stocks) {
     return NextResponse.json({ error: "live feed unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }

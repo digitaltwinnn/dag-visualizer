@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cacheControl, cacheWindow } from "../windows";
+import { LEDGER_MAX_AGE_MS } from "../../supply/stakeStore";
 
 // The route calls `connection()` to stay per-request and `after()` to let a slow holder pass land;
 // a test calls both outside any request scope.
@@ -66,6 +67,10 @@ function upstream(over: Over = {}) {
 
 beforeEach(async () => {
   vi.resetModules(); // a fresh memo per test
+  // The stored ledger reading is dated 900_000: the clock stands a little after it (a test that fakes
+  // every timer sets its own time), inside the route's age limit.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(1_000_000);
   Object.assign(stakeHash, { value: null, down: false, reads: 0 });
   Object.assign(ledgerHash, { value: { reading: JSON.stringify(LEDGER), tried: LEDGER.at }, down: false });
   pending.length = 0;
@@ -118,6 +123,7 @@ describe("/api/live/supply", () => {
   });
   it("answers holders null only when no pass has ever landed here, and lets the slow pass land", async () => {
     vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
     vi.stubGlobal("fetch", upstream({ slowMs: 10_000 }));
     const res = GET();
     await vi.advanceTimersByTimeAsync(7000);
@@ -276,6 +282,7 @@ describe("/api/live/supply", () => {
   });
   it("never asks anything on L0's /delegated-stakes/*, however many polls come", async () => {
     vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
     const f = upstream();
     vi.stubGlobal("fetch", f);
     for (let i = 0; i < 12; i++) {
@@ -287,6 +294,28 @@ describe("/api/live/supply", () => {
     }
     expect(f.mock.calls.filter((c) => String(c[0]).includes("/delegated-stakes/")).length).toBe(0);
     expect(f.mock.calls.filter((c) => String(c[0]).includes("total-supply")).length).toBe(12); // the open path keeps the window
+  });
+  it("treats a ledger reading past its age limit as none — stored or held, the empty store's 503", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    vi.stubGlobal("fetch", upstream());
+    const ask = async () => {
+      const r = GET();
+      await vi.advanceTimersByTimeAsync(7000);
+      return r;
+    };
+    expect((await ask()).status).toBe(200);
+    // The sampler stops: the stored reading stays dated 900_000 and is past the limit a day later.
+    await vi.advanceTimersByTimeAsync(LEDGER_MAX_AGE_MS);
+    const stale = await ask();
+    expect(stale.status).toBe(503);
+    expect(stale.headers.get("Cache-Control")).toBe("no-store");
+    // A fresh reading lands: served at once.
+    ledgerHash.value = { reading: { ...LEDGER, at: Date.now() } };
+    await vi.advanceTimersByTimeAsync(61_000);
+    const back = await ask();
+    expect(back.status).toBe(200);
+    expect((await back.json()).stocks.ledgerAt).toBeGreaterThan(LEDGER.at);
   });
   it("is a 503 only when this instance has never held a complete reading — with no ledger reading stored, none can complete", async () => {
     vi.stubGlobal("fetch", upstream());
