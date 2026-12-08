@@ -547,23 +547,28 @@ export const PLANT_FIT = 0.94;
  *  the band so the columns either side stay in the frame and say where in the plant it stands (0.7 until
  *  2026-12-08 — user: "zoom out a bit, its too close now"). */
 export const HOLDER_FIT = 0.52;
+/** THE PHONE'S HOLDER FRAMING (user, 2026-12-08: "On phone mode, the camera does not zoom on the
+ *  container when a holder is selected"): the tall plant's level camera, on `FOCI.supplyTall`'s heading
+ *  with no rise, fitted to the holder's ROW — its liquid and staked tanks side by side — at this share
+ *  of the band. A portrait screen binds on width, and the names stand beside the tanks, so the row
+ *  takes most of it. */
+export const HOLDER_FIT_TALL = 0.62;
 /** HOW HIGH OVER THE PLANT'S MIDDLE THE CAMERA STANDS, per unit of its distance: the view from above
  *  the tuned pose had (~15°, user 2026-12-07: "I don't like the lower angle" of ~8°), kept by a level
  *  camera and a lens shift. */
 export const PLANT_RISE = 14.1 / 52.5;
-/** Stand the camera LEVEL on `pos`→`target`'s heading, `PLANT_RISE` over the box's middle per unit
- *  of distance, facing the box's middle (x; the target's z), at the distance where the box spans
+/** Stand the camera LEVEL on `pos`→`target`'s heading, `rise` (`PLANT_RISE` by default; the phone's
+ *  level plant takes 0) over the box's middle per unit of distance, facing the box's middle (x; the target's z), at the distance where the box spans
  *  `fit` (`PLANT_FIT` by default) of the band (`bandW` × `bandH` px, the canvas `viewH` px tall, the lens `fovDeg`
  *  vertical). Writes `outPos` and `outTarget` (level with the camera) and returns the LENS SHIFT, in
  *  px down, that centres the box vertically. */
 export function plantFit(
   pos: THREE.Vector3, target: THREE.Vector3, box: { min: readonly number[]; max: readonly number[] },
   fovDeg: number, bandW: number, bandH: number, viewH: number, outPos: THREE.Vector3, outTarget: THREE.Vector3,
-  fit: number = PLANT_FIT,
+  fit: number = PLANT_FIT, rise: number = PLANT_RISE,
 ): number {
   const hx = pos.x - target.x, hz = pos.z - target.z, hd = Math.hypot(hx, hz);
   if (!(hd > 1e-6)) { outPos.copy(pos); outTarget.copy(target); return 0; }
-  const rise = PLANT_RISE;
   const bx = hx / hd, bz = hz / hd; // the horizontal backward axis; right = (bz, 0, −bx), up = +y
   const tx = (box.min[0] + box.max[0]) / 2, ty = (box.min[1] + box.max[1]) / 2, tz = target.z;
   const s = Math.max(1, viewH) / (2 * Math.tan((fovDeg * Math.PI) / 360));

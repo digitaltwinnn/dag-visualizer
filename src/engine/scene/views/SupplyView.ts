@@ -86,7 +86,7 @@ import { layAt, laySegments, segmentsNear } from "../../domain/pipeLay";
 import { smooth } from "../../domain/nodeLayout";
 import { FLIGHT_DUR } from "../../domain/cameraRig";
 import {
-  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, entryStarts, containerStakeOf, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, lineTerminal, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
+  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, entryStarts, containerStakeOf, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, litTerminals, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, scaleTop, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -135,7 +135,7 @@ export const PLANT_LOOK: Readonly<{
   pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
   ring: number; shine: number; ringPaper: number; shinePaper: number; arrive: number;
-  inkTint: number; inkTintPaper: number; pipeTint: number; pipeTintPaper: number;
+  inkTint: number; inkTintPaper: number; pipeTint: number;
 }> = {
   glassBody: 0.01, glassRim: 0.18, glassBodyPaper: 0.03, glassRimPaper: 0.5, glassPow: 3,
   glint: 0.6, glintPaper: 0.8, gloss: 260,
@@ -163,7 +163,7 @@ export const PLANT_LOOK: Readonly<{
   // (user, 2026-12-07: "give the connecting elements subtle bit of extra fill"), so a joint reads as
   // a part of the line, not more of the same tube.
   fit: 0.07, fitPaper: 0.07,
-  pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.1, tubeRimPaper: 0.95, tubeR: 0.13, machine: 0.16, pick: 0.45,
+  pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.75, tubeRimPaper: 0.95, tubeR: 0.13, machine: 0.16, pick: 0.45,
   // `idle` the gain an idle valve pair's lines take (no beads on it, no release for `wakeS` seconds).
   idle: 0.6,
   // `unbonding` the unbonding compartment's opacity (over the frost tone), `wakeS` how long a valve
@@ -179,8 +179,10 @@ export const PLANT_LOOK: Readonly<{
   // The plain pipes keep more of the accent than the vessels (user, same day: "bit more cyan back on
   // the pipes"): `pipeTint` of the way from the muted ink to the structure ink. One colour for every
   // plain pipe: an Issued-side accent over neutral fee pipes was tried and undone (user, 2026-12-08: "it
-  // does not add much value").
-  pipeTint: 0.5, pipeTintPaper: 0.55,
+  // does not add much value"). ON PAPER THE PIPES ARE THE ACCENT ITSELF (user, 2026-12-08: "in light mode,
+  // the pipes are too dark green/gray; should be more vivid cyan"): the page's cyan (`SceneColors.core`)
+  // at rest and lit, the body doing the emphasis; a mix with the muted ink read as grey-green there.
+  pipeTint: 0.5,
 };
 
 /** THE VESSEL'S GLASS: a flat body plus a Fresnel term, so a round wall firms toward the sides the eye
@@ -288,9 +290,10 @@ const EASE_EPS = 0.002;
 /** The signs: the plane's height (the capitals stand about half of it), how far a group's name hangs
  *  under the staked shelf, how far a shelf's name stands off its right end, and their strength. */
 const SIGN: Readonly<{ h: number; op: number }> = { h: 1.5, op: 0.9 };
-/** The widest reading of the words the camera fits (`fitBox`), world units: half a clock's line
- *  ("epoch 2,988,112", centred over its circle) and a row's name ("Staked", left-aligned). */
-const FIT_WORDS: Readonly<{ clockHalf: number; row: number }> = { clockHalf: 3.2, row: 2.5 };
+/** The widest reading of the words the camera fits (`fitBox`, `holderBox`), world units: half a clock's
+ *  line ("epoch 2,988,112", centred over its circle), a row's name ("Staked", left-aligned), and on a
+ *  phone a holder's name beside its liquid tank (measured: "Community" ends ~4.7 left of the base). */
+const FIT_WORDS: Readonly<{ clockHalf: number; row: number; nameTall: number }> = { clockHalf: 3.2, row: 2.5, nameTall: 5 };
 /** The pick slab under a bracket: how thick it stands off the frame's floor (world units). */
 const SLAB_H = 0.25;
 
@@ -566,6 +569,9 @@ export class SupplyView implements SceneView {
    *  (event-time, `_restyle`; read per frame). */
   private readonly _inkC = new THREE.Color();
   private readonly _pipeInkC = new THREE.Color();
+  /** What a lit plain pipe turns to: the accent on dark, the page's cyan on paper (where the plain
+   *  pipe already stands in it). */
+  private readonly _pipeLitC = new THREE.Color();
   private readonly _accentC = new THREE.Color();
   private readonly _paleC = new THREE.Color();
   private _arcSegs = -1;
@@ -639,12 +645,15 @@ export class SupplyView implements SceneView {
     this._beadLen = (pipe) => (this._rides.get(pipe) ?? this._pipeBy.get(pipe as PipeId))?.len ?? 0;
     this._beadTint = (pipe, out, trail) => {
       const p = this._rides.get(pipe)?.p ?? this._pipeBy.get(pipe as PipeId);
-      if (!p) { out.copy(this._accentC); trail.copy(out); return 1; }
+      // THE BEAD IS THE ACCENT ITSELF on both grounds (user, 2026-12-08: "The colored beads in light
+      // mode don't look good, need to be vibrant"): on paper the structure ink is the muted teal the
+      // furniture wears, so a bead there takes the vivid accent, as a lit paper pipe does.
+      if (!p) { out.setHex(this._colors.core); trail.copy(out); return 1; }
       // The trail wears the pipe's own colour: a fee line's network, the bead's accent elsewhere.
-      if (p.plain) trail.copy(this._accentC); else trail.setHex(p.hue);
+      if (p.plain) trail.setHex(this._colors.core); else trail.setHex(p.hue);
       // EVERY BEAD IS $DAG, SO EVERY BEAD IS ONE COLOUR (user, 2026-12-06): a fee line's network is
       // its pipe's colour and the Fees port's light, not the bead's.
-      out.copy(this._accentC);
+      out.setHex(this._colors.core);
       return Math.min(1, p.presence * p.filterMul + FOCUS_ROWS.supply.boost * p.focus);
     };
     this._markLive = (_slot, pipe, t) => {
@@ -1503,21 +1512,32 @@ export class SupplyView implements SceneView {
    *  on the container"; layout data, rule 6): ACROSS, the holder's standing tanks — a container's liquid
    *  tank and its stake, a group's, the tanks its emphasis lights (`tankOfSubject`); UP, both rows' whole
    *  height, every standing tank's, so every holder is framed at one zoom (a holder with no stake is not
-   *  brought closer) and stepping holder to holder slides along the plant. Null for a holder with
+   *  brought closer) and stepping holder to holder slides along the plant. On a phone's TALL plant a
+   *  holder is one ROW: UP its own tanks' height down to its hanging tag, ACROSS its name, its liquid
+   *  tank and the staked column (whether a stake stands), so every row is framed at one zoom. Null for a holder with
    *  nothing on the stage (Locked), or before a layout. */
   holderBox(holder: PlantId): { min: Vec3; max: Vec3 } | null {
     if (!this._layout) return null;
+    const tall = this._layout.arrangement === "tall";
     const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
     let n = 0;
     for (const t of this._tanks) {
       if (!t.shown) continue;
       const s = t.slot, rb = (s.w / 2) * TANK_BASE.over;
-      min[1] = Math.min(min[1], s.y - TANK_BASE.h); max[1] = Math.max(max[1], s.y + s.h);
-      if (!tankOfSubject(t.id as PartId, holder)) continue;
-      min[0] = Math.min(min[0], s.x - rb); min[2] = Math.min(min[2], s.z - rb);
+      const own = tankOfSubject(t.id as PartId, holder);
+      if (!tall || own) {
+        const tag = tall ? this._layout.tags.get(t.id) : undefined;
+        min[1] = Math.min(min[1], s.y - TANK_BASE.h, tag ? tag[1] - this._layout.tagH : Infinity);
+        max[1] = Math.max(max[1], s.y + s.h);
+      }
+      if (!own) continue;
+      // The phone's names stand beside the liquid tank, to its left: the frame keeps them.
+      min[0] = Math.min(min[0], s.x - rb - (tall && s.plane === "liquid" ? FIT_WORDS.nameTall : 0)); min[2] = Math.min(min[2], s.z - rb);
       max[0] = Math.max(max[0], s.x + rb); max[2] = Math.max(max[2], s.z + rb);
       n++;
     }
+    // On a phone every row is framed at one zoom: across, the staked column too, whether its tank stands.
+    if (tall && n > 0) for (const t of this._tanks) max[0] = Math.max(max[0], t.slot.x + (t.slot.w / 2) * TANK_BASE.over);
     return n > 0 ? { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] } : null;
   }
 
@@ -1563,16 +1583,17 @@ export class SupplyView implements SceneView {
     const L = this._layout;
     if (!L) return false;
     // Locked is a bracket with no tank in the scene: it finds none and the label stays down.
+    // A HOLDER'S LEG MEETS ITS TANK'S RIM AT THE SIDE (user, 2026-12-08: "the callout for holders should
+    // connect the line to the side of the top of container, too much going on already at the center" —
+    // the pipes enter there): the right edge of the top rim, the side the label stands on.
     if (isBracketId(id) && id !== "deck") {
-      let n = 0, x = 0, y = 0, z = 0;
+      let found = false;
       for (const t of this._tanks) {
         if (!t.shown || t.bracket !== id || t.id.slice(0, 4) !== "liq.") continue;
-        const a = L.anchors.get(t.id);
-        if (!a) continue;
-        x += a[0]; y = a[1]; z = a[2]; n++;
+        if (found && t.slot.x <= v.x) continue; // the group's rightmost liquid tank
+        found = this._rimSide(t, v) || found;
       }
-      if (!n) return false;
-      v.set(x / n, y, z);
+      if (!found) return false;
     } else if (id === "deck") {
       // ISSUED AND REMOVED STANDS ON ISSUED (user, 2026-12-07: "check all callouts positions"): the top
       // of the Issued circle, at the plant's left, where the panel has room on its right. The deck's own
@@ -1581,12 +1602,18 @@ export class SupplyView implements SceneView {
       if (!io) return false;
       v.set(io.at[0], io.at[1] + IO_PORT.r, io.at[2]);
     } else {
-      if (!this._tanks.some((t) => t.id === id && t.shown)) return false;
-      const a = L.anchors.get(id);
-      if (!a) return false;
-      v.set(a[0], a[1], a[2]);
+      const t = this._tankBy.get(id);
+      if (!t?.shown || !this._rimSide(t, v)) return false;
     }
     this.group.localToWorld(v); // event-time read of the plant's own placement. render-state OK
+    return true;
+  }
+
+  /** The right edge of a tank's top rim, plant-local, into `v` (layout data); false with no anchor. */
+  private _rimSide(t: Tank, v: THREE.Vector3): boolean {
+    const a = this._layout?.anchors.get(t.id);
+    if (!a) return false;
+    v.set(a[0] + t.slot.w / 2, a[1], a[2]);
     return true;
   }
 
@@ -1608,8 +1635,7 @@ export class SupplyView implements SceneView {
         if (n >= out.length) break;
         if (!t.shown || t.slot.plane !== "staked") continue;
         if (stake != null ? t.id !== stake : !isBracketId(id) || t.bracket !== id) continue;
-        const a = L.anchors.get(t.id);
-        if (a) out[n++]!.set(a[0], a[1], a[2]);
+        if (this._rimSide(t, out[n]!)) n++;
       }
     }
     for (let i = 0; i < n; i++) this.group.localToWorld(out[i]!); // event-time read of the plant's own placement. render-state OK
@@ -1680,13 +1706,14 @@ export class SupplyView implements SceneView {
       p.presenceT = lit ? 1 : back;
       p.focusT = s != null && lit ? 1 : 0;
     }
-    // A line lights the terminal it runs to (`lineTerminal`): Issued under a mint line, Removed under a fee line.
-    const term = lineTerminal(s);
+    // A subject lights the circles its lit pipes reach (`litTerminals`): Issued under a mint line or a
+    // holder the mint pays, Removed under a fee line or a holder whose fees leave.
+    const term = litTerminals(s, this._pipeBy.keys(), this._standing, side);
     for (const m of this._machines) {
       aim(m);
       // Under one side of the deck only that side's terminal stays lit.
       if (side != null && m.out !== (side === "out")) { m.presenceT = back; m.focusT = 0; }
-      if (term != null && m.out === (term === "out")) { m.presenceT = 1; m.focusT = 1; }
+      if (m.out ? term.out : term.in) { m.presenceT = 1; m.focusT = 1; }
     }
     // A piece of the staked row's header is lit with the tanks it serves, not with the whole drop.
     // Lit through its tanks rather than its own pipe, a piece wears the look of the subject's line when
@@ -1959,7 +1986,7 @@ export class SupplyView implements SceneView {
       const lit = p.focus;
       p.tubeMat.uniforms.uBody.value = tubeBody + tubeLit * lit;
       if (p.plain) {
-        p.tubeMat.uniforms.uColor.value.copy(this._pipeInkC).lerp(this._accentC, Math.min(1, lit));
+        p.tubeMat.uniforms.uColor.value.copy(this._pipeInkC).lerp(this._pipeLitC, Math.min(1, lit));
         p.mat.color.copy(p.tubeMat.uniforms.uColor.value);
       }
     }
@@ -2074,7 +2101,9 @@ export class SupplyView implements SceneView {
     this._accentC.setHex(structureInk(this._colors));
     this._inkC.setHex(this._colors.muted).lerp(this._accentC, light ? PLANT_LOOK.inkTintPaper : PLANT_LOOK.inkTint);
     const ink = this._inkC.getHex();
-    this._pipeInkC.setHex(this._colors.muted).lerp(this._accentC, light ? PLANT_LOOK.pipeTintPaper : PLANT_LOOK.pipeTint);
+    if (light) this._pipeInkC.setHex(this._colors.core);
+    else this._pipeInkC.setHex(this._colors.muted).lerp(this._accentC, PLANT_LOOK.pipeTint);
+    if (light) this._pipeLitC.setHex(this._colors.core); else this._pipeLitC.copy(this._accentC);
     const pale = _pale.setHex(light ? this._colors.bg : this._colors.fg);
     this._paleC.copy(pale);
     // On dark the contents keep only `diffuse` of the lit colour (the rig would wash the level to

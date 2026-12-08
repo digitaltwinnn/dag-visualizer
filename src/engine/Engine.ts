@@ -31,13 +31,13 @@ import { HYPER_TILT, HYPER_TILT_FOCUS } from "./domain/hyperLayout";
 import { readSceneColors, type SceneColors, LIGHT_LOOK } from "./sceneColors";
 import { setNodeDimTarget, setNodeEnv } from "./scene/objects/NodeFabric";
 import { THEME_KEY, parseThemePref, resolveTheme, type Theme } from "@/src/theme/resolve";
-import { VIEW_POLICIES, type ViewPolicy } from "./domain/viewPolicy";
+import { PITCH_PLAY, VIEW_POLICIES, type ViewPolicy } from "./domain/viewPolicy";
 import { sceneFeeds } from "./domain/sceneFeeds";
 import { liveArrivals } from "./domain/arrivals";
 import { BRIEFING_COVER, BRIEFING_PACE, BRIEFING_RELEASE_MS, BRIEFING_SETTLE_MS, liftSettling } from "./domain/briefing";
 import { SHEET_SHIFT_K, chromeShiftPx, sheetShiftPx, stripShiftPx } from "./domain/sheetShift";
 import { ChromeBounds } from "./ChromeBounds";
-import { FOCI, HOLDER_FIT, PLANT_FIT, nodeFraming, cohortFraming, trendFocusPush, trendFit, panRise, plantFit } from "./domain/cameraRig";
+import { FOCI, HOLDER_FIT, HOLDER_FIT_TALL, PLANT_FIT, nodeFraming, cohortFraming, trendFocusPush, trendFit, panRise, plantFit } from "./domain/cameraRig";
 import { elevationCap, isDrag, orbitAbout, orbitAllowed, orbitAngles } from "./domain/subjectOrbit";
 import { countryFraming } from "./domain/countryShape";
 import { R as GEO_R, LAND_H } from "./domain/geoLayout";
@@ -2184,14 +2184,19 @@ export class Engine {
     // holder's standing tanks (`SupplyView.holderBox`, layout data) at `HOLDER_FIT` of the band — the
     // same level camera and heading, so stepping holder to holder slides along the plant. The deck, a
     // line and a holder with nothing on the stage (Locked) answer false and fall through to the plant's
-    // pose. The phone's tall plant keeps its one tuned pose (a level, pitch-locked camera the finger
-    // slides), so it falls through too.
+    // pose. On a PHONE the tall plant's level camera frames the holder's ROW (user, 2026-12-08: "On
+    // phone mode, the camera does not zoom on the container when a holder is selected"): no rise, on
+    // `FOCI.supplyTall`'s heading, at `HOLDER_FIT_TALL`; the phone has no callout to make room for.
     supplyHolder: () => {
-      if (this._plantArrangement !== "wide") return false;
       const st = useStore.getState();
       const holder = holderOf(st.plantBracket, st.plantPart);
       const box = holder ? this.plant.holderBox(holder) : null;
       if (!box) return false;
+      if (this._plantArrangement === "tall") {
+        this._roomShift = 0;
+        this._fitPlant(box, HOLDER_FIT_TALL, "supplyTall", 0);
+        return true;
+      }
       // The band the callout is placed in is the MEASURED one between the rails' inner edges
       // (`ChromeBounds`, CalloutSync's own band) — narrower than `clearGapPx`, which counts the gutters.
       const c = this._chrome.read();
@@ -2204,13 +2209,13 @@ export class Engine {
 
   /** Fly the wide plant's level camera to fit `box` at `fit` of the band between the rails and the bars
    *  (`cameraRig.plantFit`), with the lens shift it returns. History's species of fit: `dolly: false`. */
-  private _fitPlant(box: { min: readonly number[]; max: readonly number[] }, fit: number): void {
+  private _fitPlant(box: { min: readonly number[]; max: readonly number[] }, fit: number, pose: "supply" | "supplyTall" = "supply", rise?: number): void {
     const el = this.ctx.renderer.domElement;
     const h = el.clientHeight || window.innerHeight;
     const c = this._chrome.read();
     const bandH = Math.max(1, (c.bandOn ? c.bandTop : h) - c.top);
-    const f = FOCI.supply;
-    this._lensFrac = plantFit(f.pos, f.target, box, this.ctx.camera.fov, clearGapPx(window.innerWidth, this.railsHidden), bandH, h, this.cam.out.pos, this.cam.out.target, fit) / h;
+    const f = FOCI[pose];
+    this._lensFrac = plantFit(f.pos, f.target, box, this.ctx.camera.fov, clearGapPx(window.innerWidth, this.railsHidden), bandH, h, this.cam.out.pos, this.cam.out.target, fit, rise) / h;
     this.cam.tweenTo(this.cam.out.pos, this.cam.out.target, false);
   }
 
@@ -2497,8 +2502,10 @@ export class Engine {
     // ON A PHONE ONLY (user, 2026-12-06: "do the camera fixation only for phone").
     if (held && policy.pitchLocked && breakpointOf(window.innerWidth) === "phone") this._lockedPolar ??= this.ctx.controls.getPolarAngle();
     else this._lockedPolar = null;
-    this.ctx.controls.minPolarAngle = this._lockedPolar ?? policy.minPolarAngle;
-    this.ctx.controls.maxPolarAngle = this._lockedPolar ?? (held ? policy.maxPolarAngle : Math.PI - 0.25);
+    // It keeps `PITCH_PLAY` either side of that pitch (user, 2026-12-08: "allow for a bit of vertical
+    // camera movement").
+    this.ctx.controls.minPolarAngle = this._lockedPolar != null ? this._lockedPolar - PITCH_PLAY : policy.minPolarAngle;
+    this.ctx.controls.maxPolarAngle = this._lockedPolar != null ? this._lockedPolar + PITCH_PLAY : (held ? policy.maxPolarAngle : Math.PI - 0.25);
     this.ctx.controls.minAzimuthAngle = span == null ? -Infinity : -span;
     this.ctx.controls.maxAzimuthAngle = span == null ? Infinity : span;
     this.ctx.controls.update();

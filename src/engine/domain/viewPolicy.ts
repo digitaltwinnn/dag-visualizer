@@ -79,7 +79,8 @@ export interface ViewPolicy {
   // (especially on phone … it should allow the scene to move up/down by finger"): its tanks are read
   // level, and on a phone the tall plant is a column the finger moves UP AND DOWN — there a touch
   // drag's vertical travel slides the camera along the plant's height (`cameraRig.panRise`) instead
-  // of tilting it.
+  // of tilting it. The lock leaves `PITCH_PLAY` either side of the resting pitch (user, 2026-12-08:
+  // "on phone allow for a bit of vertical camera movement").
   pitchLocked: boolean;
   // Does the framing centre stand in the GAP BETWEEN THE RAILS rather than the canvas's middle
   // (user, 2026-12-07: "fit the plant" — the Supply plant ran under the explorer)? A horizontal
@@ -302,6 +303,11 @@ const FLAT: ViewPolicy = {
   nodeCommitsNetwork: false,
   entryColumn: "7.1em",
 };
+
+/** How far a pitch-locked view may still tilt either side of the pitch its pose rests at (radians,
+ *  ~10°): the phone's Supply plant (user, 2026-12-08: "on phone allow for a bit of vertical camera
+ *  movement"). The finger's vertical travel still slides the plant; this is the stock orbit's tilt. */
+export const PITCH_PLAY = 0.17;
 
 export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
   // Architecture: the core + orbiting hubs, the shared node shells, hover/click + DoF on a selection.

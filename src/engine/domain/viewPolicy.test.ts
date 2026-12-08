@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Mode } from "@/src/store/store";
 import type { LedgerRegister } from "@/src/store/mode";
-import { DEFAULT_REGISTER, REGISTER_DATA_BLOCKS, REGISTER_LAYER, REGISTER_SOURCE, VIEW_POLICIES, drawsDataBlocks, readsBlockWindow, registerOf, registerRuns } from "./viewPolicy";
+import { DEFAULT_REGISTER, REGISTER_DATA_BLOCKS, REGISTER_LAYER, REGISTER_SOURCE, VIEW_POLICIES, drawsDataBlocks, readsBlockWindow, registerOf, registerRuns, PITCH_PLAY } from "./viewPolicy";
 import { is3D } from "./viewTransition";
 
 const MODES: Mode[] = ["hyper", "geo", "ledger", "trend", "supply", "soon"];
@@ -9,6 +9,11 @@ const CANVAS_MODES: Mode[] = ["hyper", "geo", "ledger", "trend", "supply"];
 const FLAT_MODES: Mode[] = ["soon"];
 
 describe("VIEW_POLICIES", () => {
+  it("a pitch-locked view keeps a little tilt either side of its pitch (2026-12-08)", () => {
+    expect(VIEW_POLICIES.supply.pitchLocked).toBe(true);
+    expect(PITCH_PLAY).toBeGreaterThan(0);
+    expect(PITCH_PLAY).toBeLessThan(0.3); // a bit, never the free orbit
+  });
   it("the supply row parks the fleet, draws the plant, picks the plant", () => {
     const p = VIEW_POLICIES.supply;
     expect(p.canvas).toBe(true);

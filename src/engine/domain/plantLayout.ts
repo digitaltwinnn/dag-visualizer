@@ -137,8 +137,10 @@ export const RULE_GAP = 0.3;
  *  cards on the phone as well instead of the css/html text next to it"): there its figures stand
  *  `typeTall` × larger (at the tall plant's scale a 1.0 tag's stood ~6px) on a tag `hTall` tall, hung
  *  `gapTall` under the base — the phone's camera is level, so on a row above it the far edge of the
- *  tank's base shows below its front edge, and a tag hung flush took it across its figures. */
-export const TAG = { h: 1.0, hTall: 1.2, typeTall: 1.5, gapTall: 0.8 } as const;
+ *  tank's base shows below its front edge, and a tag hung flush took it across its figures. In the wide
+ *  plant it hangs `gap` under the row's rule (user, 2026-12-08: "the plates with % should keep a little
+ *  distance from the line"). */
+export const TAG = { h: 1.0, gap: 0.18, hTall: 1.2, typeTall: 1.5, gapTall: 0.8 } as const;
 /** The front of a tank's base: where its tag hangs and its label stands. */
 const baseFront = (t: TankSlot): Vec3 => [t.x, t.y - TANK_BASE.h, t.z + (t.w / 2) * TANK_BASE.over];
 /** The top centre of a tank's tag: under its base's front edge. */
@@ -489,13 +491,19 @@ export function pipeSide(pipe: PipeId): DeckSide | null {
   const family = familyOf(pipe);
   return family === "drop" ? "in" : family === "fee" ? "out" : null;
 }
-/** THE TERMINAL A LINE RUNS TO (user, 2026-12-07: "light the terminal too"): a mint line leaves
- *  Issued (`in`), a fee line ends in Removed (`out`), so a hovered or committed line lights its own end
- *  and reads end to end. Null for every other subject. */
-export function lineTerminal(subject: PlantId | null): DeckSide | null {
-  if (subject == null) return null;
-  const family = familyOf(subject);
-  return family === "drop" || family === "fee" ? pipeSide(subject as PipeId) : null;
+/** THE CIRCLES A SUBJECT REACHES (user, 2026-12-07, of a line: "light the terminal too"; 2026-12-08:
+ *  "When you highlight the pipe and container, also highlight the circle(s) it connects to"): a side's
+ *  terminal is lit when the subject lights any of that side's pipes (`pipeLit`) — Issued under a mint
+ *  line or a holder the mint pays, Removed under a fee line or a holder whose fees leave, both under
+ *  Community. The deck answers none: its own side rule decides its circles. */
+export function litTerminals(subject: PlantId | null, pipes: Iterable<PipeId>, standing: (tank: PartId) => boolean = () => true, side: PlantSide | null = null): { in: boolean; out: boolean } {
+  const out = { in: false, out: false };
+  if (subject == null || subject === "deck") return out;
+  for (const pipe of pipes) {
+    const at = pipeSide(pipe);
+    if (at != null && !out[at] && pipeLit(pipe, subject, standing, side)) out[at] = true;
+  }
+  return out;
 }
 /** The tanks a side reaches: every tank the mint pays into, or the tanks the fees are paid from. */
 export const sideTanks = (side: DeckSide): readonly PartId[] => pipeTanks(side === "in" ? "mint.header" : "burn.header");
@@ -909,7 +917,7 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   // Nothing is drawn under the tanks (`TANK_BASE`).
   const rb = (w / 2) * TANK_BASE.over, front = PLANT_Z + rb;
   const signs: PlantLayout["signs"] = [];
-  const signY = STK_Y - TANK_BASE.h - TAG.h - SIGN_PLACE.drop;
+  const signY = STK_Y - TANK_BASE.h - TAG.gap - TAG.h - SIGN_PLACE.drop;
   for (const g of GROUPS) {
     const cols = cardPartsOf(g, feeNets);
     if (cols.length) for (const c of cols) signs.push({ name: c, at: [LIQ_X[c.slice(4) as LiquidTank], signY, front], align: "center" });
@@ -928,7 +936,7 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
   for (const t of tanks) labels.set(t.id, baseFront(t));
   for (const t of terminals) labels.set(t.id, [t.at[0], t.at[1] - IO_PORT.r, t.at[2]]);
   return {
-    arrangement: "wide", signs, rules, labels, reverse, tags: new Map(tanks.map((t) => [t.id, tagAt(t)])), tagH: TAG.h, tagType: 1,
+    arrangement: "wide", signs, rules, labels, reverse, tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = tagAt(t); return [t.id, [at[0], at[1] - TAG.gap, at[2]]]; })), tagH: TAG.h, tagType: 1,
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },

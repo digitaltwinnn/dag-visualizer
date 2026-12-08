@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { SceneColors } from "../../sceneColors";
+import { isLightGround, type SceneColors } from "../../sceneColors";
 
 // THE SUPPLY PLANT'S SIGNS (user, 2026-12-04: the groups' and shelves' names "as html/css looks too
 // detached and attract too much attention … put team, exchanges etc into the scene"). Furniture text
@@ -11,7 +11,23 @@ import type { SceneColors } from "../../sceneColors";
  *  text etc on phone are gray but cyan on normal. Overall, there is a lot of cyan in the view"): the
  *  phone's names are DOM in `text-muted-foreground`, so the scene's signs, row words, rules, tags and
  *  clocks take the same token, and the accent is left to the $DAG itself. */
-export const wordInk = (colors: SceneColors): number => colors.muted;
+export const wordInk = (colors: SceneColors): number =>
+  isLightGround(colors) ? _ink.setHex(colors.muted).lerp(_fg.setHex(colors.fg), WORD_LOOK.inkPaper).getHex() : colors.muted;
+const _ink = new THREE.Color(), _fg = new THREE.Color();
+
+/** THE WORDS ON PAPER (user, 2026-12-08: "light mode … the texts, little contrast I feel. The plates with
+ *  the % are also hardly visible"). Dark ink on a bright page has no glow to carry a thin stroke shrunk
+ *  to a few pixels, so on paper the words take the muted ink `inkPaper` of the way to the foreground, at
+ *  `weightPaper`, and a tag's plate a firmer fill and edge (`plateFill`/`plateEdge` against dark's
+ *  `PANEL_LOOK`). Dark keeps the muted ink at `weight`. Mipmapped textures were tried and blurred the
+ *  shrunk words lighter still; a heavier stroke is what holds them. */
+export const WORD_LOOK: Readonly<{ weight: number; weightPaper: number; inkPaper: number; plateFill: number; plateEdge: number; plateLine: number }> = {
+  weight: 400, weightPaper: 600, inkPaper: 0.6, plateFill: 0.13, plateEdge: 0.75, plateLine: 2.5,
+};
+const weightOf = (colors: SceneColors): number => (isLightGround(colors) ? WORD_LOOK.weightPaper : WORD_LOOK.weight);
+
+/** A sign's paint state, kept on the mesh so a theme flip can repaint it at its ground's weight. */
+interface SignPaint { canvas: HTMLCanvasElement; align: "left" | "center" | "right"; text: string; lead?: "lock"; weight: number }
 
 const SS = 2;
 const W = 512 * SS, H = 64 * SS;
@@ -45,32 +61,52 @@ function drawLock(ctx: CanvasRenderingContext2D, x: number): void {
  *  of it), with `x` its centre or its left edge; `lead` a glyph standing just before the word (a left
  *  sign's word moves right by `signLead`, a centred sign centres the pair). */
 export function makeSign(colors: SceneColors, text: string, x: number, y: number, z: number, height: number, align: "left" | "center", lead?: "lock"): THREE.Mesh {
+  const mesh = signMesh(colors, height);
+  const w = height * (W / H);
+  mesh.position.set(align === "center" ? x : x + w / 2, y, z);
+  mesh.userData.sign = { canvas: (mesh.material as THREE.MeshBasicMaterial).map!.image as HTMLCanvasElement, align, text, lead, weight: weightOf(colors) } satisfies SignPaint;
+  paintSign(mesh);
+  return mesh;
+}
+
+/** The plane every sign is drawn on: a `W`×`H` canvas, mipmapped, tinted by the ground's word ink. */
+function signMesh(colors: SceneColors, height: number): THREE.Mesh {
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
-  const ctx = c.getContext("2d")!;
-  ctx.font = `400 ${24 * SS}px system-ui, -apple-system, sans-serif`;
-  // The HUD's caps tracking, where the canvas supports it.
-  (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${3 * SS}px`;
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "rgba(255,255,255,1)";
-  const word = text.toUpperCase();
-  const pad = lead ? LOCK_PX + LOCK_GAP : 0;
-  const start = align === "center" ? (W - (ctx.measureText(word).width + pad)) / 2 : 0;
-  if (lead) drawLock(ctx, start);
-  ctx.textAlign = "left";
-  ctx.fillText(word, start + pad, H / 2);
   const tex = new THREE.CanvasTexture(c);
   tex.minFilter = THREE.LinearFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
-  const w = height * (W / H);
   const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, height),
+    new THREE.PlaneGeometry(height * (W / H), height),
     new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(wordInk(colors)), transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
   );
-  mesh.position.set(align === "center" ? x : x + w / 2, y, z);
   mesh.renderOrder = 4;
   return mesh;
+}
+
+/** Paint a sign's words from its paint state (event-time): capitals in the HUD's caps tracking, at its
+ *  weight, set against its edge or centred with its lead glyph. */
+function paintSign(mesh: THREE.Mesh): void {
+  const d = mesh.userData.sign as SignPaint;
+  const ctx = d.canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = `${d.weight} ${24 * SS}px system-ui, -apple-system, sans-serif`;
+  (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${3 * SS}px`;
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(255,255,255,1)";
+  const word = d.text.toUpperCase();
+  if (d.lead) {
+    const pad = LOCK_PX + LOCK_GAP;
+    const start = d.align === "center" ? (W - (ctx.measureText(word).width + pad)) / 2 : 0;
+    drawLock(ctx, start);
+    ctx.textAlign = "left";
+    ctx.fillText(word, start + pad, H / 2);
+  } else {
+    ctx.textAlign = d.align;
+    ctx.fillText(word, d.align === "center" ? W / 2 : d.align === "left" ? 0 : W, H / 2);
+  }
+  ((mesh.material as THREE.MeshBasicMaterial).map as THREE.CanvasTexture).needsUpdate = true;
 }
 
 /** A LIVE sign (user, 2026-12-06: the epoch and the fee's age were the only words not in the scene
@@ -78,37 +114,19 @@ export function makeSign(colors: SceneColors, text: string, x: number, y: number
  *  ink as `makeSign`, whose words `setSignText` redraws when they change. `x` is its centre, or the
  *  edge the words are set against. */
 export function makeLiveSign(colors: SceneColors, x: number, y: number, z: number, height: number, align: "left" | "center" | "right"): THREE.Mesh {
-  const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
-  const tex = new THREE.CanvasTexture(c);
-  tex.minFilter = THREE.LinearFilter;
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const mesh = signMesh(colors, height);
   const w = height * (W / H);
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, height),
-    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(wordInk(colors)), transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
-  );
   mesh.position.set(align === "center" ? x : align === "left" ? x + w / 2 : x - w / 2, y, z);
-  mesh.renderOrder = 4;
-  mesh.userData.sign = { canvas: c, align, text: "" };
+  mesh.userData.sign = { canvas: (mesh.material as THREE.MeshBasicMaterial).map!.image as HTMLCanvasElement, align, text: "", weight: weightOf(colors) } satisfies SignPaint;
   return mesh;
 }
 
 /** Redraw a live sign's words (event-time: only when they differ from what stands). */
 export function setSignText(mesh: THREE.Mesh, text: string): void {
-  const d = mesh.userData.sign as { canvas: HTMLCanvasElement; align: "left" | "center" | "right"; text: string };
+  const d = mesh.userData.sign as SignPaint;
   if (d.text === text) return;
   d.text = text;
-  const ctx = d.canvas.getContext("2d")!;
-  ctx.clearRect(0, 0, W, H);
-  ctx.font = `400 ${24 * SS}px system-ui, -apple-system, sans-serif`;
-  (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${3 * SS}px`;
-  ctx.textAlign = d.align;
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "rgba(255,255,255,1)";
-  ctx.fillText(text.toUpperCase(), d.align === "center" ? W / 2 : d.align === "left" ? 0 : W, H / 2);
-  ((mesh.material as THREE.MeshBasicMaterial).map as THREE.CanvasTexture).needsUpdate = true;
+  paintSign(mesh);
 }
 
 /** A TANK'S PANEL (user, 2026-12-06: "a front panel to each place to show the amount + percentage";
@@ -129,9 +147,12 @@ export function makePanel(colors: SceneColors, x: number, y: number, z: number, 
   mesh.position.set(x, y - h / 2, z);
   mesh.renderOrder = 4;
   // `type`: the figures' size as a multiple of the shipped fractions (`PANEL_LOOK`).
-  mesh.userData.panel = { canvas: c, text: "\u0000", type };
+  mesh.userData.panel = { canvas: c, text: "\u0000", type, paper: isLightGround(colors) } satisfies PanelPaint;
   return mesh;
 }
+
+/** A panel's paint state: its words' key, the figures' size multiple and the ground it was painted for. */
+interface PanelPaint { canvas: HTMLCanvasElement; text: string; type: number; paper: boolean }
 
 /** The panel's canvas height (px); its width follows the tag's proportions. */
 const PANEL_PX = 96 * SS;
@@ -142,20 +163,25 @@ const PANEL_LOOK = { fill: 0.07, edge: 0.4, share: 0.5, state: 0.42 } as const;
 /** Write a panel's words (event-time: only when they differ): the tank's `share`, else its `state`
  *  ("reading…", "readings disagree") in a lighter hand. */
 export function setPanelText(mesh: THREE.Mesh, share: string | null, state: string): void {
-  const d = mesh.userData.panel as { canvas: HTMLCanvasElement; text: string; type: number };
+  const d = mesh.userData.panel as PanelPaint;
   const key = share ?? `\u0001${state}`;
   if (d.text === key) return;
   d.text = key;
+  paintPanel(mesh, share, state);
+}
+
+function paintPanel(mesh: THREE.Mesh, share: string | null, state: string): void {
+  const d = mesh.userData.panel as PanelPaint;
   const cw = d.canvas.width, ch = d.canvas.height;
   const ctx = d.canvas.getContext("2d")!;
   ctx.clearRect(0, 0, cw, ch);
-  const lw = 1.5 * SS, r = 6 * SS;
+  const lw = (d.paper ? WORD_LOOK.plateLine : 1.5) * SS, r = 6 * SS;
   ctx.beginPath();
   ctx.roundRect(lw, lw, cw - 2 * lw, ch - 2 * lw, r);
-  ctx.fillStyle = `rgba(255,255,255,${PANEL_LOOK.fill})`;
+  ctx.fillStyle = `rgba(255,255,255,${d.paper ? WORD_LOOK.plateFill : PANEL_LOOK.fill})`;
   ctx.fill();
   ctx.lineWidth = lw;
-  ctx.strokeStyle = `rgba(255,255,255,${PANEL_LOOK.edge})`;
+  ctx.strokeStyle = `rgba(255,255,255,${d.paper ? WORD_LOOK.plateEdge : PANEL_LOOK.edge})`;
   ctx.stroke();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -166,14 +192,23 @@ export function setPanelText(mesh: THREE.Mesh, share: string | null, state: stri
     ctx.fillText(state, cw / 2, ch / 2, cw - 8 * SS);
   } else {
     (ctx as CanvasRenderingContext2D & { fontVariantNumeric?: string }).fontVariantNumeric = "tabular-nums";
-    ctx.font = font(PANEL_LOOK.share, 500);
+    ctx.font = font(PANEL_LOOK.share, d.paper ? WORD_LOOK.weightPaper : 500);
     ctx.fillText(share, cw / 2, ch / 2, cw - 8 * SS);
   }
   ((mesh.material as THREE.MeshBasicMaterial).map as THREE.CanvasTexture).needsUpdate = true;
 }
 
+/** A theme flip: the ground's word ink, and a repaint where the ground's weight or plate differs. */
 export function retintSign(mesh: THREE.Mesh, colors: SceneColors): void {
   (mesh.material as THREE.MeshBasicMaterial).color.setHex(wordInk(colors));
+  const sign = mesh.userData.sign as SignPaint | undefined;
+  if (sign && sign.weight !== weightOf(colors)) { sign.weight = weightOf(colors); paintSign(mesh); }
+  const panel = mesh.userData.panel as PanelPaint | undefined;
+  if (panel && panel.paper !== isLightGround(colors)) {
+    panel.paper = isLightGround(colors);
+    const key = panel.text;
+    if (key !== "\u0000") paintPanel(mesh, key.charAt(0) === "\u0001" ? null : key, key.slice(1));
+  }
 }
 
 export function disposeSign(mesh: THREE.Mesh): void {

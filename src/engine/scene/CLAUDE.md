@@ -1027,6 +1027,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   both containers"): `SupplyView.calloutLegs` hands `CalloutSync`'s multi-leader (Hypergraph's, the one
   species) its extra legs — Issued and removed's to the top of Removed, a holder's to each of its
   standing staked tanks (a group's, or a Team container's own). Layout data, read at event time.
+  **A holder's legs meet each tank at its RIM'S SIDE** (user, 2026-12-08: "connect the line to the side
+  of the top of container, too much going on already at the center"; `SupplyView._rimSide`), a group's
+  on its rightmost standing liquid tank.
 - **On the phone every branch into a tank is ONE length** (user, 2026-12-07: "the length of the vertical
   pipe section from its mainline should be the same for the liquid and staking containers"; the wide
   plant was left as it is — "fine like this"): `TALL.stub` (1.15) is a mint drop's run from the header to
@@ -1035,8 +1038,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   mint header and Issued moved in to it (was 2.1 out).
 - **NOTHING STANDS UNDER THE TANKS** (user, 2026-12-07: "Do we really need the plates and backwall? It
   looks distracting at times"): the pads, the uprights and the faint panes between them are gone. Each
-  vessel stands on its own base (`plantLayout.TANK_BASE`, the one home for its size); its tag hangs from
-  the base's front edge, each column's sign stands under its staked tags on its tanks — Team's four columns by their
+  vessel stands on its own base (`plantLayout.TANK_BASE`, the one home for its size); its tag hangs
+  `TAG.gap` under the row's rule (user, 2026-12-08: "the plates with % should keep a little distance
+  from the line"), each column's sign stands under its staked tags on its tanks — Team's four columns by their
   containers' names, never "Team" (user, 2026-12-07: "mention the separate container names (like on
   phone)") — each row's word stands at the end of a HAIRLINE RULE along the front edge of its row's floor
   (`PlantLayout.rules`, the words' ink at `PLANT_LOOK.rule`; user, same day: "Liquid and staked are now
@@ -1095,7 +1099,13 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   the Engine pins both polar limits to the pitch the pose rests at, so a drag turns the plant sideways
   only (inside `azimuthSpan`); a solo touch drag's vertical travel moves the camera and its look-at up
   or down together, inside the plant's own height (`cameraRig.panRise`, `SupplyView.heightSpan`). The
-  next pose flight takes the camera back.
+  next pose flight takes the camera back. **The lock keeps a little tilt** (user, 2026-12-08: "on phone
+  allow for a bit of vertical camera movement"): the polar limits stand `viewPolicy.PITCH_PLAY` (~10°)
+  either side of the resting pitch, and the finger's slide stays as it is. **A holder commit frames
+  the holder's ROW on the phone too** (same day: "the camera does not zoom on the container when a
+  holder is selected"): `supplyHolder` fits `holderBox` — the row's standing tanks, the name beside the
+  liquid tank, its tag — level (`rise` 0) at `cameraRig.HOLDER_FIT_TALL`, so every holder stands at one
+  zoom.
 - **THE BRIDGE IS TEAM'S FOURTH CONTAINER** (user, 2026-12-05: "The bridge is also owned by the team? I
   think we should add it to the right on their shelf" — "yes moveit"). It stands at the right end of
   Team's pads (Treasury, Stardust, Team Foundation, Bridge), under the mint header with no drop of its
@@ -1590,6 +1600,14 @@ order and the top face keeps its level.
   Issued's epoch fill and on FOCUS: a hovered or committed tank's vessel, a bead entering it, a lit
   plain pipe and the deck's circles turn from the neutral ink to the accent with their eased focus, per
   frame (`_inkC` → `_accentC`). Fee lines keep their network hues. The staked contents stay frozen pale.
+  **Paper is its own case** (user, 2026-12-08: "the pipes are too soft colored", then "too dark
+  green/gray; should be more vivid cyan", "the plates with the % are also hardly visible", "the colored
+  beads in light mode … need to be vibrant"): paper blends in linear light, so translucent dark ink reads
+  pale. There a plain pipe IS the accent (`SceneColors.core`) at a denser body (`tubeBodyPaper` 0.75),
+  lit or not; a bead and a plain pipe's trail are the accent on both grounds, and the trail's fade toward
+  the page runs through `BEAD_LOOK.trailCurvePaper` so it holds its hue; the words take the muted ink
+  `WORD_LOOK.inkPaper` of the way to the foreground at weight 600, and the tags' plates a firmer fill,
+  edge and line (`WORD_LOOK.plate*`). Measured on the page: words and plates 5.6:1, the header pipe 3.6:1.
 - **A hovered line lights its whole way** (user, 2026-12-06: "hover a pipe from metagraph to fees should
   also highlight the container", then "t-junctions part of the highlighted pipes should highlight too").
   A FEE LINE lights the tank it leaves (`tankOfSubject`) and the fees' header it runs on into Removed —
@@ -1598,5 +1616,8 @@ order and the top face keeps its level.
   from Issued, not a stepped-back copy of it. A TEE that serves no tank is a piece of its own: it lights
   with its own pipe or with any lit piece whose run meets it (`Stub.meets`), so a lit line has no dark
   joint where another pipe branches off it. And the line lights the TERMINAL it runs to (user, 2026-12-07:
-  "light the terminal too"; `plantLayout.lineTerminal`): Issued under a mint line, Removed under a fee
-  line, so the line reads end to end.
+  "light the terminal too"): Issued under a mint line, Removed under a fee line, so the line reads end
+  to end. **A container lights its circles too** (user, 2026-12-08: "When you highlight the pipe and
+  container, also highlight the circle(s) it connects to"): `plantLayout.litTerminals` asks every lit
+  pipe which side it runs to, so Community lights both, Metagraphs Removed alone, a staked tank Issued
+  through the delegators' drop, Exchanges neither.

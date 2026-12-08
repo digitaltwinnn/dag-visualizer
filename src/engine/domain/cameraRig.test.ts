@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { FOCUS_LEAN } from "./trendStack";
-import { FOCI, hubFraming, HUB_CLOSE, geoFraming, REST_ASPECT, aspectFit, easeInOutQuad, CAM_ZOOM, dollyBack, RAILS_HIDDEN_DOLLY, railsLean, restOrbit, restPitch, nodeFraming, cohortFraming, isSamePose, nudgeMix, NUDGE_AMP, NUDGE_DUR, NUDGE_SAME, FLIGHT_DUR, closeness, CLOSE_FAR_ALT, CLOSE_NEAR_ALT, NODE_RAISE, orbitLerp, clampPose, trendFocusPush, TREND_FOCUS_PUSH, trendFit, panRise, plantFit, PLANT_FIT, PLANT_RISE, HOLDER_FIT } from "./cameraRig";
+import { FOCI, hubFraming, HUB_CLOSE, geoFraming, REST_ASPECT, aspectFit, easeInOutQuad, CAM_ZOOM, dollyBack, RAILS_HIDDEN_DOLLY, railsLean, restOrbit, restPitch, nodeFraming, cohortFraming, isSamePose, nudgeMix, NUDGE_AMP, NUDGE_DUR, NUDGE_SAME, FLIGHT_DUR, closeness, CLOSE_FAR_ALT, CLOSE_NEAR_ALT, NODE_RAISE, orbitLerp, clampPose, trendFocusPush, TREND_FOCUS_PUSH, trendFit, panRise, plantFit, PLANT_FIT, PLANT_RISE, HOLDER_FIT, HOLDER_FIT_TALL } from "./cameraRig";
 
 // NO Snapshots framing is pinned here, because the view HAS none: it owns one pose, `FOCI.ledger`,
 // and every rung stands on it (the commit tilt became that pose, user 2026-11-01). Five framings
@@ -694,6 +694,18 @@ describe("plantFit — the Supply plant's resting distance, fitted to the rail g
     const full = new THREE.Vector3(), ft = new THREE.Vector3();
     plantFit(f.pos, f.target, tank, fov, 600, 700, viewH, full, ft);
     expect(pos.distanceTo(tgt)).toBeGreaterThan(full.distanceTo(ft));
+  });
+  it("the phone frames a holder's ROW level: no rise, on the tall pose's heading, at HOLDER_FIT_TALL (2026-12-08)", () => {
+    const t = FOCI.supplyTall;
+    const row = { min: [-4, 30, -2], max: [4, 36, 2] };
+    const pos = new THREE.Vector3(), tgt = new THREE.Vector3();
+    const shift = plantFit(t.pos, t.target, row, fov, 390, 600, 844, pos, tgt, HOLDER_FIT_TALL, 0);
+    expect(tgt.toArray()).toEqual([0, 33, t.target.z]);
+    expect(pos.x).toBe(0);
+    expect(pos.y).toBe(33);
+    expect(Math.abs(shift)).toBeLessThan(1);
+    // Closer than the tall plant's whole-plant pose: the commit zooms in.
+    expect(pos.distanceTo(tgt)).toBeLessThan(t.pos.distanceTo(t.target));
   });
   it("is safe in place (outPos === pos)", () => {
     const pos = f.pos.clone(), tgt = f.target.clone();

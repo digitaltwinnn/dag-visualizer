@@ -20,7 +20,7 @@
 import * as THREE from "three";
 import type { BeadFlow } from "../../domain/beads";
 import type { RideId } from "../../domain/plantLayout";
-import { inkMix, type SceneColors } from "../../sceneColors";
+import { inkMix, isLightGround, type SceneColors } from "../../sceneColors";
 import { joinBloom } from "../SceneContext";
 
 /** THE BEADS' LOOK — the pool and the motion (`capacity`, `pitch` and `speed` in world units and
@@ -29,13 +29,17 @@ import { joinBloom } from "../SceneContext";
  *  the paler end of the ground (white on dark, the page on paper). Phase 1's first values, tuned live. */
 export const BEAD_LOOK: Readonly<{
   capacity: number; pitch: number; speed: number; radius: number; opacity: number;
-  trail: number; trailStep: number; trailOp: number;
+  trail: number; trailStep: number; trailOp: number; trailCurvePaper: number;
 }> = {
   capacity: 512, pitch: 0.7, speed: 8, radius: 0.12, opacity: 1,
   // THE TRAIL (user, 2026-12-06: "Give each bead a trail based on the metagraph color"): `trail`
   // fading marks behind each bead, `trailStep` apart (world units), in its PIPE's colour — a fee
   // line's network hue, the structure ink elsewhere — the first at `trailOp` of the bead's presence.
   trail: 18, trailStep: 0.09, trailOp: 1,
+  // ON PAPER THE TRAIL HOLDS ITS HUE (user, 2026-12-08: the beads "need to be vibrant"): a fade is a
+  // lerp toward the page in linear light, so a linear one went pastel a few marks behind the bead.
+  // Paper takes the fade through this power (under 1 keeps more ink); the marks still shrink.
+  trailCurvePaper: 0.5,
 };
 
 /** A pipe's point at `t` (0..1 along its length) into `out`, in the plant's frame. */
@@ -132,7 +136,10 @@ export class BeadPool {
         this._m.compose(this._pos, this._quat, this._scale);
         this.trail.setMatrixAt(at, this._m);
         this._tc.copy(this._trailCol);
-        if (this._colors) inkMix(this._tc, presence * BEAD_LOOK.trailOp * f, this._colors);
+        if (this._colors) {
+          const s = presence * BEAD_LOOK.trailOp * f;
+          inkMix(this._tc, isLightGround(this._colors) ? Math.pow(s, BEAD_LOOK.trailCurvePaper) : s, this._colors);
+        }
         this.trail.setColorAt(at, this._tc);
       }
       this._lit[slot] = 1;
