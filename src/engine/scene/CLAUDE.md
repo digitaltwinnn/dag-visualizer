@@ -906,7 +906,9 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   names rendered from the supply READINGS' keys and showed once the furniture faded in, so before the
   holders were read Community's name stood alone, before anything else — user: "this points to bad
   code"; `PlantLabels` now names every liquid tank of the roster and the scene's anchors decide). Then
-  the beads flow. Measured from a Geography switch: vessels 0–1.0 s after the boundary, pipes 1.4–2.5 s,
+  the beads flow. Until then NOTHING PICKS and NO BEAD IS RELEASED (`SupplyView.pickables`, `release`):
+  a part not yet drawn answers no pointer, and a bead drawn at nothing would still arrive and restart
+  Removed's clock (reduced motion stands everything at once and picks). Measured from a Geography switch: vessels 0–1.0 s after the boundary, pipes 1.4–2.5 s,
   contents 2.5–3.5 s, legend 3.5–4.0 s. The rise is the arrival's alone: the level it reaches is the
   measured one, and every later reading lands whole (rule 10). Reduced motion takes the fades alone:
   nothing falls, the pipes stand laid, nothing grows.
@@ -1192,7 +1194,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   own drop; a fee line's runs its lane and on through the neck into the Output; the two headers release no bead of their own.
   (`PLANT_LOOK.tubeBody` / `tubeRim` and their paper pair, `tubeR`; one material per pipe on the
   pipe's opacity and hue). A lit translucent tube with joint balls was built first and read "fuzzy".
-  The axis line is never drawn. `release` puts ONE
+  A pipe has no axis line; its opacity is a field the frame writes. `release` puts ONE
   uniform bead on a pipe per event with an amount — beads sized by power of ten were built and
   removed (a log scale nobody reads as one); amounts are the cards'.
 - **The fee lanes STACK over the burn header and NEST** (user, same day: "don't put pipes behind each
