@@ -53,7 +53,7 @@ import {
   snapshotSelectActions,
   plantSelectActions,
 } from "@/src/engine/domain/pickActions";
-import { holderOf, type BracketId, type PartId, type PlantId } from "@/src/engine/domain/plantLayout";
+import { holderOf, isPlantSubject, type BracketId, type PartId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { plantName } from "@/src/data/plantNames";
 import { compositionGroups, type CompGroup } from "@/src/data/composition";
 import { hoverKeyOf } from "@/src/data/hoverSubject";
@@ -270,9 +270,11 @@ const plantItem = (id: PlantId, s: SiblingState): SiblingStep => ({
   actions: plantSelectActions(id, { bracket: s.plantBracket ?? null, part: s.plantPart ?? null }),
 });
 /** The holders, as the explorer lists them (one list per level): the caller's sorted list, else the
- *  plant's own order — every group and Locked, Team spelled as its containers. */
+ *  plant's own order — every group, Team spelled as its containers, and only a subject (`isPlantSubject`:
+ *  Locked has no card, so it is no step). */
 const holdersOf = (s: SiblingState): readonly PlantId[] =>
-  s.holders ?? PLANT_BRACKETS.flatMap((b): PlantId[] => { const p = plantPartsLevel(b, s.feeNets ?? []); return p.length ? [...p] : [b]; });
+  s.holders ??
+  PLANT_BRACKETS.flatMap((b): PlantId[] => { const p = plantPartsLevel(b, s.feeNets ?? []); return p.length ? [...p] : [b]; }).filter(isPlantSubject);
 
 // A level's snapshot as a MetaSnapSel + its bare ordinal label — the undecoded-ordinal contract is
 // load-bearing (sameMetaSnap keys on metaId+ordinal; the route reports an undecodable payload as
