@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeStore } from "../trends/fakeStore";
-import { stakeLedgerKeyOf, stakeWalletsKeyOf } from "../trends/keys";
+import { stakeLedgerKeyOf, stakeLockKeyOf, stakeWalletsKeyOf } from "../trends/keys";
 import { PathRefused, STAKE_GAP_MS, type StakeAmounts } from "./delegatedStakes";
-import { LEDGER_GAP_MS, dueWallets, readLedger, runStakeSample } from "./stakeSample";
+import { LEDGER_GAP_MS, STAKE_LOCK_TTL_S, dueWallets, readLedger, runStakeSample } from "./stakeSample";
 import { BREAKER_MS, storedLedger, storedStakes } from "./stakeStore";
 
 const KEY = stakeWalletsKeyOf();
@@ -48,6 +48,34 @@ describe("dueWallets — the wallets asked longest ago", () => {
     expect(dueWallets([A, B, C, D], tried, 2, (a) => a === A || a === B)).toEqual([B, C]);
     // A never-asked wallet with no reading is not a retry: it is simply next in the queue.
     expect(dueWallets([A, B, C, D], new Map([[A, 9]]), 2, (a) => a !== A)).toEqual([B, C]);
+  });
+});
+
+describe("runStakeSample — one run at a time", () => {
+  it("claims the run first, on its own key with a short expiry, and releases it after", async () => {
+    const r = rig(async () => amounts(1));
+    const claims: [string, number][] = [];
+    const acquire = r.store.acquireLock.bind(r.store);
+    r.store.acquireLock = async (k, ttl) => { claims.push([k, ttl]); return acquire(k, ttl); };
+    expect(await r.run([A])).toMatchObject({ state: "ran" });
+    expect(claims).toEqual([[stakeLockKeyOf(), STAKE_LOCK_TTL_S]]);
+    expect(STAKE_LOCK_TTL_S).toBeGreaterThan(60); // above the cron route's maxDuration
+    expect(r.store.locked).toBe(false);
+  });
+  it("a run that cannot claim answers busy, reads nothing and writes nothing", async () => {
+    const r = rig(async () => amounts(1));
+    r.store.locked = true; // another run holds the claim
+    expect(await r.run([A, B])).toEqual({ state: "busy" });
+    expect(r.asked).toEqual([]);
+    expect(r.store.asked).toEqual([]);
+    expect(r.store.applies).toEqual([]);
+    expect(r.store.locked).toBe(true); // never released by the run that did not take it
+  });
+  it("releases the claim when the run throws", async () => {
+    const r = rig(async () => amounts(1));
+    r.store.applyWrites = async () => { throw new Error("store down"); };
+    await expect(r.run([A])).rejects.toThrow("store down");
+    expect(r.store.locked).toBe(false);
   });
 });
 

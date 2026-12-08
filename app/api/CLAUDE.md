@@ -485,7 +485,11 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   REGISTRY (`/node-params`), a different path on the same host.
 - **`/api/supply/stakes/sample`** (2026-12-03) is the Vercel Cron behind those stored readings, every 10
   minutes (`1,11,21,31,41,51 * * * *`, `CRON_SECRET` auth, failing closed, `maxDuration` 60). **A run
-  first reads the LEDGER** (2026-12-08, `readLedger`): `/dag/total-supply` on the open path, then
+  first takes its CLAIM** (2026-12-08): `stake:mainnet:lock`, SET NX with a 120 s expiry
+  (`STAKE_LOCK_TTL_S`, above `maxDuration` so the unconditional release can never drop a later run's
+  claim), released when the run ends; a run that finds it held answers `{ state: "busy" }` and asks
+  nothing, so two runs at once (a cron retry beside a manual hit) never both read the same due wallets.
+  **Then it reads the LEDGER** (2026-12-08, `readLedger`): `/dag/total-supply` on the open path, then
   `rewards-info` through the gateway, paired into `{ ledger, delegated, locked, at }` and written as
   `reading` in `stake:mainnet:ledger` with `tried` — unless it was asked under 5 minutes ago
   (`LEDGER_GAP_MS`: every 10-minute run reads one, a re-run or a manual hit reads none); a total that

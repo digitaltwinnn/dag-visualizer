@@ -90,6 +90,13 @@ export function stakeLedgerKeyOf(): string {
   return `stake:${STORE_NS}:ledger`;
 }
 
+/** THE STAKE SAMPLER'S CLAIM (2026-12-08): a run takes it SET NX with a short expiry before it reads
+ *  anything, so two runs at once (a cron retry beside a manual hit) never both ask L0's rate-limited
+ *  path (`app/api/supply/stakeSample.ts`). Its own key in the stake family, never the trends' lock. */
+export function stakeLockKeyOf(): string {
+  return `stake:${STORE_NS}:lock`;
+}
+
 /** provider key → the lookup's provider name (`fleetGeo.ts` `providerNames`), one hash for the
  *  store, so a reader can name a host whose nodes have since gone. */
 export function ispNamesKeyOf(): string {

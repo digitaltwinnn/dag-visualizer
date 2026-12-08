@@ -29,4 +29,11 @@ describe("/api/supply/stakes/sample", () => {
     expect(run).toHaveBeenCalledTimes(1);
     expect(run.mock.calls[0]![0]).toMatchObject({ wanted: ["DAGa", "DAGb"], complete: true, readLedger: expect.any(Function) });
   });
+  it("answers busy when another run holds the claim", async () => {
+    vi.stubEnv("CRON_SECRET", "s3cret");
+    run.mockResolvedValueOnce({ state: "busy" } as never);
+    const res = await ask("Bearer s3cret");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ state: "busy" });
+  });
 });

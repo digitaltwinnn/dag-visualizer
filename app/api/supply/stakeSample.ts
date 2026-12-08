@@ -19,8 +19,10 @@
 //   _cycle           ms epoch   when every wanted wallet had first been asked once
 //   _refused         ms epoch   when the path last refused the sampler (403 / 429)
 //
-// A RUN reads the ledger, then the `STAKE_BATCH` (2) wanted wallets asked longest ago (never asked
-// first, then in the queue's order), `STAKE_GAP_MS` apart, and writes what landed in one transaction.
+// A RUN first takes its claim (`stake:mainnet:lock`, SET NX, `STAKE_LOCK_TTL_S`; a second run at once
+// answers `busy` and asks nothing), then reads the ledger, then the `STAKE_BATCH` (2) wanted wallets
+// asked longest ago (never asked first, then in the queue's order), `STAKE_GAP_MS` apart, and writes
+// what landed in one transaction.
 // A wallet whose read fails keeps its last reading and still takes its turn (`tried.`); a wallet left
 // with NO reading is asked again on the next run, in one slot only, so one bad wallet never starves
 // the rest. A refusal ends the run, is stored on the key whose read drew it (`_refused`), and either
@@ -33,7 +35,7 @@
 // THE READ SIDE (the parse, the stored breaker, what the route serves) is `stakeStore.ts`: the serving
 // route imports that, never this module, which reaches the gateway.
 import type { TrendsStore } from "../trends/store";
-import { stakeLedgerKeyOf, stakeWalletsKeyOf } from "../trends/keys";
+import { stakeLedgerKeyOf, stakeLockKeyOf, stakeWalletsKeyOf } from "../trends/keys";
 import { HOSTS } from "@/src/engine/config";
 import { PathRefused, STAKE_BATCH, STAKE_GAP_MS, delegatedStakes, type DelegatedStakes, type StakeAmounts } from "./delegatedStakes";
 import { FIELD, pathShutUntil, storedLedger, storedStakes, type StakeReading } from "./stakeStore";
@@ -72,21 +74,44 @@ export function dueWallets(
   return (retry == null ? queue : [retry, ...queue.filter((a) => a !== retry)]).slice(0, n);
 }
 
+/** The run's claim's expiry (`stake:mainnet:lock`, SET NX): above the cron route's `maxDuration` (60 s),
+ *  so a run is always over before its claim can lapse and be taken by the next — the condition the
+ *  store's unconditional release needs (`trends/store.ts` `releaseLock`) — and short enough that a run
+ *  killed before its release holds the next for two minutes at most, never a 10-minute turn. */
+export const STAKE_LOCK_TTL_S = 120;
+
 export type StakeSampleResult =
+  | { state: "busy" }
   | { state: "held"; until: number }
   | { state: "ran"; ledger: "read" | "failed" | "refused" | "recent"; read: number; failed: number; refused: boolean; wanted: number; cycle: boolean };
 
-/** One sampler run (above). `complete` says the wanted list is whole (the labels were read): a short
- *  list never closes the first cycle. */
-export async function runStakeSample(d: {
+type SampleDeps = {
   wanted: readonly string[];
   complete: boolean;
-  store: Pick<TrendsStore, "hgetall" | "applyWrites">;
+  store: Pick<TrendsStore, "hgetall" | "applyWrites" | "acquireLock" | "releaseLock">;
   readLedger: () => Promise<Omit<LedgerReading, "at">>;
   read: (address: string) => Promise<StakeAmounts>;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
-}): Promise<StakeSampleResult> {
+};
+
+/** One sampler run (above). `complete` says the wanted list is whole (the labels were read): a short
+ *  list never closes the first cycle. THE RUN IS CLAIMED FIRST (2026-12-08): it reads its gaps from the
+ *  store at the start and writes at the end, so two runs at once would both find the same wallets due
+ *  and double the requests on the rate-limited path. A run that cannot take the claim
+ *  (`stakeLockKeyOf`, SET NX, `STAKE_LOCK_TTL_S`) reads nothing and answers `busy`. */
+export async function runStakeSample(d: SampleDeps): Promise<StakeSampleResult> {
+  const lock = stakeLockKeyOf();
+  if (!(await d.store.acquireLock(lock, STAKE_LOCK_TTL_S))) return { state: "busy" };
+  try {
+    return await sampleClaimed(d);
+  } finally {
+    // A release that fails leaves the claim to its expiry: the run's own result still stands.
+    await d.store.releaseLock(lock).catch((e) => console.error("supply/stake: claim not released", e instanceof Error ? e.message : ""));
+  }
+}
+
+async function sampleClaimed(d: SampleDeps): Promise<StakeSampleResult> {
   const key = stakeWalletsKeyOf();
   const ledgerKey = stakeLedgerKeyOf();
   const [stored, ledgerStored] = await Promise.all([d.store.hgetall(key).then(storedStakes), d.store.hgetall(ledgerKey).then(storedLedger)]);
