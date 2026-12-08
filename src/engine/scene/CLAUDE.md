@@ -874,9 +874,9 @@ a naive regex counted the prose, which let the test pass with the fix deliberate
 `docs/superpowers/specs/2026-12-01-supply-view-design.md`). It implements `SceneView`, never writes its
 root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names no `Mode`. Nearly every
 rule below is a dated user ruling from the live design rounds (2026-12-02 → 12-08); the code comments
-carry each one's full words. **`plantLayout.snapshot.test.ts` pins the whole layout of both arrangements**:
-the geometry is a stack of rulings, so a moved pipe is a regression even when every rule test holds, and a
-DELIBERATE geometry change updates the snapshot in the same commit.
+carry each one's full words. The geometry is pinned by rule tests, not a snapshot: `plantLayout.test.ts`
+holds both arrangements' places, routes and rules, `plantFit.test.ts` the camera's boxes and the circles'
+words, so a ruling that moves a pipe gets a test that says so.
 
 | Module | Owns |
 |---|---|
@@ -1006,12 +1006,25 @@ that crosses the tier (`_relayPlant`).
   the staked ones) that should look frozen"): `SCENE_RIG.supply` is neutral, blended by the plant's
   presence like every lit view's row, and the contents are glossy `MeshPhysicalMaterial` mirroring the
   chips' studio env. Procedural frost on the staked walls was rejected ("just looks dirty and distracts").
-- **The accent is the $DAG's, the plant is neutral** (user, 2026-12-07: "there is a lot of cyan in the
-  view"): the glass, bases, idle pipes, marks and circles rest in the muted ink tinted toward the structure
-  ink (`inkTint`; the plain pipes further, `pipeTint`); the liquid, the beads, Issued's epoch fill and
-  whatever is focused keep the accent. On paper a plain pipe IS the accent (user, 2026-12-08: "should be
-  more vivid cyan"). An Issued-side accent over neutral fee pipes was tried and rejected ("it does not add
-  much value"). The finish section's last bullets carry the paper rounds in full.
+- **The accent is the $DAG's, the plant is neutral** (user, 2026-12-07: "treasury, stardust text etc on
+  phone are gray but cyan on normal. Overall, there is a lot of cyan in the view"): the glass, bases, idle
+  pipes, marks and circles rest in the muted ink tinted toward the structure ink (`PLANT_LOOK.inkTint` /
+  `inkTintPaper`; the plain pipes further, `pipeTint` — "bit more cyan back on the pipes"). The liquid,
+  the beads, Issued's epoch fill and FOCUS keep the accent: a focused tank's vessel, a bead entering it, a
+  lit plain pipe and the deck's circles turn from the neutral ink to the accent with their eased focus, per
+  frame (`_inkC` → `_accentC`). Fee lines keep their network hues; the stake stays frozen pale. An
+  Issued-side accent over neutral fee pipes was tried and rejected (user, 2026-12-08: "it does not add much
+  value").
+- **Paper is its own case** (user, 2026-12-08: "the pipes are too soft colored", "should be more vivid
+  cyan", "the plates with the % are also hardly visible", the beads "need to be vibrant", "the fill for
+  staked dag is hardly visible in light mode"): paper blends in linear light, so translucent dark ink reads
+  pale. There a plain pipe IS the accent (`SceneColors.core`), lit or not, at a denser body
+  (`tubeBodyPaper`), against which a bead stands deeper (Beads, below); the liquid's surface disc is opaque
+  and keeps the accent (`capPaper`, `capLiftPaper`; a near-empty tank showed "too much of the dark bottom"
+  and Metagraphs' film mirrored the studio env white); the stake is the accent only `frozenPaper` of the way
+  to the page; the words take the muted ink `WORD_LOOK.inkPaper` of the way to the foreground at
+  `weightPaper`, and the tags' plates a firmer fill, edge and line (`WORD_LOOK.plate*`) — a heavier stroke,
+  since mipmapped textures blurred the shrunk words lighter still.
 - **The liquid sloshes; the stake does not** (user, 2026-12-03: "build the slosh"): a liquid surface is a
   plane that TIPS, a damped spring per tank kicked by the camera's turn (`plantSlosh`), one uniform into
   the fill, its disc and its rind (`sloshes`). Only the slope moves — the mean height is the measured level
@@ -1021,7 +1034,7 @@ that crosses the tier (`_relayPlant`).
   `ELBOW_TURN` or more wears an ELBOW fitting (`elbowSplit`, option A — a swept tube's inner wall turned far
   tighter than its outer one, and neighbouring bends did not nest), a gentler turn is rounded inside its run
   (`roundPath`); a split wears a TEE (`layout.tees`; "when tube splits, shouldn't you use a t-junction
-  instead?"), `TEE.wide` a size up on the fitting-wide collector. A pipe STOPS at a fitting's ends
+  instead?"), `TEE.wide` a size up on the phone's fitting-wide collector. A pipe STOPS at a fitting's ends
   (`trimAtTees`: through the see-through glass a pipe showed inside its sleeve), and **a fitting holds a
   little more fill than its pipe** (`PLANT_LOOK.fit`, user 2026-12-07), raised around its own draw
   (`PlantPipes`' `_fitting`) — never a second material, so it lights and fades with its line. A fee line
@@ -1064,8 +1077,9 @@ that crosses the tier (`_relayPlant`).
 
 - **Issued and Removed are round GLASS PORTS on one line** (user, 2026-12-04, option B: words on pointed
   plates were "hard to read"), each touching its pipe's end, both picking the deck (`PlantPorts`). Their
-  names say what the deck SHOWS, $DAG entering and leaving the supply (user, 2026-12-06); the mechanism's
-  words left the scene ("we'll mention those details elsewhere").
+  names, centred over them, say what the deck SHOWS (user, 2026-12-06, option A: "the thing we show is how
+  much DAG enters and leaves the supply … use mint and fees more as the thing doing it"); the mechanism's
+  words left the scene ("we'll mention those details elsewhere"). The deck's card is "Issued and removed".
 - **Issued's rim IS the epoch clock** (user, 2026-12-04: the flows are not continuous, so "show some sort of
   timer"): it fills clockwise from the top as the epoch runs out (`setEpochClock`, fed by the Engine's
   `_syncPlantClock` from `supplyStaking.epochClock`) — a wider lit rim over a faint track, the face filling
@@ -1077,8 +1091,10 @@ that crosses the tier (`_relayPlant`).
   with motion reduced, each `feeLanded` — restarts it at "0 seconds ago", and a read landing ahead of its
   bead never moves it. Fees have no schedule, so it never counts down.
 - **The clocks are scene signs** (`makeLiveSign`, redrawn only when their words change): "epoch N" and "N
-  seconds ago", centred OVER each circle's name on both plants (`plantFit.portWords`; on a phone at the
-  name's size — user, 2026-12-08: "very small on phone"). No "Next unstake" line and no snapshot tick stands
+  seconds ago", one line each, centred OVER each circle's name on both plants (`plantFit.portWords`): on the
+  wide plant a size down (`PORT_WORDS.clockH`), on a phone at the name's own size (`clockHTall`; user,
+  2026-12-08: "the 'epoch' and 'seconds ago' text is very small on phone" — beside the circle it had no room
+  to grow). No "Next unstake" line and no snapshot tick stands
   in the scene (user, 2026-12-05: the unbonding queue is the cards'; a snapshot is the whole network's
   event, not the plant's).
 
@@ -1094,10 +1110,23 @@ that crosses the tier (`_relayPlant`).
     show size because its on the container measurement already"), or its reading state ("reading…",
     "readings disagree") — `supplyStocks.panelWords`, from the one reading the levels come from. It hangs
     `TAG.gap` under the base (user, 2026-12-08: "keep a little distance from the line"), clear of the staked
-    header (`STAKED_HEADER_Y`); on the phone a size up and wider (`TAG.hTall` / `typeTall` / `wTall`).
-  - **a LOCK beside each staked tank**, up by its rim (`LOCK_MARK`, `PlantLayout.locks`; user, 2026-12-08:
-    "large and next to the container"), dimmed and lit with its tank. No row or column is named "Liquid" or
-    "Staked".
+    header (`STAKED_HEADER_Y`). **A phone hangs them too** (user, 2026-12-06: "add the % cards on the phone
+    as well instead of the css/html text next to it (keep only the team, community etc label)"), a size up
+    and wider (`TAG.hTall` / `typeTall` / `wTall`) and hung `TAG.gapTall` under the base: the phone's camera
+    is level, so on a row above it the far edge of the base shows below its front edge and crossed a flush
+    tag. The rows stand `TALL.pitch` apart for it, two groups `TALL.gap` more.
+  - **a LOCK beside each staked tank** (user, 2026-12-08: "lock icon too small, should be much more clear
+    (perhaps even large and next to the container …)", then "a bit larger and placed more to the top of the
+    container"): lucide's lock (`PlantSign.makeLock`, `PlantLayout.locks` / `lockSize`), its top
+    `LOCK_MARK.top` under the rim and measured from the rim band, where Team's columns leave more room than
+    at the bases; on the phone the fee bundle stands clear of it (`TALL.rise0`). It ANSWERS ITS TANK ("dim/
+    highlight the lock icon as well"): it steps back with the vessel's presence and turns from the words'
+    ink to the accent with its focus. **No row or column is named "Liquid" or "Staked", and no row rule is
+    drawn** (user, 2026-12-08: "can you place the liquid/staked text elsewhere so we can zoom in the
+    starting position a bit more?", "If we have the locks, remove the thin horizontal line also"): the
+    liquid reads as liquid, the stake wears the lock. On the phone that room went to the plant: its circles
+    stand down onto the tanks (`TALL.portUp`) and its columns right of the axis with the names beside them
+    (`TALL.off`).
   - **in the wide plant, each column's SIGN** under its staked tag — Team's four columns by their containers'
     names, never "Team" (user, 2026-12-07: "mention the separate container names (like on phone)"). The tall
     plant has no signs: each liquid tank's NAME stands beside it on the left, the plant's one DOM word
@@ -1124,9 +1153,12 @@ target at the shared rate.
   `1 − back` (`FOCUS_ROWS.supply.back`; on paper only `PLANT_LOOK.backPaper` of that step — user,
   2026-12-08: "reduce the fade/dim effect a bit in light mode").
 - **A lit pipe's highlight is its BODY, not its opacity** (a pipe rests near full opacity): its glass fills
-  with its colour (`PLANT_LOOK.tubeLit` on `uBody`), a plain pipe turning to the accent. Header pieces and
-  stubs light with the tanks they serve, and a tee with any lit piece through it, so a lit line has no dark
-  joint.
+  with its colour (`PLANT_LOOK.tubeLit` on `uBody`), a plain pipe turning to the accent.
+- **A lit line lights its whole way** (user, 2026-12-06: "t-junctions part of the highlighted pipes should
+  highlight too"). Header pieces and stubs light with the tanks they serve, wearing the look of the
+  subject's line when it lights them (`PlantPiece.via`) — a hovered mint line lights the header it rides
+  from Issued, not a stepped-back copy of it. A tee that serves no tank lights with its own pipe or with any
+  lit piece whose run meets it (`PlantPiece.meets`), so a lit line has no dark joint.
 - **The focus lights the VESSEL, never its contents** (user, 2026-12-06: the contents "gets too bright"):
   rims, base and band rise by `ring`, the glass's grazing rim by `shine`, and the vessel turns toward the
   accent; dark lifts less than paper (user, 2026-12-07: "In dark mode, the highlight is a little bit too
@@ -1138,9 +1170,15 @@ target at the shared rate.
   leave; no side is the whole deck. On a holder (user, 2026-12-06) `staked` — taken on a staked tank —
   lights that staked tank, the delegators' line into it and its staking pipe; `valve` — taken on a staking
   pipe — that pipe and its two tanks. A MINT LINE lights itself and the tanks it pays; a FEE LINE its own
-  runs, the collector into Removed and the tank it leaves, never another fee line.
-- **A subject lights the circles its lit pipes reach** (`litTerminals`; user, 2026-12-08), and under a fee
-  line Removed wears that line's colour, as a landing bead's.
+  runs, the collector into Removed and the tank it leaves (user, 2026-12-06: "hover a pipe from metagraph to
+  fees should also highlight the container"), never another fee line.
+- **A subject lights the circles its lit pipes reach** (`litTerminals`; user, 2026-12-07, of a line: "light
+  the terminal too"; 2026-12-08: "When you highlight the pipe and container, also highlight the circle(s)
+  it connects to"): Issued under a mint line or a holder the mint pays — a staked tank through the
+  delegators' drop — and Removed under a fee line or a holder whose fees leave, so Community lights both.
+  **Under a fee line Removed wears the line's colour** (user, 2026-12-08: "like when a bead enters it"): its
+  rim and face take the line's hue (a plain line's, the accent), eased in with the circle's focus
+  (`SupplyView._feeSubject`); a bead landing meanwhile shows its own fee's colour.
 - **The boxed card is the emphasis when nothing is committed** (user, 2026-12-07): boxing Issued and removed
   makes the deck the subject (unless a deck line is the commit); boxing the Supply card lights every tank and
   steps every pipe and circle back (`allTanks`). The Engine reads `boxedCard` for it, as the callout does.
@@ -1191,7 +1229,8 @@ Reduced motion takes the fades alone — nothing falls, the pipes stand laid, no
   their words, the signs; layout data) spans `PLANT_FIT` of the clear gap between the rails
   (`gatherLayout.clearGapPx`, which also keeps clear of a tablet's edge tabs) and of the band between the
   bars, flown `dolly: false`; `viewPolicy.railGapCentre` moves the framing centre to the gap's middle. The
-  phone rests on `FOCI.supplyTall`, the view's one state-keyed pose.
+  phone rests on `FOCI.supplyTall`, the view's one state-keyed pose, on the tall plant's middle and back far
+  enough for the clocks to stay inside the screen.
 - **The camera follows the holder rung** (user, 2026-12-07; the ladder is `src/engine/domain/CLAUDE.md`'s):
   `supplyHolder` fits `SupplyView.holderBox` (`plantFit.holderFitBox`) at `HOLDER_FIT`, both rows high so
   every holder stands at one zoom, and stands the column left of the gap's middle by
@@ -1457,84 +1496,3 @@ texture — each still ends at its row's bar edge, the size side only for a meas
 blocks stay unlit, and a per-vertex multiplier by face direction is baked into the geometry (the
 material sets `vertexColors`). It multiplies the instance colour, so every emphasis tier keeps its
 order and the top face keeps its level.
-
-- **Issued and Removed, and one clock each** (user, 2026-12-06, option A: "the thing we show is how
-  much DAG enters and leaves the supply … use mint and fees more as the thing doing it"): the ports' signs
-  say "Issued" / "Removed", CENTRED over their circles (same day). The mechanism's words ("by the mint"
-  / "as fees") stood on a line under each and LEFT THE SCENE the same day ("we'll mention those details
-  elsewhere"), so each clock is one line ("epoch N" / "N seconds ago"). On the wide plant it stands OVER
-  its name, centred (`plantFit.PORT_WORDS.clockOver`): under Issued the delegators' drop leaves the circle on a slant and
-  crossed it, and the explorer stands to its left. On a phone Issued's stands beside it, right-aligned,
-  and Removed's under it, both a size down (`PORT_WORDS.clockHTall`) — one line runs wider than its circle and
-  both circles stand near the screen's edges. The deck's card is "Issued and removed".
-- **A phone hangs the plates too** (user, 2026-12-06: "add the % cards on the phone as well instead of the
-  css/html text next to it (keep only the team, community etc label)"): the tall plant's tags carry the
-  share with figures `TAG.typeTall` × larger on a `TAG.hTall` tag hung `TAG.gapTall` under the pad — the
-  phone camera is level, so on a row above it the far edge of the tank's base shows below the pad's front
-  edge and crossed a flush tag (the base glows, so drawing the plate last did not help). The rows stand
-  further apart for it (`TALL.pitch` 7.8), and two groups a little more (`TALL.gap` 1.2: on the low
-  rows the level camera looks down, so a tank's back rim rises into the plate over it). The phone pose
-  sits on the plant's middle (`FOCI.supplyTall`, 0–55.4 since Locked left), back far enough for the
-  clocks to stay inside the screen. `PlantLabels` keeps only the names beside the tanks.
-- **No "Liquid" / "Staked" words and no rules; a LARGE LOCK stands beside each staked tank** (user,
-  2026-12-08, on the phone: "can you place the liquid/staked text elsewhere so we can zoom in the
-  starting position a bit more?"; then "If we have the locks, remove the thin horizontal line also" and
-  "lock icon too small, should be much more clear (perhaps even large and next to the container …)").
-  Neither plant names a row or a column (`PlantLayout.signs` holds the groups' names alone, the tall
-  plant none) and neither draws a row rule: the liquid reads as liquid, and every staked tank has
-  lucide's lock beside it, in the words' ink (`PlantLayout.locks` / `lockSize`, `LOCK_MARK`;
-  `PlantSign.makeLock`), fading with the legend. It ANSWERS ITS TANK (same day: "dim/highlight the lock
-  icon as well"): it steps back with the vessel's presence and turns from the words' ink to the accent
-  with its focus. It stands up by the RIM (same day: "a bit larger and
-  placed more to the top of the container"), its top `LOCK_MARK.top` under it and measured from the rim
-  band (`TANK_BASE.band`), where Team's columns leave more room than at the wider bases; on the phone
-  the fee bundle stands further right for it (`TALL.rise0` 2.4: "its touching the transfer fees line"). The tags hang `TAG.gap` under the base. On the phone
-  the column heads went, the circles came down onto the tanks (`TALL.portUp` 1.7), the columns moved right to centre the
-  plant with the names beside it (`TALL.off` 0.1), its tags are `TAG.wTall` × the tank wide, and
-  `FOCI.supplyTall` stands ~7% closer. **Both clocks stand OVER their names on the phone too** (same day:
-  "the 'epoch' and 'seconds ago' text is very small on phone" — beside the circle there was no room to
-  grow them), at the names' size (`PORT_WORDS.clockHTall` 2.1).
-- **The accent is the $DAG's, the plant is neutral** (user, 2026-12-07: "treasury, stardust text etc on
-  phone are gray but cyan on normal. Overall, there is a lot of cyan in the view"). Every word the scene
-  draws (signs, row words, rules, tags, clocks, scale figures) is the HUD's muted ink on both grounds
-  (`PlantSign.wordInk`), as the phone's DOM names are. The vessel glass, bases, rims, measuring marks,
-  plain pipes and both circles rest in the muted ink taken `PLANT_LOOK.inkTint` (paper `inkTintPaper`; the pipes further, `pipeTint`, user: "bit more cyan back on the pipes")
-  toward the structure ink (one colour for every plain pipe: an accent on the Issued side over neutral
-  fee pipes was tried and undone the same day, user 2026-12-08: "it does not add much value"). The accent stays on the liquid, the beads (a plain pipe's bead trail too),
-  Issued's epoch fill and on FOCUS: a hovered or committed tank's vessel, a bead entering it, a lit
-  plain pipe and the deck's circles turn from the neutral ink to the accent with their eased focus, per
-  frame (`_inkC` → `_accentC`). Fee lines keep their network hues. The staked contents stay frozen pale.
-  **Paper is its own case** (user, 2026-12-08: "the pipes are too soft colored", then "too dark
-  green/gray; should be more vivid cyan", "the plates with the % are also hardly visible", "the colored
-  beads in light mode … need to be vibrant"): paper blends in linear light, so translucent dark ink reads
-  pale. There a plain pipe IS the accent (`SceneColors.core`) at a denser body (`tubeBodyPaper` 0.62 — 0.75
-  until the same evening, when the beads needed more contrast against it: "make the pipes a bit lighter";
-  0.5 went too far — "previous change reduced it too much"),
-  lit or not; a bead and a plain pipe's trail are the accent on both grounds — and on paper a bead is
-  DEEPER than its pipe (same day: they were "lighter than the pipe fill instead of darker/vivid"): it and
-  its trail's head take `BEAD_LOOK.deepPaper` of the way to the foreground ink, and the trail fades back
-  into the PIPE'S own colour, never toward the page (that fade read as a pale streak in the dense
-  tube); the liquid's SURFACE DISC is opaque on paper (`PLANT_LOOK.capPaper`) and keeps the accent
-  (`capLiftPaper`; same day: a near-empty tank showed "too much of the dark bottom", and Metagraphs'
-  film mirrored the studio env white — "why is the metagraph fill so shiny on top"); the words take the muted ink
-  `WORD_LOOK.inkPaper` of the way to the foreground at weight 600, and the tags' plates a firmer fill,
-  edge and line (`WORD_LOOK.plate*`). Measured on the page: words and plates 5.6:1 (the header pipe 3.6:1 at the earlier 0.75 body). The
-  STAKE on paper is the accent only `frozenPaper` (0.3) of the way to the page (same day: "the fill for
-  staked dag is hardly visible in light mode" — at 0.88, and the lerp runs in linear light, it was
-  near-white).
-- **A hovered line lights its whole way** (user, 2026-12-06: "hover a pipe from metagraph to fees should
-  also highlight the container", then "t-junctions part of the highlighted pipes should highlight too").
-  A FEE LINE lights the tank it leaves (`tankOfSubject`) and the fees' header it runs on into Removed —
-  the manifold, its tee and the neck — and no other fee line (`pipeLit`). A piece lit through its tanks
-  wears the look of the subject's line (`PlantPiece.via`), so a hovered mint line lights the header it rides
-  from Issued, not a stepped-back copy of it. A TEE that serves no tank is a piece of its own: it lights
-  with its own pipe or with any lit piece whose run meets it (`PlantPiece.meets`), so a lit line has no dark
-  joint where another pipe branches off it. And the line lights the TERMINAL it runs to (user, 2026-12-07:
-  "light the terminal too"): Issued under a mint line, Removed under a fee line, so the line reads end
-  to end. **Under a fee line Removed wears the line's colour** (user, 2026-12-08: "also color the removed
-  circle the same way (like when a bead enters it)"): its rim and face take the network's hue, a landing
-  bead's look, eased in with the circle's focus (`SupplyView._feeSubject`); a bead landing meanwhile shows its own
-  fee's colour, and the transfers' plain line lights it in the accent. **A container lights its circles too** (user, 2026-12-08: "When you highlight the pipe and
-  container, also highlight the circle(s) it connects to"): `plantLayout.litTerminals` asks every lit
-  pipe which side it runs to, so Community lights both, Metagraphs Removed alone, a staked tank Issued
-  through the delegators' drop, Exchanges neither.
