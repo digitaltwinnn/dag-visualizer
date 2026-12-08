@@ -874,30 +874,31 @@ a naive regex counted the prose, which let the test pass with the fix deliberate
 `docs/superpowers/specs/2026-12-01-supply-view-design.md`). It implements `SceneView`, never writes its
 root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names no `Mode`.
 
-- **It ENTERS in three steps, one after the other** (user, 2026-12-08: "load the view like others do",
-  then "the scene buildup is not smooth. its moving into the scene while already the pipes are being
-  laid. Drop the containers into the view, lay the pipes, fill the containers"). On the plant's OWN
-  clock from the boundary, where the Engine arms the begin/release pair (`entryBeatBoundary.test.ts`
-  lists this view): (1) the VESSELS FALL INTO PLACE while the camera flies in — each from `VESSEL_LIFT`
-  vessel heights above, fading in on the shared fall (`entryBeat.entryStep`), column after column along
-  the plant's long axis, each column's staked tank before its liquid one (`plantLayout.entryStarts`,
-  `PLANT_ENTRY_STAG`); the signs, rules and circles build on the transition's furniture alpha. **The fall
-  waits for the holders' reading** (user, same day: "Community is already shown, the others pop in while
-  pipes are already being laid"): which tanks stand is that reading's (`tankOnStage`), and on a first
-  visit it lands after the entry begins, so until the Engine says it has (`setReady`), at most
-  `ENTRY_WAIT` (8 s), no vessel is drawn; then the ones that stand fall together. (2) The
-  PIPES LAY THEMSELVES once the camera has landed (`cameraRig.FLIGHT_DUR`) and the last vessel stands,
-  over `LAY_S`: every pipe's glass is drawn up to one moving FRONT along the flow, with a glowing tip
-  behind it — from Issued along the header and down each drop, from each holder up its fee lane and on
-  into Removed, along each staking pipe. `domain/pipeLay.ts` measures a point's distance as the
-  earliest any bead ride through it has travelled there, baked once per layout into a per-vertex `aLay`
-  (`SupplyView._bakeLay`, ~7 ms) that the shared glass shader discards past `uLay`. (3) Once the pipes
-  are laid AND the choreography has released the beat, each tank's CONTENTS GROW UP FROM THE VESSEL'S
-  BOTTOM to their level (eased out, the same column order), its share tag arriving with them; then the
+- **It ENTERS in four steps, one after the other** (user, 2026-12-08: "load the view like others do",
+  then "Drop the containers into the view, lay the pipes, fill the containers", then "Show the circles
+  and text lines & legend as the last step"). On the plant's OWN clock from the boundary, where the
+  Engine arms the begin/release pair (`entryBeatBoundary.test.ts` lists this view): (1) the VESSELS FALL
+  INTO PLACE at once, while the camera flies in — each from `VESSEL_LIFT` vessel heights above, fading in
+  on the shared fall (`entryBeat.entryStep`), column after column along the plant's long axis, each
+  column's staked tank before its liquid one (`plantLayout.entryStarts`, `PLANT_ENTRY_STAG`). **A vessel
+  is furniture and waits on no data** (same day: "its furniture, so does not need to wait on any data"):
+  until the holders are read every LIQUID tank stands as its empty shell (`Engine._plantShares`); a
+  staked tank stands only once a reading says it holds something (`tankOnStage`), and one a reading puts
+  on the stage mid-entry falls in from then (`Tank.onAt`). (2) The PIPES LAY THEMSELVES once the camera
+  has landed (`cameraRig.FLIGHT_DUR`) and the last vessel stands, over `LAY_S`: every pipe's glass is
+  drawn up to one moving FRONT along the flow, with a glowing tip behind it — from Issued along the
+  header and down each drop, from each holder up its fee lane and on into Removed, along each staking
+  pipe. `domain/pipeLay.ts` measures a point's distance as the earliest any bead ride through it has
+  travelled there, baked once per layout into a per-vertex `aLay` (`SupplyView._bakeLay`, ~7 ms) that
+  the shared glass shader discards past `uLay`. (3) Once the pipes are laid AND the choreography has
+  released the beat, each tank's CONTENTS GROW UP FROM THE VESSEL'S BOTTOM to their level (eased out, the
+  same column order). (4) Last, the LEGEND fades in over `LEGEND_S`: Issued and Removed with their
+  clocks, every sign and word, the rules, the measuring marks and their figures, the share tags (`_fades`
+  rides the furniture alpha × this step; the vessels and pipes ride the furniture alpha alone). Then the
   beads flow. Measured from a Geography switch: vessels 0–1.0 s after the boundary, pipes 1.4–2.5 s,
-  contents 2.5–3.4 s. The rise is the arrival's alone: the level it reaches is the measured one, and
-  every later reading lands whole (rule 10). Reduced motion takes the fades alone: nothing falls, the
-  pipes stand laid, nothing grows.
+  contents 2.5–3.5 s, legend 3.5–4.0 s. The rise is the arrival's alone: the level it reaches is the
+  measured one, and every later reading lands whole (rule 10). Reduced motion takes the fades alone:
+  nothing falls, the pipes stand laid, nothing grows.
 - **Its doors, all event-time.** `setLayout(feeNets)` builds the tanks, shelves, bracket pick slabs, pipes and valves
   for the listed networks' fee lines (re-called when the catalog's fee set changes); `setLevels(shares)`
   is the ONE door a tank's level goes through — a tank absent from the map is hidden, unpickable and

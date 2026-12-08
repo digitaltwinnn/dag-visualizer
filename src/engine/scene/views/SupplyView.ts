@@ -209,11 +209,10 @@ const LAY_TOL = 0.12;
  *  stands; the CONTENTS grow once the pipes are laid and the choreography has released the beat. */
 const VESSEL_LIFT = 1.2;
 const LAY_S = 1.1;
-/** THE VESSELS WAIT FOR THEIR READINGS (user, 2026-12-08: "Community is already shown, the others pop in
- *  while pipes are already being laid"): which tanks stand is the holders' reading's (`tankOnStage`), and
- *  on a first visit it lands after the entry begins — so the fall holds until the Engine says the
- *  holders are read (`setReady`), this long at most (seconds), and then plays with what stands. */
-const ENTRY_WAIT = 8;
+/** THE LEGEND COMES LAST (user, 2026-12-08: "Show the circles and text lines & legend as the last
+ *  step"): Issued and Removed, every sign and word, the rules, the measuring marks and their figures and
+ *  the share tags fade in over this long (seconds) once the contents stand. */
+const LEGEND_S = 0.5;
 function vesselGlass(keyDir: THREE.Vector3): GlassMaterial {
   return new THREE.ShaderMaterial({ // event-time
     uniforms: {
@@ -337,6 +336,9 @@ interface Tank extends Unit {
    *  falls into place (0..1, 1 at rest), how far its contents have grown up from the vessel's bottom
    *  toward their level (0..1, 1 at rest) and their presence (0..1). */
   entryStart: number; land: number; grow: number; entry: number;
+  /** Seconds into the entry when this tank came on the stage (0 when it stood from the start): a tank a
+   *  reading puts on the stage mid-entry falls in from then. */
+  onAt: number;
 }
 
 interface Frame extends Unit {
@@ -578,15 +580,16 @@ export class SupplyView implements SceneView {
    *  and where it ends. */
   private readonly _layU = { value: LAID };
   private _layTotal = 0;
-  /** The entry (`beginEntry`): whether one runs; seconds since it began (the camera flies on this);
-   *  seconds since its vessels began to fall (-1 while the readings are awaited, `ENTRY_WAIT`); seconds
-   *  into the pipes' lay (-1 until the camera has landed and the last vessel stands); and whether the
-   *  holders' readings have landed (`setReady`). */
+  /** The entry (`beginEntry`): whether one runs; seconds since it began (the camera flies on this, and
+   *  the vessels fall on it); seconds into the pipes' lay (-1 until the camera has landed and the last
+   *  vessel stands); seconds into the legend's fade (-1 until the contents stand, `LEGEND_S`). */
   private _entering = false;
   private _entryT = 0;
-  private _fallT = -1;
   private _layT = -1;
-  private _ready = false;
+  private _legendT = -1;
+  /** The transition's furniture alpha (`setViewAlpha`): the vessels and the pipes build on it; the
+   *  legend (`_fades`) on it × its own step. */
+  private _furnA = 1;
   /** The contents' beat: seconds into it (Infinity at rest), held until released, and when its last
    *  tank's contents stand (the layout's; the vessels' fall takes the same length). */
   private _entrySec = Infinity;
@@ -733,7 +736,7 @@ export class SupplyView implements SceneView {
         gi: slot.plane === "staked" ? groupIndex(slot.id) : -1, unb, unbMat, unbFrac: 0,
         slosh, tx: 0, tz: 0, vx: 0, vz: 0, omega: SLOSH.omega * (1 + SLOSH.spread * Math.sin(this._tanks.length * 2.4)),
         presence: 1, presenceT: 1, focus: 0, focusT: 0, arrive: 0,
-        entryStart: starts.get(slot.id) ?? 0, land: 1, grow: 1, entry: 1,
+        entryStart: starts.get(slot.id) ?? 0, land: 1, grow: 1, entry: 1, onAt: 0,
       });
       this._tankBy.set(slot.id, this._tanks[this._tanks.length - 1]);
     }
@@ -1344,7 +1347,14 @@ export class SupplyView implements SceneView {
     for (const t of this._tanks) {
       const share = shares.get(t.id);
       const shown = tankOnStage(t.id, share);
-      if (shown !== t.shown) { t.shown = shown; t.group.visible = shown && t.land > 0; changed = true; }
+      if (shown !== t.shown) {
+        t.shown = shown;
+        t.group.visible = shown;
+        // A tank a reading puts on the stage mid-entry falls in from now.
+        if (shown && this._entering) t.onAt = this._entryT;
+        if (this._entering) this._entryStep(t);
+        changed = true;
+      }
       const panel = this._panels.get(t.id);
       if (panel) panel.visible = shown;
       // Three states: no reading (null) is the empty shell; a measured zero is a PLATE, the film
@@ -1716,35 +1726,40 @@ export class SupplyView implements SceneView {
     }
   }
 
-  /** The furniture's build (`a`: the signs, rules, circles and the pipes' presence). */
+  /** The furniture's build (`a`: the vessels and the pipes' presence, and under the legend's own step
+   *  the signs, rules, marks and circles). */
   setViewAlpha(a: number): void {
-    this._fades.apply(a);
+    this._furnA = a;
+    this._applyLegend();
     if (a !== this._alphaSeen) { this._alphaSeen = a; this._pipeA = a; this._dirty = true; }
   }
 
+  /** The legend's alpha: the furniture's, held at 0 through the entry until the contents stand, then
+   *  eased in over `LEGEND_S`. */
+  private _applyLegend(): void {
+    const k = !this._entering ? 1 : this._legendT < 0 ? 0 : smooth(Math.min(1, this._legendT / LEGEND_S));
+    const la = this._furnA * k;
+    if (la !== this._fades.alpha) { this._fades.apply(la); this._dirty = true; }
+  }
+
   /** THE ENTRY and its SUBJECT-ARRIVAL BEAT (the Engine's begin/release contract,
-   *  `entryBeatBoundary.test.ts`), armed as the view's layout lands, in three steps (`VESSEL_LIFT`):
-   *  the vessels fall into place, the pipes lay, then — once the pipes are laid and the choreography
-   *  has released the beat — the contents GROW UP FROM THE VESSEL'S BOTTOM to their level on the
-   *  shared beat (`entryBeat.entryStep`, eased out), column after column (`entryStarts`). Then the
-   *  beads flow. The level they grow to is the measured one, and every later reading lands whole
+   *  `entryBeatBoundary.test.ts`), armed as the view's layout lands, in four steps (`VESSEL_LIFT`,
+   *  `LEGEND_S`): the vessels fall into place, the pipes lay, then — once the pipes are laid and the
+   *  choreography has released the beat — the contents GROW UP FROM THE VESSEL'S BOTTOM to their level
+   *  on the shared beat (`entryBeat.entryStep`, eased out), column after column (`entryStarts`), and last
+   *  the legend fades in. Then the beads flow. The level they grow to is the measured one, and every later reading lands whole
    *  (rule 10). */
   beginEntry(): void {
     this._entering = true;
     this._entryT = 0;
-    this._fallT = -1;
     this._layT = -1;
+    this._legendT = -1;
     this._entrySec = 0;
     this._entryHold = true;
     this._layU.value = this._layFront();
-    for (const t of this._tanks) this._entryStep(t);
+    this._applyLegend();
+    for (const t of this._tanks) { t.onAt = 0; this._entryStep(t); }
     this._dirty = true;
-  }
-
-  /** Whether the holders' readings have landed, so the tanks that stand are the plant's (Engine,
-   *  event-time). The entry's vessels wait for it (`ENTRY_WAIT`). */
-  setReady(ready: boolean): void {
-    this._ready = ready;
   }
 
   /** The choreography settled (or there was none) — the contents may grow once the pipes are laid. */
@@ -1762,11 +1777,11 @@ export class SupplyView implements SceneView {
     return s >= 1 ? LAID : smooth(s) * (this._layTotal + LAY_TIP);
   }
 
-  /** One tank's place in the entry: its vessel's fall at `_fallT` (unseen while the readings are
-   *  awaited), then how far its contents have grown and their presence at `_entrySec`. Reduced motion
+  /** One tank's place in the entry: its vessel's fall at `_entryT` (from when it came on the stage, if
+   *  later), then how far its contents have grown and their presence at `_entrySec`. Reduced motion
    *  takes the presences alone: nothing falls or grows. */
   private _entryStep(t: Tank): void {
-    const v = !this._entering || this._still ? null : entryStep(this._fallT, t.entryStart);
+    const v = !this._entering || this._still ? null : entryStep(this._entryT, Math.max(t.entryStart, t.onAt));
     t.land = v ? v.fade : 1;
     t.group.visible = t.shown && (!v || v.p > 0);
     const y = t.slot.y + (v ? v.drop * t.slot.h * VESSEL_LIFT : 0);
@@ -1796,15 +1811,16 @@ export class SupplyView implements SceneView {
     if (this._entering) {
       const step = Math.min(dt, 0.05);
       this._entryT += step;
-      // The vessels fall once the holders are read (or the wait runs out); the pipes lay once the last
-      // vessel stands and the camera has landed; the contents grow once they are laid and released.
-      if (this._fallT >= 0) this._fallT += step;
-      else if (this._ready || this._still || this._entryT >= ENTRY_WAIT) this._fallT = 0;
+      // The vessels fall from the start; the pipes lay once the last vessel stands and the camera has
+      // landed; the contents grow once they are laid and released; then the legend fades in.
       if (this._layT >= 0) this._layT += step;
-      else if (this._fallT >= this._entryEnd && this._entryT >= FLIGHT_DUR) this._layT = 0;
-      const laid = this._still ? this._fallT >= 0 : this._layT >= LAY_S;
-      if (!this._entryHold && laid) this._entrySec += step;
-      if (this._entrySec >= this._entryEnd) { this._entrySec = Infinity; this._entering = false; } // park — every tank stands full
+      else if (this._entryT >= Math.max(this._entryEnd, FLIGHT_DUR)) this._layT = 0;
+      const laid = this._still || this._layT >= LAY_S;
+      if (this._entrySec !== Infinity) {
+        if (!this._entryHold && laid) this._entrySec += step;
+        if (this._entrySec >= this._entryEnd) { this._entrySec = Infinity; this._legendT = 0; } // every tank stands full
+      } else if ((this._legendT += step) >= LEGEND_S) this._entering = false; // park — the legend stands
+      this._applyLegend();
       this._layU.value = this._layFront();
       for (const t of this._tanks) this._entryStep(t);
       moving = true;
@@ -1859,10 +1875,10 @@ export class SupplyView implements SceneView {
     this._slosh(dt);
     if (!moving && !this._dirty) return;
     this._dirty = false;
-    const a = this._fades.alpha, pa = this._pipeA;
-    for (const sg of this._signs) (sg.material as THREE.MeshBasicMaterial).opacity = SIGN.op * a;
-    // A tank's panel states its contents' share, so it arrives with them.
-    for (const [id, panel] of this._panels) (panel.material as THREE.MeshBasicMaterial).opacity = SIGN.op * a * (this._tankBy.get(id)?.entry ?? 1);
+    const a = this._furnA, la = this._fades.alpha, pa = this._pipeA;
+    for (const sg of this._signs) (sg.material as THREE.MeshBasicMaterial).opacity = SIGN.op * la;
+    // A tank's panel states its contents' share, so it never stands before them.
+    for (const [id, panel] of this._panels) (panel.material as THREE.MeshBasicMaterial).opacity = SIGN.op * la * (this._tankBy.get(id)?.entry ?? 1);
     // THE FEES PORT POPS, IT DOES NOT FADE (user, 2026-12-06: "drop the fade to make it more pop"):
     // full colour for `PORT.flashS`, then straight back to rest.
     const flash = this._feeFlash > 0 ? 1 : 0;
@@ -1931,10 +1947,11 @@ export class SupplyView implements SceneView {
     for (const m of this._machines) {
       const lift = m.presence + boost * m.focus;
       const glow = m.out ? flash : 0;
-      m.mat.opacity = Math.min(1, PLANT_LOOK.machine * lift + PORT.pie * glow * m.presence) * a;
-      m.rimMat.opacity = Math.min(1, PORT.track * lift) * a;
-      m.arcMat.opacity = PORT.arc * m.presence * a * (m.out ? flash : 1);
-      if (m.pieMat) m.pieMat.opacity = PORT.pie * m.presence * a;
+      // Issued and Removed are the legend's: they arrive last.
+      m.mat.opacity = Math.min(1, PLANT_LOOK.machine * lift + PORT.pie * glow * m.presence) * la;
+      m.rimMat.opacity = Math.min(1, PORT.track * lift) * la;
+      m.arcMat.opacity = PORT.arc * m.presence * la * (m.out ? flash : 1);
+      if (m.pieMat) m.pieMat.opacity = PORT.pie * m.presence * la;
       // The circle rests in the plant's ink and turns to the accent with the deck's focus.
       m.mat.color.copy(this._inkC).lerp(this._accentC, Math.min(1, m.focus));
       m.rimMat.color.copy(m.mat.color);

@@ -61,7 +61,7 @@ import { Picking } from "./Picking";
 import { TrendStackSync, type TrendStackState } from "./TrendStackSync";
 import { PlantLabelSync, type PlantLabelRect } from "./PlantLabelSync";
 import { feeLineOfNet, holderOf, plantArrangement, type LabelId, type PlantArrangement, type PlantId } from "./domain/plantLayout";
-import { tankReadings } from "@/src/data/supplyStocks";
+import { HOLDER_TANKS, tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
 import { payerlessNets, supplyEvents } from "@/src/data/supplyEvents";
 import { epochClock } from "@/src/data/supplyStaking";
@@ -1405,8 +1405,6 @@ export class Engine {
     // (rule 10). Seeded from the singleton, which may already hold a reading this Engine missed.
     const onSupply = (supply: SupplyReading) => {
       this.plant.setLevels(Engine._plantShares(supply), supply.stocks && supply.stocks.ledger > 0 ? supply.stocks.ledger : null);
-      // The entry's vessels fall once the tanks that stand are known: the holders' reading decides them.
-      this.plant.setReady(supply.holders != null);
       this.plant.setReadings(tankReadings(supply.stocks ?? null, supply.holders ?? null));
       this._feePayers(supply);
       this.plant.setUnbonding(Engine._plantUnbonding(supply, net?.unstakes() ?? null));
@@ -3122,6 +3120,10 @@ export class Engine {
     const out = new Map<PlantId, number | null>();
     // A remainder the readings drove below zero has no level to draw: its shell stands, as unread.
     for (const [id, r] of tankReadings(supply?.stocks ?? null, supply?.holders ?? null)) out.set(id, r && !r.disagree ? r.share : null);
+    // A VESSEL IS FURNITURE (user, 2026-12-08: "does not need to wait on any data"): until the holders
+    // are read, every liquid tank stands as its empty shell, acquiring (rule 10). A staked tank stands
+    // only once a reading says it holds something, and falls in then.
+    if (!supply?.holders) for (const id of HOLDER_TANKS) if (id.slice(0, 4) === "liq." && !out.has(id)) out.set(id, null);
     return out;
   }
   /** Each staked tank's unbonding share of its fill, for `SupplyView.setUnbonding` (`unbondingFractions`:
