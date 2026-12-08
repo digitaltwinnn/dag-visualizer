@@ -86,7 +86,7 @@ import { pointAt, polyline, reversed, type Polyline } from "../../domain/polylin
 import { EASE_EPS, easeUnit, plantEmphasis, type EmphasisPiece, type EmphasisPipe, type EmphasisPort, type PlantUnit } from "../../domain/plantEmphasis";
 import { PORT_WORDS, SIGN_H, holderFitBox, plantFitBox, portWords, type FitBox } from "../../domain/plantFit";
 import {
-  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, rideEnd, elbowSplit, entryStarts, containerStakeOf, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, pipeSubject, pipeTanks, roundPath, trimAtTees, PIPE_BEND, scaleMarks, stubStands, tankOnStage, valveTankOf,
+  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, rideEnd, elbowSplit, entryStarts, containerStakeOf, UNLISTED_FEE_LINE, bracketOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, pipeSubject, pipeTanks, roundPath, trimAtTees, PIPE_BEND, stubStands, tankOnStage, valveTankOf,
   type BracketFrame, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -95,13 +95,13 @@ import type { LiquidTank } from "@/src/data/supplyFacts";
 import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
+import { ScaleMarks } from "../objects/ScaleMarks";
 import { PLANT_LOOK } from "../objects/plantLook";
 import { sloshes, vesselGlass, type GlassMaterial } from "../objects/plantGlass";
 import { joinBloom } from "../SceneContext";
-import { disposeSign, makeFigure, makeLiveSign, makeLock, makePanel, makeSign, setFigureText, setPanelText, setSignText, retintSign, wordInk } from "../objects/PlantSign";
+import { disposeSign, makeLiveSign, makeLock, makePanel, makeSign, setPanelText, setSignText, retintSign, wordInk } from "../objects/PlantSign";
 import { panelWords, type TankReading } from "@/src/data/supplyStocks";
 import { plantSceneName } from "@/src/data/plantNames";
-import { compactNumber } from "@/src/util/format";
 import { epochProgress, type EpochClock } from "@/src/data/supplyStaking";
 import { ageWords } from "@/src/util/relativeAge";
 import type { StageLight } from "../objects/StageLight";
@@ -244,19 +244,6 @@ interface Stub extends EmphasisPiece {
 const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number }> =
   { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97 };
 
-/** A measuring mark: the half-angle of its arc across the vessel's front (rad), and its segments. */
-const MARK_ARC = 0.275;
-const MARK_SEG = 12;
-/** A MARK'S FIGURE (user, 2026-12-04: "put percentage on the container itself for the scale items";
- *  2026-12-05: "instead of % on the container scales use the actual values"): the $DAG the mark
- *  stands for ("400M"), written ON the glass just right of its arc — a patch of the vessel's own
- *  curved surface, like the mark (user, 2026-12-05: "smaller and in the scene on the curved surface").
- *  `h` its patch's height (world; twice as long along the surface), `gap` its distance from the arc's
- *  end, `seg` the patch's segments around the curve, `op` its opacity. Written in the FOREGROUND ink,
- *  semibold, at full opacity (user, 2026-12-07: "too light to read well, make it more visible /
- *  darker" — it stood in the muted ink at 0.85). */
-const MARK_TEXT: Readonly<{ h: number; gap: number; seg: number; op: number }> = { h: 0.4, gap: 0.05, seg: 10, op: 1 };
-
 /** A TEE FITTING: its sleeves' radius — EVERY fitting's, the elbows' too (one fitting size, user
  *  2026-12-06; 0.16 lets neighbouring fee risers clear an elbow) — how far the through sleeve reaches
  *  either side of the junction, and how far the branch sleeve reaches down the branch (world units);
@@ -299,18 +286,11 @@ export class SupplyView implements SceneView {
    *  the tees, the fillers and the last bend, each with the tanks it serves. */
   private _stubs: Stub[] = [];
   private _frames: Frame[] = [];
-  /** Every tank's measuring marks (`_scaleRows` per tank), built once per layout; their material rides
-   *  the FadeSet. */
-  private _scale: THREE.Line[] = [];
-  /** Each tank's measuring marks (a fixed pool, placed by `_placeScale`) and its height; the marks stand
-   *  in the tank's own frame, whose origin is its base. */
-  private _scaleRows: { h: number; lines: THREE.Line[] }[] = [];
+  /** Every tank's measuring marks (`objects/ScaleMarks`): built per layout, placed when a reading lands;
+   *  their materials ride the legend's FadeSet. */
+  private readonly _marks: ScaleMarks;
   /** The ledger supply in $DAG the marks' amounts are taken of; null while it is not read. */
   private _ledger: number | null = null;
-  /** The marks' figures as last drawn, so a reading that moves nothing redraws nothing. */
-  private _markWords = "";
-  private readonly _scaleMat: THREE.LineBasicMaterial;
-  private readonly _scaleTextMats: THREE.MeshBasicMaterial[] = [];
   /** Geometry every tank shares (one size, `TANK_SIZE`), built per layout. */
   private _geo: THREE.BufferGeometry[] = [];
   /** The invisible material the pick slabs carry (a raycast ignores `visible`, the slab is never drawn). */
@@ -429,15 +409,7 @@ export class SupplyView implements SceneView {
     this._env = env;
     this.group = new THREE.Group();
     scene.add(this.group);
-    this._scaleMat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false });
-    this._fades.register(this._scaleMat, PLANT_LOOK.scale);
-    // The marks' figures: mark i reads the same amount on every tank (one scale), so one texture per
-    // mark serves them all; `_placeScale` writes the words when a reading lands.
-    for (let i = 0; i < SCALE_MARKS_MAX; i++) {
-      const m = makeFigure();
-      this._fades.register(m, MARK_TEXT.op);
-      this._scaleTextMats.push(m);
-    }
+    this._marks = new ScaleMarks(this._fades);
     this._beads = new BeadPool(this.group, BEAD_LOOK.capacity);
     this._beads.setColors(colors);
     this._beadPath = (pipe, t, out) => {
@@ -601,45 +573,8 @@ export class SupplyView implements SceneView {
     this._mintPace = ridePace(longestMint, pace.speed);
     this._buildMachines(L);
 
-    // The MEASURING MARKS: one per round step of $DAG (`scaleMarks`), drawn ON each vessel's glass as a short
-    // arc across its front (user, 2026-12-03: the lines behind the planes distracted; "subtle
-    // measurement lines on the glass containers itself make more sense"). A fixed pool per tank (at
-    // most `SCALE_MARKS_MAX`), placed when a reading lands (`_placeScale`): a full tank is the whole supply.
-    this._scaleRows = [];
-    const arc: number[] = [];
-    for (let k = 0; k <= MARK_SEG; k++) {
-      const a = -MARK_ARC + (2 * MARK_ARC * k) / MARK_SEG;
-      arc.push(r * 1.003 * Math.sin(a), 0, r * 1.003 * Math.cos(a));
-    }
-    const markGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(arc, 3)); // event-time
-    // The figure's patch: a strip of the same cylinder, from the arc's end round to the right.
-    const rr = r * 1.004, a0 = MARK_ARC + MARK_TEXT.gap / r, span = (MARK_TEXT.h * 2) / r;
-    const tp: number[] = [], tuv: number[] = [], ti: number[] = [];
-    for (let k = 0; k <= MARK_TEXT.seg; k++) {
-      const u = k / MARK_TEXT.seg, a = a0 + span * u;
-      tp.push(rr * Math.sin(a), -MARK_TEXT.h / 2, rr * Math.cos(a), rr * Math.sin(a), MARK_TEXT.h / 2, rr * Math.cos(a));
-      tuv.push(u, 0, u, 1);
-      if (k < MARK_TEXT.seg) ti.push(2 * k, 2 * k + 2, 2 * k + 1, 2 * k + 1, 2 * k + 2, 2 * k + 3);
-    }
-    const textGeo = new THREE.BufferGeometry() // event-time
-      .setAttribute("position", new THREE.Float32BufferAttribute(tp, 3))
-      .setAttribute("uv", new THREE.Float32BufferAttribute(tuv, 2));
-    textGeo.setIndex(ti);
-    this._geo.push(markGeo, textGeo);
-    for (const t of this._tanks) {
-      const lines: THREE.Line[] = [];
-      for (let i = 0; i < SCALE_MARKS_MAX; i++) {
-        const line = new THREE.Line(markGeo, this._scaleMat); // event-time
-        line.renderOrder = 3;
-        const text = new THREE.Mesh(textGeo, this._scaleTextMats[i]); // event-time
-        text.renderOrder = 3;
-        line.add(text);
-        lines.push(line);
-        this._scale.push(line);
-        t.group.add(line);
-      }
-      this._scaleRows.push({ h: t.slot.h, lines });
-    }
+    // The MEASURING MARKS on each vessel's glass (`ScaleMarks`), placed when a reading lands.
+    this._marks.build(r, this._tanks.map((t) => ({ group: t.group, h: t.slot.h })));
 
     this._applyRouting();
     this._restyle();
@@ -1132,7 +1067,7 @@ export class SupplyView implements SceneView {
     this._ledger = ledger;
     // One scale for every tank: a full tank is the whole supply. The marks move only here, when the
     // ledger reading lands.
-    this._placeScale();
+    if (this._marks.place(this._ledger)) this._dirty = true;
     let changed = false;
     for (const t of this._tanks) {
       const share = shares.get(t.id);
@@ -1216,24 +1151,6 @@ export class SupplyView implements SceneView {
   private _levelOf(t: Tank): number {
     const share = this._levels.get(t.id);
     return share == null ? 0 : t.plate ? FILM_MIN : levelOf(share);
-  }
-
-  /** The scale marks at each round step of $DAG on the current scale, their figures written when
-   *  they change (event-time); the pool's rest hidden, and all of it while the ledger is not read. */
-  private _placeScale(): void {
-    const marks = scaleMarks(this._ledger);
-    for (const row of this._scaleRows) {
-      row.lines.forEach((line, i) => {
-        line.visible = i < marks.length;
-        if (i < marks.length) line.position.y = marks[i]!.at * row.h;
-      });
-    }
-    const words = marks.map((m) => compactNumber(m.amount));
-    const key = words.join("|");
-    if (key === this._markWords) return;
-    this._markWords = key;
-    words.forEach((w, i) => setFigureText(this._scaleTextMats[i]!, w));
-    this._dirty = true;
   }
 
   /** A tank's fill at `level` (a fraction of its height): a staked tank's unbonding share stands as a
@@ -1717,8 +1634,7 @@ export class SupplyView implements SceneView {
     // On dark the contents keep only `diffuse` of the lit colour (the rig would wash the level to
     // white); on paper they are ink and keep it all.
     const lit = light ? 1 : PLANT_LOOK.diffuse;
-    this._scaleMat.color.setHex(ink);
-    for (const m of this._scaleTextMats) m.color.setHex(this._colors.fg);
+    this._marks.restyle(ink, this._colors.fg);
     for (const t of this._tanks) {
       // The glass is the structure ink; its glint is the pale end of either ground, so on paper it
       // shows only over what the vessel holds.
@@ -1784,7 +1700,7 @@ export class SupplyView implements SceneView {
     for (const f of this._frames) {
       f.slab.removeFromParent();
     }
-    for (const l of this._scale) l.removeFromParent();
+    this._marks.clear();
     for (const sg of this._signs) disposeSign(sg);
     this._signs = [];
     this._epochSign = this._ageSign = null;
@@ -1807,8 +1723,6 @@ export class SupplyView implements SceneView {
     for (const st of this._stubs) { st.tube.removeFromParent(); st.proxy?.removeFromParent(); st.mat.dispose(); }
     this._stubs = [];
     this._frames = [];
-    this._scale = [];
-    this._scaleRows = [];
     this._geo = [];
     this._pickables.length = 0;
     this._anchors = new Map();
@@ -1817,8 +1731,7 @@ export class SupplyView implements SceneView {
   dispose(): void {
     this._clear();
     this._beads.dispose();
-    this._scaleMat.dispose();
-    for (const m of this._scaleTextMats) { m.map?.dispose(); m.dispose(); }
+    this._marks.dispose();
     this._slabMat.dispose();
     this.group.removeFromParent();
   }

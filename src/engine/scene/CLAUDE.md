@@ -929,7 +929,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   itself on both planes, and the
   MEASURING MARKS on each vessel's glass — a short arc across its front — mark each round step of $DAG
   on that scale (`scaleMarks(ledger)`: 1, 2 or 5 × a power of ten, at most 9 — "500M" … "3.5B", none
-  within `SCALE_MARK_TOP` of the rim; none while the ledger is unread; a fixed pool of 9 per tank, placed in `setLevels`), each with its FIGURE as a patch of the vessel's own curved surface right of the arc (`MARK_TEXT`, nine shared textures written when the figures change; user, 2026-12-05: "instead of % on the container scales use the actual values", "smaller and in the scene on the curved surface"); lines
+  within `SCALE_MARK_TOP` of the rim; none while the ledger is unread; a fixed pool of 9 per tank, `objects/ScaleMarks.ts`, placed in `setLevels`), each with its FIGURE as a patch of the vessel's own curved surface right of the arc (`MARK_TEXT`, nine shared textures written when the figures change; user, 2026-12-05: "instead of % on the container scales use the actual values", "smaller and in the scene on the curved surface"); lines
   behind the planes were removed, user 2026-12-03: "distracting"). The scale moves only when a reading lands. The
   plant draws NO transfers between groups (the transfer bus was removed, user 2026-12-05: "focus on the
   mint / fees, it logical that it can move between groups no need to show it"; a group's card still
