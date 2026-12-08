@@ -96,7 +96,7 @@ import type { SupplyEvent } from "@/src/data/supplyEvents";
 import { BEAD_LOOK, BeadPool } from "../objects/BeadPool";
 import { FadeSet } from "../objects/FadeSet";
 import { joinBloom } from "../SceneContext";
-import { disposeSign, makeLiveSign, makePanel, makeSign, setPanelText, setSignText, retintSign, signLead, wordInk } from "../objects/PlantSign";
+import { disposeSign, makeLiveSign, makePanel, makeSign, setPanelText, setSignText, retintSign, wordInk } from "../objects/PlantSign";
 import { panelWords, type TankReading } from "@/src/data/supplyStocks";
 import { plantSceneName } from "@/src/data/plantNames";
 import { compactNumber } from "@/src/util/format";
@@ -291,9 +291,9 @@ const EASE_EPS = 0.002;
  *  under the staked shelf, how far a shelf's name stands off its right end, and their strength. */
 const SIGN: Readonly<{ h: number; op: number }> = { h: 1.5, op: 0.9 };
 /** The widest reading of the words the camera fits (`fitBox`, `holderBox`), world units: half a clock's
- *  line ("epoch 2,988,112", centred over its circle), a row's name ("Staked", left-aligned), and on a
+ *  line ("epoch 2,988,112", centred over its circle), and on a
  *  phone a holder's name beside its liquid tank (measured: "Community" ends ~4.7 left of the base). */
-const FIT_WORDS: Readonly<{ clockHalf: number; row: number; nameTall: number }> = { clockHalf: 3.2, row: 2.5, nameTall: 5 };
+const FIT_WORDS: Readonly<{ clockHalf: number; nameTall: number }> = { clockHalf: 3.2, nameTall: 5 };
 /** The pick slab under a bracket: how thick it stands off the frame's floor (world units). */
 const SLAB_H = 0.25;
 
@@ -420,7 +420,7 @@ type Stub = {
 };
 
 const PORT: Readonly<{ t: number; arcT: number; seg: number; track: number; arc: number; pie: number; headR: number; hub: number; flashS: number; arriveT: number; signH: number; signGap: number; clockH: number; clockHTall: number; clockOver: number }> =
-  { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97, clockH: 1.6, clockHTall: 1.3, clockOver: 0.35, signH: 2.1, signGap: -0.35 };
+  { t: 0.2, arcT: 0.34, seg: 64, track: 0.18, arc: 1, pie: 0.14, headR: 0.2, hub: 0.24, flashS: 1.4, arriveT: 0.97, clockH: 1.6, clockHTall: 2.1, clockOver: 0.35, signH: 2.1, signGap: -0.35 };
 
 /** A measuring mark: the half-angle of its arc across the vessel's front (rad), and its segments. */
 const MARK_ARC = 0.275;
@@ -755,16 +755,13 @@ export class SupplyView implements SceneView {
     // THE SIGNS (user, 2026-12-04): each group's name stands under its staked tags, centred
     // on its tanks, and each row's name stands just past its last base — text in the scene, not over it.
     // Locked is named like the groups (user, 2026-12-05). Furniture: never picked, never emphasised.
-    for (const sg of L.signs) {
-      const text = sg.name === "liquid" ? "Liquid" : sg.name === "staked" ? "Staked" : plantSceneName(sg.name);
-      // The staked row's word wears the lock (user, 2026-12-07, option B: "go with the lock by the label").
-      this._signs.push(makeSign(this._colors, text, sg.at[0], sg.at[1], sg.at[2], SIGN.h, sg.align, sg.name === "staked" ? "lock" : undefined));
-    }
-    // EACH TANK'S PANEL hangs from its pad's front edge (`PlantLayout.tags`): its share.
+    for (const sg of L.signs) this._signs.push(makeSign(this._colors, plantSceneName(sg.name), sg.at[0], sg.at[1], sg.at[2], SIGN.h, sg.align));
+    // EACH TANK'S PANEL hangs from its pad's front edge (`PlantLayout.tags`): its share, a staked tank's
+    // led by the lock (user, 2026-12-08: no "Liquid" / "Staked" words; "The staked icon is very small").
     for (const t of L.tanks) {
       const at = L.tags.get(t.id);
       if (!at) continue;
-      const panel = makePanel(this._colors, at[0], at[1], at[2] + 0.02, t.w, L.tagH, L.tagType);
+      const panel = makePanel(this._colors, at[0], at[1], at[2] + 0.02, t.w * L.tagW, L.tagH, L.tagType, t.plane === "staked" ? "lock" : undefined);
       panel.visible = false;
       this._panels.set(t.id, panel);
       this._signs.push(panel);
@@ -1236,18 +1233,14 @@ export class SupplyView implements SceneView {
       const at = L.labels.get(t.id);
       if (at) {
         // The clock alone ("epoch N", "N seconds ago"): the mechanism's words ("by the mint" / "as
-        // fees") left the scene (user, 2026-12-06: "we'll mention those details elsewhere"). On a phone
-        // beside Issued (its header runs down under it) and under Removed, a size down
-        // (`clockHTall`) — one line runs wider than its circle and both circles stand near the
-        // screen's edges. On a phone BESIDE its circle, Issued's on the left and Removed's on the
-        // right (both pipes come in from below, 2026-12-07); on the wide plant OVER its name: the
-        // circles stand over their pipes there, so nothing but the name stands above them.
-        const tall = L.arrangement === "tall", beside = tall;
-        const x = beside ? at[0] : t.at[0], align = beside ? (out ? "left" : "right") : "center";
-        const ch = tall ? PORT.clockHTall : PORT.clockH;
+        // fees") left the scene (user, 2026-12-06: "we'll mention those details elsewhere"). OVER its
+        // name, centred, on both plants: nothing but the name stands above a circle. On a phone at the
+        // name's own size (`clockHTall`; user, 2026-12-08: "The 'epoch' and 'seconds ago' text is very
+        // small on phone" — beside the circle it had no room to grow, Issued's ran to the screen's edge).
+        const ch = L.arrangement === "tall" ? PORT.clockHTall : PORT.clockH;
         // A sign's letters stand about half its plane, so a quarter of each height is half a line.
-        const y = beside ? at[1] : nameY + PORT.signH / 4 + PORT.clockOver + ch / 4;
-        const live = makeLiveSign(this._colors, x, y, at[2], ch, align);
+        const y = nameY + PORT.signH / 4 + PORT.clockOver + ch / 4;
+        const live = makeLiveSign(this._colors, t.at[0], y, at[2], ch, "center");
         this._signs.push(live);
         this.group.add(live);
         if (out) this._ageSign = live; else this._epochSign = live;
@@ -1493,15 +1486,12 @@ export class SupplyView implements SceneView {
     const r = IO_PORT.r;
     for (const t of L.terminals) {
       const nameY = t.at[1] + r + PORT.signGap + PORT.signH / 2;
-      const top = nameY + PORT.signH / 4 + PORT.clockOver + PORT.clockH / 2;
+      const top = nameY + PORT.signH / 4 + PORT.clockOver + (L.arrangement === "tall" ? PORT.clockHTall : PORT.clockH) / 2;
       const half = Math.max(r, FIT_WORDS.clockHalf);
       take(t.at[0] - half, t.at[1] - r, t.at[2]);
       take(t.at[0] + half, top, t.at[2]);
     }
-    for (const sg of L.signs) {
-      if (sg.align === "left") take(sg.at[0] + FIT_WORDS.row + (sg.name === "staked" ? signLead(SIGN.h) : 0), sg.at[1], sg.at[2]);
-      else take(sg.at[0], sg.at[1] - SIGN.h / 4, sg.at[2]);
-    }
+    for (const sg of L.signs) take(sg.at[0], sg.at[1] - SIGN.h / 4, sg.at[2]);
     return { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] };
   }
 

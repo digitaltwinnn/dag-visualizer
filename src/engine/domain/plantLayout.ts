@@ -97,9 +97,11 @@ export type PlantLayout = {
   reverse: Map<PipeId, PipeId>;
   /** Which arrangement this is (`PlantArrangement`). */
   arrangement: PlantArrangement;
-  /** THE SIGNS' PLACES: a group's or Locked's name, and each row's ("liquid" / "staked"), where the
-   *  arrangement stands it. The view draws the text; it never works a place out for itself. */
-  signs: { name: HolderGroup | PartId | "liquid" | "staked"; at: Vec3; align: "center" | "left" }[];
+  /** THE SIGNS' PLACES: a group's or a Team container's name, where the arrangement stands it. The
+   *  view draws the text; it never works a place out for itself. No row or column is NAMED "Liquid" /
+   *  "Staked" (user, 2026-12-08, on the phone, then "same for normal mode?"): the liquid reads as liquid
+   *  and every staked tank's tag wears the lock. */
+  signs: { name: HolderGroup | PartId; at: Vec3; align: "center" }[];
   /** THE ROWS' RULES (user, 2026-12-07: "Liquid and staked are now just text, how can we show the whole
    *  row/column relates to it?" → "try the hairline line"): one hairline per row along the FRONT EDGE of
    *  the floor its tanks' bases stand on (the plane the words and tags stand in, so the line meets its
@@ -112,8 +114,10 @@ export type PlantLayout = {
   /** WHERE EACH TANK'S PANEL HANGS: the top centre of its tag under the base's front edge (`TAG`), and
    *  how tall the tags are in this arrangement (`tagH`). */
   tags: Map<PlantId, Vec3>;
-  /** The tags' height in this arrangement, and their figures' size as a multiple of the wide plant's. */
+  /** The tags' height in this arrangement, their width as a multiple of the tank's, and their figures'
+   *  size as a multiple of the wide plant's. */
   tagH: number;
+  tagW: number;
   tagType: number;
 };
 
@@ -125,10 +129,8 @@ export type PlantLayout = {
 export type PlantArrangement = "wide" | "tall";
 /** The arrangement a screen tier takes: the tall plant on a phone, the wide one everywhere else. */
 export const plantArrangement = (tier: "phone" | "tablet" | "desktop"): PlantArrangement => (tier === "phone" ? "tall" : "wide");
-/** How far under the lowest tag a foot sign's middle stands, and how far past a row's last base its name starts. */
-export const SIGN_PLACE = { drop: 1.0, gap: 0.5 } as const;
-/** How far short of its row's word a rule stops (world units): air between the line and the letters. */
-export const RULE_GAP = 0.3;
+/** How far under the lowest tag a foot sign's middle stands. */
+export const SIGN_PLACE = { drop: 1.0 } as const;
 /** EACH TANK'S PANEL (user, 2026-12-06: "add a front panel to each place to show the amount +
  *  percentage in 3d scene? Phone and normal mode" — on the base's front): a tag hanging from the
  *  front edge of the tank's base, `h` tall (world), as wide as the tank. The foot signs stand under it.
@@ -139,8 +141,9 @@ export const RULE_GAP = 0.3;
  *  `gapTall` under the base — the phone's camera is level, so on a row above it the far edge of the
  *  tank's base shows below its front edge, and a tag hung flush took it across its figures. In the wide
  *  plant it hangs `gap` under the row's rule (user, 2026-12-08: "the plates with % should keep a little
- *  distance from the line"). */
-export const TAG = { h: 1.0, gap: 0.18, hTall: 1.2, typeTall: 1.5, gapTall: 0.8 } as const;
+ *  distance from the line"). On a phone `wTall` × the tank's width (2026-12-08: a staked tag leads its
+ *  share with the lock, and at the tank's width the pair shrank to fit). */
+export const TAG = { h: 1.0, gap: 0.18, hTall: 1.2, typeTall: 1.5, gapTall: 0.8, wTall: 1.45 } as const;
 /** The front of a tank's base: where its tag hangs and its label stands. */
 const baseFront = (t: TankSlot): Vec3 => [t.x, t.y - TANK_BASE.h, t.z + (t.w / 2) * TANK_BASE.over];
 /** The top centre of a tank's tag: under its base's front edge. */
@@ -904,7 +907,8 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
     anchors.set(`valve.${g}`, [sx, valveY, PLANT_Z]);
   }
 
-  // The signs: each column's name under its staked tags, on its tanks; each row's past its last base.
+  // The signs: each column's name under its staked tags, on its tanks. The rows carry no word: the
+  // staked tags wear the lock (user, 2026-12-08).
   // Team's columns are its CONTAINERS, each named (user, 2026-12-07: "it says 'team'; mention the
   // separate container names (like on phone)"); every other group is one column under its own name.
   // Nothing is drawn under the tanks (`TANK_BASE`).
@@ -916,20 +920,15 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
     if (cols.length) for (const c of cols) signs.push({ name: c, at: [LIQ_X[c.slice(4) as LiquidTank], signY, front], align: "center" });
     else signs.push({ name: g, at: [LIQ_X[g as LiquidTank], signY, front], align: "center" });
   }
-  const lastX = Math.max(...Object.values<number>(LIQ_X)) + rb + SIGN_PLACE.gap;
-  // Each row's word stands ON its rule, the floor its bases stand on (`PlantLayout.rules`).
-  const firstX = Math.min(...Object.values<number>(LIQ_X)) - rb;
-  const rules: PlantLayout["rules"] = [];
-  for (const [name, y] of [["liquid", LIQ_Y - TANK_BASE.h], ["staked", STK_Y - TANK_BASE.h]] as const) {
-    signs.push({ name, at: [lastX, y, front], align: "left" });
-    rules.push([[firstX, y, front], [lastX - RULE_GAP, y, front]]);
-  }
+  // Each row's rule runs the floor its bases stand on, first base to last (`PlantLayout.rules`).
+  const firstX = Math.min(...Object.values<number>(LIQ_X)) - rb, lastX = Math.max(...Object.values<number>(LIQ_X)) + rb;
+  const rules: PlantLayout["rules"] = [LIQ_Y - TANK_BASE.h, STK_Y - TANK_BASE.h].map((y): [Vec3, Vec3] => [[firstX, y, front], [lastX, y, front]]);
   // A tank's label hangs under the FRONT EDGE of its base (user, 2026-12-03); a terminal's clock under its port.
   const labels: PlantLayout["labels"] = new Map();
   for (const t of tanks) labels.set(t.id, baseFront(t));
   for (const t of terminals) labels.set(t.id, [t.at[0], t.at[1] - IO_PORT.r, t.at[2]]);
   return {
-    arrangement: "wide", signs, rules, labels, reverse, tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = tagAt(t); return [t.id, [at[0], at[1] - TAG.gap, at[2]]]; })), tagH: TAG.h, tagType: 1,
+    arrangement: "wide", signs, rules, labels, reverse, tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = tagAt(t); return [t.id, [at[0], at[1] - TAG.gap, at[2]]]; })), tagH: TAG.h, tagW: 1, tagType: 1,
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors,
     scaleLines: [
       { plane: "liquid", y: LIQ_Y, h },
@@ -939,14 +938,14 @@ function layoutWide(feeNets: readonly string[]): PlantLayout {
 }
 
 /** THE TALL PLANT'S MEASURES. `S` how far each column stands off the columns' middle, itself `off` right of the plant's axis, `pitch` one row to the
- *  next, `gap` the extra between two groups (1.2: the phone's level camera looks down on the low rows, so a tank's back rim rises into the plate over it), `stub` the length of EVERY level branch from a mainline into a tank's wall — a mint drop off the header outside the liquid column, a stub off the delegators' channel into a staked tank — one length on both sides (user, 2026-12-07: "the length of the vertical pipe section from its mainline should be the same for the liquid and staking containers"), `ruleUnder` how far under a column's word its rule runs, `rise0`/`riseDX` how far outside the staked tanks the first fee riser stands and the risers' pitch. A pipe
+ *  next, `gap` the extra between two groups (1.2: the phone's level camera looks down on the low rows, so a tank's back rim rises into the plate over it), `stub` the length of EVERY level branch from a mainline into a tank's wall — a mint drop off the header outside the liquid column, a stub off the delegators' channel into a staked tank — one length on both sides (user, 2026-12-07: "the length of the vertical pipe section from its mainline should be the same for the liquid and staking containers"), `rise0`/`riseDX` how far outside the staked tanks the first fee riser stands and the risers' pitch. A pipe
  *  meets a tank's SIDE here: `inAt` the height (× tank height) a mint drop or a stub enters at,
  *  `lock` the valve run's. Community's fee lines leave low on its right side, `feeBase`
  *  up and `feeStep` apart, and come down the channel `feeX0` off the tank and `feeDX` apart. */
 const TALL = {
-  S: 4.4, off: -2.9, pitch: 7.8, gap: 1.2, stub: 1.15, inAt: 0.75, stubAt: 0.88, lock: 0.55,
+  S: 4.4, off: 0.1, pitch: 7.8, gap: 1.2, stub: 1.15, inAt: 0.75, stubAt: 0.88, lock: 0.55,
   feeBase: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 1.8,
-  signUp: 1.2, ruleUnder: 0.6, portUp: 2.7, label: 0.5,
+  portUp: 1.7, label: 0.5,
 } as const;
 /** The rows, top to bottom; Locked stands under them in the staked column. */
 const TALL_ROWS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "bridge", "community", "metagraphs", "exchanges"];
@@ -1111,17 +1110,12 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
     anchors.set(`valve.${t}`, [TALL.off, ly, Z]);
   }
 
-  // The columns are named once, at their head; a tank's words stand beside it, outside the headers.
-  const front = Z + (w / 2) * TANK_BASE.over;
-  const signs: PlantLayout["signs"] = [
-    { name: "liquid", at: [CL, topY + TALL.signUp, front], align: "center" },
-    { name: "staked", at: [CR, topY + TALL.signUp, front], align: "center" },
-  ];
-  // Each column's head stands ON a rule as wide as its column (user, 2026-12-07: "what about phone?"),
-  // the wide plant's row rule turned to the tall plant's axis: the word over the line, its tanks under it.
-  const colHalf = (w / 2) * TANK_BASE.over;
-  const ruleY = topY + TALL.signUp - TALL.ruleUnder;
-  const rules: PlantLayout["rules"] = [CL, CR].map((x): [Vec3, Vec3] => [[x - colHalf, ruleY, front], [x + colHalf, ruleY, front]]);
+  // NO COLUMN HEADS (user, 2026-12-08: "can you place the liquid/staked text elsewhere so we can zoom in
+  // the starting position a bit more? The staked icon is very small" → the lock on the staked tags):
+  // the columns' words and their rules went, and the circles came down onto the tanks (`portUp`). A
+  // tank's words stand beside it, outside the headers.
+  const signs: PlantLayout["signs"] = [];
+  const rules: PlantLayout["rules"] = [];
   const labels: PlantLayout["labels"] = new Map();
   for (const t of tanks) labels.set(t.id, [t.plane === "liquid" ? Lx - TALL.label : riseMax + TALL.label, t.y + h / 2, Z]);
   labels.set("io.in", [Lx - r - TALL.label, portY, Z]);
@@ -1131,7 +1125,7 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   return {
     // Every tank's tag, its figures a size up and hung clear of the base (`TAG`'s tall values); the rows
     // stand far enough apart for it (`TALL.pitch`). Beside the tank only its name stands (`PlantLabels`).
-    arrangement: "tall", signs, rules, labels, reverse, tagH: TAG.hTall, tagType: TAG.typeTall,
+    arrangement: "tall", signs, rules, labels, reverse, tagH: TAG.hTall, tagW: TAG.wTall, tagType: TAG.typeTall,
     tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = tagAt(t); return [t.id, [at[0], at[1] - TAG.gapTall, at[2]]]; })),
     tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors,
     scaleLines: [

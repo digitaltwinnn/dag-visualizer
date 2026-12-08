@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, RULE_GAP, IO_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
+  FILM_MIN, IO_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, pipeLength, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 
@@ -713,8 +713,9 @@ describe("the tall arrangement (a phone)", () => {
     expect(out.at[1]).toBe(mint.at[1]);
     expect(out.at[0]).toBeGreaterThan(stk.x + stk.w / 2);
     const neck = T.pipes.get("burn.header")!;
-    // The collector runs over the top row's tanks; the neck rises into the port's bottom.
-    expect(neck[0][1]).toBeGreaterThan(stk.y + stk.h);
+    // The collector stands by the top row, right of the staked column (the risers', below); the neck
+    // rises into the port's bottom.
+    expect(neck[0][1]).toBeGreaterThan(stk.y + stk.h / 2);
     expect(neck.at(-1)).toEqual([out.at[0], out.at[1] - IO_PORT.r, out.at[2]]);
     const fees = [...T.pipes].filter(([id]) => id.startsWith("fee.") && !isCommunityLine(id)).map(([, run]) => run);
     // Every riser stands outside the staked column, each on its own x.
@@ -799,10 +800,12 @@ describe("the tall arrangement (a phone)", () => {
     expect(drop.at(-1)![0]).toBeLessThan(slot(T, "stk.treasury").x - TANK_SIZE.w / 2);
     expect(drop.at(-1)![2]).toBeLessThan(T.pipes.get("lock.treasury")![0][2]);
   });
-  it("the columns are named at their head, and a tank's words stand beside it, outside the headers", () => {
-    expect(T.signs.map((s) => s.name)).toEqual(["liquid", "staked"]);
+  it("the tall plant names no column, and a tank's words stand beside it, outside the headers", () => {
+    expect(T.signs).toEqual([]);
+    expect(T.rules).toEqual([]);
+    // The circles stand over the top tanks, clear of their rims.
     const top = slot(T, "liq.treasury").y + TANK_SIZE.h;
-    for (const s of T.signs) expect(s.at[1]).toBeGreaterThan(top);
+    for (const t of T.terminals) expect(t.at[1] - IO_PORT.r).toBeGreaterThan(top);
     const headX = T.pipes.get("mint.header")![0][0], stakeX = Math.max(...[...T.pipes].filter(([id]) => id.startsWith("fee.")).map(([, run]) => run.at(-3)![0]));
     for (const t of T.tanks) {
       const at = T.labels.get(t.id)!;
@@ -811,39 +814,24 @@ describe("the tall arrangement (a phone)", () => {
       else expect(at[0]).toBeGreaterThan(stakeX);
     }
   });
-  it("the wide plant's signs: a name under each column's staked tags — Team's containers by their own names — each row named once past its last base", () => {
-    expect(W.signs.map((s) => s.name)).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "exchanges", "community", "metagraphs", "liquid", "staked"]);
+  it("the wide plant's signs: a name under each column's staked tags — Team's containers by their own names — and no row word", () => {
+    expect(W.signs.map((s) => s.name)).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "exchanges", "community", "metagraphs"]);
     const floor = Math.min(...W.tanks.map((t) => t.y - TANK_BASE.h));
     for (const s of W.signs.slice(0, 7)) {
       expect(s.at[1]).toBe(floor - TAG.gap - TAG.h - SIGN_PLACE.drop);
       const liq = s.name.startsWith("liq.") ? s.name : `liq.${s.name}`;
       expect(s.at[0]).toBe(W.tanks.find((t) => t.id === liq)!.x);
     }
-    const last = Math.max(...W.tanks.map((t) => t.x + (t.w / 2) * TANK_BASE.over));
-    for (const s of W.signs.slice(7)) expect(s.at[0]).toBe(last + SIGN_PLACE.gap);
-    // Each row's word stands ON its rule: a hairline along the floor its bases stand on, from the
-    // first column to just short of the word. The tall plant draws none.
+    // Each row's rule: a hairline along the floor its bases stand on, first base to last.
     expect(W.rules).toHaveLength(2);
     const first = Math.min(...W.tanks.map((t) => t.x - (t.w / 2) * TANK_BASE.over));
+    const last = Math.max(...W.tanks.map((t) => t.x + (t.w / 2) * TANK_BASE.over));
     W.rules.forEach(([a, b], i) => {
-      const word = W.signs[7 + i];
-      const row = W.tanks.filter((t) => t.plane === word.name);
+      const row = W.tanks.filter((t) => t.plane === (i === 0 ? "liquid" : "staked"));
       expect(a[1]).toBe(row[0].y - TANK_BASE.h);
       expect(b[1]).toBe(a[1]);
-      expect(word.at[1]).toBe(a[1]);
       expect(a[0]).toBeCloseTo(first, 9);
-      expect(b[0]).toBeCloseTo(word.at[0] - RULE_GAP, 9);
-    });
-    // The tall plant: each column's head stands on a rule as wide as its column, between the word and its top tank.
-    expect(T.rules).toHaveLength(2);
-    T.rules.forEach(([a, b], i) => {
-      const word = T.signs[i];
-      const col = T.tanks.filter((t) => t.plane === word.name);
-      expect((a[0] + b[0]) / 2).toBeCloseTo(word.at[0], 9);
-      expect(b[0] - a[0]).toBeCloseTo(col[0].w * TANK_BASE.over, 9);
-      expect(a[1]).toBe(b[1]);
-      expect(a[1]).toBeLessThan(word.at[1]);
-      expect(a[1]).toBeGreaterThan(Math.max(...col.map((t) => t.y + t.h)));
+      expect(b[0]).toBeCloseTo(last, 9);
     });
     for (const t of W.tanks) expect(W.labels.get(t.id)![1]).toBe(t.y - TANK_BASE.h);
   });
@@ -856,6 +844,8 @@ describe("the tall arrangement (a phone)", () => {
     expect([...T.tags.keys()].sort()).toEqual(T.tanks.map((t) => t.id).sort());
     expect(W.tagH).toBe(TAG.h);
     expect(T.tagH).toBe(TAG.hTall);
+    expect(W.tagW).toBe(1);
+    expect(T.tagW).toBe(TAG.wTall);
     expect(T.tagH * T.tagType).toBeGreaterThan(W.tagH * W.tagType);
     for (const t of T.tanks) {
       // Hung a gap under its base's front edge, clear of its own base's far edge seen from below.

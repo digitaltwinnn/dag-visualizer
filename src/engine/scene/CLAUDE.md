@@ -1049,7 +1049,7 @@ root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names
   just text, how can we show the whole row/column relates to it?" → "try the hairline line"; the tags
   hang from it; on the phone each column's head stands on a rule as wide as its column instead, user:
   "what about phone?") — and
-  "Liquid" / "Staked" stand past the last base. The columns' spacing says the groups; the staking pipe
+"Liquid" / "Staked" stood past the last base until 2026-12-08 (below). The columns' spacing says the groups; the staking pipe
   and the shared highlight join a column's two tanks. **The Staked word wears lucide's lock** (user,
   2026-12-07, option B: "go with the lock by the label") — drawn into the same sign texture before the
   word (`PlantSign.makeSign`'s `lead: "lock"`, centred with the word on the tall plant's column head),
@@ -1592,6 +1592,18 @@ order and the top face keeps its level.
   rows the level camera looks down, so a tank's back rim rises into the plate over it). The phone pose
   sits on the plant's middle (`FOCI.supplyTall`, 0–55.4 since Locked left), back far enough for the
   clocks to stay inside the screen. `PlantLabels` keeps only the names beside the tanks.
+- **No "Liquid" / "Staked" words; the staked tags wear the lock** (user, 2026-12-08, on the phone: "can
+  you place the liquid/staked text elsewhere so we can zoom in the starting position a bit more? The
+  staked icon is very small" → option A, the lock on the staked tags; then "same for normal mode?").
+  Neither plant names a row or a column (`PlantLayout.signs` holds the groups' names alone): the liquid
+  reads as liquid, and every staked tank's tag leads its share with lucide's lock at the figures' size
+  (`makePanel`'s `lead`; the pair shrinks together past the tag's width). The wide plant keeps its row
+  rules, first base to last, since the tags hang from them; the phone's column heads and their rules
+  went, the circles came down onto the tanks (`TALL.portUp` 1.7), the columns moved right to centre the
+  plant with the names beside it (`TALL.off` 0.1), its tags are `TAG.wTall` × the tank wide, and
+  `FOCI.supplyTall` stands ~7% closer. **Both clocks stand OVER their names on the phone too** (same day:
+  "the 'epoch' and 'seconds ago' text is very small on phone" — beside the circle there was no room to
+  grow them), at the names' size (`PORT.clockHTall` 2.1).
 - **The accent is the $DAG's, the plant is neutral** (user, 2026-12-07: "treasury, stardust text etc on
   phone are gray but cyan on normal. Overall, there is a lot of cyan in the view"). Every word the scene
   draws (signs, row words, rules, tags, clocks, scale figures) is the HUD's muted ink on both grounds

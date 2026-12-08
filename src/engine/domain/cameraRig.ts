@@ -103,7 +103,9 @@ export const FOCI = {
   // At the middle of the plant's height (`SupplyView.heightSpan`, 0–55.4 since Locked left the scene
   // and the groups stood further apart, 2026-12-06) and back far enough that Issued and Removed stand
   // under the top bar and their one-line clocks inside the screen's edges.
-  supplyTall: { pos: new THREE.Vector3(0, 27.7, 37.4), target: new THREE.Vector3(0, 27.7, 0) },
+  // On the plant's middle, ~7% closer since the column heads left (2026-12-08: "so we can zoom in the
+  // starting position a bit more").
+  supplyTall: { pos: new THREE.Vector3(0, 29.8, 35), target: new THREE.Vector3(0, 29.8, 0) },
 } satisfies Record<string, CameraFraming>;
 /** A pose that exists. Every caller of `focus()` names one of these, checked. */
 export type FocusName = keyof typeof FOCI;
@@ -552,7 +554,7 @@ export const HOLDER_FIT = 0.52;
  *  with no rise, fitted to the holder's ROW — its liquid and staked tanks side by side — at this share
  *  of the band. A portrait screen binds on width, and the names stand beside the tanks, so the row
  *  takes most of it. */
-export const HOLDER_FIT_TALL = 0.62;
+export const HOLDER_FIT_TALL = 0.7;
 /** HOW HIGH OVER THE PLANT'S MIDDLE THE CAMERA STANDS, per unit of its distance: the view from above
  *  the tuned pose had (~15°, user 2026-12-07: "I don't like the lower angle" of ~8°), kept by a level
  *  camera and a lens shift. */
