@@ -188,7 +188,8 @@ const HOURS_PER_YEAR = 8766;
 /** One global snapshot's place in time: its ordinal, its epoch (`epochProgress`) and its timestamp (ms). */
 export type EpochMark = { ordinal: number; epoch: number; ts: number };
 /** THE EPOCH PACE (user, 2026-12-07: "so its more than 2% inflation?" → "yes"): two global snapshots
- *  about 30 days apart, read from the block explorer by the supply route (`app/api/supply/pace.ts`). */
+ *  about 30 days apart — the 30-day reading's two ends (`supplyMonth.MonthRead`), read from the block
+ *  explorer by the supply route (`app/api/supply/month.ts`). */
 export type EpochPace = { from: EpochMark; to: EpochMark };
 
 const isMark = (x: unknown): x is EpochMark => {
@@ -223,10 +224,10 @@ export function mintRate(secPerEpoch: number | null | undefined): number | null 
 /** THE NET INFLATION, the Issued and removed card's title (user, 2026-12-07: "what about inflation, then
  *  the issued vs removed can show a percentage (2% minus the fees distributed)"): the mint a year at the
  *  MEASURED 30-day epoch pace (`mintRate` — the rule's 2% assumes a pace the network does not keep;
- *  user, same day, "so its more than 2% inflation?" → "yes"), less the fees at the live window's rate as
- *  a share of the same supply a year. A few minutes' window holds the mint whole or not at all, so the
- *  mint is read over a month; the fees are the window's. Null with no pace, no fee rate (fewer than two
- *  landed reads) or no supply read (rule 10). */
+ *  user, same day, "so its more than 2% inflation?" → "yes"), less the fees a year at the given hourly
+ *  rate, as a share of the same supply. Its one caller is `supplyMonth.monthInflation`, which hands it
+ *  the 30 days' own fee rate (the fees paid in the measured hours over their count). Null with no pace,
+ *  no fee rate or no supply read (rule 10). */
 export function netInflation(feesPerHour: number | null | undefined, ledgerSupply: number | null | undefined, secPerEpoch: number | null | undefined): number | null {
   const mint = mintRate(secPerEpoch);
   if (mint == null || feesPerHour == null || !Number.isFinite(feesPerHour) || ledgerSupply == null || !(ledgerSupply > 0)) return null;

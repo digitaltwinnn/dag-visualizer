@@ -55,7 +55,8 @@ export function monthFeeLines(m: MonthRead, feeNets: readonly string[]): Map<Pip
   return out;
 }
 
-/** ISSUED over the span, in $DAG: the ledger supply carried back from its read to the span's end
+/** ISSUED over the span, in $DAG: the ledger supply — read by the sampler within minutes of the newest
+ *  global, so taken as standing at its epoch, `tipEpoch` — carried back to the span's end
  *  (`tipEpoch − to.epoch` epochs), then every epoch's mint in the span compounded backward. Null with no
  *  ledger read. */
 export function monthIssued(m: MonthRead, ledger: number | null | undefined): number | null {
