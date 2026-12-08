@@ -65,9 +65,11 @@ export function noteSpanWords(view: NoteView): string | null {
     case "blocks":
       return spanPhrase("24h", null);
     case "data":
-    case "supply":
       // The chamber's own window, read when the note was written: a few minutes, not a fixed span.
       return "the live window";
+    case "supply":
+      // The last 30 days, the Issued and removed card's span (2026-12-08).
+      return spanPhrase("30d", null);
     case "trend":
       return null;
   }

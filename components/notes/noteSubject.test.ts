@@ -87,7 +87,7 @@ describe("the Supply view's note", () => {
     for (const metagraphNetwork of ["all", "dag", "dor", "unlisted"]) {
       expect(noteSubjectOf("supply", s({ metagraphNetwork, unlisted: (id: string) => id === "unlisted" }))).toEqual({ view: "supply", subject: "all" });
     }
-    expect(noteSpanWords("supply")).toBe("the live window");
+    expect(noteSpanWords("supply")).toBe("last 30 days");
     expect(noteModeOf("supply")).toBe("supply");
   });
 });

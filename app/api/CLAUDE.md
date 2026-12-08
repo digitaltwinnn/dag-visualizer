@@ -367,12 +367,16 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   instrument for how the model is holding up.
   **The Supply note** (view `supply`, subject `all` only, span `hours`, 2026-12-05; a new kind, no
   `NOTES_VERSION` bump) is warmed hourly on the ledger's clock (`KIND_TIMING.supply`) and is not a
-  Briefing note. Its facts (`src/data/noteFactsSupply.ts`) fold the Data blocks note's own window
-  (`DataWindowRead.exact`, so the two notes cost one set of exact reads) for the mint, the fees and
-  the fees' share of the mint, and read the stocks and holder groups by a SELF-FETCH of
-  `/api/live/supply` (`readSupply`, `selfOrigin`) — never the supply modules directly, so the note
-  adds no second spender on L0's rate-limited path. No stocks or no landed read is no note; a
-  group whose share is a floor or a ceiling is not stated; the note states readings, never a rise.
+  Briefing note. Its facts (`src/data/noteFactsSupply.ts`, on THE LAST 30 DAYS since 2026-12-08) are
+  the Issued and removed card's own: what the 30 days issued and its split by who receives it, what
+  they removed in fees by fee line, and the net inflation a year (`supplyMonth`'s functions), then the
+  supply, its cut and each holder's whole share as the explorer lists them (`supplyHolderRows`, Team's
+  containers each their own). All of it is read by a SELF-FETCH of `/api/live/supply` (`readSupply`,
+  `selfOrigin`, its `month` included) — never the supply modules directly, so the note adds no reader
+  of its own on any upstream; it reads no exact snapshot. Its span is the 30 days' hour edges and its
+  span words "the last 30 days". No stocks, no ledger or no 30-day reading is no note; fees over hours
+  not all read are labelled ", at least" beside the hours read; a holder whose share is a floor or a
+  ceiling is not stated; the note states readings, never a rise.
   **Submitter facts** (2026-11-27): a DED or Dor History/Data note also states who submitted — DED's
   organisations (named, with their start/end inside the span, `readSubmitters` through
   `NoteReads.submitters`) and Dor's active devices (counted, never named; over a History span an

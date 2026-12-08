@@ -73,8 +73,9 @@ Five views drive the 3D scene:
   exact reads (`/api/snapshot`), the unbonding queue from `/api/supply/unstakes`. The view's own areas: the plant in
   `src/engine/scene/CLAUDE.md`, its selection in `src/engine/domain/CLAUDE.md`, its lane and cards in
   `components/CLAUDE.md`, its reads in `src/data/CLAUDE.md` and `app/api/CLAUDE.md`. **Its Gate AI note** (2026-12-05) is ONE note for the whole plant, whatever the filter
-  (`viewPolicy.noteScope: "whole"`): the live window's mint and fees, then the supply's cut and its largest
-  holder groups (`src/data/noteFactsSupply.ts`), leading the lane like every noted view's. **Not built yet**:
+  (`viewPolicy.noteScope: "whole"`): the last 30 days' issue, fees and net inflation (the Issued and removed
+  card's figures, since 2026-12-08), then the supply's cut and its largest holders as the explorer lists
+  them (`src/data/noteFactsSupply.ts`), leading the lane like every noted view's. **Not built yet**:
   the team trace (the plan's Phase 4, an experiment) and a Briefing stop (the tour keeps its four). The design
   rounds (materials, lighting, the phone's tall plant, the entry, emphasis) ran live with the user through
   2026-12-08; `src/engine/scene/CLAUDE.md`'s "Supply — the plant" records each ruling.
