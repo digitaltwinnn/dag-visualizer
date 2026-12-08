@@ -1,4 +1,4 @@
-import { EPOCHS_PER_YEAR, MINT_RATE, MINT_SPLIT, type MintClass } from "@/src/data/supplyFacts";
+import { MINT_CLASSES, MINT_PER_EPOCH, MINT_SPLIT, type MintClass } from "@/src/data/supplyFacts";
 import { isEpochPace, netInflation, secondsPerEpoch, type EpochMark } from "@/src/data/supplyWindow";
 import { UNLISTED_FEE_LINE, type PipeId } from "@/src/engine/domain/plantLayout";
 
@@ -12,9 +12,9 @@ import { UNLISTED_FEE_LINE, type PipeId } from "@/src/engine/domain/plantLayout"
 //     each listed network's snapshot fees, the unlisted chains' summed, and the DAG's transfer fees, in
 //     $DAG; `measured` of `hours` were fully read (a bucket short of its coverage marks is a floor);
 //   · `tipEpoch`: the newest global's epoch, to carry the ledger supply back to `to`.
-// ISSUED is the exact epoch count under the protocol's rule — every epoch mints `MINT_RATE / EPOCHS_PER_YEAR`
-// of the ledger supply, verified against a decoded epoch (166.40171 $DAG minted against 166.40166 by the
-// rule, 2026-12-07) — compounded back from the ledger read (`monthIssued`); its split is the rule's own
+// ISSUED is the exact epoch count under the protocol's rule — every epoch mints `MINT_PER_EPOCH` of the
+// ledger supply (`supplyFacts.ts`, the rule's one home) — compounded back from the ledger reading
+// (`monthIssued`, carried back from the newest epoch, `tipEpoch`, to the span's end); its split is the rule's own
 // (`MINT_SPLIT`). The store keeps no mint and no upstream serves a past supply, so this is the one
 // derivation, and it is the rule's, not a heuristic. Pure.
 
@@ -54,21 +54,18 @@ export function monthFeeLines(m: MonthRead, feeNets: readonly string[]): Map<Pip
   return out;
 }
 
-/** The share of the ledger supply one epoch mints. */
-const PER_EPOCH = MINT_RATE / EPOCHS_PER_YEAR;
-
 /** ISSUED over the span, in $DAG: the ledger supply carried back from its read to the span's end
  *  (`tipEpoch − to.epoch` epochs), then every epoch's mint in the span compounded backward. Null with no
  *  ledger read. */
 export function monthIssued(m: MonthRead, ledger: number | null | undefined): number | null {
   if (ledger == null || !(ledger > 0)) return null;
-  const atEnd = ledger / Math.pow(1 + PER_EPOCH, Math.max(0, m.tipEpoch - m.to.epoch));
-  return atEnd * (1 - Math.pow(1 + PER_EPOCH, -monthEpochs(m)));
+  const atEnd = ledger / Math.pow(1 + MINT_PER_EPOCH, Math.max(0, m.tipEpoch - m.to.epoch));
+  return atEnd * (1 - Math.pow(1 + MINT_PER_EPOCH, -monthEpochs(m)));
 }
 
 /** Issued split by who receives it, by the protocol's own split. */
 export function monthIssuedBy(issued: number): Record<MintClass, number> {
-  return { protocol: issued * MINT_SPLIT.protocol, stardust: issued * MINT_SPLIT.stardust, validators: issued * MINT_SPLIT.validators, delegators: issued * MINT_SPLIT.delegators };
+  return Object.fromEntries(MINT_CLASSES.map((c) => [c, issued * MINT_SPLIT[c]])) as Record<MintClass, number>;
 }
 
 /** THE NET INFLATION over the 30 days, a year: the mint at the span's measured epoch pace less its fees

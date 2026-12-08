@@ -1,4 +1,4 @@
-import { EPOCHS_PER_YEAR, MINT_RATE, type MintClass } from "@/src/data/supplyFacts";
+import { MINT_PER_EPOCH, type MintClass } from "@/src/data/supplyFacts";
 import type { SnapshotExact } from "@/src/data/types";
 
 // THE SUPPLY VIEW'S WINDOW TOTALS: minted, burned and net over the live window's exact reads. Pure.
@@ -212,12 +212,12 @@ export function paceDays(p: EpochPace): number {
   return Math.round((p.to.ts - p.from.ts) / 86_400_000);
 }
 
-/** THE MINT A YEAR, as a share of the supply, at a measured epoch pace. The protocol mints
- *  `MINT_RATE * supply / EPOCHS_PER_YEAR` every epoch — 2% a year only if an epoch takes the 65 seconds
+/** THE MINT A YEAR, as a share of the supply, at a measured epoch pace: the epochs a year at that pace
+ *  times what one mints (`MINT_PER_EPOCH`) — 2% a year only if an epoch takes the 65 seconds the rule's
  *  `EPOCHS_PER_YEAR` assumes. A faster network fits more epochs in a calendar year and issues more. */
 export function mintRate(secPerEpoch: number | null | undefined): number | null {
   if (secPerEpoch == null || !(secPerEpoch > 0) || !Number.isFinite(secPerEpoch)) return null;
-  return (MINT_RATE * (HOURS_PER_YEAR * 3600)) / secPerEpoch / EPOCHS_PER_YEAR;
+  return ((HOURS_PER_YEAR * 3600) / secPerEpoch) * MINT_PER_EPOCH;
 }
 
 /** THE NET INFLATION, the Issued and removed card's title (user, 2026-12-07: "what about inflation, then

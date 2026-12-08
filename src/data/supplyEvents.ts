@@ -1,4 +1,4 @@
-import type { MintClass } from "@/src/data/supplyFacts";
+import { MINT_CLASSES } from "@/src/data/supplyFacts";
 import { UNLISTED_FEE_LINE, communityLine, type PartId, type PipeId } from "@/src/engine/domain/plantLayout";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import type { PlaceOf } from "@/src/data/supplyTransfers";
@@ -45,8 +45,6 @@ import { metagraphById } from "@/src/data/network";
 // the mint's `byClass` are already $DAG.
 
 const DATUM = 1e8;
-/** The mint's classes in the deck's order: Treasury, Stardust, validators, delegators. */
-const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
 /** What a staking event is: a token lock, a delegation, a withdrawal started, a lock released
  *  (`unlock`), an unstake's rewards paid (`payout`), a node collateral lock. */
