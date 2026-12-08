@@ -77,7 +77,7 @@ export type PlantLayout = {
    *  t-junction instead?"): a branch off a pipe that carries on is a fitting, a bend is for a pipe
    *  that turns. `at` the junction, `run` the through pipe's direction, `branch` the direction the
    *  branch leaves in (unit vectors); drawn as part of `pipe`, and only while a tank it `serves`
-   *  stands when it names any. `wide`: a tee on a fitting-wide pipe (the fees' manifold), drawn a size
+   *  stands when it names any. `wide`: a tee on a fitting-wide pipe (the phone's fee collector), drawn a size
    *  up so it reads as a part. */
   tees: { pipe: PipeId; at: Vec3; run: Vec3; branch: Vec3; serves?: PlantId[]; wide?: boolean }[];
   /** A pipe DRAWN IN PIECES instead of one tube, each piece lit with the tanks it `serves` (user,
@@ -238,13 +238,13 @@ const FEE_DY = 0.32, FEE_RISE = 1.6;
  *  the transfers' riser turns into the collector through (`ELBOW_REACH` and a tube's width). */
 const FEE_COM_OFF = 0.6, FEE_COM_SPREAD = 0.14;
 
-/** EVERY FITTING'S RADIUS (world units): a tee's and an elbow's sleeve, and the fees' manifold. */
+/** EVERY FITTING'S RADIUS (world units): a tee's and an elbow's sleeve, and the fee collector's. */
 export const FITTING_R = 0.16;
-/** How far short of the manifold's axis a fee lane stops: inside its wall, so the lane meets it whole. */
-const MANIFOLD_IN = 0.1;
-/** The manifold's least reach either side of its tee, so the tee's through sleeve always has collector
+/** How far short of the collector's axis a fee lane stops: inside its wall, so the lane meets it whole. */
+const COLLECTOR_IN = 0.1;
+/** The phone's collector's least reach either side of its tee, so the tee's through sleeve always has collector
  *  to stand on above and below it. */
-const MANIFOLD_HALF = 0.55;
+const COLLECTOR_HALF = 0.55;
 
 /** THE FEES' COLLECTOR (user, 2026-12-06: "each to 1 tube at 90° to gather all then t-junction to the
  *  fees circle"; 2026-12-07: "make the collector horizontal with the t-junction pointing the 1 end
@@ -256,7 +256,7 @@ const MANIFOLD_HALF = 0.55;
  *  `lane(lx)` is where a riser at `lx` stops (inside the collector's wall), `tail(lx)` the rest of its
  *  bead's way: along the collector to the tee and up the neck. No riser may stand at the tee's x. */
 function feeCollector(xs: readonly number[], x: number, y: number, top: number, z: number) {
-  const lo = Math.min(...xs, x - MANIFOLD_HALF) - FITTING_R, hi = Math.max(...xs, x + MANIFOLD_HALF) + FITTING_R;
+  const lo = Math.min(...xs, x - COLLECTOR_HALF) - FITTING_R, hi = Math.max(...xs, x + COLLECTOR_HALF) + FITTING_R;
   const serves: PlantId[] = ["liq.community", "liq.metagraphs"];
   const pieces: PlantLayout["pieces"] = [
     { pipe: "burn.header", serves, run: [[lo, y, z], [x, y, z]], wide: true, capped: true },
@@ -264,7 +264,7 @@ function feeCollector(xs: readonly number[], x: number, y: number, top: number, 
     { pipe: "burn.header", serves, run: [[x, y, z], [x, top, z]] },
   ];
   const tee: PlantLayout["tees"][number] = { pipe: "burn.header", at: [x, y, z], run: [1, 0, 0], branch: [0, 1, 0], wide: true };
-  const lane = (lx: number): Vec3 => [lx, y - MANIFOLD_IN, z];
+  const lane = (lx: number): Vec3 => [lx, y - COLLECTOR_IN, z];
   const tail = (lx: number): Vec3[] => [[lx, y, z], [x, y, z], [x, top, z]];
   return { pieces, tee, lane, tail, neck: [[x, y, z], [x, top, z]] as Vec3[] };
 }
@@ -282,7 +282,7 @@ function feeCollectorAcross(xs: readonly number[], y: number, out: number, z: nu
   const serves: PlantId[] = ["liq.community", "liq.metagraphs"];
   const run: Vec3[] = [[lo + ELBOW_REACH, y, z], [out, y, z]];
   const pieces: PlantLayout["pieces"] = [{ pipe: "burn.header", serves, run, wide: true, capped: true, elbowed: true }];
-  const lane = (lx: number): Vec3 => [lx, y - MANIFOLD_IN, z];
+  const lane = (lx: number): Vec3 => [lx, y - COLLECTOR_IN, z];
   const first = (lx: number): Vec3[] => [[lx, y, z], [lx + ELBOW_REACH, y, z]];
   const tail = (lx: number): Vec3[] => [[lx, y, z], [out, y, z]];
   return { pieces, lane, first, lo, tail, neck: [[lo, y, z], [out, y, z]] as Vec3[] };
@@ -559,8 +559,8 @@ export function pipeLit(pipe: PipeId, subject: PlantId | null, standing: (tank: 
   if (side === "valve") return (familyOf(pipe) === "lock" || familyOf(pipe) === "payout") && pipeTanks(pipe).some((t) => tankOfSubject(t, subject) && standing(t));
   // A mint line: itself (the mint header lights by its pieces, with the line's tanks — the view).
   if (familyOf(subject) === "drop") return pipe === subject;
-  // A fee line: its own runs and the fees' header it runs on into Removed (the manifold, its tee and
-  // the neck), never the other fee lines that share its tank.
+  // A fee line: its own runs and the fees' header it runs on into Removed (the collector, and on the
+  // phone its tee and neck), never the other fee lines that share its tank.
   if (familyOf(subject) === "fee") return pipeSubject(pipe) === subject || pipe === "burn.header";
   // The staked half: the pipes that run to the subject's standing staked tank — the delegators' line
   // and the pipe to its liquid tank. The mint header is lit by its pieces (the view), not whole.

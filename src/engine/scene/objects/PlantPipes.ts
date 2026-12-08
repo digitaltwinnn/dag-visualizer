@@ -30,7 +30,7 @@ import { vesselGlass, type GlassMaterial } from "./plantGlass";
 /** A TEE FITTING: its sleeves' radius — EVERY fitting's, the elbows' too (one fitting size, user
  *  2026-12-06; 0.16 lets neighbouring fee risers clear an elbow) — how far the through sleeve reaches
  *  either side of the junction, and how far the branch sleeve reaches down the branch (world units);
- *  `wide`, the size-up for a tee on the fitting-wide manifold. */
+ *  `wide`, the size-up for the tee on the phone's fitting-wide collector. */
 export const TEE: Readonly<{ r: number; run: number; branch: number; wide: number }> = { r: FITTING_R, run: 0.42, branch: 0.5, wide: 1.35 };
 /** A swept run's tube: a ring every `step` world units along it (fine enough to turn a bend
  *  smoothly), `max` rings at most. */
@@ -297,9 +297,9 @@ export class PlantPipes<E> {
     }
     for (const c of cut) {
       const cm = vesselGlass(this._keyDir);
-      // A WIDE piece is a fitting's width: the fees' manifold.
+      // A WIDE piece is a fitting's width: the fee collector.
       const tube = this._pieceTube(c.run, cm, c.wide ? TEE.r : PLANT_LOOK.tubeR, c.capped, c.elbowed);
-      // A pipe drawn in pieces picks by them (the manifold is not on the pipe's own path).
+      // A pipe drawn in pieces picks by them (the collector is not on the pipe's own path).
       const proxy = this._proxy(c.run[0], c.run[c.run.length - 1], id, id === "deck" ? pipeSide(pipe) ?? undefined : undefined) ?? undefined;
       this.pieces.push({ serves: c.serves, tube, mat: cm, of: pipe, lit: true, always: true, proxy, run: c.run });
     }
@@ -319,7 +319,7 @@ export class PlantPipes<E> {
       const fm = f.serves ? vesselGlass(this._keyDir) : tubeMat;
       // The sleeves end flush where the pipes stop, and the branch sleeve starts on the through
       // sleeve's wall, so no glass stands inside other glass.
-      // A tee on a fitting-wide pipe (the fees' manifold) stands a size up (`TEE.wide`), or its
+      // A tee on a fitting-wide pipe (the phone's fee collector) stands a size up (`TEE.wide`), or its
       // through sleeve would be the pipe itself and the T would not read as a part (user, 2026-12-06:
       // "use an actual t-junction for the outgoing line to fees circle").
       const tr = f.wide ? TEE.r * TEE.wide : TEE.r;
