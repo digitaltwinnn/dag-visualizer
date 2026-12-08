@@ -5,7 +5,7 @@ import type { Mode } from "@/src/store/store";
 import type { CameraFraming } from "./domain/cameraRig";
 import {
   FOCI, type FocusName, aspectFit, dollyBack, geoFraming, hubFraming, railsLean,
-  isSamePose, nudgeMix, restOrbit, NUDGE_DUR, easeInOutQuad, orbitLerp, clampPose } from "./domain/cameraRig";
+  isSamePose, nudgeMix, restOrbit, NUDGE_DUR, FLIGHT_DUR, easeInOutQuad, orbitLerp, clampPose } from "./domain/cameraRig";
 import { HYPER_TILT_FOCUS } from "./domain/hyperLayout";
 import { TAP_ZOOM_DUR, tapZoomAround, tapZoomDistance } from "./domain/tapZoom";
 import { is3D } from "./domain/viewTransition";
@@ -55,7 +55,7 @@ export class CameraDirector {
   private _tween = {
     fromPos: new THREE.Vector3(), toPos: new THREE.Vector3(),
     fromTgt: new THREE.Vector3(), toTgt: new THREE.Vector3(),
-    t: 0, dur: 1.4, active: false, nudge: false,
+    t: 0, dur: FLIGHT_DUR, active: false, nudge: false,
   };
   // The step's own eased dolly, owned here because it is not a POSE: it composes onto whatever the
   // controls and the tween have already put the camera at (see _updateTapZoom's ordering note).
@@ -142,7 +142,7 @@ export class CameraDirector {
     const same = isSamePose(tw.fromPos, tw.fromTgt, tw.toPos, tw.toTgt);
     tw.nudge = same && !structureMoves;
     tw.t = 0;
-    tw.dur = same ? NUDGE_DUR : 1.4;
+    tw.dur = same ? NUDGE_DUR : FLIGHT_DUR;
     tw.active = true;
     // The HUD yields while this flight runs (store.cameraFlying — see its comment): a commit made
     // from a card is a request to LOOK at what was committed, so the cards step back out of the

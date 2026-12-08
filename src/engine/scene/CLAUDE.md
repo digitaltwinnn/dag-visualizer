@@ -874,24 +874,26 @@ a naive regex counted the prose, which let the test pass with the fix deliberate
 `docs/superpowers/specs/2026-12-01-supply-view-design.md`). It implements `SceneView`, never writes its
 root's `visible` (the Engine does, from `viewPolicy.show.supplyPlant`) and names no `Mode`.
 
-- **It ENTERS in the other views' three stages** (user, 2026-12-08: "load the view like others do, same
-  re-usable pattern, load furniture etc"). (1) The FURNITURE builds on the transition's furniture alpha
-  — vessels, bases, signs, rules, the two circles. (2) The PIPES LAY THEMSELVES on the IN phase's longer
-  placement clock (`settleAlpha`, smoothed — `setViewAlpha(a, settle)`), the place every other view gives
-  its nodes' flight (user, same day: "Make the pipes lay themselves along their runs"): every pipe's glass
-  is drawn up to one moving FRONT along the flow, with a glowing tip behind it — from Issued along the
-  header and down each drop as the front reaches its tee, from each holder up its fee lane and on into
-  Removed, along each staking pipe. `domain/pipeLay.ts` measures a point's distance as the earliest any
-  bead ride through it has travelled there, baked once per layout into a per-vertex `aLay`
-  (`SupplyView._bakeLay`, ~7 ms) that the shared glass shader discards past `uLay`. (3) The SUBJECT-ARRIVAL BEAT, the
-  Engine's begin/release pair (`entryBeatBoundary.test.ts` lists this view): held through the
-  choreography, released at its completion edge, each tank's CONTENTS GROW UP FROM THE VESSEL'S BOTTOM
-  to their level (user, 2026-12-08: "grow from the container bottom", over a first cut that dropped
-  them in from above the rim) on the shared beat (`entryBeat.entryStep`, eased out), column after
-  column along the plant's long axis, each column's staked tank before its liquid one
-  (`plantLayout.entryStarts`, `PLANT_ENTRY_STAG`); a tank's share tag arrives with its contents, and the
-  beads wait out the hold. The rise is the arrival's alone: the level it reaches is the measured one,
-  and every later reading lands whole (rule 10); reduced motion takes the fade alone.
+- **It ENTERS in three steps, one after the other** (user, 2026-12-08: "load the view like others do",
+  then "the scene buildup is not smooth. its moving into the scene while already the pipes are being
+  laid. Drop the containers into the view, lay the pipes, fill the containers"). On the plant's OWN
+  clock from the boundary, where the Engine arms the begin/release pair (`entryBeatBoundary.test.ts`
+  lists this view): (1) the VESSELS FALL INTO PLACE while the camera flies in — each from `VESSEL_LIFT`
+  vessel heights above, fading in on the shared fall (`entryBeat.entryStep`), column after column along
+  the plant's long axis, each column's staked tank before its liquid one (`plantLayout.entryStarts`,
+  `PLANT_ENTRY_STAG`); the signs, rules and circles build on the transition's furniture alpha. (2) The
+  PIPES LAY THEMSELVES once the camera has landed (`cameraRig.FLIGHT_DUR`) and the last vessel stands,
+  over `LAY_S`: every pipe's glass is drawn up to one moving FRONT along the flow, with a glowing tip
+  behind it — from Issued along the header and down each drop, from each holder up its fee lane and on
+  into Removed, along each staking pipe. `domain/pipeLay.ts` measures a point's distance as the
+  earliest any bead ride through it has travelled there, baked once per layout into a per-vertex `aLay`
+  (`SupplyView._bakeLay`, ~7 ms) that the shared glass shader discards past `uLay`. (3) Once the pipes
+  are laid AND the choreography has released the beat, each tank's CONTENTS GROW UP FROM THE VESSEL'S
+  BOTTOM to their level (eased out, the same column order), its share tag arriving with them; then the
+  beads flow. Measured from a Geography switch: vessels 0–1.0 s after the boundary, pipes 1.4–2.5 s,
+  contents 2.5–3.4 s. The rise is the arrival's alone: the level it reaches is the measured one, and
+  every later reading lands whole (rule 10). Reduced motion takes the fades alone: nothing falls, the
+  pipes stand laid, nothing grows.
 - **Its doors, all event-time.** `setLayout(feeNets)` builds the tanks, shelves, bracket pick slabs, pipes and valves
   for the listed networks' fee lines (re-called when the catalog's fee set changes); `setLevels(shares)`
   is the ONE door a tank's level goes through — a tank absent from the map is hidden, unpickable and

@@ -344,6 +344,9 @@ export function easeInOutQuad(t: number): number {
 // committed is never disturbed. Two consequences the Engine relies on — it runs on its own short
 // clock (the smallest member of the navigation clock family), and it must NOT raise `cameraFlying`:
 // that dim exists so the scene under the phone's cards can be seen changing, and here nothing does.
+/** A pose flight's length (seconds): every committed move and a view switch's camera, flown from the
+ *  transition's boundary. The Supply plant lays its pipes once it has landed (`SupplyView`). */
+export const FLIGHT_DUR = 1.4;
 export const NUDGE_DUR = 0.55; //  seconds
 // ⚠️ THE NUDGE ONLY HAS TO BE NOTICED, NOT FELT (user, 2026-08-13 — "make the camera nudge much more
 // subtle when pos does not have to change but the selected subject has"). It shipped at 0.04, a 4%

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { FOCUS_LEAN } from "./trendStack";
-import { FOCI, hubFraming, HUB_CLOSE, geoFraming, REST_ASPECT, aspectFit, easeInOutQuad, CAM_ZOOM, dollyBack, RAILS_HIDDEN_DOLLY, railsLean, restOrbit, restPitch, nodeFraming, cohortFraming, isSamePose, nudgeMix, NUDGE_AMP, NUDGE_DUR, NUDGE_SAME, closeness, CLOSE_FAR_ALT, CLOSE_NEAR_ALT, NODE_RAISE, orbitLerp, clampPose, trendFocusPush, TREND_FOCUS_PUSH, trendFit, panRise, plantFit, PLANT_FIT, PLANT_RISE, HOLDER_FIT } from "./cameraRig";
+import { FOCI, hubFraming, HUB_CLOSE, geoFraming, REST_ASPECT, aspectFit, easeInOutQuad, CAM_ZOOM, dollyBack, RAILS_HIDDEN_DOLLY, railsLean, restOrbit, restPitch, nodeFraming, cohortFraming, isSamePose, nudgeMix, NUDGE_AMP, NUDGE_DUR, NUDGE_SAME, FLIGHT_DUR, closeness, CLOSE_FAR_ALT, CLOSE_NEAR_ALT, NODE_RAISE, orbitLerp, clampPose, trendFocusPush, TREND_FOCUS_PUSH, trendFit, panRise, plantFit, PLANT_FIT, PLANT_RISE, HOLDER_FIT } from "./cameraRig";
 
 // NO Snapshots framing is pinned here, because the view HAS none: it owns one pose, `FOCI.ledger`,
 // and every rung stands on it (the commit tilt became that pose, user 2026-11-01). Five framings
@@ -374,7 +374,7 @@ describe("nudgeMix (the pulse's shape)", () => {
   });
   it("runs on its own short clock, quicker than the 1.4s commit flight it replaces", () => {
     expect(NUDGE_DUR).toBeGreaterThan(0.2);
-    expect(NUDGE_DUR).toBeLessThan(1.4);
+    expect(NUDGE_DUR).toBeLessThan(FLIGHT_DUR);
   });
 });
 

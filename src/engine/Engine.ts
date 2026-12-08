@@ -1903,8 +1903,8 @@ export class Engine {
     // begin/release pair — armed here as the destination layout lands, held through the
     // choreography, RELEASED at the transition's completion edge as the scene's closing beat
     // (ledger: the snapshot drop; geo: the density glow breathing in under the stacks; hyper:
-    // the tethers sweeping out from the core; supply: each tank's contents falling into its vessel,
-    // column by column, then the beads). A direct arrival with no transition releases
+    // the tethers sweeping out from the core; supply: the vessels falling into place, the pipes
+    // laying, each tank's contents growing, then the beads). A direct arrival with no transition releases
     // immediately. (⚠️ 2026-08-16: the ledger call was silently LOST once by an edit anchored
     // on a wrong parameter name — the effect ran nowhere while every test passed.)
     const entryView = this._entryViewFor(mode);
@@ -2704,7 +2704,7 @@ export class Engine {
     this.trends.setViewAlpha(trendAlpha);
     // The plant is furniture too: it builds and tears down with the room.
     const plantAlpha = this.transition.furnitureAlpha("supply");
-    this.plant.setViewAlpha(plantAlpha, this.transition.settleAlpha("supply"));
+    this.plant.setViewAlpha(plantAlpha);
     // The floor follows the deck: its height rides the stagger of the cards that are there (a
     // no-op while that holds still, and skipped while the view is dark).
     if (trendAlpha > 0.001) {
