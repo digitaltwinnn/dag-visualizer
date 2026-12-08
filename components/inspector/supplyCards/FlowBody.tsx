@@ -1,13 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
 import { Empty, Fact, FactGroup, FOOT_HASH, FootRow } from "@/components/inspector/parts";
 import { networkMark } from "@/components/explorer/nodeRow";
 import { useSupplyWindow } from "@/components/useSupplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { feesByLine } from "@/src/data/supplyEvents";
 import { windowAmount, windowNote } from "@/src/data/supplyWindow";
-import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import Stamp from "@/components/Stamp";
 import { NodeStars } from "@/components/state/StateAtoms";
 import { feePayerFacts } from "@/src/data/holderCards";
@@ -33,10 +30,9 @@ const percent = (v: number) => `${(v * 100).toLocaleString(undefined, { maximumF
 
 /** A drop's or a fee line's amount over the window; `Fees` for a fee line, `Minted` for a drop. */
 function WindowAmountFact({ id }: { id: PlantId }) {
-  const { ticks, exact, w } = useSupplyWindow("Flow card");
-  const lines = useMemo(() => feesByLine(ticks, exact, { feeNets: PLANT_FEE_NETS }), [ticks, exact]);
+  const { w, feeLines } = useSupplyWindow("Flow card");
   const drop = id.slice(0, 5) === "drop.";
-  const amount = drop ? w.mintedByClass[id.slice(5) as MintClass] : (lines.get(id as PipeId) ?? 0);
+  const amount = drop ? w.mintedByClass[id.slice(5) as MintClass] : (feeLines.get(id as PipeId) ?? 0);
   const label = drop ? "Minted" : "Fees";
   const a = windowAmount(amount, w);
   if (a.state === "absent") return <Fact label={label}><NodeStars count={3} /></Fact>;

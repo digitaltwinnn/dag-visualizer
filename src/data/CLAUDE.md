@@ -350,8 +350,8 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   group wallet makes it "at most". 30,165 on 2026-12-07.
 - **The live window** (`supplyWindow.ts`): `foldWindow` over the buffered globals and their exact reads
   gives minted (total and by class), burned (snapshot fees and transfer fees) and net; **`useSupplyWindow`
-  (`components/`) is the one derivation** the deck card, the band, the fee and drop cards and the staking
-  card all read. **The window is WHOLE EPOCHS** (user, 2026-12-07: "ensure that the comparison
+  (`components/`) is the one derivation** every window reader takes — the fees by line (`feeLines`)
+  included, which a held fee line's facts read. **The window is WHOLE EPOCHS** (user, 2026-12-07: "ensure that the comparison
   is valid and take into account they operate at different cadences"): the mint lands once an epoch, on
   the first global of the next (measured: every sixth global, 166 $DAG), the fees in nearly every global,
   so a window cut anywhere held 8 or 9 mints against the same fees. `epochSpan` cuts it at the mints —
