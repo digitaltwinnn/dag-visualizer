@@ -335,8 +335,11 @@ export const ABOUT: Record<Mode, { title: string; eyebrow: string; text: string;
   supply: {
     eyebrow: "Supply",
     title: "How much $DAG there is",
+    // REWRITTEN 2026-12-08 for the PR: fees are not "locked away" — the protocol takes a fee out of the
+    // supply and pays it to no one (src/data/CLAUDE.md, "The supply"). Plain words, as the scene says
+    // it: new $DAG is issued, fees are removed, and the tanks are who holds the rest.
     text:
-      "New $DAG is minted every epoch at a yearly rate set against the supply that exists, and some of what the network earns from fees is locked away by the protocol for good. This view reads both sides of that: what comes in, what goes out, and who holds what is left, so you can see whether the network's use is keeping pace with its inflation.",
+      "New $DAG is issued every epoch, about 2% of the supply a year, and paid to the validators, the people who delegate to them and a few team funds. Fees go the other way: when a network pays one, that $DAG simply leaves the supply. This view shows both sides and who holds everything in between, the team, the exchanges, the metagraphs and everyone else, so you can see how much $DAG there is, where it sits, and how much of the new issue the fees take back.",
   },
   soon: {
     title: "What is coming next",

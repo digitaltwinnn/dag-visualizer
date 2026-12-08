@@ -9,17 +9,18 @@ can understand how it works and why it's powerful.
 ## Features
 
 - Live data from the public Constellation block-explorer API — no API key, and no backend for the 3D views.
-- Four **3D views** of one network, each a real URL: the **Hypergraph** (the base ledger's core with
+- Five **3D views** of one network, each a real URL: the **Hypergraph** (the base ledger's core with
   every metagraph orbiting it), **Geography** (every node on a globe at its real location, with a
   stand of three rings under it reading the same fleet by country, hosting provider and network),
-  **Snapshots** (the anchoring chamber, one plane per metagraph over the global ledger) and
-  **History** (the measured past as a deck of chart cards).
+  **Snapshots** (the anchoring chamber, one plane per metagraph over the global ledger),
+  **History** (the measured past as a deck of chart cards) and **Supply** (how much $DAG there is
+  and who holds it, drawn as a plant of glass tanks).
 - A per-view **About** row in the command bar explains what each view shows
 - Hover any element for a tooltip (on a phone, press and hold); **click** for an inspector with real
   on-chain values and other details alongside **live activity** cards
 - One **explorer card** per view: its measures as tiles, a breadcrumb path down the view's own
   ladder (countries → providers → nodes, networks → compositions → nodes, ticks → networks →
-  snapshots → signers), and a live foot stating the list's total
+  snapshots, holders), and a live foot stating the list's total
 - A bottom **vitals band** carries each view's own instruments — donut, micro-bars,
   sparklines and the snapshot bar-chart — and the top-bar heartbeat opens a **pulse strip**
   showing every data feed's last successful poll.
@@ -32,6 +33,12 @@ can understand how it works and why it's powerful.
   reaching the same mid-2025 floor (`TIER_SINCE` in `src/data/trendWindow.ts`), summed from
   the chain's own records into an Upstash Redis timeseries by a 15-minute cron (the other
   three views need no backend at all; only this history does).
+- The **Supply** view (`/supply`) draws the $DAG supply as a plant: one glass tank per holder —
+  the team's four containers, Community, the metagraphs and the exchanges — each filled to its
+  share of the whole supply, with its staked $DAG frozen in a tank beneath it. Newly issued $DAG
+  flows in from **Issued** each epoch and fees flow out to **Removed**, one bead per event as the
+  global snapshots record them; the cards state the exact last 30 days and the net inflation
+  they add up to. On a phone the plant stands tall, one row per holder.
 - A **RAW** toggle drops from the scene into the records themselves: the node roster in the
   Hypergraph and Geography views, and the snapshot log — every network's chain back to genesis,
   merged by time under All, searchable by snapshot, global snapshot or date — in Snapshots. In
@@ -66,7 +73,7 @@ facts they state better (a node under a committed country drops its Country line
 title says it); and the in-scene callout label follows whichever card you expand, exactly as the
 camera does. Nothing is duplicated, nothing is lost — the presentation follows the story's state.
 
-The four live views are **complementary projections of the same network** — each answers an
+The five live views are **complementary projections of the same network** — each answers an
 orthogonal question and owns one "signature" detail card, so the views never overlap:
 
 | View | Question | Explore tool (left rail) | Signature (detail) slot |
@@ -75,6 +82,7 @@ orthogonal question and owns one "signature" detail card, so the views never ove
 | **Node geography** | *where* — footprint & decentralization | Country breakdown (countries → city · provider cohorts → nodes) | **Node card** (state, roles, location) + country / provider cards |
 | **Snapshots** | *when* — how the ledger advances + cost | Snapshot breakdown (global ticks → networks in a tick → their snapshots → signers) | **Snapshot card** (DAG position, anchors, fees) |
 | **History** | *how it changed* — the measured past | Network breakdown (one chart plane per network plus the unlisted channels, the measure as its heading) | **Range card** (a brushed span) over the **Moment card** (every network read at one instant) |
+| **Supply** | *how much* — the $DAG supply and where it sits | Holders, high to low (each container's liquid and staked $DAG) | **Holders card** under the **Supply** and **Issued and removed** cards |
 
 Visual uniformity is enforced with shared design tokens in one stylesheet (`app/globals.css`):
 one spacing scale, one panel radius, one "selected" treatment (`--sel-bg` / `--sel-border`),
@@ -110,7 +118,9 @@ budget and a concurrent cluster fan-out, answering an honest 503 if the upstream
 Redis marketplace integration and a `CRON_SECRET` env var: a 15-minute **Vercel Cron** samples
 the chain into tiered timeseries. Crons fire on the **production** deployment only — a PR
 preview renders the /trends charts read-only from the shared store and cannot write to it
-(the sampler fails closed without its secret). Real-user metrics come from **Vercel Speed
+(the sampler fails closed without its secret). The **Supply** view's holder stakes come from a
+second cron, `/api/supply/stakes/sample` every 10 minutes, into the same store: L0's
+delegated-stakes path is rate-limited, so no visitor's request ever asks it for a stake. Real-user metrics come from **Vercel Speed
 Insights + Analytics**, and
 the social card is a frame of the intro tour, `app/opengraph-image.png`. See `CLAUDE.md` →
 *Deploying (Vercel)* for the full checklist (incl. the Pro-only extras to enable as
@@ -130,8 +140,11 @@ Browser ──poll──> /api/live* (edge-cached) ──> Constellation block e
                                   /api/geo (validator geo seed)
                                   /api/snapshot, /api/network (the raw records)
                                   /api/trends (tiered history out of Upstash Redis)
+                                  /api/live/supply, /api/supply/unstakes (the supply's stocks,
+                                  holders, last 30 days and unbonding queue)
 
 Vercel Cron ──15 min──> /api/trends/sample ──> Upstash Redis (5m/1h/1d buckets) ──> /trends
+Vercel Cron ──10 min──> /api/supply/stakes/sample ──> Upstash Redis (holder stakes) ──> /supply
 ```
 
 ## Architecture rules
@@ -179,7 +192,7 @@ ring-buffer events their owning adapter drains — never by mutating another vie
 
 **6. The scene↔HUD hover pairing is sacrosanct.** Hovering a row glows the 3D object and
 hovering the 3D object washes the row, through shared store channels (`hoverFilter`,
-`hoverNodeId`, `hoverSnapOrd`, `hoverMetaSnap`, `hoverCountry`, `hoverCohort`) — previews never
+`hoverNodeId`, `hoverSnapOrd`, `hoverMetaSnap`, `hoverCountry`, `hoverCohort`, `hoverPlant`) — previews never
 commit anything.
 
 **7. Honesty over decoration.** Every bar, tile, count and border comes from live data;
@@ -189,13 +202,13 @@ absent data reads as an instrument state (NO SIGNAL, acquiring), never as fabric
 
 | Path | Purpose |
 |------|---------|
-| `app/` | Next App Router — `page.tsx` (mounts panels + canvas), `[view]/` (the routed views: `/hypergraph`, `/geography`, `/snapshots`, `/trends`, `/soon`), `about/` (the doc overlay), `globals.css`, `api/*` (server-side data routes) |
-| `components/` | React panels (SceneCanvas, `TopBar` (heartbeat/pulse strip + filter + view switch + presentation), ExploreRail, Inspector, ContextCard, Tooltip, FollowController, …); `CardHead` (the shared card header), `BottomStream` + `VitalsBand` (the bottom per-view instrument band) + `useSnapshotFeed` (shared live feed), `TrendStack` (History's DOM chart planes), `Blueprint` (scaffolded-view schematics); `components/explorer/` is the ONE explorer card every view's tool (`GeoExplore`, `HyperExplore`, `LedgerPanel`, `TrendExplore`) describes itself to; `components/inspector/` holds the inspector cards; `components/docs/` the About overlay and the one chart |
+| `app/` | Next App Router — `page.tsx` (mounts panels + canvas), `[view]/` (the routed views: `/hypergraph`, `/geography`, `/snapshots`, `/trends`, `/supply`, `/soon`), `about/` (the doc overlay), `globals.css`, `api/*` (server-side data routes) |
+| `components/` | React panels (SceneCanvas, `TopBar` (heartbeat/pulse strip + filter + view switch + presentation), ExploreRail, Inspector, ContextCard, Tooltip, FollowController, …); `CardHead` (the shared card header), `BottomStream` + `VitalsBand` (the bottom per-view instrument band) + `useSnapshotFeed` (shared live feed), `TrendStack` (History's DOM chart planes), `PlantLabels` (the Supply plant's DOM words), `Blueprint` (scaffolded-view schematics); `components/explorer/` is the ONE explorer card every view's tool (`GeoExplore`, `HyperExplore`, `LedgerPanel`, `TrendExplore`, `SupplyExplore`) describes itself to; `components/inspector/` holds the inspector cards; `components/docs/` the About overlay and the one chart |
 | `src/store/store.ts` | Zustand store (the React↔engine command/state bridge) |
 | `src/data/` | `api.ts` (the live `NetworkData` singleton), `network.ts` (its accessors), `follow.ts`, `types.ts`, and the pure row builders and rules — the explorer's levels, the raw log's merge and search, the History windows and series |
 | `src/net/` | The catalog's address lineage and network retirement (mainnet only) |
 | `src/util/` | Shared formatters — `hex` (colour), `fmtDag` (fee) — and `localTime.ts` (day-only labels are UTC days; clock times are local with a zone tag) |
-| `src/engine/` | `Engine.ts` (imperative Three.js engine: render loop, morph, camera focus, DoF, picking) with `CalloutSync.ts` and `TrendStackSync.ts` beside it — together the one store bridge — over `domain/` (pure, unit-tested layout/sim/policy logic) and `scene/` (the Three.js adapters: globe, base rings, packet arcs, hyper furniture, ledger chamber, node meshes) |
+| `src/engine/` | `Engine.ts` (imperative Three.js engine: render loop, morph, camera focus, DoF, picking) with `Picking.ts` (together the one store bridge) and the per-frame DOM projectors `CalloutSync.ts`, `TrendStackSync.ts` and `PlantLabelSync.ts` beside it, over `domain/` (pure, unit-tested layout/sim/policy logic) and `scene/` (the Three.js adapters: globe, base rings, packet arcs, hyper furniture, ledger chamber, the supply plant, node meshes) |
 
 ---
 
