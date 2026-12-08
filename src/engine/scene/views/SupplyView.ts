@@ -83,10 +83,11 @@ import { STAGE_LIGHTS } from "../../domain/stageLight";
 import { BeadFlow, feePace, ridePace } from "../../domain/beads";
 import { ENTRY_FALL, entryStep } from "../../domain/entryBeat";
 import { layAt, laySegments, segmentsNear } from "../../domain/pipeLay";
+import { pointAt, polyline, reversed, type Polyline } from "../../domain/polyline";
 import { smooth } from "../../domain/nodeLayout";
 import { FLIGHT_DUR } from "../../domain/cameraRig";
 import {
-  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, entryStarts, containerStakeOf, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLength, pipeLit, pipeSide, litTerminals, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, tankOnStage, valveTankOf,
+  FILM_MIN, FITTING_R, ELBOW_REACH, IO_PORT, isHolderSide, rideEnd, elbowSplit, entryStarts, containerStakeOf, SCALE_MARKS_MAX, UNLISTED_FEE_LINE, bracketOf, feeLineDimmed, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeLit, pipeSide, litTerminals, TANK_BASE, pipeSubject, pipeTanks, tankOfSubject, roundPath, trimAtTees, PIPE_BEND, scaleMarks, tankOnStage, valveTankOf,
   type BracketFrame, type BracketId, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -390,10 +391,8 @@ interface Pipe extends Unit {
   tubes: THREE.Mesh[];
   tubeMat: GlassMaterial;
   proxies: THREE.Mesh[];
-  /** Flat xyz of the polyline's points, and the cumulative length at each point. */
-  pts: Float32Array;
-  cum: Float32Array;
-  len: number;
+  /** The polyline its beads ride (`domain/polyline`). */
+  path: Polyline;
   /** A fee line (the transfers' and the unlisted networks' too): dims off the filter's line. */
   fee: boolean;
   /** Off-filter multiplier (1, or the row's surviving `1 − dim`). */
@@ -471,21 +470,20 @@ const TEE: Readonly<{ r: number; run: number; branch: number; wide: number }> = 
  *  smoothly), `max` rings at most. */
 const TUBE_SEG: Readonly<{ step: number; max: number }> = { step: 0.07, max: 700 };
 
-/** A polyline as a curve, parametrised by length: what `TubeGeometry` sweeps a pipe along. */
+/** A polyline as a curve, parametrised by length (`domain/polyline`): what `TubeGeometry` sweeps a pipe
+ *  along. */
 class PolyCurve extends THREE.Curve<THREE.Vector3> {
-  readonly total: number;
-  private readonly cum: number[] = [0];
-  constructor(private readonly pts: readonly THREE.Vector3[]) {
+  private readonly line: Polyline;
+  constructor(path: readonly Vec3[]) {
     super();
-    for (let i = 1; i < pts.length; i++) this.cum.push(this.cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
-    this.total = this.cum[this.cum.length - 1];
+    this.line = polyline(path);
+  }
+  get total(): number {
+    return this.line.len;
   }
   override getPoint(t: number, target = new THREE.Vector3()): THREE.Vector3 { // event-time
-    const d = Math.min(1, Math.max(0, t)) * this.total;
-    let i = 1;
-    while (i < this.cum.length - 1 && this.cum[i] < d) i++;
-    const seg = this.cum[i] - this.cum[i - 1];
-    return target.copy(this.pts[i - 1]).lerp(this.pts[i], seg > 0 ? (d - this.cum[i - 1]) / seg : 0);
+    pointAt(this.line, t, target);
+    return target;
   }
 }
 
@@ -537,7 +535,7 @@ export class SupplyView implements SceneView {
   private readonly _pipeBy = new Map<PipeId, Pipe>();
   /** The branch rides of a pipe whose beads part at a tee (`layout.branches`): each one's polyline,
    *  the tank it ends in and the pipe it belongs to (its colour and emphasis). */
-  private readonly _rides = new Map<RideId, { pts: Float32Array; cum: Float32Array; len: number; to: PartId; p: Pipe }>();
+  private readonly _rides = new Map<RideId, { path: Polyline; to: PartId; p: Pipe }>();
   private _machines: Machine[] = [];
   /** The identity scene map (network → hue), handed in by the Engine. */
   private _sceneMap: Readonly<Record<string, number>> = {};
@@ -667,17 +665,9 @@ export class SupplyView implements SceneView {
     this._beads.setColors(colors);
     this._beadPath = (pipe, t, out) => {
       const p = this._rides.get(pipe) ?? this._pipeBy.get(pipe as PipeId);
-      if (!p) { out.set(0, 0, 0); return; }
-      const d = Math.min(1, Math.max(0, t)) * p.len;
-      const cum = p.cum, pts = p.pts;
-      let i = 1;
-      while (i < cum.length - 1 && cum[i] < d) i++;
-      const seg = cum[i] - cum[i - 1];
-      const f = seg > 0 ? (d - cum[i - 1]) / seg : 0;
-      const a = (i - 1) * 3, b = i * 3;
-      out.set(pts[a] + (pts[b] - pts[a]) * f, pts[a + 1] + (pts[b + 1] - pts[a + 1]) * f, pts[a + 2] + (pts[b + 2] - pts[a + 2]) * f);
+      if (p) pointAt(p.path, t, out); else out.set(0, 0, 0);
     };
-    this._beadLen = (pipe) => (this._rides.get(pipe) ?? this._pipeBy.get(pipe as PipeId))?.len ?? 0;
+    this._beadLen = (pipe) => (this._rides.get(pipe) ?? this._pipeBy.get(pipe as PipeId))?.path.len ?? 0;
     this._beadTint = (pipe, out, trail) => {
       const p = this._rides.get(pipe)?.p ?? this._pipeBy.get(pipe as PipeId);
       // THE BEAD IS THE ACCENT ITSELF on both grounds (user, 2026-12-08: "The colored beads in light
@@ -819,14 +809,14 @@ export class SupplyView implements SceneView {
     let longestFee = 0;
     // A payer-less network's Community variant is drawn only while its owner wallet is unread, so it
     // does not set the pace.
-    for (const [id, unit] of this._pipeBy) if (unit.fee && !isCommunityLine(id)) longestFee = Math.max(longestFee, unit.len);
+    for (const [id, unit] of this._pipeBy) if (unit.fee && !isCommunityLine(id)) longestFee = Math.max(longestFee, unit.path.len);
     const pace = feePace(longestFee, BEAD_LOOK);
     this._flow.setPace(pace.pitch, pace.speed);
     // THE MINT'S RIDES TAKE THE SAME TRIP (`ridePace`): every mint line, and the delegators' rides on
     // along the staked row, at the one multiple that runs the longest of them in `FEE_TRIP_S`.
     let longestMint = 0;
-    for (const [id, unit] of this._pipeBy) if (pipeSide(id) === "in" && id !== "mint.header") longestMint = Math.max(longestMint, unit.len);
-    for (const [, r] of this._rides) if (pipeSide(r.p.pipe) === "in") longestMint = Math.max(longestMint, r.len);
+    for (const [id, unit] of this._pipeBy) if (pipeSide(id) === "in" && id !== "mint.header") longestMint = Math.max(longestMint, unit.path.len);
+    for (const [, r] of this._rides) if (pipeSide(r.p.pipe) === "in") longestMint = Math.max(longestMint, r.path.len);
     this._mintPace = ridePace(longestMint, pace.speed);
     this._buildMachines(L);
 
@@ -914,8 +904,7 @@ export class SupplyView implements SceneView {
    *  swept along it with its gentle corners rounded at the pipe's one bend. Flush at both ends. */
   private _run(run: readonly Vec3[], mat: THREE.Material): THREE.Mesh {
     if (run.length === 2) return this._tube(new THREE.Vector3(...run[0]), new THREE.Vector3(...run[1]), mat, PLANT_LOOK.tubeR, false, false); // event-time
-    const pts = roundPath(run, PIPE_BEND).map((q) => new THREE.Vector3(q[0], q[1], q[2])); // event-time
-    const curve = new PolyCurve(pts); // event-time
+    const curve = new PolyCurve(roundPath(run, PIPE_BEND)); // event-time
     const tg = new THREE.TubeGeometry(curve, Math.min(TUBE_SEG.max, Math.max(8, Math.ceil(curve.total / TUBE_SEG.step))), PLANT_LOOK.tubeR, 16, false); // event-time
     this._geo.push(tg);
     const tube = new THREE.Mesh(tg, mat); // event-time
@@ -951,8 +940,7 @@ export class SupplyView implements SceneView {
   /** An ELBOW FITTING round one corner (event-time): a sleeve the tees' size swept from `a` round the
    *  corner to `b`, turning at the pipe's one bend (`PIPE_BEND`), where the beads turn. */
   private _elbow(way: readonly Vec3[], mat: THREE.Material): THREE.Mesh {
-    const pts = roundPath(way, PIPE_BEND).map((q) => new THREE.Vector3(q[0], q[1], q[2])); // event-time
-    const eg = new THREE.TubeGeometry(new PolyCurve(pts), 16, TEE.r, 16, false); // event-time
+    const eg = new THREE.TubeGeometry(new PolyCurve(roundPath(way, PIPE_BEND)), 16, TEE.r, 16, false); // event-time
     this._geo.push(eg);
     const elbow = new THREE.Mesh(eg, mat); // event-time
     elbow.renderOrder = 2;
@@ -993,12 +981,8 @@ export class SupplyView implements SceneView {
     // the layout names (`beadPaths` — a mint drop's from the Input, a fee line's into the Output).
     // Every pipe turns at the one bend (`PIPE_BEND`), tight enough to stay inside a fitting.
     const bend = PIPE_BEND;
-    const ride = roundPath(this._layout?.beadPaths.get(pipe) ?? path, bend);
-    const flat: number[] = [];
-    for (const p of ride) flat.push(p[0], p[1], p[2]);
-    const cum = new Float32Array(ride.length); // event-time
-    for (let i = 1; i < ride.length; i++) cum[i] = cum[i - 1] + Math.hypot(ride[i][0] - ride[i - 1][0], ride[i][1] - ride[i - 1][1], ride[i][2] - ride[i - 1][2]);
-    const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(flat, 3)); // event-time
+    const ride = polyline(roundPath(this._layout?.beadPaths.get(pipe) ?? path, bend));
+    const geo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(ride.pts, 3)); // event-time
     this._geo.push(geo);
     // The axis line is never drawn (the tube is the pipe); it carries the pipe's colour material.
     const mat = new THREE.LineBasicMaterial({ transparent: true, depthWrite: false }); // event-time
@@ -1083,7 +1067,7 @@ export class SupplyView implements SceneView {
           const way = roundPath([
             [f.at[0] - f.run[0] * TEE.run, f.at[1] - f.run[1] * TEE.run, f.at[2] - f.run[2] * TEE.run], f.at,
             [f.at[0] + f.branch[0] * TEE.branch, f.at[1] + f.branch[1] * TEE.branch, f.at[2] + f.branch[2] * TEE.branch],
-          ], PIPE_BEND).map((q) => new THREE.Vector3(q[0], q[1], q[2])); // event-time
+          ], PIPE_BEND); // event-time
           const eg = new THREE.TubeGeometry(new PolyCurve(way), 16, TEE.r, 16, false); // event-time
           this._geo.push(eg);
           const elbow = this._fitting(new THREE.Mesh(eg, em)); // event-time
@@ -1122,7 +1106,7 @@ export class SupplyView implements SceneView {
     }
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: Pipe = {
-      id, bracket, pipe, line, mat, tubes, tubeMat, proxies, pts: new Float32Array(flat), cum, len: pipeLength(ride), // event-time
+      id, bracket, pipe, line, mat, tubes, tubeMat, proxies, path: ride,
       fee: feeNetOf(id) != null, filterMul: 1, hue: 0, plain: true, on: !isCommunityLine(pipe),
       valve: valveTankOf(id) != null, wake: 0, wakeT: 0, hold: 0, live: false,
       presence: 1, presenceT: 1, focus: 0, focusT: 0,
@@ -1134,23 +1118,12 @@ export class SupplyView implements SceneView {
     // pipe): the same polyline reversed, this pipe's own unit, so the tube wakes and lights as one.
     for (const [rev, of] of this._layout?.reverse ?? []) {
       if (of !== pipe) continue;
-      const n = ride.length, pts = new Float32Array(n * 3), wc = new Float32Array(n); // event-time
-      for (let i = 0; i < n; i++) {
-        pts.set(ride[n - 1 - i], i * 3);
-        wc[i] = cum[n - 1] - cum[n - 1 - i];
-      }
-      this._rides.set(rev, { pts, cum: wc, len: unit.len, to: (pipeTanks(rev)[0] ?? "manifold") as PartId, p: unit });
+      this._rides.set(rev, { path: reversed(ride), to: (pipeTanks(rev)[0] ?? "manifold") as PartId, p: unit });
       this._pipeBy.set(rev, unit);
     }
     // Its branch rides (a pipe whose beads part at a tee): the same rounding, one polyline per tank.
     for (const br of this._layout?.branches.get(pipe) ?? []) {
-      const way = roundPath(br.path, PIPE_BEND);
-      const pts = new Float32Array(way.length * 3), wc = new Float32Array(way.length); // event-time
-      way.forEach((q, i) => {
-        pts.set(q, i * 3);
-        if (i) wc[i] = wc[i - 1] + Math.hypot(q[0] - way[i - 1][0], q[1] - way[i - 1][1], q[2] - way[i - 1][2]);
-      });
-      this._rides.set(br.ride, { pts, cum: wc, len: pipeLength(way), to: br.to, p: unit });
+      this._rides.set(br.ride, { path: polyline(roundPath(br.path, PIPE_BEND)), to: br.to, p: unit });
     }
   }
 
@@ -1358,10 +1331,10 @@ export class SupplyView implements SceneView {
       for (const br of this._layout?.branches.get(e.pipe) ?? []) {
         const r = this._rides.get(br.ride);
         if (!r || !this._standing(br.to)) continue;
-        this._flow.release(br.ride, 1, r.len, 0, 1, k);
+        this._flow.release(br.ride, 1, r.path.len, 0, 1, k);
         parted = true;
       }
-      if (!parted) this._flow.release(e.pipe, 1, p.len, 0, 1, k);
+      if (!parted) this._flow.release(e.pipe, 1, p.path.len, 0, 1, k);
     }
   }
 
