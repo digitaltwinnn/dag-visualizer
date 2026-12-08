@@ -1192,8 +1192,9 @@ export class Engine {
         // allow-list, per convention 7 — the flat views have no camera to move.
         if (st.inspect !== prev.inspect && VIEW_POLICIES[st.mode].canvas) this._resolveFocus();
         // THE PLANT'S COMMIT AND HOVER. Both reach the plant's emphasis (the hover previews, never
-        // commits — convention 9); a commit also re-resolves the camera, which holds the plant's one
-        // pose and answers with the same-pose nudge (the ladder's `supplyOverview`).
+        // commits — convention 9); a commit also re-resolves the camera: a holder frames its own column
+        // (the ladder's `supplyHolder`), anything else the whole plant (`supplyOverview`), and a commit
+        // that lands on the pose already held takes the same-pose nudge.
         // The network in view and a hovered network reach it too: a fee line IS its network
         // (convention 9), so the filter keeps its line lit and a network row's hover previews it.
         if (
@@ -2164,7 +2165,7 @@ export class Engine {
       this.cam.tweenTo(this.cam.out.pos, this.cam.out.target, false);
       return true;
     },
-    // The supply plant has ONE pose; a commit on it takes the same-pose nudge, as the other views do.
+    // The whole plant's pose (the deck, a line, nothing committed); a holder has its own (`supplyHolder`).
     // THE WIDE PLANT IS FITTED (user, 2026-12-07: "fit the plant"): `FOCI.supply`'s axis, at the
     // distance where the plant's box (`SupplyView.fitBox`, layout data) spans its share of the gap
     // between the rails and of the band between the bars (`cameraRig.plantFit`) — History's species

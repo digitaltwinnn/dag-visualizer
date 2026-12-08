@@ -1,8 +1,10 @@
 /**
  * The Supply view's plant, as pure layout: the tanks, the brackets that frame them, the pipes that
- * join them and the anchors a card or a bead reads. Three levels stacked straight up on one z: the
- * flow deck on top (Inflow left, Outflow right), the liquid tanks above, the staked tanks on the
- * floor directly beneath their bracket's liquid tank(s). Locked stands to the right of every bracket. Coordinates are plain tuples; the distances are tuned live.
+ * join them and the anchors a card or a bead reads. Two arrangements of one plant (`PlantArrangement`):
+ * the WIDE plant is three levels stacked straight up on one z — the flow deck on top (Issued left,
+ * Removed right), the liquid tanks under it, each staked tank directly beneath its liquid tank; the
+ * TALL plant (a phone) is one row per container. Locked has no tank in the scene. Coordinates are plain
+ * tuples; the distances are tuned live.
  * Consumed by the scene adapter, the selection table, the bead system and the holder groups.
  */
 import type { HolderGroup, LiquidTank, MintClass } from "@/src/data/supplyFacts";
@@ -123,11 +125,11 @@ export type PlantLayout = {
 export type PlantArrangement = "wide" | "tall";
 /** The arrangement a screen tier takes: the tall plant on a phone, the wide one everywhere else. */
 export const plantArrangement = (tier: "phone" | "tablet" | "desktop"): PlantArrangement => (tier === "phone" ? "tall" : "wide");
-/** How far under the lowest tag a foot sign's middle stands. */
+/** How far under the lowest tag a column's sign stands (its middle). */
 export const SIGN_PLACE = { drop: 1.0 } as const;
 /** EACH TANK'S PANEL (user, 2026-12-06: "add a front panel to each place to show the amount +
  *  percentage in 3d scene? Phone and normal mode" — on the base's front): a tag hanging from the
- *  front edge of the tank's base, `h` tall (world), as wide as the tank. The foot signs stand under it.
+ *  front edge of the tank's base, `h` tall (world), as wide as the tank. The column signs stand under it.
  *  ONE LINE, THE SHARE (same day: "make the font a bit smaller and don't show size because its on the
  *  container measurement already"), so the tag is one line tall. ON A PHONE TOO (same day: "add the %
  *  cards on the phone as well instead of the css/html text next to it"): there its figures stand
@@ -180,8 +182,6 @@ export const STAKED_STUB_DX = (SIDE_PORT.mid - SIDE_PORT.low) * TANK_SIZE.w;
 const TEAM_TANKS = ["treasury", "stardust", "foundation", "bridge"] as const;
 const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
-// THE WIDE PLANT STANDS 1.5 RIGHT OF THE AXIS (2026-12-06): Mint moved left of Team's pads, and the
-// frontal pose keeps x = 0, so every x below carries the shift that centres the whole between the rails.
 // One z for every plane. THE PLANT DRAWS NO TRANSFERS BETWEEN GROUPS (user, 2026-12-05: "remove the
 // transfer bus, focus on the mint / fees, it logical that it can move between groups no need to show
 // it"); a group's card still states them. The 4-unit gap between a staked tank's top (4) and the
@@ -191,22 +191,20 @@ const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators"
 const LIQ_Y = 8, STK_Y = -1.6, PLANT_Z = 0, DECK_Y = 16, LANE_Y = 14.8;
 const DECK_Z = PLANT_Z;
 /** THE COLUMNS' ORDER: Team (Treasury, Stardust, Team Foundation, Bridge), Community, Metagraphs —
- *  then, past Output, Exchanges. THE BRIDGE IS TEAM'S FOURTH CONTAINER (user, 2026-12-05: "The bridge
+ *  then, past Removed, Exchanges. THE BRIDGE IS TEAM'S FOURTH CONTAINER (user, 2026-12-05: "The bridge
  *  is also owned by the team? I think we should add it to the right on their shelf" — "yes moveit"):
- *  it stands at the right end of Team's pads, under the mint header with no drop of its own. The
- *  passage below on Exchanges and Bridge past Output describes the plant before that, for Exchanges.
+ *  it stands at the right end of Team's columns, under the mint header with no drop of its own.
  *  COMMUNITY STANDS LEFT OF METAGRAPHS (user, 2026-12-04): the Metagraphs tank, where every network's
- *  fee line starts, is the one next to Output, so the fee stack rises beside its terminal and only the
+ *  fee line starts, is the one next to Removed, so the fee stack rises beside its terminal and only the
  *  transfers' line and the validators' drop reach Community. THE HOLDERS THE MINT PAYS STAND NEXT TO
- *  INPUT (user, 2026-12-05: "Bridge & exchange don't get mints"), so the mint header ends over
- *  Community. EXCHANGES AND BRIDGE STAND PAST OUTPUT, BESIDE LOCKED (same day: should they "sit
- *  somewhere else, so it does not visually imply that its affected by either mints or fees"): the deck
- *  — Input, the mint header, the fee lanes, Output — spans only the holders the mint pays or whose
- *  fees leave, and the two groups that take no mint and pay no network fee stand right of the Output
- *  terminal with no pipe over them. They keep columns of their own (they hold liquid $DAG and may stake). */
-/** THE WIDE PLANT STANDS ON ITS AXIS (user, 2026-12-06, Locked out of the scene: Locked stood at the
- *  right end, and without it the plant leaned left, Issued's clock under the explorer). Every x below
- *  is read off these tables, so one shift moves the whole plant; the camera keeps looking at x = 0. */
+ *  ISSUED (user, 2026-12-05: "Bridge & exchange don't get mints"), so the mint header ends over
+ *  Community. EXCHANGES STANDS PAST REMOVED (same day: it should "sit somewhere else, so it does not
+ *  visually imply that its affected by either mints or fees"): the deck — Issued, the mint header, the
+ *  fee lanes, Removed — spans only the holders the mint pays or whose fees leave, and Exchanges, which
+ *  takes no mint and pays no network fee, stands right of Removed with no pipe over it. It keeps a column
+ *  of its own (it holds liquid $DAG and may stake). */
+/** THE WIDE PLANT STANDS ON ITS AXIS (user, 2026-12-06): the frontal pose keeps x = 0, so every x below
+ *  is read off these tables and one shift centres the whole plant between the rails. */
 const WIDE_SHIFT = 4.2;
 const shifted = <K extends string>(xs: Record<K, number>): Record<K, number> =>
   Object.fromEntries(Object.entries<number>(xs).map(([k, v]) => [k, v + WIDE_SHIFT])) as Record<K, number>;
@@ -216,10 +214,9 @@ const LIQ_X: Record<LiquidTank, number> = shifted({
   community: -0.5, metagraphs: 6.5, exchanges: 15.5,
 });
 // THE STAKING PIPE GOES DOWN FIRST (user, 2026-12-05: "move the mint a bit to the left, so that the
-// pipes for staking can go down first and stay under the 2nd shelf"): Mint stands left of Team's pads
-// and the delegators' drop is the header's FIRST, straight down outside the pads to the staked row's
-// header, which then runs right under the liquid pads to every staked tank. It no longer comes down
-// between Team and Community through the liquid row.
+// pipes for staking can go down first and stay under the 2nd shelf"): Issued stands left of Team's
+// columns and the delegators' drop is the header's FIRST, straight down outside the columns to the
+// staked row's header, which then runs right under the liquid tanks to every staked tank.
 const DROP_X: Record<MintClass, number> = shifted({ protocol: -22.5, stardust: -17.5, validators: -0.5, delegators: -26.1 });
 /** ON THE PHONE THE PIPES LEAVE THE CIRCLES DOWNWARD (user, 2026-12-07: "if the pipes move down from
  *  the circles we'll win some space and have less angled pipes"): Removed stands over the fees'
@@ -957,7 +954,7 @@ const TALL = {
   feeFloor: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 2.4,
   portUp: 1.7, label: 0.5,
 } as const;
-/** The rows, top to bottom; Locked stands under them in the staked column. */
+/** The rows, top to bottom. */
 const TALL_ROWS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "bridge", "community", "metagraphs", "exchanges"];
 
 /** THE TALL ARRANGEMENT (user, 2026-12-05, option B): one row per container, its liquid tank left and
@@ -987,7 +984,7 @@ function layoutTall(feeNets: readonly string[]): PlantLayout {
   const Rx = (riseX(com) + riseX(com - 1)) / 2;
   const all = Object.keys(LIQ_X) as LiquidTank[];
   // Row bases, from the floor up: the lowest row stands on it, then a pitch per row, and a gap more
-  // where the group changes. (Locked stood under them until 2026-12-06; it left the scene.)
+  // where the group changes.
   const base = {} as Record<LiquidTank, number>;
   let y = 0, below: BracketId | null = null;
   for (const t of [...TALL_ROWS].reverse()) {

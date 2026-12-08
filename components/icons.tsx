@@ -67,7 +67,7 @@ export const VIEW_ICONS: Record<Mode, LucideIcon> = {
   // (2026-09-18) — the Trends doc page's own ChartLine retired with the page, so every surface
   // that offers the measured history (the bar's view switch, the footer) wears this.
   trend: ChartSpline,
-  // The supply view: a gauge reading how much there is (the spec's default mark, final in Phase 2).
+  // The supply view: coins — how much $DAG there is and where it sits.
   supply: Coins,
   // The one consolidated placeholder view: a dashed circle — not yet formed, the same dashed
   // grammar the Blueprint wireframes speak. The coming features' own marks (Radar,

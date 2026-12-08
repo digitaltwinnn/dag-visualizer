@@ -1,5 +1,5 @@
-// THE SUPPLY VIEW'S PLANT — the tanks, the bracket footprints and the scale lines (2026-12-02; the
-// vessels' look is design round 1's, 2026-12-03). The design is the spec's "The plant" and "Encodings"
+// THE SUPPLY VIEW'S PLANT — the tanks, their measuring marks, the pipes and their beads, the two ports
+// and the plant's words (2026-12-02; the vessels' look is design round 1's, 2026-12-03). The design is the spec's "The plant" and "Encodings"
 // (docs/superpowers/specs/2026-12-01-supply-view-design.md); every position and size is
 // `domain/plantLayout.ts`'s, so this module draws a layout and decides none of it.
 //
@@ -13,10 +13,9 @@
 // that firms toward the sides seen at an angle, so the vessel reads without an outline). What it holds
 // says the KIND: LIQUID is the accent, translucent, under a paler surface disc; STAKED is the same
 // $DAG FROZEN — the accent lifted toward the pale end of the ground, denser, no lid; its UNBONDING
-// band, at the top of the block, is halfway back to liquid (it is thawing); Locked is the staked
-// tank's frozen block with a padlock printed on its glass (user, 2026-12-06: "Locked as a tank like
-// staked"; its closed lid is gone). A bracket draws nothing of its own: its column, the two shelves and its name at the foot
-// say it.
+// band, at the top of the block, is halfway back to liquid (it is thawing). A bracket draws nothing
+// of its own: its column, its names under it and an invisible pick slab are the bracket. Locked has no
+// tank in the scene (the vitals state it).
 //
 // PLAIN LIGHT, FROZEN MATERIAL (round 1's lighting; user 2026-12-03: "simple lights and it's the
 // material (not all, just the staked ones) that should look frozen"). The plant's rig row is neutral.
@@ -29,8 +28,8 @@
 // subject TANK (hovered, else committed): a pool on one vessel.
 //
 // ⚠️ A TANK WITH NO READING SOURCE IS NOT ON THE STAGE. With the holder groups read every tank has
-// one; without them (their reads failed wholesale) only three do — Community (all of circulated
-// supply), Community staked (the whole staked plane) and Locked — and with DAGScan's labels
+// one; without them (their reads failed wholesale) only two do — Community (all of circulated
+// supply) and Community staked (the whole staked plane) — and with DAGScan's labels
 // unavailable the label-borne tanks (Exchanges, Bridge, Team Foundation) fold into Community and
 // leave the stage. `setLevels` is the one door: a tank absent from its map is hidden,
 // unpickable and unlabelled; a tank present with `null` stands EMPTY, its shell only, while its
@@ -41,28 +40,26 @@
 // moves only when a reading lands — it is set, never eased toward a value nobody measured; a plate
 // becomes a tank when its next reading is above zero.
 //
-// The brackets and the scale lines are drawn for every column from the start: they are the plant's
-// frame, and they say where the groups will stand.
-//
 // EMPHASIS rides the dim vocabulary (`FOCUS_ROWS.supply`): the subject — the hovered part, else the
-// committed one — keeps its presence and takes the `boost`; its bracket frame stays lit as its
-// ancestor; everything else steps back by `back`. Eased at the one shared rate (`emphasisK`).
+// committed one — keeps its presence and takes the `boost` (on the vessel, never its contents); the
+// tanks and pipes it reaches light with it (`plantLayout.pipeLit`, `tankOfSubject`, `litTerminals`);
+// everything else steps back by `back`. Eased at the one shared rate (`emphasisK`).
 //
-// THE PIPES AND THE BEADS (Task 10). Every pipe of the layout is one plain line in the structure ink —
-// a fee line in its network's identity hue (the hues are plain data from the Engine,
-// `setSceneColors`) — with an invisible, thicker PICK PROXY along each segment (a hairline is a poor
-// ray target; the bracket slabs' device): a mint drop or a fee line picks as its part, the mint and
-// burn headers as the deck, a valve's run as its valve. The mint PUMP (a box at the
-// header's start) and the FLARE (a cone at the burn header's end) are stand-ins, both picking the deck.
+// THE PIPES AND THE BEADS. Every pipe of the layout is a GLASS TUBE swept along its path, its corners
+// elbow fittings and its splits tees, in the plant's neutral ink — a fee line in its network's identity
+// hue (the hues are plain data from the Engine, `setSceneColors`) — with an invisible, thicker PICK
+// PROXY along each segment (a tube is a poor ray target; the bracket slabs' device): a mint drop or a
+// fee line picks as its part, the mint and fee headers as the deck, a valve's run as its valve. The two
+// PORTS, Issued and Removed, are round glass discs at the deck's two ends, both picking the deck.
 // The BEADS are one `BeadFlow` (the accounting, `domain/beads.ts`) drawn by one `BeadPool`; `release`
 // takes a global's events (`src/data/supplyEvents.ts`) and releases ONE bead per event on its pipe
 // (a bead is an event, never an amount; the amounts are the cards'). Under a committed FILTER that network's fee line and its
 // beads keep full strength and every other fee line steps back by the row's `dim`; the mint is
 // unaffected (its pipes are no network's).
 //
-// THE STAKING VALVES (Task 18). A lock runs FROST beads down its bracket's `lock.<tank>` valve, a
-// snapshot's unlock, and the rewards it pays an unstaking wallet, each run one up `payout.<tank>` (the
-// snapshot's own records, `supplyEvents.stakingEvents`). Every valve line stands DIM (`PLANT_LOOK.idle`) while idle and wakes to
+// THE STAKING VALVES. A lock runs a bead down its container's `lock.<tank>` staking pipe; a snapshot's
+// unlock, and the rewards it pays an unstaking wallet, each run one back up the same tube as
+// `payout.<tank>` (`PlantLayout.reverse`; the snapshot's own records, `supplyEvents.stakingEvents`). Every valve line stands DIM (`PLANT_LOOK.idle`) while idle and wakes to
 // full strength while beads ride it or within `PLANT_LOOK.wakeS` of a release, eased in `update`. A
 // DELEGATION moves no $DAG: its event pulses its bracket's staked tank OUTLINE for `pulseS`; a
 // WITHDRAWAL pulses the tank's UNBONDING COMPARTMENT — the thin band at the top of a staked tank's fill
@@ -166,7 +163,7 @@ export const PLANT_LOOK: Readonly<{
   arrive: 2.2,
   // `tubeLit` what a lit pipe's glass BODY gains at full focus (the tube fills with its colour: its
   // opacity is already near 1 at rest, so opacity alone cannot highlight it),
-  // `pipe` a pipe line's opacity, `machine` the pump's and the flare's, `pick` the pick proxy's
+  // `pipe` a pipe's opacity, `machine` a port's glass face, `pick` the pick proxy's
   // thickness around a pipe (world units).
   // `fit` / `fitPaper` what a FITTING's glass body (a tee's sleeves, an elbow) holds over its pipe's
   // (user, 2026-12-07: "give the connecting elements subtle bit of extra fill"), so a joint reads as
@@ -331,8 +328,8 @@ const groupIndex = (id: string): number => STAKE_GROUPS.indexOf(id.slice(id.inde
 
 /** Settled-enough for an eased emphasis value: below it the value snaps and `update` can skip. */
 const EASE_EPS = 0.002;
-/** The signs: the plane's height (the capitals stand about half of it), how far a group's name hangs
- *  under the staked shelf, how far a shelf's name stands off its right end, and their strength. */
+/** The signs: the plane's height (the capitals stand about half of it) and their strength. Where each
+ *  stands is the layout's (`PlantLayout.signs`). */
 const SIGN: Readonly<{ h: number; op: number }> = { h: 1.5, op: 0.9 };
 /** The widest reading of the words the camera fits (`fitBox`, `holderBox`), world units: half a clock's
  *  line ("epoch 2,988,112", centred over its circle), and on a
@@ -341,11 +338,11 @@ const FIT_WORDS: Readonly<{ clockHalf: number; nameTall: number }> = { clockHalf
 /** The pick slab under a bracket: how thick it stands off the frame's floor (world units). */
 const SLAB_H = 0.25;
 
-/** One drawn unit the emphasis reaches: a tank or a bracket frame. */
+/** One drawn unit the emphasis reaches: a tank, a bracket's pick slab, a pipe or a port. */
 interface Unit {
-  /** The subject it IS (a tank's id, a frame's bracket). */
+  /** The subject it IS (a tank's id, a frame's bracket, a pipe's subject, the deck for a port). */
   id: PlantId;
-  /** The bracket it stands in — itself for a frame and for Locked. */
+  /** The bracket it stands in — itself for a frame. */
   bracket: BracketId;
   /** Eased presence (1 = full, `back` = stepped back) and focus (0..1, the boost's weight). */
   presence: number; presenceT: number;
@@ -369,6 +366,8 @@ interface Tank extends Unit {
   edgeMat: THREE.LineBasicMaterial;
   fill: THREE.Mesh;
   fillMat: THREE.MeshStandardMaterial;
+  /** Its contents are FROZEN: a staked tank's stake, pale, under a clear coat, wearing a rind; it does
+   *  not slosh. */
   frosted: boolean;
   shown: boolean;
   /** A measured zero: the fill stands at the film, muted by `PLANT_LOOK.plate`. */
@@ -533,7 +532,8 @@ export class SupplyView implements SceneView {
    *  the tees, the fillers and the last bend, each with the tanks it serves. */
   private _stubs: Stub[] = [];
   private _frames: Frame[] = [];
-  /** The scale lines: their materials ride the FadeSet, built once per layout. */
+  /** Every tank's measuring marks (`_scaleRows` per tank), built once per layout; their material rides
+   *  the FadeSet. */
   private _scale: THREE.Line[] = [];
   /** Each tank's measuring marks (a fixed pool, placed by `_placeScale`) and its height; the marks stand
    *  in the tank's own frame, whose origin is its base. */
@@ -551,7 +551,8 @@ export class SupplyView implements SceneView {
   /** What a raycast may hit: the shown tanks' shells and every bracket's slab. Mutated in place. */
   private readonly _pickables: THREE.Object3D[] = [];
   private _anchors: ReadonlyMap<LabelId, Vec3> = new Map();
-  /** The signs: each holder group's name under its column, each shelf's at its right end. */
+  /** The plant's words in the scene: each column's name under it, the staked tanks' locks, the tanks'
+   *  panels, the ports' names and their clocks. */
   private _signs: THREE.Mesh[] = [];
   private _readings: ReadonlyMap<PlantId, TankReading | null> = new Map();
   /** The last levels handed in, re-applied after a re-layout. */
@@ -752,7 +753,7 @@ export class SupplyView implements SceneView {
     const starts = entryStarts(L.tanks, arrangement);
     this._entryEnd = Math.max(0, ...starts.values()) + ENTRY_FALL;
     for (const slot of L.tanks) {
-      // Staked and Locked hold frozen $DAG; only the staked tanks have an unbonding compartment.
+      // A staked tank holds frozen $DAG and has an unbonding compartment.
       const frosted = slot.plane !== "liquid";
       const g = new THREE.Group(); // event-time
       g.position.set(slot.x, slot.y, slot.z);
@@ -808,9 +809,9 @@ export class SupplyView implements SceneView {
 
     // NOTHING STANDS UNDER THE TANKS (user, 2026-12-07: the pads, the uprights and the panes between
     // them "look distracting at times"): the columns, the signs and the staking pipe say the groups.
-    // THE SIGNS (user, 2026-12-04): each group's name stands under its staked tags, centred
-    // on its tanks, and each row's name stands just past its last base — text in the scene, not over it.
-    // Locked is named like the groups (user, 2026-12-05). Furniture: never picked, never emphasised.
+    // THE SIGNS (user, 2026-12-04): each column's name stands under its staked tags, centred on its
+    // tanks — Team's columns by their containers' names — text in the scene, not over it. No row is
+    // named. Furniture: never picked, never emphasised.
     for (const sg of L.signs) this._signs.push(makeSign(this._colors, plantSceneName(sg.name), sg.at[0], sg.at[1], sg.at[2], SIGN.h, sg.align));
     // EACH STAKED TANK'S LOCK stands beside it (`PlantLayout.locks`; user, 2026-12-08: no "Liquid" /
     // "Staked" words, and the lock "large and next to the container"), shown with its tank.
@@ -821,7 +822,7 @@ export class SupplyView implements SceneView {
       lock.visible = false;
       this._signs.push(lock);
     }
-    // EACH TANK'S PANEL hangs from its pad's front edge (`PlantLayout.tags`): its share.
+    // EACH TANK'S PANEL hangs under its base's front edge (`PlantLayout.tags`): its share.
     for (const t of this._tanks) {
       const at = L.tags.get(t.id);
       if (!at) continue;
@@ -897,8 +898,8 @@ export class SupplyView implements SceneView {
     this._applySubject();
   }
 
-  /** A bracket: an invisible slab on its floor that picks it. It draws NOTHING (user, 2026-12-03: the
-   *  footprints went once the shelves stood) — its name at the foot and its column say it. */
+  /** A bracket: an invisible slab on its floor that picks it. It draws NOTHING — its column and the
+   *  names under it say it. */
   private _buildFrame(f: BracketFrame): Frame {
     const sx = f.max[0] - f.min[0], sz = f.max[2] - f.min[2];
     const cx = (f.min[0] + f.max[0]) / 2, cz = (f.min[2] + f.max[2]) / 2;
@@ -1576,9 +1577,8 @@ export class SupplyView implements SceneView {
    *  with no subject, every tank lit and every pipe and circle stepped back. */
   private _allTanks = false;
 
-  /** Where each label stands: a shown tank's readout over its top, a bracket's name at its foot
-   *  (front edge, floor). The deck's two frames are one subject with one name, centred between
-   *  them. A fresh map only when the shown set changes — the projector compares by reference. */
+  /** Where each DOM label stands (`PlantLayout.labels`): a shown tank's, and the two terminals'. A
+   *  fresh map only when the shown set changes — the projector compares by reference. */
   labelAnchors(): ReadonlyMap<LabelId, Vec3> {
     return this._anchors;
   }
