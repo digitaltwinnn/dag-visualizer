@@ -22,7 +22,8 @@ import { plantRowName } from "@/src/data/plantNames";
 //    (labels unavailable, holders not read) nothing can be classified: NO transfer rows, and the
 //    caller says why.
 //  - STAKING: each lock, node collateral lock, delegation (amount = what it delegates), withdrawal
-//    (its amount is the unbonding queue's, null when it names none: "amount not known"), each
+//    (its amount is the unbonding queue's entry of its source and the carrying global's epoch
+//    (`withdrawalAmount`), null when none or several match: "amount not known"), each
 //    UNLOCK (the snapshot's `TokenUnlock`: a lock released to its wallet) and each unstake's reward
 //    PAYOUT (`exact.payouts`) — the snapshot's own records, in the global that carries them.
 // A tick whose exact read has not landed lists no record and is reported in `unread`.
@@ -91,7 +92,7 @@ export function supplyRecords(
     rewardRows(e, groupOf, row);
     feeRows(ordinal, e, ctx, groupOf, row);
     transferRows(e, ctx.placeOf, groupOf, row);
-    stakingRows(ordinal, e, ctx.queue, groupOf, row);
+    stakingRows(e, ctx.queue, groupOf, row);
   }
   return { records, unread };
 }
@@ -153,7 +154,6 @@ function transferRows(e: SnapshotExact, placeOf: PlaceOf | null, groupOf: (a: st
 }
 
 function stakingRows(
-  ordinal: number,
   e: SnapshotExact,
   queue: readonly Unbonding[] | null,
   groupOf: (a: string) => HolderGroup | null,
@@ -168,7 +168,7 @@ function stakingRows(
   // A delegation moves no $DAG: it points an existing lock at a node, so its amount is what it delegates.
   for (const d of s.delegations) push({ kind: "delegation", from: d.source, to: d.node, fromGroup: groupOf(d.source), toGroup: null, amount: d.amount });
   for (const w of s.withdrawals) {
-    const hit = queue ? withdrawalAmount(w, queue, ordinal) : null;
+    const hit = queue ? withdrawalAmount(w, queue, e.epoch) : null;
     push({ kind: "withdrawal", from: w.source, to: null, fromGroup: groupOf(w.source), toGroup: null, amount: hit ? hit.principal : null, note: "unstaking" });
   }
   for (const w of s.collateral.withdrawals) push({ kind: "withdrawal", from: w.source, to: null, fromGroup: groupOf(w.source), toGroup: null, amount: w.amount, note: "node collateral" });

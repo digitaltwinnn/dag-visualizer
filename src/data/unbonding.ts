@@ -4,39 +4,55 @@ import type { StakingRead } from "./types";
 // DAGScan through `/api/supply/unstakes`: what is WAITING, and when it ends. What was PAID is not
 // read from here (2026-12-05): an entry leaves the queue once paid, so the unlock and the rewards
 // come from the snapshot that pays them (`StakingRead.unlocks`, `SnapshotExact.payouts`). Amounts are $DAG.
-// The queue exposes no stake reference: a decoded withdrawal (`StakingRead.withdrawals`, amount null
-// by the controller ruling in `app/api/snapshot/decodeStaking.ts`) is matched on its source, and on
-// the global that carried it when a source holds several entries (`acceptedOrdinal` is the global
-// BEFORE it). Evidence for that offset (2026-12-03): global 7457171's one withdrawal (fixture
-// `staking-withdrawal-global.json`, source DAG0bNEy...) is DAGScan's row with acceptedOrdinal 7457170,
-// the only sample with both sides known, so it is a single observation, held as a strict offset.
+//
+// THE JOIN (read in Tessellation v3.6.2, 2026-12-09). A decoded withdrawal (`StakingRead.withdrawals`,
+// amount null by the controller ruling in `app/api/snapshot/decodeStaking.ts`) carries its SOURCE and
+// its STAKE REFERENCE, and the global that carries it its own `epochProgress`. The queue carries neither
+// the reference nor the carrying ordinal; it carries what the protocol's pending withdrawal holds:
+//   · `UpdateDelegatedStakeAcceptanceManager.scala` (~102): an accepted withdrawal is tagged with the
+//     CURRENT global's epoch progress;
+//   · `DelegatedRewardsDistributor.scala` (~191): the pending withdrawal is built as
+//     `PendingDelegatedStakeWithdrawal(rec.event, rec.rewards, rec.createdAt, ep)` — its
+//     `acceptedOrdinal` is the STAKE RECORD's `createdAt` (the ordinal the stake was created or last
+//     updated at), NOT the withdrawal's, and its `createdAt` is that epoch `ep`
+//     (`schema/delegatedStake.scala` ~132);
+//   · `GlobalSnapshotAcceptanceManager.scala` (~880): it is released once `createdAt + withdrawalTimeLimit
+//     <= epochProgress`, the limit 27,914 epochs on mainnet (`node-shared` `application.conf` ~261).
+// DAGScan's `releaseEpoch` (`endEpoch` here) is that `createdAt + 27,914`, so a queue entry belongs to
+// the withdrawal its SOURCE made in the global whose epoch is `endEpoch − 27,914` — measured: global
+// 7366761 (epoch 2963764) carries DAG0q1oV…'s withdrawal, and DAGScan's entry ends at 2991678 =
+// 2963764 + 27914 while its `acceptedOrdinal` is 7366759 (the stake's record, two before). An epoch
+// spans several globals, and a wallet may withdraw two stakes in one: several entries on one source and
+// epoch are ambiguous, and no amount is picked (rule 10, "amount not known").
+
+/** The mainnet withdrawal time limit, in epochs (Tessellation v3.6.2, `node-shared` `application.conf`,
+ *  `delegated-staking.withdrawal-time-limit.mainnet`): a withdrawal accepted in epoch E is released at
+ *  E + this, the queue's `endEpoch`. */
+export const WITHDRAWAL_TIME_LIMIT = 27_914;
 
 export type Unbonding = {
   source: string;
   principal: number;
   rewards: number;
+  /** The epoch it is released at (DAGScan's `releaseEpoch`): the withdrawal's own epoch +
+   *  `WITHDRAWAL_TIME_LIMIT`. */
   endEpoch: number;
-  /** The global before the one whose `delegatedStakesWithdrawals` carries it, when DAGScan says. */
+  /** The ordinal the withdrawn STAKE's record was created or last updated at (the protocol's
+   *  `acceptedOrdinal`, `rec.createdAt`), when DAGScan says — not the withdrawal's global. */
   acceptedOrdinal?: number;
 };
 
-/** The amount a decoded withdrawal releases, from the queue; null when the queue has no entry for it
- *  (the card says "amount not known") or several and `ordinal` (the global that carried the
- *  withdrawal) cannot tell them apart. */
+/** The amount a decoded withdrawal releases, from the queue: the one entry of its source whose
+ *  release epoch is `epoch` (the carrying global's epoch progress) + `WITHDRAWAL_TIME_LIMIT`. Null
+ *  when the carrying epoch is not known, when the queue has no such entry (the card says "amount not
+ *  known"), or when it has several (one wallet's withdrawals in one epoch — ambiguous, never picked). */
 export function withdrawalAmount(
   withdrawal: StakingRead["withdrawals"][number],
   queue: readonly Unbonding[],
-  ordinal?: number,
+  epoch?: number,
 ): { principal: number; rewards: number } | null {
-  const mine = queue.filter((u) => u.source === withdrawal.source);
-  // With the carrying global known, an entry that states its own accepted ordinal must match it
-  // (ordinal - 1); a payout that already left the queue must not read a LATER withdrawal of the same
-  // wallet. Without either ordinal the match is by source alone, and several entries are ambiguous.
-  // An entry WITHOUT an ordinal is no match either once a sibling of the same wallet carries a
-  // different one: the queue then shows this wallet's entries carry ordinals, and none matches.
-  const siblingMismatch = ordinal != null && mine.some((u) => u.acceptedOrdinal != null && u.acceptedOrdinal !== ordinal - 1);
-  const fits = (u: Unbonding) => ordinal == null || (u.acceptedOrdinal == null ? !siblingMismatch : u.acceptedOrdinal === ordinal - 1);
-  const cands = mine.filter(fits);
+  if (epoch == null) return null;
+  const cands = queue.filter((u) => u.source === withdrawal.source && u.endEpoch === epoch + WITHDRAWAL_TIME_LIMIT);
   const hit = cands.length === 1 ? cands[0] : undefined;
   return hit ? { principal: hit.principal, rewards: hit.rewards } : null;
 }

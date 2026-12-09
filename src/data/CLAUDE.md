@@ -386,9 +386,13 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   which time Issued's epoch clock (the window's per-group staking lines left the Holders card with
   their fold, user 2026-12-07: "Remove 'live window' and related staking activity", and the queue's
   next payouts the same day: "users can go to dagscan.io … my focus is on 3d viz"). A withdrawal's amount is never in the snapshot — it is the
-  unbonding queue's, matched by `withdrawalAmount` on source AND a STRICT ordinal (the queue entry's
-  `acceptedOrdinal` is the carrying global − 1, verified from ONE real sample), else "amount not known";
-  an entry with no ordinal beside a sibling that carries a different one matches nothing. What was PAID is the
+  unbonding queue's, matched by `withdrawalAmount` on its SOURCE AND THE CARRYING GLOBAL'S EPOCH: the
+  protocol tags an accepted withdrawal with the current epoch and releases it `WITHDRAWAL_TIME_LIMIT`
+  (27,914 on mainnet) later, which is DAGScan's `releaseEpoch` — so the entry is the source's with
+  `endEpoch − 27,914 = epoch` (Tessellation v3.6.2, `unbonding.ts`'s header has the lines). The queue's
+  `acceptedOrdinal` is NOT the withdrawal's global: the protocol fills it with the stake RECORD's
+  `createdAt` (sample: global 7366761 carries the entry whose `acceptedOrdinal` is 7366759). No epoch, no
+  entry, or several entries of one source in one epoch is "amount not known", never a pick. What was PAID is the
   snapshots' own record, never the queue's (user, 2026-12-05: "always go for exact and correct figures,
   never infer"): an unlock is stated as an unlock — the protocol emits one for an ended unstake and for a
   plain lock reaching its unlock epoch alike, and nothing joins it to a reward payment by guess.

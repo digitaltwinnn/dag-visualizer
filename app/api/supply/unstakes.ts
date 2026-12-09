@@ -7,9 +7,10 @@ import type { GetJson } from "./stocks";
 //   GET https://api.dagscan.io/unstakes[?limit=100&offset=N]  (limit is capped at 100)
 //     -> { total, totalAmount, totalRewards, offset, limit, rows: [{ nodeId, nodeName, delegator,
 //          amount, accruedRewards, acceptedOrdinal, requestedAt, releaseEpoch, releasesAt }] }
-// `amount` and `accruedRewards` are already $DAG (decimals); `acceptedOrdinal` is the global BEFORE the
-// one whose `delegatedStakesWithdrawals` carries the withdrawal (7457170 vs 7457171). The queue
-// exposes no stake reference, so a withdrawal is matched on its source (and ordinal, `unbonding.ts`).
+// `amount` and `accruedRewards` are already $DAG (decimals); `acceptedOrdinal` is the protocol's — the
+// ordinal the withdrawn stake's RECORD was created at, not the withdrawal's global — and `releaseEpoch`
+// the withdrawal's own epoch + the withdrawal limit. The queue exposes no stake reference, so a
+// withdrawal is matched on its source and that epoch (`src/data/unbonding.ts` has the source's reading).
 // ALL OR NOTHING: a page that fails or is malformed, or a walk that ends short of `total`, throws —
 // half a queue would read as payouts that never come (rule 10). The walk is BOUNDED in time as well as
 // pages: no page starts past `UNSTAKES_BUDGET_MS`, so with each page's own 4 s timeout the read ends

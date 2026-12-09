@@ -6,7 +6,7 @@ import type { MetagraphWallet } from "./holderGroups";
 import { DELEGATORS_NOTE, recordPartyLabel, supplyRecords, type SupplyRecordsCtx } from "./supplyRecords";
 import type { PlaceOf } from "./supplyTransfers";
 import type { SnapshotExact } from "./types";
-import type { Unbonding } from "./unbonding";
+import { WITHDRAWAL_TIME_LIMIT, type Unbonding } from "./unbonding";
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../app/api/snapshot/fixtures/${name}.json`, import.meta.url), "utf8")).value;
 const base = (ordinal: number, o: Partial<SnapshotExact> = {}) => ({ ordinal, totalFee: 0, perMeta: {}, ...o }) as unknown as SnapshotExact;
@@ -117,10 +117,14 @@ describe("supplyRecords: staking, from the real staking globals", () => {
   });
   it("a withdrawal's amount is the queue's, and not known when the queue names none", () => {
     expect(rows.find((r) => r.kind === "withdrawal")).toMatchObject({ from: WITHDRAWER, amount: null });
-    const queue: Unbonding[] = [{ source: WITHDRAWER, principal: 12_400, rewards: 300, endEpoch: 3_100_000, acceptedOrdinal: 7457170 }];
+    // The queue entry of the withdrawal 7457171 carries: released WITHDRAWAL_TIME_LIMIT epochs after its epoch.
+    const queue: Unbonding[] = [{ source: WITHDRAWER, principal: 12_400, rewards: 300, endEpoch: withdrawal.epoch! + WITHDRAWAL_TIME_LIMIT }];
     const withQueue = records(all, [withdrawal.ordinal], { ...CTX, queue }).records.find((r) => r.kind === "withdrawal");
     expect(withQueue?.amount).toBe(12_400);
     expect(records(all, [withdrawal.ordinal], { ...CTX, queue: null }).records.find((r) => r.kind === "withdrawal")?.amount).toBeNull();
+    // The same wallet's entry of another epoch is another withdrawal: not this one's amount.
+    const other: Unbonding[] = [{ ...queue[0]!, endEpoch: queue[0]!.endEpoch + 1 }];
+    expect(records(all, [withdrawal.ordinal], { ...CTX, queue: other }).records.find((r) => r.kind === "withdrawal")?.amount).toBeNull();
   });
   it("a node collateral lock is a row too", () => {
     const c = base(30, { staking: { locks: [], delegations: [], withdrawals: [], collateral: { locks: [{ source: STAKER, amount: 250000 }], withdrawals: [] } } });

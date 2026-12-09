@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { unbondingTotals, withdrawalAmount, type Unbonding } from "./unbonding";
+import { WITHDRAWAL_TIME_LIMIT, unbondingTotals, withdrawalAmount, type Unbonding } from "./unbonding";
 
 const Q: Unbonding[] = [
   { source: "DAGa", principal: 10, rewards: 1, endEpoch: 110 },
@@ -10,40 +10,49 @@ const Q: Unbonding[] = [
 const W = (source: string) => ({ source, stakeRef: "r", amount: null, rewards: null });
 
 describe("withdrawalAmount", () => {
-  it("finds a withdrawal's amount by its source", () => {
-    expect(withdrawalAmount(W("DAGb"), Q)).toEqual({ principal: 20, rewards: 2 });
+  // A withdrawal accepted in epoch E is released at E + WITHDRAWAL_TIME_LIMIT (Tessellation v3.6.2).
+  const E = 2_963_764;
+  it("the mainnet withdrawal limit is the protocol's 27,914 epochs", () => {
+    expect(WITHDRAWAL_TIME_LIMIT).toBe(27_914);
   });
-  it("is null when the queue has no entry (the card says amount not known)", () => {
-    expect(withdrawalAmount(W("DAGz"), Q)).toBeNull();
-  });
-  const two: Unbonding[] = [
-    { source: "DAGa", principal: 1, rewards: 0, endEpoch: 5, acceptedOrdinal: 100 },
-    { source: "DAGa", principal: 2, rewards: 0, endEpoch: 6, acceptedOrdinal: 200 },
-  ];
-  it("tells a source's several entries apart by the global that carried it (accepted = ordinal - 1)", () => {
-    expect(withdrawalAmount(W("DAGa"), two, 201)).toEqual({ principal: 2, rewards: 0 });
-    expect(withdrawalAmount(W("DAGa"), two, 101)).toEqual({ principal: 1, rewards: 0 });
-    expect(withdrawalAmount(W("DAGa"), two)).toBeNull();
-    expect(withdrawalAmount(W("DAGa"), two, 300)).toBeNull();
-  });
-  it("a mixed queue: an entry with no ordinal is no match once a sibling carries a different one", () => {
-    const mixed: Unbonding[] = [
-      { source: "DAGa", principal: 1, rewards: 0, endEpoch: 5, acceptedOrdinal: 100 },
-      { source: "DAGa", principal: 2, rewards: 0, endEpoch: 6 },
+  it("the live sample: global 7366761 (epoch 2963764) carries the withdrawal DAGScan ends at 2991678, its acceptedOrdinal two before", () => {
+    // fees-dagscan-unstakes-now.json, 2026-12-09: three of DAG0q1oV…'s entries, one epoch apart.
+    const live: Unbonding[] = [
+      { source: "DAG0q1oV3MPZtRWCKeMufuip1M4bMLuihToeLTxZ", principal: 50_000, rewards: 1354.24864384, endEpoch: 2_991_678, acceptedOrdinal: 7_366_759 },
+      { source: "DAG0q1oV3MPZtRWCKeMufuip1M4bMLuihToeLTxZ", principal: 50_000, rewards: 1354.28674122, endEpoch: 2_991_679, acceptedOrdinal: 7_366_765 },
+      { source: "DAG0q1oV3MPZtRWCKeMufuip1M4bMLuihToeLTxZ", principal: 50_000, rewards: 1354.32484288, endEpoch: 2_991_680, acceptedOrdinal: 7_366_771 },
     ];
-    expect(withdrawalAmount(W("DAGa"), mixed, 300)).toBeNull();
-    // A sibling that matches leaves the unordinaled entry a second candidate: ambiguous, not guessed.
-    expect(withdrawalAmount(W("DAGa"), mixed, 101)).toBeNull();
-    // Without an ordinal the source alone is ambiguous across two entries.
-    expect(withdrawalAmount(W("DAGa"), mixed)).toBeNull();
-    // An unordinaled entry alone still matches by source.
-    expect(withdrawalAmount(W("DAGa"), [mixed[1]!], 300)).toEqual({ principal: 2, rewards: 0 });
+    expect(withdrawalAmount(W("DAG0q1oV3MPZtRWCKeMufuip1M4bMLuihToeLTxZ"), live, 2_963_764)).toEqual({ principal: 50_000, rewards: 1354.24864384 });
+    expect(withdrawalAmount(W("DAG0q1oV3MPZtRWCKeMufuip1M4bMLuihToeLTxZ"), live, 2_963_765)).toEqual({ principal: 50_000, rewards: 1354.28674122 });
   });
-  it("a single entry of another withdrawal is not this one's amount", () => {
-    const one: Unbonding[] = [{ source: "DAGa", principal: 9, rewards: 0, endEpoch: 6, acceptedOrdinal: 200 }];
-    expect(withdrawalAmount(W("DAGa"), one, 100)).toBeNull();
-    expect(withdrawalAmount(W("DAGa"), one, 201)).toEqual({ principal: 9, rewards: 0 });
-    expect(withdrawalAmount(W("DAGa"), one)).toEqual({ principal: 9, rewards: 0 });
+  it("finds a withdrawal's amount by its source and the carrying global's epoch", () => {
+    const q: Unbonding[] = [
+      { source: "DAGa", principal: 10, rewards: 1, endEpoch: E + WITHDRAWAL_TIME_LIMIT },
+      { source: "DAGb", principal: 20, rewards: 2, endEpoch: E + WITHDRAWAL_TIME_LIMIT },
+    ];
+    expect(withdrawalAmount(W("DAGb"), q, E)).toEqual({ principal: 20, rewards: 2 });
+  });
+  it("is null when the queue has no entry of that source and epoch (the card says amount not known)", () => {
+    const q: Unbonding[] = [{ source: "DAGa", principal: 10, rewards: 1, endEpoch: E + WITHDRAWAL_TIME_LIMIT }];
+    expect(withdrawalAmount(W("DAGz"), q, E)).toBeNull();
+    // The same wallet's withdrawal of another epoch is not this one's (a paid one left the queue).
+    expect(withdrawalAmount(W("DAGa"), q, E - 1)).toBeNull();
+    expect(withdrawalAmount(W("DAGa"), q, E + 1)).toBeNull();
+  });
+  it("is null without the carrying epoch: the source alone is never the join", () => {
+    const q: Unbonding[] = [{ source: "DAGa", principal: 10, rewards: 1, endEpoch: E + WITHDRAWAL_TIME_LIMIT }];
+    expect(withdrawalAmount(W("DAGa"), q)).toBeNull();
+  });
+  it("one wallet's several withdrawals in one epoch are ambiguous: none is picked", () => {
+    const two: Unbonding[] = [
+      { source: "DAGa", principal: 1, rewards: 0, endEpoch: E + WITHDRAWAL_TIME_LIMIT },
+      { source: "DAGa", principal: 2, rewards: 0, endEpoch: E + WITHDRAWAL_TIME_LIMIT },
+    ];
+    expect(withdrawalAmount(W("DAGa"), two, E)).toBeNull();
+  });
+  it("never reads the queue's acceptedOrdinal as the carrying global", () => {
+    const q: Unbonding[] = [{ source: "DAGa", principal: 9, rewards: 0, endEpoch: E + WITHDRAWAL_TIME_LIMIT, acceptedOrdinal: 100 }];
+    expect(withdrawalAmount(W("DAGa"), q, E)).toEqual({ principal: 9, rewards: 0 });
   });
 });
 
