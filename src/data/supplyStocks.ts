@@ -174,11 +174,14 @@ export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | nul
   }
   const locked = holders ? lockedHoldings(holders.locked) : null;
   const p = stockPlanes(s, locked);
+  /** A reading, a floor when any of the wallets it sums was not read. */
   const reading = (amount: number, unread = 0): TankReading =>
     unread > 0 ? { amount, share: amount / s.ledger, floor: true } : { amount, share: amount / s.ledger };
+  /** A reading that is a floor for a reason other than unread wallets: a plane the stocks alone cannot cut whole. */
+  const floorReading = (amount: number): TankReading => ({ ...reading(amount), floor: true });
   if (!holders) {
     out.set("liq.community", reading(p.liquid));
-    out.set("stk.community", reading(p.staked, 1)); // the total's part alone: a floor
+    out.set("stk.community", floorReading(p.staked)); // the total's part alone, the excess uncut: a floor
     out.set("locked", null);
     return out;
   }
@@ -203,7 +206,7 @@ export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | nul
       // else bounds it, no reading once a ceiling would stand beside it. A floor plane is never
       // disagreed with (`partitionHolders` states no `stakedMismatch` against one).
       if (!liq && p.stakedFloor) {
-        out.set(id, missing > 0 ? null : reading(holders.staked.community, 1));
+        out.set(id, missing > 0 ? null : floorReading(holders.staked.community));
         continue;
       }
       const r = reading(liq ? holders.liquid.community : holders.staked.community);
