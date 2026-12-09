@@ -68,10 +68,10 @@ describe("groupOf — one wallet, one group", () => {
     expect(groupOf("DAG471pakWWz3ZAFvX5uhA7uyufSkv7E41Lh77Ge", "Bridge Cold Wallet")).toEqual({ group: "team", tank: "bridge" });
     expect(groupOf("DAG7R9cHuBgWS7w2tybcJHrTHFxtMdNB6523JAMQ", "Bridge Hot Wallet")).toEqual({ group: "team", tank: "bridge" });
     expect(groupOf("DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U", "Team Foundation")).toEqual({ group: "team", tank: "foundation" });
-    // The Data Pool Distribution wallet joins the Treasury container (user, 2026-12-09); its sibling
-    // "Softnode Reward Distribution" label matches no row and stays Community.
+    // The reward pools' payout wallets join the Treasury container (user, 2026-12-09, both).
     expect(groupOf("DAG8BSw4tGn269vbF9wor4FGd4yt9XGdJuiMb6uS", "Data Pool Distribution")).toEqual({ group: "team", tank: "treasury" });
-    expect(groupOf("DAG6stSuh8C46VVHvFybyCjdC4UPu42xXq2Si9Z3", "Softnode Reward Distribution")).toEqual({ group: "community", tank: "community" });
+    expect(groupOf("DAG6stSuh8C46VVHvFybyCjdC4UPu42xXq2Si9Z3", "Softnode Reward Distribution")).toEqual({ group: "team", tank: "treasury" });
+    expect(groupOf(ADDR, "Token Distribution")).toEqual({ group: "community", tank: "community" });
     expect(LABEL_GROUPS.map((g) => g.group)).toEqual(["exchanges", "bridge", "foundation", "treasury"]);
   });
   it("an unknown label falls to Community, and so does no label", () => {

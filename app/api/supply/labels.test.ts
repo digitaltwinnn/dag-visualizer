@@ -13,7 +13,7 @@ const ANSWERS: Record<string, unknown> = {
   "team foundation": { matchCount: 1, holders: [holder("DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U", "Team Foundation")] },
   treasury: { matchCount: 2, holders: [holder("DAG4nBMH7KwFAnpfB6VaFRaKEwACNSidzeMuPtgV", "Lattice Treasury"), holder("DAG3RunYhpmsCkcnxTEAMk8dPj6uPDsdcLi7wG99", null)] },
   stardust: { matchCount: 2, holders: [holder(STRANDED_STARDUST, "Stardust Collective", true), holder("DAG0qgcEbMk8vQL6VrnbhMreNeEFXk12v1BvERCb", "Stardust Collective")] },
-  pool: { matchCount: 1, holders: [holder("DAG8BSw4tGn269vbF9wor4FGd4yt9XGdJuiMb6uS", "Data Pool Distribution")] },
+  distribution: { matchCount: 2, holders: [holder("DAG8BSw4tGn269vbF9wor4FGd4yt9XGdJuiMb6uS", "Data Pool Distribution"), holder("DAG6stSuh8C46VVHvFybyCjdC4UPu42xXq2Si9Z3", "Softnode Reward Distribution")] },
 };
 const byQuery = (u: string) => Promise.resolve(ANSWERS[new URL(u).searchParams.get("q")!]);
 
@@ -30,6 +30,7 @@ describe("DAGScan's labels", () => {
       { address: "DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U", label: "Team Foundation" },
       { address: "DAG4nBMH7KwFAnpfB6VaFRaKEwACNSidzeMuPtgV", label: "Lattice Treasury" },
       { address: "DAG8BSw4tGn269vbF9wor4FGd4yt9XGdJuiMb6uS", label: "Data Pool Distribution" },
+      { address: "DAG6stSuh8C46VVHvFybyCjdC4UPu42xXq2Si9Z3", label: "Softnode Reward Distribution" },
     ]);
   });
   it("pages a search past one page by offset", async () => {
@@ -70,6 +71,6 @@ describe("DAGScan's labels", () => {
     expect(await fetchLabels(getJson, H)).toEqual({ labels: [], holders: null });
   });
   it("readLabels reads through the day cache", async () => {
-    expect((await readLabels(byQuery)).labels.length).toBe(6);
+    expect((await readLabels(byQuery)).labels.length).toBe(7);
   });
 });

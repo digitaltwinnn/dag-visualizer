@@ -12,9 +12,10 @@
 // dropped here as well, so a locked wallet never reaches a group. An entry with no label (an address
 // match) is dropped. There is no listing of every labelled wallet, so each group is SEARCHED by the
 // terms below; on 2026-12-02 they found 10 exchange wallets, 3 bridge wallets, 7 "Team Foundation",
-// the two "Treasury" and two "Stardust Collective" team wallets and "Lattice Treasury"; "pool"
-// (2026-12-09, the data verification: ~390K $DAG sat in Community unlabelled) finds "Data Pool
-// Distribution", a reward pool's payout wallet, which the user placed in the Treasury container.
+// the two "Treasury" and two "Stardust Collective" team wallets and "Lattice Treasury"; "distribution"
+// (2026-12-09, the data verification: ~390K $DAG sat in Community unlabelled) finds the reward pools'
+// payout wallets, "Data Pool Distribution" and "Softnode Reward Distribution", both the Treasury
+// container's by the user's ruling.
 //
 // THE HOLDER COUNT (user, 2026-12-07: "can we show the number of addresses perhaps?"): every page
 // also carries `holderCount` (the addresses holding $DAG, frozen ones left out — 30,202 on 2026-12-07)
@@ -32,7 +33,7 @@ import type { GetJson } from "./stocks";
 
 /** The searches, one per term DAGScan's labels carry. "treasury" and "stardust" find the team's own
  *  wallets (placed by the protocol's list anyway) and the labels no group claims (Lattice Treasury). */
-export const LABEL_QUERIES: readonly string[] = ["exchange", "bridge", "team foundation", "treasury", "stardust", "pool"];
+export const LABEL_QUERIES: readonly string[] = ["exchange", "bridge", "team foundation", "treasury", "stardust", "distribution"];
 
 /** Past this many pages a search is not a label search any more: stop. */
 const MAX_PAGES = 5;

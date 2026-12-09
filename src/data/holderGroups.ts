@@ -39,18 +39,19 @@ import { lockedHoldings, stockPlanes, type SupplyStocks } from "./supplyStocks";
  *              "Uphold Exchange" (10 wallets; no CoinEx label exists today)
  *   bridge     "Bridge Cold Wallet", "Bridge Hot Wallet" ×2
  *   foundation "Team Foundation" ×7 (`DAG1ZieM…` holds all but 7.7 $DAG of it)
- *   treasury   "Data Pool Distribution" (one wallet, ~390K $DAG on 2026-12-09: a reward pool's payout
- *              wallet beside the protocol-named pools the Treasury container already holds — user,
- *              2026-12-09, the data verification: "Treasury container")
+ *   treasury   "Data Pool Distribution" (~390K $DAG on 2026-12-09) and "Softnode Reward Distribution"
+ *              (4 $DAG): the reward pools' payout wallets, beside the protocol-named pools the Treasury
+ *              container already holds (user, 2026-12-09, the data verification: "Treasury container",
+ *              "Put the Softnode wallet with the pools too")
  * Other labels the searches return — "Treasury" and "Stardust Collective" (the protocol's own team
  * wallets, placed by rule 2 before any label), "Lattice Treasury" (an ecosystem project's wallet:
- * Community, by the spec's ruling), "Softnode Reward Distribution" (4 $DAG) — match no row.
+ * Community, by the spec's ruling) — match no row.
  */
 export const LABEL_GROUPS: readonly { match: RegExp; group: "exchanges" | "bridge" | "foundation" | "treasury" }[] = [
   { match: /\bexchange$/i, group: "exchanges" },
   { match: /^bridge\b/i, group: "bridge" },
   { match: /^team foundation$/i, group: "foundation" },
-  { match: /^data pool distribution$/i, group: "treasury" },
+  { match: /^(data pool|softnode reward) distribution$/i, group: "treasury" },
 ];
 
 /** A listed metagraph's wallet, from its newest snapshot record on the block explorer. */
