@@ -39,14 +39,18 @@ import { lockedHoldings, stockPlanes, type SupplyStocks } from "./supplyStocks";
  *              "Uphold Exchange" (10 wallets; no CoinEx label exists today)
  *   bridge     "Bridge Cold Wallet", "Bridge Hot Wallet" ×2
  *   foundation "Team Foundation" ×7 (`DAG1ZieM…` holds all but 7.7 $DAG of it)
+ *   treasury   "Data Pool Distribution" (one wallet, ~390K $DAG on 2026-12-09: a reward pool's payout
+ *              wallet beside the protocol-named pools the Treasury container already holds — user,
+ *              2026-12-09, the data verification: "Treasury container")
  * Other labels the searches return — "Treasury" and "Stardust Collective" (the protocol's own team
  * wallets, placed by rule 2 before any label), "Lattice Treasury" (an ecosystem project's wallet:
- * Community, by the spec's ruling) — match no row.
+ * Community, by the spec's ruling), "Softnode Reward Distribution" (4 $DAG) — match no row.
  */
-export const LABEL_GROUPS: readonly { match: RegExp; group: "exchanges" | "bridge" | "foundation" }[] = [
+export const LABEL_GROUPS: readonly { match: RegExp; group: "exchanges" | "bridge" | "foundation" | "treasury" }[] = [
   { match: /\bexchange$/i, group: "exchanges" },
   { match: /^bridge\b/i, group: "bridge" },
   { match: /^team foundation$/i, group: "foundation" },
+  { match: /^data pool distribution$/i, group: "treasury" },
 ];
 
 /** A listed metagraph's wallet, from its newest snapshot record on the block explorer. */
@@ -67,9 +71,9 @@ export function groupOf(
   if (team) return { group: "team", tank: team };
   if (metaWallets.has(address)) return { group: "metagraphs", tank: "metagraphs" };
   const row = label ? LABEL_GROUPS.find((g) => g.match.test(label)) : undefined;
-  // Team Foundation and the Bridge are Team's containers (the bridge by the user's statement,
-  // 2026-12-05: "The bridge is also owned by the team").
-  if (row?.group === "foundation" || row?.group === "bridge") return { group: "team", tank: row.group };
+  // Team Foundation, the Bridge and a labelled Treasury wallet are Team's containers (the bridge by
+  // the user's statement, 2026-12-05: "The bridge is also owned by the team").
+  if (row?.group === "foundation" || row?.group === "bridge" || row?.group === "treasury") return { group: "team", tank: row.group };
   if (row) return { group: row.group, tank: row.group };
   return { group: "community", tank: "community" };
 }

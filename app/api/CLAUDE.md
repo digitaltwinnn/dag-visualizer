@@ -413,7 +413,7 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   the stocks (`/dag/total-supply` and `/dag/circulated-supply` on every pass, under the shared feed's
   memo and a 60 s poll's edge window; the ledger figure from `rewards-info`, read by the sampler and
   STORED, below) and beside them the
-  holder partition — DAGScan's labels (a day's `unstable_cache`, key `supply-labels-v2`; a label search
+  holder partition — DAGScan's labels (a day's `unstable_cache`, key `supply-labels-v3` — v3 added the "pool" search, 2026-12-09; a label search
   past its page cap throws, never a partial group; the same read keeps its pages' `holderCount` and
   `frozenHolders`, carried as the partition's `holderCount` for Community's address count — 2026-12-07), each listed network's owner and staking wallet (a day), every grouped
   wallet's balance from the block explorer (~50 wallets, 8 in flight, its own memo as long as the edge

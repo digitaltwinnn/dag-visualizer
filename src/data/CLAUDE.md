@@ -348,7 +348,7 @@ The Supply view's reads, each a pure module with its colocated test (the server 
 - **Who holds it** (`holderGroups.ts`, `partitionHolders`): one wallet, ONE group, the first source that
   names it — the protocol's locked set (no group, Locked stands outside) → the protocol's own team list
   (`TEAM_WALLETS`, with `PROTOCOL_WALLET` and `STARDUST_WALLET` named) → a listed metagraph's owner or
-  staking wallet → its one DAGScan label (Exchanges; Team Foundation and Bridge, both Team's containers — the bridge by the user's statement, 2026-12-05) → Community, the REMAINDER,
+  staking wallet → its one DAGScan label (Exchanges; Team Foundation and Bridge, both Team's containers — the bridge by the user's statement, 2026-12-05; "Data Pool Distribution", a reward pool's payout wallet, the Treasury container — user, 2026-12-09) → Community, the REMAINDER,
   so every $DAG is counted once. A wallet whose read failed is left out and counted `unread`, so its tank
   is a floor; a tank none of whose wallets was read is not read; with the labels unavailable no label is
   trusted and those tanks fold into Community and leave the stage. **Community's ADDRESSES**
