@@ -206,7 +206,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
       {group === "community" && (
         <>
           {holders && <div className="mt-3"><GroupStake group="community" holders={holders} plate={false} /></div>}
-          <CommunityUnstakes />
+          <CommunityUnstakes holders={holders} />
         </>
       )}
       {staking && group !== "community" && (

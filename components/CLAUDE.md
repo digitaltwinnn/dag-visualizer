@@ -2547,7 +2547,10 @@ ADDRESSES under its share instead, `communityAddresses`); the Bridge's wallets a
 Constellation's bridge docs list them (`config.BRIDGE_CHAINS`, with each chain's $DAG contract; user, 2026-12-07), then Staking, headed by the amount staked (a measured
 zero says "None staked" and the wallets read; on Community, whose staked tank is a remainder, the unstake queue
 stands in its place, written as a SUM — Principal, + Issued rewards, ruled off, = Waiting to unstake — then
-Withdrawals (no "Community's share" — "always 100% … not to show the user") (user, 2026-12-07: the rows "all look
+Withdrawals (no "Community's share" — "always 100% … not to show the user"; the queue is COMMUNITY'S OWN
+entries, its sources placed by the partition's rule, `holderGroups.queueOfGroup` — a named or locked wallet's
+withdrawal is not Community's, and a named holder's unbonding is its own "Unstaking"; "reading…" until the holder
+pass lands, since a source cannot be placed before it) (user, 2026-12-07: the rows "all look
 the same"; "don't repeat the same visual … as for addresses": the holding's Liquid/Staked split bar is `SplitBar`,
 the queue is not). No next payouts and no live window's staking (user, same day: "Remove the 'next to unstake'
 section entirely (users can go to dagscan.io which provides much better insights, my focus is on 3d viz)"). A section with nothing

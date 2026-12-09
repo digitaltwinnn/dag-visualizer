@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LOCKED_ADDRESSES, STRANDED_STARDUST } from "./supplyFacts";
 import { lockedHoldings, stockPlanes, type SupplyStocks } from "./supplyStocks";
 import {
-  LABEL_GROUPS, communityAddresses, exchangeName, feeDiscount, groupOf, isHolderPartition, partitionHolders, repartition,
+  LABEL_GROUPS, addressGroupOf, communityAddresses, queueOfGroup, exchangeName, feeDiscount, groupOf, isHolderPartition, partitionHolders, repartition,
   type MetagraphWallet, type WalletReading,
 } from "./holderGroups";
 
@@ -245,6 +245,28 @@ describe("partitionHolders — the stake, read apart and older", () => {
     expect(p.read.liquid.treasury).toBe(2);
     expect(p.read.staked).toMatchObject({ treasury: 2, stardust: 2, foundation: 1 });
     expect(p.read.liquid.community).toBe(0); // the remainder is not a sum of wallets
+  });
+});
+
+describe("addressGroupOf and queueOfGroup — a queue's sources placed by the partition's own rule", () => {
+  const p = partitionHolders(STOCKS, WALLETS, true);
+  const q = (source: string) => ({ source, principal: 1, rewards: 0, endEpoch: 0 });
+  it("places a read wallet by its label and role, an unread one by the protocol's lists, the locked set in none", () => {
+    const of = addressGroupOf(p);
+    expect(of("DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX")).toBe("team");
+    expect(of(DOR_OWNER)).toBe("metagraphs");
+    expect(of(WALLETS.find((x) => x.label === "Kucoin Exchange")!.address)).toBe("exchanges");
+    expect(of(STRANDED_STARDUST)).toBeNull();
+    expect(of("DAGsomeoneelsesomeoneelsesomeoneelsesome")).toBe("community");
+    // Labels unavailable: no label is trusted, and an exchange's wallet is Community's, as the partition cuts it.
+    expect(addressGroupOf({ ...p, labelsOk: false })(WALLETS.find((x) => x.label === "Kucoin Exchange")!.address)).toBe("community");
+  });
+  it("keeps the entries whose source is in the group: Community's queue holds no named or locked wallet's", () => {
+    const kucoin = WALLETS.find((x) => x.label === "Kucoin Exchange")!.address;
+    const queue = [q("DAGsomeoneelsesomeoneelsesomeoneelsesome"), q(kucoin), q(STRANDED_STARDUST), q("DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX")];
+    expect(queueOfGroup(p, queue, "community").map((u) => u.source)).toEqual(["DAGsomeoneelsesomeoneelsesomeoneelsesome"]);
+    expect(queueOfGroup(p, queue, "exchanges").map((u) => u.source)).toEqual([kucoin]);
+    expect(queueOfGroup(p, queue, "team").map((u) => u.source)).toEqual(["DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX"]);
   });
 });
 

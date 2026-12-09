@@ -224,6 +224,28 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
   };
 }
 
+/** THE GROUP ANY ADDRESS COUNTS IN, by the partition's own reads (2026-12-09): a wallet the partition
+ *  read is placed with its label (trusted only while the labels were read) and its metagraph role, an
+ *  address it did not read by the protocol's lists alone — the label searches found every labelled
+ *  wallet, so an address outside them is a team wallet or Community. Null for the locked set. The one
+ *  rule `partitionHolders` places by, for an address seen elsewhere (an unbonding queue's source). */
+export function addressGroupOf(h: Pick<HolderPartition, "wallets" | "labelsOk">): (address: string) => HolderGroup | null {
+  const metas = new Map<string, MetagraphWallet>();
+  const labels = new Map<string, string | null>();
+  for (const w of h.wallets) {
+    if (w.meta) metas.set(w.address, w.meta);
+    labels.set(w.address, h.labelsOk ? w.label : null);
+  }
+  return (address) => groupOf(address, labels.get(address) ?? null, metas)?.group ?? null;
+}
+
+/** The entries of a queue (anything with a `source` wallet) whose source counts in `group`
+ *  (`addressGroupOf`): a group's own unbonding withdrawals, the locked set's in none. */
+export function queueOfGroup<T extends { source: string }>(h: Pick<HolderPartition, "wallets" | "labelsOk">, queue: readonly T[], group: HolderGroup): T[] {
+  const of = addressGroupOf(h);
+  return queue.filter((u) => of(u.source) === group);
+}
+
 /** Does this wallet hold any $DAG — liquid or staked? Null when a part that would decide it was not read. */
 function holds(w: WalletReading): boolean | null {
   if (w.liquid == null) return null;
