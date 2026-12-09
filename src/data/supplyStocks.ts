@@ -75,8 +75,11 @@ export function newerStocks(held: SupplyStocks | null, incoming: SupplyStocks): 
 
 /** The three planes the ledger is cut into. They sum to `ledger` plus the mint since `ledgerAt`.
  *  `locked` is null when the locked set's balances were not read; `staked` is then a FLOOR
- *  (`stakedFloor`): the part of the excess that is stake cannot be told from the locked set's. */
-export type StockPlanes = { liquid: number; staked: number; locked: number | null; stakedFloor: boolean };
+ *  (`stakedFloor`): the part of the excess that is stake cannot be told from the locked set's.
+ *  `lockedOver` is how far the locked set's balances EXCEED the excess (the readings disagree: Staked
+ *  takes none of the excess and the three parts overrun the ledger by this), else null — stated, never
+ *  silently clamped, like the partition's `mismatch`. */
+export type StockPlanes = { liquid: number; staked: number; locked: number | null; stakedFloor: boolean; lockedOver: number | null };
 
 /** The locked set's own holdings, from the holder pass's exact balances: its two kinds summed, null
  *  when either was not read (or the pass has not landed) — unknown, never a part of it. */
@@ -88,12 +91,15 @@ export function lockedHoldings(locked: { noKey: number | null; frozen: number | 
  *  (`lockedHoldings`); staked is what the total holds beyond circulation plus the rest of the excess
  *  (the pending withdrawals' rewards, the allow-spend escrow, the locked set's token locks — see the
  *  header). With the locked set not read, locked is null and staked the total's part alone, a floor.
- *  Readings taken a moment apart can disagree; then a part clamps at 0 rather than going negative. */
+ *  Readings taken a moment apart can disagree; then a part clamps at 0 rather than going negative, and
+ *  the locked set's balances beyond the excess are carried as `lockedOver` so the disagreement is
+ *  stated (`tankReadings` marks Locked and the staked remainder `disagree`). */
 export function stockPlanes(s: SupplyStocks, locked: number | null): StockPlanes {
   const fromTotal = Math.max(0, s.total - s.circulated);
-  if (locked == null) return { liquid: s.circulated, staked: fromTotal, locked: null, stakedFloor: true };
+  if (locked == null) return { liquid: s.circulated, staked: fromTotal, locked: null, stakedFloor: true, lockedOver: null };
   const held = Math.max(0, locked);
-  return { liquid: s.circulated, staked: fromTotal + Math.max(0, s.excess - held), locked: held, stakedFloor: false };
+  const over = held - s.excess;
+  return { liquid: s.circulated, staked: fromTotal + Math.max(0, -over), locked: held, stakedFloor: false, lockedOver: over > 0 ? over : null };
 }
 
 /** What a holder partition gives the tanks (`holderGroups.HolderPartition` is one): each tank's
@@ -137,6 +143,10 @@ const LABEL_TANKS: ReadonlySet<PlantId> = new Set<PlantId>(["liq.exchanges", "li
  *  level to draw, and the card states by how much. */
 export type TankReading = { amount: number; share: number; floor?: true; ceiling?: true; disagree?: true };
 
+/** THE ONE WORDING of a disagreement (rule 10): what a tank's panel, a Holders card's side, the Supply
+ *  card's cut and the band's Supply cell all say where readings taken apart cannot be reconciled. */
+export const DISAGREE_WORDS = "readings disagree";
+
 /** A reading's amount as words: "at least …" for a floor, "at most …" for a ceiling. */
 export function boundWords(r: { floor?: boolean; ceiling?: boolean }, figure: string): string {
   return `${r.floor ? "at least " : r.ceiling ? "at most " : ""}${figure}`;
@@ -179,13 +189,16 @@ export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | nul
   // A network whose record was not read hides its wallets: Metagraphs is then a floor on both planes.
   const nets = holders.unreadNets.length;
   for (const id of ids) {
-    if (id === "locked") { out.set(id, p.locked == null ? null : reading(p.locked)); continue; }
+    // Locked beyond the excess it is cut from: its figure stands, marked as disagreeing (`lockedOver`).
+    if (id === "locked") { out.set(id, p.locked == null ? null : p.lockedOver != null ? { ...reading(p.locked), disagree: true } : reading(p.locked)); continue; }
     const name = tailOf(id);
     if (name === "community") {
       // The remainder: a ceiling while any named wallet (or network) it subtracts was not read.
       const liq = familyOf(id) === "liq";
       const missing = nets + sumNamed(liq ? holders.unread.liquid : holders.unread.staked);
-      const mismatch = (liq ? holders.mismatch : holders.stakedMismatch) != null;
+      // Staked disagrees when the named tanks exceed the plane, or when the plane's own excess part was
+      // clamped under the locked set (`lockedOver`): the same clamp, stated the same way.
+      const mismatch = liq ? holders.mismatch != null : holders.stakedMismatch != null || p.lockedOver != null;
       // Staked over a plane that is itself a floor (the locked set not read): a floor while nothing
       // else bounds it, no reading once a ceiling would stand beside it. A floor plane is never
       // disagreed with (`partitionHolders` states no `stakedMismatch` against one).
@@ -229,7 +242,7 @@ export function sharePercent(share: number): string {
  *  the amount (`boundWords`); a measured zero is "0" at "0.0%". */
 export function panelWords(r: TankReading | null | undefined): { amount: string; share: string | null } {
   if (!r) return { amount: "reading…", share: null };
-  if (r.disagree) return { amount: "readings disagree", share: null };
+  if (r.disagree) return { amount: DISAGREE_WORDS, share: null };
   return { amount: boundWords(r, compactDag(r.amount)), share: sharePercent(r.share) };
 }
 

@@ -8,7 +8,7 @@ import { BreakdownRows } from "@/components/inspector/AnchoredTags";
 import { Fact, FactGroup } from "@/components/inspector/parts";
 import { NodeStars } from "@/components/state/StateAtoms";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { lockedHoldings, stockPlanes, supplyTitle } from "@/src/data/supplyStocks";
+import { DISAGREE_WORDS, lockedHoldings, stockPlanes, supplyTitle } from "@/src/data/supplyStocks";
 import { compactDag } from "@/src/util/format";
 
 // THE SUPPLY CARD (2026-12-02): the Supply view's own top card, the plant read whole — a slot with no
@@ -35,8 +35,11 @@ export default function SupplyPane({ collapsed, onToggle }: { collapsed?: boolea
   const read = stocks && stocks.ledger > 0 ? stocks : null;
   const planes = read ? stockPlanes(read, lockedHoldings(supply?.holders?.locked)) : null;
   // The cut stands whole or not at all: without the locked set's balances Locked is not read and
-  // Staked only a floor (rule 10), so every figure stays the stars until the holder pass lands.
-  const rows = planes && planes.locked != null
+  // Staked only a floor (rule 10), so every figure stays the stars until the holder pass lands. The
+  // locked set's balances beyond the excess (`lockedOver`) are a disagreement: no cut is drawn — its
+  // three parts would overrun the ledger — and Staked and Locked say so in the one wording.
+  const disagree = planes?.lockedOver != null;
+  const rows = planes && planes.locked != null && !disagree
     ? [
         { id: "liquid", label: "Liquid", hue: "var(--primary)", n: planes.liquid },
         { id: "staked", label: "Staked", hue: "var(--primary)", n: planes.staked },
@@ -64,9 +67,9 @@ export default function SupplyPane({ collapsed, onToggle }: { collapsed?: boolea
             <BreakdownRows rows={rows} denom={read.ledger} focusId={null} head={{ name: "Stock", figure: "$DAG" }} format={compactDag} />
           ) : (
             <FactGroup>
-              <Fact label="Liquid">{stars}</Fact>
-              <Fact label="Staked">{stars}</Fact>
-              <Fact label="Locked">{stars}</Fact>
+              <Fact label="Liquid">{disagree && planes ? compactDag(planes.liquid) : stars}</Fact>
+              <Fact label="Staked">{disagree ? DISAGREE_WORDS : stars}</Fact>
+              <Fact label="Locked">{disagree ? DISAGREE_WORDS : stars}</Fact>
             </FactGroup>
           )}
         </div>

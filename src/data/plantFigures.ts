@@ -1,5 +1,5 @@
 import { bracketHoldings } from "@/src/data/holderCards";
-import { boundWords, sharePercent, type tankReadings } from "@/src/data/supplyStocks";
+import { DISAGREE_WORDS, boundWords, sharePercent, type tankReadings } from "@/src/data/supplyStocks";
 import { containerStakeOf, familyOf, isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { compactDag, dagAmount } from "@/src/util/format";
 
@@ -30,7 +30,7 @@ export function plantFigure(id: PlantId, readings: Readings, container = false):
   if (!readings.has(id)) return undefined;
   const r = readings.get(id);
   if (!r) return null;
-  if (r.disagree) return { text: "readings disagree" };
+  if (r.disagree) return { text: DISAGREE_WORDS };
   const stakeId = container ? containerStakeOf(id) : null;
   if (!stakeId) return { text: boundWords(r, dagAmount(r.amount)), chip: sharePercent(r.share) };
   const s = readings.get(stakeId);

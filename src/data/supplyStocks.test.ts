@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOLDER_TANKS, READ_TANKS, boundWords, isSupplyStocks, lockedHoldings, newerStocks, panelWords, sharePercent, stockPlanes, supplyTitle, tankReadings, type SupplyStocks } from "./supplyStocks";
+import { DISAGREE_WORDS, HOLDER_TANKS, READ_TANKS, boundWords, isSupplyStocks, lockedHoldings, newerStocks, panelWords, sharePercent, stockPlanes, supplyTitle, tankReadings, type SupplyStocks } from "./supplyStocks";
 import { partitionHolders, type WalletReading } from "./holderGroups";
 import { LOCKED_ADDRESSES, STRANDED_STARDUST } from "./supplyFacts";
 
@@ -47,6 +47,16 @@ describe("stockPlanes", () => {
     expect(p.staked).toBeGreaterThanOrEqual(0);
     expect(stockPlanes(S, -1).locked).toBe(0);
     expect(stockPlanes({ ...S, excess: 0 }, HELD).staked).toBeCloseTo(S.total - S.circulated, 0); // no excess to give
+  });
+  it("the locked set's balances beyond the excess are STATED (`lockedOver`), never clamped away in silence", () => {
+    // Held 82M against an excess of 80M: Staked gets none of the excess, and the parts exceed the ledger by 2M.
+    const p = stockPlanes({ ...S, excess: 0.080e9 }, HELD);
+    expect(p.staked).toBeCloseTo(S.total - S.circulated, 0);
+    expect(p.locked).toBe(HELD);
+    expect(p.lockedOver).toBeCloseTo(2e6, 0);
+    expect(stockPlanes(S, HELD).lockedOver).toBeNull(); // the excess holds the locked set: no disagreement
+    expect(stockPlanes(S, S.excess).lockedOver).toBeNull(); // exactly the excess: none either
+    expect(stockPlanes(S, null).lockedOver).toBeNull(); // a floor plane states nothing of it
   });
   it("holds the excess from the ledger's pass while the total moves: the planes may exceed the held ledger by the mint", () => {
     const later = { ...S, total: S.total + 3e6, at: 600_000 }; // the flow pass moved on; the ledger is held
@@ -199,6 +209,15 @@ describe("tankReadings with the holder groups", () => {
     const big = WALLETS.map((x) => (x.label === "Team Foundation" ? { ...x, staked: 5e9 } : x));
     expect(tankReadings(S, partitionHolders(S, big, true)).get("stk.community")).toMatchObject({ amount: 0, disagree: true });
   });
+  it("the locked set beyond the excess: Locked and the staked remainder both read as disagreeing, the liquid side stands", () => {
+    // The locked set's 79M against an excess of 70M (`stockPlanes.lockedOver`): the excess part of Staked was clamped.
+    const over = { ...S, excess: 70e6 };
+    const r = tankReadings(over, partitionHolders(over, WALLETS, true));
+    expect(r.get("locked")).toMatchObject({ amount: 79e6, disagree: true });
+    expect(r.get("stk.community")).toMatchObject({ disagree: true });
+    expect(r.get("liq.community")!.disagree).toBeUndefined();
+    expect(tankReadings(S, H).get("locked")!.disagree).toBeUndefined();
+  });
   it("a bound is said in words: at least for a floor, at most for a ceiling", () => {
     expect(boundWords({ floor: true }, "5")).toBe("at least 5");
     expect(boundWords({ ceiling: true }, "5")).toBe("at most 5");
@@ -234,7 +253,8 @@ describe("panelWords", () => {
   it("says a floor in the amount, and an unread or disagreeing reading with no share", () => {
     expect(panelWords({ amount: 33.1e6, share: 0.008, floor: true }).amount).toBe("at least 33.1M");
     expect(panelWords(null)).toEqual({ amount: "reading…", share: null });
-    expect(panelWords({ amount: 5, share: 0, disagree: true })).toEqual({ amount: "readings disagree", share: null });
+    expect(panelWords({ amount: 5, share: 0, disagree: true })).toEqual({ amount: DISAGREE_WORDS, share: null });
+    expect(DISAGREE_WORDS).toBe("readings disagree"); // the one wording every surface states a disagreement in
   });
 });
 

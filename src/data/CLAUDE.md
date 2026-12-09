@@ -342,7 +342,12 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   — and the rest of the excess (the unbonding queue's rewards, beside their principal, and ~5.6K of escrow
   and the locked set's token locks) is **Staked**, Community's remainder taking it (`stockPlanes`). Until
   the locked set is read Locked is unread and Staked a floor; the Supply card, the vitals' cut and the
-  note state no cut until then. 2026-12-09: Locked 81.25M (2.0%), the excess 83.15M.
+  note state no cut until then. 2026-12-09: Locked 81.25M (2.0%), the excess 83.15M. **The locked set's
+  balances beyond the excess are a DISAGREEMENT, stated** (`StockPlanes.lockedOver`, review 2026-12-09):
+  Staked takes none of the excess, the three parts would overrun the ledger, so `tankReadings` marks Locked
+  and the staked remainder `disagree` and the Supply card and the band's Supply cell draw no cut — every
+  surface in the one wording, `DISAGREE_WORDS` ("readings disagree"). A floor plane is never disagreed
+  with: `partitionHolders` states no `stakedMismatch` against one (a floor cannot be exceeded).
   `newerStocks` takes each part only when newer, so a held or older answer moves no level; the band's
   Supply cell is dated by `ledgerAt`, the time of the figure it shows.
 - **Who holds it** (`holderGroups.ts`, `partitionHolders`): one wallet, ONE group, the first source that

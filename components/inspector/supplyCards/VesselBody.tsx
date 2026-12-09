@@ -10,7 +10,7 @@ import { BridgeChains, LABEL_CREDITED, LabelTable, MintShare, SourceCredit, Spli
 import { bracketHoldings, bracketTanks, groupStakeAt, groupStaked, exchangeRows, metagraphRows, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type Unread } from "@/src/data/holderCards";
 import { communityAddresses, type HolderPartition } from "@/src/data/holderGroups";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
-import { boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
+import { DISAGREE_WORDS, boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
 import { containerStakeOf, tailOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import { dagAmount } from "@/src/util/format";
 
@@ -62,7 +62,7 @@ function groupHolding(group: HolderGroup, readings: Readings, holders: HolderPar
     liquid: { amount: held && listed ? held.canSpend.amount : null, words: value((h) => figureWords(h.canSpend)) },
     staked: {
       amount: sr && !sr.disagree ? sr.amount : null,
-      words: sr === undefined ? null : !sr ? stars : sr.disagree ? "readings disagree" : boundWords(sr, dagAmount(sr.amount)),
+      words: sr === undefined ? null : !sr ? stars : sr.disagree ? DISAGREE_WORDS : boundWords(sr, dagAmount(sr.amount)),
     },
     unread: !holders ? null : group === "community" ? { wallets: holders.unread.wallets, networks: holders.unreadNets.length } : unreadOf(holders, group),
   };
@@ -80,7 +80,7 @@ function containerHolding(id: PlantId, readings: Readings, holders: HolderPartit
   const stakeRead = s != null && s.read > 0;
   const at = s != null && s.unread > 0 ? "at least " : "";
   const owns = (x: TankReading): ReactNode => {
-    if (x.disagree) return "readings disagree";
+    if (x.disagree) return DISAGREE_WORDS;
     if (!s) return stars;
     const floor = x.floor || !stakeRead || s.unread > 0;
     return boundWords({ ...x, ...(floor ? { floor: true as const } : {}) }, dagAmount(x.amount + (stakeRead ? stake! : 0)));
@@ -95,7 +95,7 @@ function containerHolding(id: PlantId, readings: Readings, holders: HolderPartit
   return {
     owns: reading(owns),
     share: reading(share),
-    liquid: { amount: r && !r.disagree ? r.amount : null, words: reading((x) => (x.disagree ? "readings disagree" : boundWords(x, dagAmount(x.amount)))) },
+    liquid: { amount: r && !r.disagree ? r.amount : null, words: reading((x) => (x.disagree ? DISAGREE_WORDS : boundWords(x, dagAmount(x.amount)))) },
     // A container with no stake source (the Bridge) has no Staked side at all.
     staked: containerStakeOf(id)
       ? { amount: stakeRead ? stake : null, words: !listed ? absent : !s ? stars : stakeRead ? `${at}${dagAmount(stake!)}` : <Empty why={NOT_READ} /> }
