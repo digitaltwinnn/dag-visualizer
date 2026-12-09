@@ -298,18 +298,22 @@ function GroupStake({ group, holders, plate }: { group: HolderGroup; holders: Ho
   );
 }
 
-/** A container's own wallets' standing stake. */
+/** A container's own wallets' standing stake, dated as a group's is: its tank's oldest stake reading
+ *  (`stakeAtOf`), read hours apart from the balance beside it. */
 function ContainerStake({ tank, holders }: { tank: LiquidTank; holders: HolderPartition | null }) {
   if (!holders) return null;
   const s = tankStakeFacts(holders, tank);
   const stake = s.principal + s.accruing + s.unbonding;
   if (s.read === 0) return null;
+  const at0 = holders.stakeAtOf[tank];
+  const readAt = at0 != null ? <Fact label="Stake read"><Stamp ms={at0} /></Fact> : null;
   // A measured zero is stated, with the wallets read for it (rule 10) — a floor of zero is not.
   if (stake <= 0) {
     return s.unread > 0 ? null : (
       <FactGroup>
         <Fact label="None staked">0 $DAG</Fact>
         <Fact label="Wallets read">{s.read.toLocaleString()}</Fact>
+        {readAt}
       </FactGroup>
     );
   }
@@ -319,6 +323,7 @@ function ContainerStake({ tank, holders }: { tank: LiquidTank; holders: HolderPa
       <Fact label="Principal">{`${at}${dagAmount(s.principal)}`}</Fact>
       <Fact label="Accruing">{`${at}${dagAmount(s.accruing)}`}</Fact>
       <Fact label="Unstaking">{`${at}${dagAmount(s.unbonding)}`}</Fact>
+      {readAt}
     </FactGroup>
   );
 }
