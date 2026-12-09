@@ -213,6 +213,20 @@ describe("partitionHolders — the stake, read apart and older", () => {
     expect(p.stakedMismatch).toBeCloseTo(2e9 + 2.87e6 + 1.15e6 - PLANE(), 0);
     expect(partitionHolders(STOCKS, WALLETS, true).stakedMismatch).toBeNull();
   });
+  it("a FLOOR plane cannot be exceeded: with the locked set unread, named stake above it is no mismatch", () => {
+    // The plane is the total's part alone (a floor, `stockPlanes.stakedFloor`): the excess it cannot cut
+    // may hold the rest, so a named stake above it disagrees with nothing.
+    const floorPlane = STOCKS.total - STOCKS.circulated;
+    const over = WALLETS.map((x) => (x.label === "Team Foundation" ? { ...x, staked: floorPlane + 1e6 } : x));
+    const unreadLocked = over.filter((x) => x.address !== STRANDED_STARDUST);
+    const p = partitionHolders(STOCKS, unreadLocked, true);
+    expect(lockedHoldings(p.locked)).toBeNull();
+    expect(p.staked.community).toBe(0); // still clamped: a remainder never goes negative
+    expect(p.stakedMismatch).toBeNull();
+    // The same stake with the locked set read: the plane is whole, and the excess over it is stated.
+    const q = partitionHolders(STOCKS, over, true);
+    expect(q.stakedMismatch).toBeCloseTo(floorPlane + 1e6 + 2.87e6 + 1.15e6 - PLANE(), 0);
+  });
   it("carries when its wallets were read, and re-cuts them against fresher stocks", () => {
     const p = partitionHolders(STOCKS, WALLETS, true, { metagraphs: [...META.values()], unreadNets: ["n"], at: 1234 });
     expect(p.holdersAt).toBe(1234);

@@ -112,7 +112,9 @@ export type HolderPartition = {
   labelsOk: boolean;
   /** How far the named liquid tanks exceed circulated supply (readings a moment apart), else null. */
   mismatch: number | null;
-  /** How far the named staked tanks exceed the staked plane, else null (the mirror of `mismatch`). */
+  /** How far the named staked tanks exceed the staked plane, else null (the mirror of `mismatch`) —
+   *  never against a FLOOR plane (the locked set unread, `StockPlanes.stakedFloor`), which cannot be
+   *  exceeded. */
   stakedMismatch: number | null;
   wallets: WalletReading[];
   /** Wallets DAGScan labels that no group claims: Community's "labelled, not grouped". */
@@ -205,8 +207,13 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
   liquid.community = Math.max(0, stocks.circulated - named);
   let namedStake = 0;
   for (const t of LIQUID_TANKS) if (t !== "community") namedStake += staked[t];
-  const plane = stockPlanes(stocks, lockedHoldings({ noKey, frozen })).staked;
+  const planes = stockPlanes(stocks, lockedHoldings({ noKey, frozen }));
+  const plane = planes.staked;
   staked.community = Math.max(0, plane - namedStake);
+  // A FLOOR plane (the locked set unread: the total's part alone) cannot be exceeded — the excess it
+  // could not cut may hold the rest — so named stake above it is no disagreement, and the remainder's
+  // clamp alone says what is known (`tankReadings` states that remainder as unread then).
+  const stakedMismatch = !planes.stakedFloor && namedStake > plane ? namedStake - plane : null;
 
   return {
     liquid,
@@ -214,7 +221,7 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
     locked: { noKey, frozen },
     labelsOk,
     mismatch: named > stocks.circulated ? named - stocks.circulated : null,
-    stakedMismatch: namedStake > plane ? namedStake - plane : null,
+    stakedMismatch,
     wallets: [...wallets],
     ungrouped,
     unread,

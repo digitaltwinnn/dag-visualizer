@@ -187,9 +187,10 @@ export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | nul
       const missing = nets + sumNamed(liq ? holders.unread.liquid : holders.unread.staked);
       const mismatch = (liq ? holders.mismatch : holders.stakedMismatch) != null;
       // Staked over a plane that is itself a floor (the locked set not read): a floor while nothing
-      // else bounds it, no reading once a ceiling or a disagreement would stand beside it.
+      // else bounds it, no reading once a ceiling would stand beside it. A floor plane is never
+      // disagreed with (`partitionHolders` states no `stakedMismatch` against one).
       if (!liq && p.stakedFloor) {
-        out.set(id, missing > 0 || mismatch ? null : reading(holders.staked.community, 1));
+        out.set(id, missing > 0 ? null : reading(holders.staked.community, 1));
         continue;
       }
       const r = reading(liq ? holders.liquid.community : holders.staked.community);
