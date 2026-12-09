@@ -19,6 +19,11 @@ import { dagAmount } from "@/src/util/format";
 // the user"). THE QUEUE IS COMMUNITY'S OWN (2026-12-09): only the entries whose source the partition
 // places in Community (`holderGroups.queueOfGroup`) — a named or locked wallet's withdrawal is not
 // Community's; a named holder's own unbonding is its card's "Unstaking", from its wallets' stake reads.
+// With DAGScan's labels down (`labelsOk` false) the partition folds the exchanges', the bridge's and Team
+// Foundation's wallets into Community, and so does this queue — their withdrawals are then Community's,
+// as their balances are; the card's own "Labels: unavailable" fact (`VesselBody`'s `CommunityFacts`, above
+// this section) states that fold once for the whole card (review, 2026-12-09). The scene's unbonding band
+// on Community's staked tank reads the same sum (`holderCards.unbondingByGroup`).
 // Rule 10: a queue not read is NO SIGNAL, never an empty sum; before the holder pass lands the queue
 // cannot be placed, and says "reading…". The card names DAGScan once, at its foot (`SourceCredit`).
 
