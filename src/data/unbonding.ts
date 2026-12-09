@@ -24,10 +24,11 @@ import type { StakingRead } from "./types";
 // 2963764 + 27914 while its `acceptedOrdinal` is 7366759 (the stake's record, two before). An epoch
 // spans several globals, and a wallet may withdraw two stakes in one: several entries on one source and
 // epoch are ambiguous, and no amount is picked (rule 10, "amount not known").
-// ⚠️ OWED CHECK (review, 2026-12-09): the one live sample may sit mid-epoch. At an epoch BOUNDARY the first
-// global of an epoch (the one carrying the mint) could state an `epochProgress` other than the one the
-// acceptance manager tagged the withdrawal with, and the join would miss by one — honest (null, "amount
-// not known"), never wrong. Verify on one withdrawal carried by a mint-bearing global before leaning on it.
+// CHECKED at the epoch boundary (2026-12-09): every one of DAGScan's 60 queued withdrawals was walked to
+// its carrying global (0–5 globals after `acceptedOrdinal`), and all 60 satisfy `endEpoch − 27,914 ===
+// epochProgress`, 13 of them carried by the mint-bearing FIRST global of an epoch (7423186, 7423192,
+// 7423201, 7425102, 7425107, 7504513, 7504543) — no off-by-one there. The ambiguity rule above was seen
+// live: DAG5V9FphGmG… withdrew three stakes in globals 7425102/04/05, all epoch 2,973,929.
 
 /** The mainnet withdrawal time limit, in epochs (Tessellation v3.6.2, `node-shared` `application.conf`,
  *  `delegated-staking.withdrawal-time-limit.mainnet`): a withdrawal accepted in epoch E is released at
