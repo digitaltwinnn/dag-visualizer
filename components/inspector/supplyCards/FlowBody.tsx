@@ -75,7 +75,8 @@ export default function FlowBody({ id }: { id: PlantId }) {
           )}
         </>
       )}
-      {(id === "fee.transfers" || id === UNLISTED_FEE_LINE) && <Fact label="Fee">{FEE_RATE}</Fact>}
+      {id === "fee.transfers" && <Fact label="Fee">Set by the sender</Fact>}
+      {id === UNLISTED_FEE_LINE && <Fact label="Fee">{FEE_RATE}</Fact>}
       <WindowAmountFact id={id} />
     </FactGroup>
   );

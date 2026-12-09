@@ -98,7 +98,7 @@ export default function DeckBody() {
           </TabsContent>
           <TabsContent value="removed">
             {burnRows.length > 0 ? (
-              <BreakdownRows rows={burnRows} denom={removed} focusId={null} head={{ name: "Network", figure: "$DAG" }} format={compactDag} />
+              <BreakdownRows rows={burnRows} denom={removed} focusId={null} head={{ name: "From", figure: "$DAG" }} format={compactDag} />
             ) : (
               <p className="m-0 text-body text-muted-foreground">No fees paid</p>
             )}
