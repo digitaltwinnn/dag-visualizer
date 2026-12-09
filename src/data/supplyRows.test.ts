@@ -4,8 +4,9 @@ import { PLANT_BRACKETS, plantPartsLevel } from "./ladderLevels";
 import { bracketShare, containerShare, supplyHolderRows } from "./supplyRows";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 import { partitionHolders } from "./holderGroups";
+import { LOCKED_ADDRESSES, STRANDED_STARDUST } from "./supplyFacts";
 
-const stocks: SupplyStocks = { ledger: 1000, delegated: 200, locked: 100, ledgerAt: 1, total: 900, circulated: 600, at: 1 };
+const stocks: SupplyStocks = { ledger: 1000, delegated: 200, excess: 100, ledgerAt: 1, total: 900, circulated: 600, at: 1 };
 const read = tankReadings(stocks);
 const none = tankReadings(null);
 
@@ -47,10 +48,11 @@ describe("the supply explorer's rows", () => {
   it("a Community whose liquid tank is not read states no share; a staked tank not read makes it a floor; a measured zero is a reading", () => {
     expect(bracketShare("community", new Map([["liq.community", null], ["stk.community", { amount: 1, share: 0.1 }]]))).toBeNull();
     expect(bracketShare("community", new Map<PlantId, { amount: number; share: number } | null>([["liq.community", { amount: 1, share: 0.1 }], ["stk.community", null]]))).toEqual({ share: 0.1, floor: true });
-    // Nothing staked: the staked tank reads 0, and Community's share is its liquid tank's alone.
+    // Nothing staked beyond circulation, before the holder pass: the staked tank reads 0 as a floor (the
+    // excess's stake is unknown until the locked set is read), and Community's share is a floor too.
     const zero = tankReadings({ ...stocks, total: stocks.circulated });
-    expect(zero.get("stk.community")).toEqual({ amount: 0, share: 0 });
-    expect(bracketShare("community", zero)).toEqual({ share: stocks.circulated / stocks.ledger });
+    expect(zero.get("stk.community")).toEqual({ amount: 0, share: 0, floor: true });
+    expect(bracketShare("community", zero)).toEqual({ share: stocks.circulated / stocks.ledger, floor: true });
   });
   it("a container's share is its liquid and its stake together; a stake not read makes it a floor", () => {
     const m = (e: [PlantId, { amount: number; share: number } | null][]) => new Map(e);
@@ -60,16 +62,19 @@ describe("the supply explorer's rows", () => {
     expect(containerShare("liq.foundation", m([["liq.foundation", null]]))).toBeNull();
   });
   it("with the holder groups, each bracket's share is the sum of its tanks on both planes", () => {
-    const big: SupplyStocks = { ledger: 1000, delegated: 200, locked: 100, ledgerAt: 1, total: 900, circulated: 600, at: 1 };
+    const big: SupplyStocks = { ledger: 1000, delegated: 200, excess: 100, ledgerAt: 1, total: 900, circulated: 600, at: 1 };
     const wallets = [
       { address: "DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", label: null, meta: null, liquid: 10, staked: 0, accrued: 0, unbonding: 0 },
       { address: "DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U", label: "Team Foundation", meta: null, liquid: 5, staked: 20, accrued: 2, unbonding: 3 },
       { address: "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2", label: "Kucoin Exchange", meta: null, liquid: 100, staked: 0, accrued: 0, unbonding: 0 },
+      // The locked set holds 70 of the 100 excess; the other 30 (pending rewards, escrow) are stake.
+      ...LOCKED_ADDRESSES.map((a) => ({ address: a, label: null, meta: null, liquid: a === STRANDED_STARDUST ? 40 : 5, staked: null, accrued: null, unbonding: null })),
     ];
     const r = tankReadings(big, partitionHolders(big, wallets, true));
     expect(bracketShare("team", r)!.share).toBeCloseTo(0.04, 9); // 10 + 5 liquid, 25 staked
     expect(bracketShare("exchanges", r)!.share).toBeCloseTo(0.1, 9); // a staked plate adds 0
-    expect(bracketShare("community", r)!.share).toBeCloseTo((600 - 115 + 300 - 25) / 1000, 9);
+    expect(bracketShare("community", r)!.share).toBeCloseTo((600 - 115 + 300 + 30 - 25) / 1000, 9);
+    expect(r.get("locked")).toEqual({ amount: 70, share: 0.07 });
     // Every $DAG once: the rows and Locked (the vitals' alone) make the whole ledger.
     const all = supplyHolderRows([], r).reduce((a, x) => a + (x.share ?? 0), 0) + r.get("locked")!.share;
     // Locked is no subject: no row, and no holding.
@@ -81,7 +86,7 @@ describe("the supply explorer's rows", () => {
     expect(bracketShare("team", folded)!.share).toBeCloseTo(0.01, 9);
   });
   it("floors and ceilings survive the rollups: the group's share and the container row carry them", () => {
-    const big: SupplyStocks = { ledger: 1000, delegated: 200, locked: 100, ledgerAt: 1, total: 900, circulated: 600, at: 1 };
+    const big: SupplyStocks = { ledger: 1000, delegated: 200, excess: 100, ledgerAt: 1, total: 900, circulated: 600, at: 1 };
     const wallets = [
       { address: "DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", label: null, meta: null, liquid: 10, staked: null, accrued: null, unbonding: null },
       { address: "DAG1nw5WkZdQf96Df3PkrjLxeHj2EV3oLkWPZQcD", label: null, meta: null, liquid: null, staked: 0, accrued: 0, unbonding: 0 },

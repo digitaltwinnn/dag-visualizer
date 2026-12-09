@@ -9,7 +9,7 @@ import type { SupplyStocks } from "./supplyStocks";
 // removed and the net inflation they make, the stock, its cut and who holds it as the explorer lists
 // them — the screen's own figures in the screen's own notation, and a floor only ever stated as one.
 
-const STOCKS: SupplyStocks = { ledger: 4_000, delegated: 900, locked: 80, ledgerAt: 1, total: 3_920, circulated: 2_900, at: 2 };
+const STOCKS: SupplyStocks = { ledger: 4_000, delegated: 900, excess: 80, ledgerAt: 1, total: 3_920, circulated: 2_900, at: 2 };
 const DOR = "DAG0CyySf35ftDQDQBnd1bdQ9aPyUdacMghpnCuM";
 const DED = "DAG0eQr94qUQSUhmYGNXt6CoBKWu5K6htvRMGC6M";
 const names = { [DOR]: "Dor Technologies", [DED]: "Digital Evidence" };
@@ -102,10 +102,15 @@ describe("supplyNoteFacts", () => {
     expect(labels).not.toContain("Community share of the supply");
     expect(labels).toContain("Bridge share of the supply");
   });
-  it("states the cut alone when the holder groups were not read", () => {
+  it("states the cut once the locked set's balances are read, and no cut at all before (Locked is theirs)", () => {
     const labels = supplyNoteFacts(input({ holders: null }))!.facts.map((f) => f.label);
-    expect(labels).toContain("Liquid share of the supply");
+    expect(labels).not.toContain("Liquid share of the supply");
+    expect(labels).not.toContain("Locked share of the supply");
     expect(labels.some((l) => l.startsWith("Exchanges"))).toBe(false);
+    expect(supplyNoteFacts(input())!.facts.map((f) => f.label)).toEqual(expect.arrayContaining(["Liquid share of the supply", "Staked share of the supply", "Locked share of the supply"]));
+    const h = holders();
+    h.locked = { noKey: null, frozen: 79 };
+    expect(supplyNoteFacts(input({ holders: h }))!.facts.map((f) => f.label)).not.toContain("Locked share of the supply");
   });
   it("states the fees as a floor, with the hours read, only when an hour was not read", () => {
     const whole = supplyNoteFacts(input())!.facts.map((f) => f.label);

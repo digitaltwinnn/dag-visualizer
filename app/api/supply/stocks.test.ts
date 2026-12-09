@@ -21,15 +21,15 @@ afterEach(() => {
 });
 
 const rewards = { totalDagAmount: 404000000000000000, totalDelegatedAmount: 100000000000000000 };
-const LEDGER: LedgerReading = { ledger: 4.04e9, delegated: 1.0e9, locked: 4.04e9 - 3.95e9, at: T0 - 5 * 60_000 };
-const READ: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, locked: 4.04e9 - 3.956e9, ledgerAt: T0, total: 3.956e9, circulated: 2.9247e9, at: T0 };
+const LEDGER: LedgerReading = { ledger: 4.04e9, delegated: 1.0e9, excess: 4.04e9 - 3.95e9, at: T0 - 5 * 60_000 };
+const READ: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, excess: 4.04e9 - 3.956e9, ledgerAt: T0, total: 3.956e9, circulated: 2.9247e9, at: T0 };
 
 describe("the ledger part — as the sampler pairs it", () => {
-  it("converts datum to $DAG; locked is the ledger's excess over the SAME pass's total, never below 0", () => {
+  it("converts datum to $DAG; the excess is the ledger's excess over the SAME pass's total, never below 0", () => {
     const total = totalOf(answers["/dag/total-supply"]);
     expect(total).toBeCloseTo(3.956e9, 0);
-    expect(ledgerPartOf(rewards, total)).toEqual({ ledger: 4.04e9, delegated: 1.0e9, locked: expect.closeTo(0.084e9, 0) });
-    expect(ledgerPartOf(rewards, 5e9).locked).toBe(0);
+    expect(ledgerPartOf(rewards, total)).toEqual({ ledger: 4.04e9, delegated: 1.0e9, excess: expect.closeTo(0.084e9, 0) });
+    expect(ledgerPartOf(rewards, 5e9).excess).toBe(0);
   });
   it("throws on a body that is not an amount", () => {
     expect(() => totalOf({ total: "x" })).toThrow("not an amount");
@@ -39,10 +39,10 @@ describe("the ledger part — as the sampler pairs it", () => {
 });
 
 describe("readStocks", () => {
-  it("reads total and circulated, and takes the stored ledger part as it stands — locked included", async () => {
+  it("reads total and circulated, and takes the stored ledger part as it stands — the excess included", async () => {
     const s = await readStocks(byPath, LEDGER, L0);
-    expect(s).toEqual({ ledger: LEDGER.ledger, delegated: LEDGER.delegated, locked: LEDGER.locked, ledgerAt: LEDGER.at, total: expect.closeTo(3.956e9, 0), circulated: expect.closeTo(2.9247e9, 0), at: T0 });
-    expect(s.locked).not.toBeCloseTo(s.ledger - s.total, 0); // never ledgerOld − totalNew
+    expect(s).toEqual({ ledger: LEDGER.ledger, delegated: LEDGER.delegated, excess: LEDGER.excess, ledgerAt: LEDGER.at, total: expect.closeTo(3.956e9, 0), circulated: expect.closeTo(2.9247e9, 0), at: T0 });
+    expect(s.excess).not.toBeCloseTo(s.ledger - s.total, 0); // never ledgerOld − totalNew
     expect(byPath.mock.calls.map((c) => new URL(String(c[0])).pathname).sort()).toEqual(["/dag/circulated-supply", "/dag/total-supply"]);
   });
   it("throws when total or circulated fails, never a mixed reading", async () => {

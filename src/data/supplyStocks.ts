@@ -4,21 +4,35 @@
 // All in $DAG (the L0 answers in datum, 1e8 per $DAG; the conversion is the server's).
 //   ledger     — every $DAG the ledger holds, staked or not (`totalDagAmount`)
 //   delegated  — the $DAG delegated to validators (`totalDelegatedAmount`)
-//   locked     — the ledger's excess over the total, both read IN THE LEDGER'S PASS (held as a value)
+//   excess     — the ledger's excess over the total, both read IN THE LEDGER'S PASS (held as a value)
 //   ledgerAt   — ms epoch the three above were read
 //   total      — the protocol's total supply (`total`)
 //   circulated — the supply that is liquid (`circulated`)
 //   at         — ms epoch total and circulated were read
 //
+// WHAT THE EXCESS HOLDS (read in Tessellation v3.6.2, 2026-12-09). `rewards-info`'s `totalDagAmount`
+// (CurrentDagSupply, `ledgerSupply` on) sums EVERY balance — the protocol's locked set included — every
+// token lock, the native allow-spend escrow, the active stakes' rewards and the PENDING WITHDRAWALS'
+// rewards; `/dag/total-supply` sums the balances and token locks and the active rewards with the locked
+// set LEFT OUT and no pending-withdrawal reward; `/dag/circulated-supply` the balances, locked set left
+// out. So the excess is NOT Locked: it is the locked set's own holdings, plus every delegator's
+// pending-withdrawal rewards (they wait in the unbonding queue beside their principal), plus the
+// allow-spend escrow and the locked set's own token locks (measured 2026-12-09: 83.15M = 81.25M of the
+// locked set's balances + 1.90M of the queue's rewards + ~5.6K). LOCKED is the locked set's own
+// balances, the exact reads the holder pass makes (`holderGroups.HolderPartition.locked`,
+// `lockedHoldings`), and the rest of the excess is STAKED (`stockPlanes`), so Liquid + Staked + Locked
+// is still the ledger. Without the locked set's balances Locked is not read, and Staked is a floor: it
+// cannot say how much of the excess is stake.
+//
 // TWO PASSES OF DIFFERENT AGES (2026-12-03). The ledger figure comes from L0's rate-limited
 // `/delegated-stakes/rewards-info`, read once every 10 minutes by the supply's sampler and stored
 // (`app/api/supply/stakeSample.ts`); total and circulated come from an open path and keep the
-// feed's window. So a reading is two readings, each dated. `locked` is HELD from the ledger's pass —
-// never `ledgerOld − totalNew`, which would drift by every $DAG minted since and slowly distort a
-// figure that is really constant. Liquid and Staked come from the fresh pass, and every share takes
-// the held ledger as its denominator. Σ planes = total_now + locked = ledger + the mint since
-// `ledgerAt`: the planes may exceed the held ledger by that much, which is expected, not a mismatch,
-// and nothing clamps or flags it.
+// feed's window. So a reading is two readings, each dated. `excess` is HELD from the ledger's pass —
+// never `ledgerOld − totalNew`, which would drift by every $DAG minted since and read the mint as
+// excess. Liquid and the total's part of Staked come from the fresh pass, and every share takes the
+// held ledger as its denominator. Σ planes = total_now + excess = ledger + the mint since `ledgerAt`:
+// the planes may exceed the held ledger by that much, which is expected, not a mismatch, and nothing
+// clamps or flags it.
 import { familyOf, tailOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import { LIQUID_TANKS, type LiquidTank } from "./supplyFacts";
 import { compactDag, percentWords } from "@/src/util/format";
@@ -26,7 +40,7 @@ import { compactDag, percentWords } from "@/src/util/format";
 export type SupplyStocks = {
   ledger: number;
   delegated: number;
-  locked: number;
+  excess: number;
   ledgerAt: number;
   total: number;
   circulated: number;
@@ -40,10 +54,10 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
 export function isSupplyStocks(v: unknown): v is SupplyStocks {
   if (!v || typeof v !== "object") return false;
   const o = v as Record<string, unknown>;
-  return [o.ledger, o.delegated, o.locked, o.ledgerAt, o.total, o.circulated, o.at].every(finite);
+  return [o.ledger, o.delegated, o.excess, o.ledgerAt, o.total, o.circulated, o.at].every(finite);
 }
 
-/** The newest of two readings, part by part: the ledger part (ledger, delegated, locked, ledgerAt)
+/** The newest of two readings, part by part: the ledger part (ledger, delegated, excess, ledgerAt)
  *  from whichever was read later, the flow part (total, circulated, at) likewise. A reading no newer
  *  than what is held in either part moves nothing (rule 10: a level moves only when a reading lands):
  *  the held object itself is answered, so a caller can tell; the incoming one is answered whole when
@@ -56,22 +70,30 @@ export function newerStocks(held: SupplyStocks | null, incoming: SupplyStocks): 
   const l = incoming.ledgerAt >= held.ledgerAt ? incoming : held;
   const f = incoming.at >= held.at ? incoming : held;
   if (l === incoming && f === incoming) return incoming;
-  return { ledger: l.ledger, delegated: l.delegated, locked: l.locked, ledgerAt: l.ledgerAt, total: f.total, circulated: f.circulated, at: f.at };
+  return { ledger: l.ledger, delegated: l.delegated, excess: l.excess, ledgerAt: l.ledgerAt, total: f.total, circulated: f.circulated, at: f.at };
 }
 
-/** The three planes the ledger is cut into. They sum to `ledger` plus the mint since `ledgerAt`. */
-export type StockPlanes = { liquid: number; staked: number; locked: number };
+/** The three planes the ledger is cut into. They sum to `ledger` plus the mint since `ledgerAt`.
+ *  `locked` is null when the locked set's balances were not read; `staked` is then a FLOOR
+ *  (`stakedFloor`): the part of the excess that is stake cannot be told from the locked set's. */
+export type StockPlanes = { liquid: number; staked: number; locked: number | null; stakedFloor: boolean };
 
-/** Cut the ledger once: liquid is the circulating supply, staked is what the total holds beyond
- *  it, and locked is the ledger's excess over the total as the ledger's own pass read it (held, see
- *  the header). Readings taken a moment apart can disagree; then staked clamps at 0 rather than
- *  going negative (and likewise locked). */
-export function stockPlanes(s: SupplyStocks): StockPlanes {
-  return {
-    liquid: s.circulated,
-    staked: Math.max(0, s.total - s.circulated),
-    locked: Math.max(0, s.locked),
-  };
+/** The locked set's own holdings, from the holder pass's exact balances: its two kinds summed, null
+ *  when either was not read (or the pass has not landed) — unknown, never a part of it. */
+export function lockedHoldings(locked: { noKey: number | null; frozen: number | null } | null | undefined): number | null {
+  return locked && locked.noKey != null && locked.frozen != null ? locked.noKey + locked.frozen : null;
+}
+
+/** Cut the ledger once: liquid is the circulating supply; locked is the locked set's own holdings
+ *  (`lockedHoldings`); staked is what the total holds beyond circulation plus the rest of the excess
+ *  (the pending withdrawals' rewards, the allow-spend escrow, the locked set's token locks — see the
+ *  header). With the locked set not read, locked is null and staked the total's part alone, a floor.
+ *  Readings taken a moment apart can disagree; then a part clamps at 0 rather than going negative. */
+export function stockPlanes(s: SupplyStocks, locked: number | null): StockPlanes {
+  const fromTotal = Math.max(0, s.total - s.circulated);
+  if (locked == null) return { liquid: s.circulated, staked: fromTotal, locked: null, stakedFloor: true };
+  const held = Math.max(0, locked);
+  return { liquid: s.circulated, staked: fromTotal + Math.max(0, s.excess - held), locked: held, stakedFloor: false };
 }
 
 /** What a holder partition gives the tanks (`holderGroups.HolderPartition` is one): each tank's
@@ -86,11 +108,14 @@ export type HolderLevels = {
   unreadNets: readonly string[];
   mismatch: number | null;
   stakedMismatch: number | null;
+  /** The locked set's two kinds as the holder pass read them (null: not read) — Locked's reading. */
+  locked: { noKey: number | null; frozen: number | null };
 };
 
 /** The tanks that have a reading source WITHOUT the holder groups: the liquid plane as ONE tank
- *  (Community, all of circulated supply), the staked plane as one (Community staked, the whole
- *  staked plane), and Locked. In this order, which is the plant's left to right. */
+ *  (Community, all of circulated supply), the staked plane as one (Community staked, the total's part of
+ *  the staked plane — a floor, `stockPlanes`), and Locked (not read: its balances are the holder
+ *  pass's). In this order, which is the plant's left to right. */
 export const READ_TANKS = ["liq.community", "stk.community", "locked"] as const satisfies readonly PlantId[];
 
 /** Every tank the holder groups read, in the plant's order: the seven liquid tanks, the staked tank
@@ -137,13 +162,14 @@ export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | nul
     for (const id of ids) out.set(id, null);
     return out;
   }
-  const p = stockPlanes(s);
+  const locked = holders ? lockedHoldings(holders.locked) : null;
+  const p = stockPlanes(s, locked);
   const reading = (amount: number, unread = 0): TankReading =>
     unread > 0 ? { amount, share: amount / s.ledger, floor: true } : { amount, share: amount / s.ledger };
   if (!holders) {
     out.set("liq.community", reading(p.liquid));
-    out.set("stk.community", reading(p.staked));
-    out.set("locked", reading(p.locked));
+    out.set("stk.community", reading(p.staked, 1)); // the total's part alone: a floor
+    out.set("locked", null);
     return out;
   }
   // A named tank: null when it has wallets and none of them was read (a cold stake cache), a floor
@@ -153,15 +179,22 @@ export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | nul
   // A network whose record was not read hides its wallets: Metagraphs is then a floor on both planes.
   const nets = holders.unreadNets.length;
   for (const id of ids) {
-    if (id === "locked") { out.set(id, reading(p.locked)); continue; }
+    if (id === "locked") { out.set(id, p.locked == null ? null : reading(p.locked)); continue; }
     const name = tailOf(id);
     if (name === "community") {
       // The remainder: a ceiling while any named wallet (or network) it subtracts was not read.
       const liq = familyOf(id) === "liq";
       const missing = nets + sumNamed(liq ? holders.unread.liquid : holders.unread.staked);
+      const mismatch = (liq ? holders.mismatch : holders.stakedMismatch) != null;
+      // Staked over a plane that is itself a floor (the locked set not read): a floor while nothing
+      // else bounds it, no reading once a ceiling or a disagreement would stand beside it.
+      if (!liq && p.stakedFloor) {
+        out.set(id, missing > 0 || mismatch ? null : reading(holders.staked.community, 1));
+        continue;
+      }
       const r = reading(liq ? holders.liquid.community : holders.staked.community);
       if (missing > 0) r.ceiling = true;
-      if ((liq ? holders.mismatch : holders.stakedMismatch) != null) r.disagree = true;
+      if (mismatch) r.disagree = true;
       out.set(id, r);
       continue;
     }

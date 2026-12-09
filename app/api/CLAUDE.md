@@ -420,7 +420,7 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   window, 6.5 s budget from the request's start). **The view stays up on its last reading** (2026-12-03):
   a pass that cannot complete is answered 200 with the last COMPLETE stocks reading the instance holds
   (`StocksHold`, `supply/stocks.ts`, in memory), its parts dated (`at` for total and circulated,
-  `ledgerAt` for the ledger, delegated and `locked`); a 503 `no-store` only when the instance has never
+  `ledgerAt` for the ledger, delegated and `excess`); a 503 `no-store` only when the instance has never
   held one. The ledger part is the STORED reading (`stake:mainnet:ledger`, read with the read-only token
   under a memo as long as the edge window; a failed store read, or a hash that lost its reading, is
   answered with the last reading the instance read), so a cold start completes as soon as total and
@@ -468,8 +468,10 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   reads the stored readings through `supply/stakeStore.ts` (the parse, the stored breaker, what may be
   served), which imports nothing from the gateway; the sampler module is the cron's alone. **No instance
   of this route asks anything on that path** (2026-12-08 — user: the ledger read moves to the cron): the budget is **6 `rewards-info` and 12 stake requests an hour IN ALL**, the sampler's
-  (below). `locked` is taken in the sampler's pass — the ledger less the total read just before it —
-  and carried as a value until the next ledger read (`src/data/supplyStocks.ts`).
+  (below). `excess` is taken in the sampler's pass — the ledger less the total read just before it —
+  and carried as a value until the next ledger read; it is NOT Locked (the locked set's balances, read
+  with the holder wallets, plus the pending withdrawals' rewards — `src/data/supplyStocks.ts`). A reading
+  stored before 2026-12-09 names it `locked`, and `stakeStore.storedLedger` reads either name.
   **Each wallet's stake is SAMPLED AND STORED** (2026-12-03, user: "can't we schedule this and store it
   as a complete fact in upstash"; `supply/stakeSample.ts`): no instance of this route asks L0 for a
   wallet's stake. The route reads the stored set (`stake:mainnet:wallets`, the read-only token, a memo
@@ -490,7 +492,7 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   claim), released when the run ends; a run that finds it held answers `{ state: "busy" }` and asks
   nothing, so two runs at once (a cron retry beside a manual hit) never both read the same due wallets.
   **Then it reads the LEDGER** (2026-12-08, `readLedger`): `/dag/total-supply` on the open path, then
-  `rewards-info` through the gateway, paired into `{ ledger, delegated, locked, at }` and written as
+  `rewards-info` through the gateway, paired into `{ ledger, delegated, excess, at }` and written as
   `reading` in `stake:mainnet:ledger` with `tried` — unless it was asked under 5 minutes ago
   (`LEDGER_GAP_MS`: every 10-minute run reads one, a re-run or a manual hit reads none); a total that
   does not land spends no `rewards-info`, and a failed read keeps the last reading. Then it reads

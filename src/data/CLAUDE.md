@@ -331,10 +331,18 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   `at` (its ledger part `ledgerAt`), and the one cut into Liquid, Staked and Locked. **`tankReadings` is the ONE source of every
   tank's amount, share and bound** — the scene's levels, the readouts, the explorer rows and the cards all
   read it, so none can state a figure another does not. **A reading is two passes of different ages**
-  (2026-12-03): the ledger part (`ledger`, `delegated`, `locked`, dated `ledgerAt`) is read every
-  10 minutes off a rate-limited path by the sampler and stored, total and circulated (dated `at`) every window; `locked` is HELD from
+  (2026-12-03): the ledger part (`ledger`, `delegated`, `excess`, dated `ledgerAt`) is read every
+  10 minutes off a rate-limited path by the sampler and stored, total and circulated (dated `at`) every window; `excess` is HELD from
   the ledger's own pass (ledger − that pass's total, never `ledgerOld − totalNew`), shares divide by the
   held ledger, and Σ planes may exceed it by the mint since `ledgerAt` — expected, never a mismatch.
+  **The excess is NOT Locked** (read in Tessellation v3.6.2, 2026-12-09): `rewards-info`'s ledger counts
+  every balance, the locked set's included, and the pending withdrawals' rewards and the allow-spend escrow,
+  where `/dag/total-supply` leaves the locked set out and counts no pending reward. So **Locked is the
+  locked set's own balances** — the holder pass's exact reads (`HolderPartition.locked`, `lockedHoldings`)
+  — and the rest of the excess (the unbonding queue's rewards, beside their principal, and ~5.6K of escrow
+  and the locked set's token locks) is **Staked**, Community's remainder taking it (`stockPlanes`). Until
+  the locked set is read Locked is unread and Staked a floor; the Supply card, the vitals' cut and the
+  note state no cut until then. 2026-12-09: Locked 81.25M (2.0%), the excess 83.15M.
   `newerStocks` takes each part only when newer, so a held or older answer moves no level; the band's
   Supply cell is dated by `ledgerAt`, the time of the figure it shows.
 - **Who holds it** (`holderGroups.ts`, `partitionHolders`): one wallet, ONE group, the first source that

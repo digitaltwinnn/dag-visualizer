@@ -37,7 +37,7 @@ const stocksAnswers: Record<string, unknown> = {
   "/dag/circulated-supply": { circulated: 292470000000000000 },
 };
 /** The ledger reading the sampler stored: read a minute before the test's clock starts. */
-const LEDGER = { ledger: 4.04e9, delegated: 1.0e9, locked: 0.084e9, at: 900_000 };
+const LEDGER = { ledger: 4.04e9, delegated: 1.0e9, excess: 0.084e9, at: 900_000 };
 const KUCOIN = "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2";
 
 /** The whole upstream: the stocks, DAGScan (one exchange wallet), the explorer and the stake reads. */
@@ -90,7 +90,7 @@ describe("/api/live/supply", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe(cacheControl(cacheWindow(60_000)));
     const body = await res.json();
-    expect(body.stocks).toMatchObject({ ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, locked: 0.084e9, ledgerAt: LEDGER.at }); // the stored ledger part, as it stands
+    expect(body.stocks).toMatchObject({ ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, excess: 0.084e9, ledgerAt: LEDGER.at }); // the stored ledger part, as it stands
     expect(body.limits).toEqual({ ledgerAt: body.stocks.ledgerAt, stakeAt: null, breakerOpenUntil: null });
     expect(body.memoAgeMs).toBe(0);
     expect(body.holders.labelsOk).toBe(true);
@@ -259,7 +259,7 @@ describe("/api/live/supply", () => {
     expect(body.stocks.at).toBeGreaterThan(first.stocks.at);
     expect(body.stocks.total).toBeCloseTo(3.957e9, 0);
     expect(body.stocks.ledgerAt).toBe(LEDGER.at);
-    expect(body.stocks.locked).toBe(LEDGER.locked); // the sampler's, never ledger − the new total
+    expect(body.stocks.excess).toBe(LEDGER.excess); // the sampler's, never ledger − the new total
     await vi.advanceTimersByTimeAsync(61_000);
     ledgerHash.down = false;
     ledgerHash.value = null; // a hash gone

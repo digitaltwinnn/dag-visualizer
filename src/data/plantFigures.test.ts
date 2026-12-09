@@ -3,7 +3,7 @@ import { plantFigure } from "./plantFigures";
 import { tankReadings, type SupplyStocks, type TankReading } from "./supplyStocks";
 import type { PlantId } from "@/src/engine/domain/plantLayout";
 
-const stocks: SupplyStocks = { ledger: 1000, delegated: 200, locked: 100, ledgerAt: 1, total: 900, circulated: 600, at: 1 };
+const stocks: SupplyStocks = { ledger: 1000, delegated: 200, excess: 100, ledgerAt: 1, total: 900, circulated: 600, at: 1 };
 const read = tankReadings(stocks);
 const of = (rows: [PlantId, TankReading | null][]) => new Map<PlantId, TankReading | null>(rows);
 

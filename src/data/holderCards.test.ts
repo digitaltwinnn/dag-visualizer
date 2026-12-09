@@ -3,7 +3,7 @@ import { partitionHolders, type MetagraphWallet, type WalletReading } from "./ho
 import { groupStakeAt, groupStaked, bracketHoldings, bracketTanks, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 
-const S: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, locked: 0.084e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
+const S: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, excess: 0.084e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
 const DOR = "DAG0CyySf35ftDQDQBnd1bdQ9aPyUdacMghpnCuM", SWAP = "DAG7X5idd4aLfp4XC6WQdG1eDfR3LGPVEwtUUB2W";
 const DOR_OWNER = "DAG0o6WSyvc7XfzujwJB1e25mfyzgXoLYDD6wqnk", SWAP_STAKING = "DAG6w5m3bBG1VQKRyJdULzTGWT3azidb5w7eoHrb";
 const METAS: MetagraphWallet[] = [

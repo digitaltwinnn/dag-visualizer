@@ -7,7 +7,7 @@ import { BREAKER_MS, storedLedger, storedStakes } from "./stakeStore";
 
 const KEY = stakeWalletsKeyOf();
 const LEDGER_KEY = stakeLedgerKeyOf();
-const PART = { ledger: 4.04e9, delegated: 1e9, locked: 0.084e9 };
+const PART = { ledger: 4.04e9, delegated: 1e9, excess: 0.084e9 };
 const [A, B, C, D] = ["DAGa", "DAGb", "DAGc", "DAGd"];
 const amounts = (n: number): StakeAmounts => ({ staked: n, accrued: 1, unbonding: 2 });
 
@@ -180,11 +180,11 @@ describe("runStakeSample — the ledger reading, one a run", () => {
 });
 
 describe("readLedger — the total first, then rewards-info, paired", () => {
-  it("reads /dag/total-supply on the open path before asking the gateway, and pairs locked with it", async () => {
+  it("reads /dag/total-supply on the open path before asking the gateway, and pairs the excess with it", async () => {
     const order: string[] = [];
     const getJson = async (u: string) => { order.push(new URL(u).pathname); return { total: 395600000000000000 }; };
     const gate = { ledger: async () => { order.push("rewards-info"); return { totalDagAmount: 404000000000000000, totalDelegatedAmount: 100000000000000000 }; } };
-    expect(await readLedger(getJson, gate, "https://l0.test")).toEqual({ ledger: 4.04e9, delegated: 1e9, locked: expect.closeTo(0.084e9, 0) });
+    expect(await readLedger(getJson, gate, "https://l0.test")).toEqual({ ledger: 4.04e9, delegated: 1e9, excess: expect.closeTo(0.084e9, 0) });
     expect(order).toEqual(["/dag/total-supply", "rewards-info"]);
     // A total that does not land spends no rewards-info.
     order.length = 0;

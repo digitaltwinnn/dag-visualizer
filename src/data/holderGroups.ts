@@ -12,7 +12,9 @@
 // THE PARTITION. A named tank holds its wallets' LIQUID balances; Community's liquid tank is circulated
 // supply less every named one (the remainder, so the liquid tanks sum to circulated by construction).
 // Each liquid tank's STAKED tank (one per container, so Team has three) holds its wallets' stake principal, accrued rewards and unbonding
-// withdrawals (L0 `/delegated-stakes/{a}/info`); Community staked is the staked plane less the others.
+// withdrawals (L0 `/delegated-stakes/{a}/info`); Community staked is the staked plane less the others —
+// the plane cut with the locked set's balances read here (`stockPlanes`), so it holds the rest of the
+// ledger's excess over the total, every pending withdrawal's rewards among it (`supplyStocks.ts`).
 // Rule 10 throughout:
 //   · readings taken a moment apart can disagree — Community never goes negative; the excess is
 //     stated as `mismatch`;
@@ -28,7 +30,7 @@
 import type { HolderGroup, LiquidTank } from "./supplyFacts";
 import type { MonthRead } from "./supplyMonth";
 import { LIQUID_TANKS, LOCKED_ADDRESSES, STRANDED_STARDUST, TEAM_WALLETS } from "./supplyFacts";
-import { stockPlanes, type SupplyStocks } from "./supplyStocks";
+import { lockedHoldings, stockPlanes, type SupplyStocks } from "./supplyStocks";
 
 /**
  * DAGScan's labels, one table (the spec's "one table with a test"). The strings are DAGScan's own,
@@ -198,7 +200,7 @@ export function partitionHolders(stocks: SupplyStocks, wallets: readonly WalletR
   liquid.community = Math.max(0, stocks.circulated - named);
   let namedStake = 0;
   for (const t of LIQUID_TANKS) if (t !== "community") namedStake += staked[t];
-  const plane = stockPlanes(stocks).staked;
+  const plane = stockPlanes(stocks, lockedHoldings({ noKey, frozen })).staked;
   staked.community = Math.max(0, plane - namedStake);
 
   return {

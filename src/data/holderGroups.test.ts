@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { LOCKED_ADDRESSES, STRANDED_STARDUST } from "./supplyFacts";
-import { stockPlanes, type SupplyStocks } from "./supplyStocks";
+import { lockedHoldings, stockPlanes, type SupplyStocks } from "./supplyStocks";
 import {
   LABEL_GROUPS, communityAddresses, exchangeName, feeDiscount, groupOf, isHolderPartition, partitionHolders, repartition,
   type MetagraphWallet, type WalletReading,
 } from "./holderGroups";
 
-const STOCKS: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, locked: 0.084e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
+// The excess over the total holds the locked set's balances (84.03M in WALLETS below) and the pending
+// withdrawals' rewards (`supplyStocks.ts`): 2M of them here.
+const STOCKS: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, excess: 0.08603e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
 
 const DOR = "DAG0CyySf35ftDQDQBnd1bdQ9aPyUdacMghpnCuM";
 const DOR_OWNER = "DAG0o6WSyvc7XfzujwJB1e25mfyzgXoLYDD6wqnk";
@@ -42,6 +44,8 @@ const WALLETS: WalletReading[] = [
   w(STRANDED_STARDUST, "Stardust Collective", 43_430_294.88, null),
   ...FROZEN_SIX.map((a) => w(a, null, 40.6e6 / 6, null)),
 ];
+/** The staked plane cut with the locked set's balances the WALLETS pass reads. */
+const PLANE = () => stockPlanes(STOCKS, lockedHoldings(partitionHolders(STOCKS, WALLETS, true).locked)).staked;
 
 const sum = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
 
@@ -87,7 +91,7 @@ describe("partitionHolders — every $DAG counted once", () => {
   });
   it("sum of the staked tanks is the staked plane (Community staked is the remainder)", () => {
     const p = partitionHolders(STOCKS, WALLETS, true);
-    expect(sum(p.staked)).toBeCloseTo(stockPlanes(STOCKS).staked, 0);
+    expect(sum(p.staked)).toBeCloseTo(PLANE(), 0);
     expect(p.staked.foundation).toBeCloseTo(18.87e6, 0);
     expect(p.staked.treasury).toBe(0);
     expect(p.staked.stardust).toBe(0);
@@ -159,11 +163,27 @@ describe("partitionHolders — every $DAG counted once", () => {
   });
 });
 
+describe("partitionHolders — the staked plane holds the excess beyond the locked set", () => {
+  it("Community staked takes the pending withdrawals' rewards: the excess less the locked set's own balances", () => {
+    const p = partitionHolders(STOCKS, WALLETS, true);
+    const held = lockedHoldings(p.locked)!;
+    expect(held).toBeCloseTo(84.03e6, -3);
+    expect(PLANE()).toBeCloseTo(STOCKS.total - STOCKS.circulated + (STOCKS.excess - held), 0);
+    const noExcess = partitionHolders({ ...STOCKS, excess: held }, WALLETS, true);
+    expect(p.staked.community - noExcess.staked.community).toBeCloseTo(STOCKS.excess - held, 0);
+  });
+  it("with the locked set not read, the plane is the total's part alone (a floor, `tankReadings` says so)", () => {
+    const p = partitionHolders(STOCKS, WALLETS.filter((x) => x.address !== STRANDED_STARDUST), true);
+    expect(lockedHoldings(p.locked)).toBeNull();
+    expect(sum(p.staked)).toBeCloseTo(STOCKS.total - STOCKS.circulated, 0);
+  });
+});
+
 describe("partitionHolders — the stake, read apart and older", () => {
   const cold = WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null, stakeAt: null }));
   it("no stored stake set yet: no named group's stake is read, and Community staked holds the whole staked plane", () => {
     const p = partitionHolders(STOCKS, cold, true);
-    expect(p.staked.community).toBeCloseTo(stockPlanes(STOCKS).staked, 0);
+    expect(p.staked.community).toBeCloseTo(PLANE(), 0);
     expect(p.read.staked).toEqual({ treasury: 0, stardust: 0, foundation: 0, exchanges: 0, bridge: 0, metagraphs: 0, community: 0 });
     expect(p.unread.staked).toMatchObject({ treasury: 2, stardust: 2, foundation: 1 });
     expect(p.partial).toBe(true);
@@ -186,7 +206,7 @@ describe("partitionHolders — the stake, read apart and older", () => {
     const big = WALLETS.map((x) => (x.label === "Team Foundation" ? { ...x, staked: 2e9 } : x));
     const p = partitionHolders(STOCKS, big, true);
     expect(p.staked.community).toBe(0);
-    expect(p.stakedMismatch).toBeCloseTo(2e9 + 2.87e6 + 1.15e6 - stockPlanes(STOCKS).staked, 0);
+    expect(p.stakedMismatch).toBeCloseTo(2e9 + 2.87e6 + 1.15e6 - PLANE(), 0);
     expect(partitionHolders(STOCKS, WALLETS, true).stakedMismatch).toBeNull();
   });
   it("carries when its wallets were read, and re-cuts them against fresher stocks", () => {
@@ -209,7 +229,9 @@ describe("partitionHolders — the stake, read apart and older", () => {
     expect(q.liquid.community).toBeCloseTo(p.liquid.community, 0);
     expect(q.mismatch).toBeNull();
     expect(q.stakedMismatch).toBeNull();
-    expect(stockPlanes(fresh).locked).toBe(STOCKS.locked); // held, not ledger − the new total
+    const held = lockedHoldings(p.locked);
+    expect(stockPlanes(fresh, held).locked).toBe(held); // the locked set's balances, never ledger − the new total
+    expect(stockPlanes(fresh, held).staked - stockPlanes(STOCKS, held).staked).toBeCloseTo(2e6, 0); // the excess held
   });
   it("a partition every reader can use is recognised, and a malformed one is not", () => {
     const p = partitionHolders(STOCKS, WALLETS, true);

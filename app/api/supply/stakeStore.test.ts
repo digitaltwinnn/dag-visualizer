@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BREAKER_MS, LEDGER_MAX_AGE_MS, ledgerCurrent, pathShutUntil, servedStakes, storedLedger, storedStakes } from "./stakeStore";
 
-const PART = { ledger: 4.04e9, delegated: 1e9, locked: 0.084e9 };
+const PART = { ledger: 4.04e9, delegated: 1e9, excess: 0.084e9 };
 const [A, B, C] = ["DAGa", "DAGb", "DAGc"];
 
 describe("pathShutUntil — either key's refusal", () => {
@@ -30,6 +30,11 @@ describe("the stored set, read back", () => {
     expect(storedLedger({ reading: JSON.stringify({ ...PART, at: 4 }) }).reading).toEqual({ ...PART, at: 4 });
     expect(storedLedger({ reading: { ...PART, at: "x" } }).reading).toBeNull();
     expect(storedLedger(null)).toEqual({ reading: null, triedAt: null, refusedAt: null });
+  });
+  it("reads a reading stored before 2026-12-09, whose excess was named `locked`, as the same excess", () => {
+    const before = { ledger: PART.ledger, delegated: PART.delegated, locked: PART.excess, at: 4 };
+    expect(storedLedger({ reading: before }).reading).toEqual({ ...PART, at: 4 });
+    expect(storedLedger({ reading: JSON.stringify(before) }).reading).toEqual({ ...PART, at: 4 });
   });
   it("serves no stake until the set has been round, then each wallet's reading", () => {
     const reading = { staked: 1, accrued: 2, unbonding: 3, at: 4 };

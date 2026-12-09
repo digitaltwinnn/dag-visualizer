@@ -25,7 +25,7 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { METAGRAPHS } from "@/src/engine/config";
 import { UNLISTED_FEE_LINE } from "@/src/engine/domain/plantLayout";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
-import { sharePercent, stockPlanes } from "@/src/data/supplyStocks";
+import { lockedHoldings, sharePercent, stockPlanes } from "@/src/data/supplyStocks";
 import type { MintClass } from "@/src/data/supplyFacts";
 import { INFLATION_BASIS, inflationFigure } from "@/src/data/supplyWindow";
 import { monthFeeLines, monthInflation, monthIssued, monthIssuedBy, monthRemoved } from "@/src/data/supplyMonth";
@@ -78,8 +78,10 @@ export default function SupplyCells({ accent }: { accent: string }) {
     const by = monthIssuedBy(issued);
     return byCount(MINT_ROWS.map((m) => ({ key: m.cls, label: m.label, count: by[m.cls] })));
   }, [issued]);
-  const planes = stocks ? stockPlanes(stocks) : null;
-  // Each part's share of the ledger supply, high to low.
+  const cut = stocks ? stockPlanes(stocks, lockedHoldings(supply?.holders?.locked)) : null;
+  // Each part's share of the ledger supply, high to low — once the cut is whole: Locked is the locked
+  // set's balances the holder pass reads, and until it has the cell says "reading…" (rule 10).
+  const planes = cut && cut.locked != null ? { liquid: cut.liquid, staked: cut.staked, locked: cut.locked } : null;
   const planeRows = planes && stocks ? byCount(PLANES.map((p) => ({ key: p.key, label: p.label, count: planes[p.key] / stocks.ledger }))) : null;
 
   // THE NET INFLATION (user, 2026-12-07: "Instead of Fees divided by Mint vitals, show inflation also …

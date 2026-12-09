@@ -13,7 +13,7 @@ import { warmCandidates } from "./warm";
 
 const NOW = Date.UTC(2026, 11, 5, 10, 0);
 const NET = METAGRAPHS[0]!;
-const STOCKS = { ledger: 4_000, delegated: 900, locked: 80, ledgerAt: 1, total: 3_920, circulated: 2_900, at: 2 };
+const STOCKS = { ledger: 4_000, delegated: 900, excess: 80, ledgerAt: 1, total: 3_920, circulated: 2_900, at: 2 };
 const H = 3_600_000;
 // The 720 hours ending at 09:00 UTC: `to` is the last global before that edge.
 const END = NOW - H;
@@ -58,9 +58,10 @@ describe("the Supply note's source", () => {
       "$DAG removed in fees in the last 30 days: 2",
       `${NET.name} fees in the last 30 days, in $DAG: 2`,
       "The supply, in $DAG: 4K",
-      "Liquid share of the supply: 72.5%",
       "Span length: 30 days",
     ]));
+    // No holder pass, no locked set read: the cut is not stated (Locked is the locked set's balances).
+    expect(said.some((l) => l.startsWith("Liquid share"))).toBe(false);
     expect(out.spanTo).toBe(END);
     expect(out.spanFrom).toBe(END - 720 * H);
     expect(out.label).toBe(SUPPLY_WHOLE);

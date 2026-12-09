@@ -8,7 +8,7 @@ import { plantName } from "./plantNames";
 import { MINT_CLASSES, type MintClass } from "./supplyFacts";
 import { monthFeeLines, monthInflation, monthIssued, monthIssuedBy, monthRemoved, type MonthRead } from "./supplyMonth";
 import { supplyHolderRows } from "./supplyRows";
-import { sharePercent, stockPlanes, tankReadings, type SupplyStocks } from "./supplyStocks";
+import { lockedHoldings, sharePercent, stockPlanes, tankReadings, type SupplyStocks } from "./supplyStocks";
 import { inflationFigure } from "./supplyWindow";
 
 // THE SUPPLY VIEW'S NOTE FACTS (2026-12-05; on the LAST 30 DAYS since 2026-12-08 — user decision: the
@@ -80,10 +80,13 @@ export function supplyNoteFacts(input: SupplyNoteInput): { facts: Fact[]; names:
 
   // THE STOCK: the ledger supply and its cut.
   facts.push(dag("The supply, in $DAG", stocks.ledger));
-  const planes = stockPlanes(stocks);
-  facts.push(shareFact("Liquid share of the supply", planes.liquid / stocks.ledger));
-  facts.push(shareFact("Staked share of the supply", planes.staked / stocks.ledger));
-  facts.push(shareFact("Locked share of the supply", planes.locked / stocks.ledger));
+  // The cut is stated whole or not at all: Locked is the locked set's balances the holder pass read.
+  const planes = stockPlanes(stocks, lockedHoldings(input.holders?.locked));
+  if (planes.locked != null) {
+    facts.push(shareFact("Liquid share of the supply", planes.liquid / stocks.ledger));
+    facts.push(shareFact("Staked share of the supply", planes.staked / stocks.ledger));
+    facts.push(shareFact("Locked share of the supply", planes.locked / stocks.ledger));
+  }
 
   // WHO HOLDS IT: the explorer's rows, high to low, each liquid and staked together; a bounded one is left out.
   const holders: string[] = [];

@@ -6,12 +6,12 @@
 // reads the stored readings. No visitor, preview or dev server asks anything on that path.
 //
 // THE LEDGER (`stake:mainnet:ledger`, `trends/keys.ts`), one current reading:
-//   reading    JSON { ledger, delegated, locked, at }   the last reading that landed, in $DAG
+//   reading    JSON { ledger, delegated, excess, at }   the last reading that landed, in $DAG
 //   tried      ms epoch   when `rewards-info` was last asked
 //   _refused   ms epoch   when the path last refused this read (403 / 429)
 // A run asks `rewards-info` once, unless it was asked under `LEDGER_GAP_MS` ago (a re-run or a manual
 // hit never doubles the cron's pace), and only after `/dag/total-supply` (an open path) has landed:
-// `locked` is the ledger less THAT total (`stocks.ledgerPartOf`). A failed read keeps the last reading.
+// `excess` is the ledger less THAT total (`stocks.ledgerPartOf`). A failed read keeps the last reading.
 //
 // THE WALLETS (`stake:mainnet:wallets`), one current reading per wallet:
 //   <address>        JSON { staked, accrued, unbonding, at }   the last reading that landed, in $DAG

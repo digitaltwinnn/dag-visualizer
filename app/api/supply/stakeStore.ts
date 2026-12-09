@@ -11,7 +11,8 @@
 // (`src/data/noImportCycles.test.ts`).
 //
 // The hashes' fields (`stakeSample.ts` writes them, its header has the design):
-//   ledger   reading (JSON { ledger, delegated, locked, at }), tried, _refused
+//   ledger   reading (JSON { ledger, delegated, excess, at }), tried, _refused — a reading stored before
+//            2026-12-09 names `excess` `locked` (the same figure, ledger − that pass's total): read as it
 //   wallets  <address> (JSON { staked, accrued, unbonding, at }), tried.<address>, _cycle, _refused
 import type { StoredHash } from "../trends/store";
 import type { LedgerReading } from "./stocks";
@@ -79,7 +80,17 @@ function parsedReading<K extends string>(v: unknown, keys: readonly K[]): Record
 }
 
 const STAKE_KEYS = ["staked", "accrued", "unbonding", "at"] as const;
-const LEDGER_KEYS = ["ledger", "delegated", "locked", "at"] as const;
+const LEDGER_KEYS = ["ledger", "delegated", "excess", "at"] as const;
+/** A ledger reading stored before 2026-12-09 named its excess `locked` (it was misread as Locked). */
+const LEDGER_KEYS_BEFORE = ["ledger", "delegated", "locked", "at"] as const;
+
+/** A stored ledger reading in either naming. */
+function ledgerReading(v: unknown): LedgerReading | null {
+  const now = parsedReading(v, LEDGER_KEYS);
+  if (now) return now;
+  const before = parsedReading(v, LEDGER_KEYS_BEFORE);
+  return before ? { ledger: before.ledger, delegated: before.delegated, excess: before.locked, at: before.at } : null;
+}
 
 /** The wallets hash as HGETALL hands it back, parsed. An absent hash is an empty set. */
 export function storedStakes(hash: StoredHash | null): StoredStakes {
@@ -102,7 +113,7 @@ export function storedStakes(hash: StoredHash | null): StoredStakes {
  *  no reading. */
 export function storedLedger(hash: StoredHash | null): StoredLedger {
   const h = hash ?? {};
-  return { reading: parsedReading(h[FIELD.reading], LEDGER_KEYS), triedAt: num(h[FIELD.ledgerTried]), refusedAt: num(h[FIELD.refused]) };
+  return { reading: ledgerReading(h[FIELD.reading]), triedAt: num(h[FIELD.ledgerTried]), refusedAt: num(h[FIELD.refused]) };
 }
 
 /** Until when the path stands shut by a refusal either key stored (ms epoch), or null when neither

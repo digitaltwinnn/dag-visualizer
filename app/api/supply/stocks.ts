@@ -10,8 +10,9 @@
 // 10-minute sampler reads it with that run's total and stores it (`stakeSample.ts`, `ledgerPartOf`
 // below takes the pair), and the route hands `readStocks` the stored reading. Total and circulated
 // are read here on every pass. A pass is COMPLETE when total and circulated landed and a stored
-// ledger reading stands. `locked` is taken in the ledger's own pass (ledger − THAT pass's total) and
-// carried as a value (`src/data/supplyStocks.ts` says why). A pass that cannot complete throws; the
+// ledger reading stands. `excess` is taken in the ledger's own pass (ledger − THAT pass's total) and
+// carried as a value; it is NOT Locked — the locked set's holdings plus the pending withdrawals' rewards
+// and a little escrow (`src/data/supplyStocks.ts` says what it holds and how it is cut). A pass that cannot complete throws; the
 // route then serves the last complete reading the instance holds (`StocksHold`), dated.
 import { HOSTS } from "@/src/engine/config";
 import { newerStocks, type SupplyStocks } from "@/src/data/supplyStocks";
@@ -21,7 +22,7 @@ const DATUM = 1e8;
 export type GetJson = (url: string) => Promise<unknown>;
 
 /** The ledger part of a stocks reading: what the sampler stores, and when `rewards-info` landed. */
-export type LedgerReading = Pick<SupplyStocks, "ledger" | "delegated" | "locked"> & { at: number };
+export type LedgerReading = Pick<SupplyStocks, "ledger" | "delegated" | "excess"> & { at: number };
 
 const datum = (v: unknown, what: string): number => {
   if (typeof v !== "number" || !Number.isFinite(v) || v < 0) throw new Error(`supply: ${what} is not an amount`);
@@ -34,13 +35,13 @@ export function totalOf(body: unknown): number {
   return datum(field(body, "total"), "total");
 }
 
-/** The ledger part from a `rewards-info` answer and the total read IN THE SAME PASS — locked is the
+/** The ledger part from a `rewards-info` answer and the total read IN THE SAME PASS — `excess` is the
  *  ledger's excess over that total, the only pairing that does not drift. Throws on a body that is
  *  not a reading. */
 export function ledgerPartOf(rewards: unknown, total: number): Omit<LedgerReading, "at"> {
   const ledger = datum(field(rewards, "totalDagAmount"), "totalDagAmount");
   const delegated = datum(field(rewards, "totalDelegatedAmount"), "totalDelegatedAmount");
-  return { ledger, delegated, locked: Math.max(0, ledger - total) };
+  return { ledger, delegated, excess: Math.max(0, ledger - total) };
 }
 
 /** One complete stocks reading: this pass's total and circulated, and the stored ledger part. Throws
@@ -56,7 +57,7 @@ export async function readStocks(
   const [t, c] = await Promise.all([getJson(`${l0}/dag/total-supply`), getJson(`${l0}/dag/circulated-supply`)]);
   const total = totalOf(t);
   const circulated = datum(field(c, "circulated"), "circulated");
-  return { ledger: ledger.ledger, delegated: ledger.delegated, locked: ledger.locked, ledgerAt: ledger.at, total, circulated, at: now() };
+  return { ledger: ledger.ledger, delegated: ledger.delegated, excess: ledger.excess, ledgerAt: ledger.at, total, circulated, at: now() };
 }
 
 /** The instance's last COMPLETE stocks reading, kept part by part (`newerStocks`): an older answer

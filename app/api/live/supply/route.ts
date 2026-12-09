@@ -12,7 +12,7 @@ import { readStore } from "../../trends/store";
 import { getJson, memo } from "../upstream";
 import { cacheControl, cacheWindow } from "../windows";
 
-// The supply stocks (total, circulated, ledger, delegated, locked), read from the global L0, and the
+// The supply stocks (total, circulated, ledger, delegated and the ledger's excess over the total), read from the global L0, and the
 // holder groups cut from them (`partitionHolders`: DAGScan's labels, the protocol's team list, each
 // listed metagraph's wallets, every balance from the block explorer). Memoised and edge-cached for the
 // client's 60 s poll.

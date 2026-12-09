@@ -369,7 +369,7 @@ describe("NetworkData supply feed", () => {
     vi.useFakeTimers();
     let held = false;
     let ping: () => void = () => {};
-    const stocks = { ledger: 4, delegated: 1, locked: 1, ledgerAt: 0, total: 3, circulated: 2, at: 0 };
+    const stocks = { ledger: 4, delegated: 1, excess: 1, ledgerAt: 0, total: 3, circulated: 2, at: 0 };
     const f = vi.fn(async (_u: string) => new Response(JSON.stringify({ stocks, memoAgeMs: 0 })));
     vi.stubGlobal("fetch", f);
     const nd = new NetworkData();
@@ -390,7 +390,7 @@ describe("NetworkData supply feed", () => {
     vi.unstubAllGlobals();
   });
   it("carries the 30-day reading, keeps the newer one, and keeps it through an answer without one", async () => {
-    const stocks = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 0, total: 3.9e9, circulated: 2.9e9, at: 0 };
+    const stocks = { ledger: 4e9, delegated: 1e9, excess: 0.1e9, ledgerAt: 0, total: 3.9e9, circulated: 2.9e9, at: 0 };
     const month = (toTs: number) => ({
       from: { ordinal: 1, epoch: 10, ts: 1_000 }, to: { ordinal: 7, epoch: 11, ts: toTs }, tipEpoch: 11,
       hours: 720, measured: 720, measuredFees: 1, fees: { byNet: { dor: 1 }, unlisted: 0, transfers: 0 },
@@ -405,7 +405,7 @@ describe("NetworkData supply feed", () => {
     vi.unstubAllGlobals();
   });
   it("carries the holder groups beside the stocks; a malformed partition reads as none", async () => {
-    const stocks = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 0, total: 3.9e9, circulated: 2.9e9, at: 0 };
+    const stocks = { ledger: 4e9, delegated: 1e9, excess: 0.1e9, ledgerAt: 0, total: 3.9e9, circulated: 2.9e9, at: 0 };
     const holders = partitionHolders(stocks, [], true);
     const bad = { liquid: {}, staked: {}, unread: {}, wallets: [] }; // would throw in every renderer
     for (const [body, want] of [[holders, holders], [bad, null]] as const) {
@@ -417,7 +417,7 @@ describe("NetworkData supply feed", () => {
     }
   });
   it("keeps the last partition when an answer carries none, re-cut against the fresh stocks", async () => {
-    const s1 = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 1, total: 3.9e9, circulated: 2.9e9, at: 1 };
+    const s1 = { ledger: 4e9, delegated: 1e9, excess: 0.1e9, ledgerAt: 1, total: 3.9e9, circulated: 2.9e9, at: 1 };
     const s2 = { ...s1, circulated: 2.95e9, at: 2 };
     const wallets = [{ address: "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2", label: "Kucoin Exchange", meta: null, liquid: 5e8, staked: 0, accrued: 0, unbonding: 0 }];
     const h1 = partitionHolders(s1, wallets, true, { at: 1 });
@@ -436,7 +436,7 @@ describe("NetworkData supply feed", () => {
     vi.unstubAllGlobals();
   });
   it("a 503 or a failed poll keeps the last reading, stocks AND holders, and reports the poll failed", async () => {
-    const s1 = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 1, total: 3.9e9, circulated: 2.9e9, at: 1 };
+    const s1 = { ledger: 4e9, delegated: 1e9, excess: 0.1e9, ledgerAt: 1, total: 3.9e9, circulated: 2.9e9, at: 1 };
     const h1 = partitionHolders(s1, [], true, { at: 1 });
     const replies: (() => Response)[] = [
       () => new Response(JSON.stringify({ stocks: s1, holders: h1, memoAgeMs: 0 })),
@@ -459,7 +459,7 @@ describe("NetworkData supply feed", () => {
     vi.unstubAllGlobals();
   });
   it("a repeat 200 with the same reading times moves nothing and announces nothing", async () => {
-    const s1 = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 1, total: 3.9e9, circulated: 2.9e9, at: 1 };
+    const s1 = { ledger: 4e9, delegated: 1e9, excess: 0.1e9, ledgerAt: 1, total: 3.9e9, circulated: 2.9e9, at: 1 };
     const body = JSON.stringify({ stocks: s1, holders: partitionHolders(s1, [], true, { at: 1 }), memoAgeMs: 0 });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(body)));
     const nd = new NetworkData();
@@ -474,7 +474,7 @@ describe("NetworkData supply feed", () => {
     vi.unstubAllGlobals();
   });
   it("a strictly newer partition replaces the held one; one read at the same time beside moved stocks is taken whole", async () => {
-    const s1 = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: 1, total: 3.9e9, circulated: 2.9e9, at: 1 };
+    const s1 = { ledger: 4e9, delegated: 1e9, excess: 0.1e9, ledgerAt: 1, total: 3.9e9, circulated: 2.9e9, at: 1 };
     const s2 = { ...s1, circulated: 2.95e9, at: 2 };
     const kucoin = (liquid: number) => [{ address: "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2", label: "Kucoin Exchange", meta: null, liquid, staked: 0, accrued: 0, unbonding: 0, stakeAt: null }];
     const replies = [
@@ -495,7 +495,7 @@ describe("NetworkData supply feed", () => {
   });
   it("a 200 carrying an OLDER reading moves nothing; each part is taken only when newer; the poll is dated by the reading", async () => {
     const now = Date.now();
-    const held = { ledger: 4e9, delegated: 1e9, locked: 0.1e9, ledgerAt: now - 300_000, total: 3.9e9, circulated: 2.9e9, at: now - 1000 };
+    const held = { ledger: 4e9, delegated: 1e9, excess: 0.1e9, ledgerAt: now - 300_000, total: 3.9e9, circulated: 2.9e9, at: now - 1000 };
     const h = partitionHolders(held, [], true, { at: now - 1000 });
     const older = { ...held, ledger: 3e9, total: 3.8e9, ledgerAt: now - 900_000, at: now - 60_000 };
     const newFlow = { ...older, total: 3.91e9, circulated: 2.91e9, at: now }; // a fresh flow beside an older ledger
