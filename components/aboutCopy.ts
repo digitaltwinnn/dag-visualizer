@@ -338,8 +338,12 @@ export const ABOUT: Record<Mode, { title: string; eyebrow: string; text: string;
     // REWRITTEN 2026-12-08 for the PR: fees are not "locked away" — the protocol takes a fee out of the
     // supply and pays it to no one (src/data/CLAUDE.md, "The supply"). Plain words, as the scene says
     // it: new $DAG is issued, fees are removed, and the tanks are who holds the rest.
+    // CORRECTED 2026-12-09 (the data verification, user: "Rewrite to match"): the rule is 2% a year at
+    // 65-second epochs and mainnet runs them in ~60, so the view shows ~2.2% (`supplyWindow.mintRate`);
+    // and 55% of every mint goes to the Treasury and the Stardust Collective (`supplyFacts.MINT_SHARES`),
+    // which "a few team funds" undersold. Transfer fees are removed exactly as a network's are.
     text:
-      "New $DAG is issued every epoch, about 2% of the supply a year, and paid to the validators, the people who delegate to them and a few team funds. Fees go the other way: when a network pays one, that $DAG simply leaves the supply. This view shows both sides and who holds everything in between, the team, the exchanges, the metagraphs and everyone else, so you can see how much $DAG there is, where it sits, and how much of the new issue the fees take back.",
+      "New $DAG is issued every epoch: 2% of the supply a year by the protocol's rule, a little more in practice because epochs run faster than the rule assumes. Over half of it goes to two team funds, the Treasury and the Stardust Collective; the rest pays the validators and the people who delegate to them. Fees go the other way: when a network or a transfer pays one, that $DAG simply leaves the supply. This view shows both sides and who holds everything in between, the team, the exchanges, the metagraphs and everyone else, so you can see how much $DAG there is, where it sits, and how much of the new issue the fees take back.",
   },
   soon: {
     title: "What is coming next",
