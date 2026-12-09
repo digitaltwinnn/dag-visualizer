@@ -1001,7 +1001,9 @@ that crosses the tier (`_relayPlant`).
   accent, translucent, under a surface disc (opaque on paper, user 2026-12-08: a thin film showed "too much
   of the dark bottom"). A STAKED tank holds the same $DAG FROZEN — pale (`frozen` / `frozenPaper`), denser,
   under a clear coat, wearing a RIND — so the rows differ by substance. Its UNBONDING band at the top of the
-  fill is part-way back to liquid (`thaw`; `setUnbonding`, not drawn while that reading is absent or zero).
+  fill is part-way back to liquid (`thaw`; `setUnbonding`, not drawn while that reading is absent or zero;
+  the share is `holderCards.unbondingFractions` — a named tank's own wallets' stake reads, Community's its own
+  entries of DAGScan's queue, the Community card's sum).
 - **Plain light, frozen material** (user, 2026-12-03: "simple lights and it's the material (not all, just
   the staked ones) that should look frozen"): `SCENE_RIG.supply` is neutral, blended by the plant's
   presence like every lit view's row, and the contents are glossy `MeshPhysicalMaterial` mirroring the
