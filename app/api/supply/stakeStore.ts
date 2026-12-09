@@ -12,7 +12,8 @@
 //
 // The hashes' fields (`stakeSample.ts` writes them, its header has the design):
 //   ledger   reading (JSON { ledger, delegated, excess, at }), tried, _refused — a reading stored before
-//            2026-12-09 names `excess` `locked` (the same figure, ledger − that pass's total): read as it
+//            2026-12-09 names `excess` `locked` (the same figure, ledger − that pass's total): read under
+//            either name (`storedLedger`), never rewritten
 //   wallets  <address> (JSON { staked, accrued, unbonding, at }), tried.<address>, _cycle, _refused
 import type { StoredHash } from "../trends/store";
 import type { LedgerReading } from "./stocks";
