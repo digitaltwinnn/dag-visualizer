@@ -42,7 +42,12 @@ export const LIQUID_TANKS: readonly LiquidTank[] = ["treasury", "stardust", "fou
  *  "Bridge" labels, which name what they are and not who runs them). */
 export type TeamTank = "treasury" | "stardust" | "foundation" | "bridge";
 
-/** Share of each epoch's mint by class: protocol 0.30, Stardust 0.25, validators 0.135 (0.10 + 0.035 commission), delegators 0.315. */
+/** Share of each epoch's mint by class: protocol 0.30, Stardust 0.25, validators 0.135 (0.10 + 0.035 commission), delegators 0.315.
+ *  Source: Constellation-Labs/tessellation v3.6.2,
+ *  modules/node-shared/src/main/scala/io/constellationnetwork/node/shared/config/DelegatedRewardsConfigProvider.scala
+ *  (`metanomicsV2DistributionProgram`, active from epoch 2,913,350 — `mainnetMetanomicsV2Epoch`): protocol 30%,
+ *  Stardust 25%, validators 10%, delegators 35% gross, of which `fixedCommission` (10%) goes to the validators.
+ *  The wallets it pays are named in `MainnetRewardsConfig.scala` (below). */
 export const MINT_SPLIT: Readonly<Record<MintClass, number>> = {
   protocol: 0.3,
   stardust: 0.25,
