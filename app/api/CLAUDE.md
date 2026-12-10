@@ -452,7 +452,11 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   is held, the read itself retried after two minutes (the memo's own failure hold, `{ ok, fail }`), not
   the hour; `null` before one has landed. The issued amount is the protocol's rule over the exact
   epochs, the net inflation annualises at the span's measured epoch pace (~60 s against the 65 s the
-  rule's 485,502 a year assumes).
+  rule's 485,502 a year assumes). **And `staking`** (2026-12-10, `supply/staking.ts`): DAGScan's
+  `/stats/staking` — the accrued unpaid rewards inside Staked and the locked principal beside them, as of
+  one global — once every five minutes per instance, held like `month` (the last reading through a failed
+  or slow read, a failure retried after a minute, `null` before one has landed), for the Supply card's
+  "Rewards in Staked" fact. A malformed answer throws, never half a reading.
   ⚠️ **L0's `/delegated-stakes/*` is rate-limited BY PATH at its CDN, and the limit is UNKNOWN — do not
   probe it.** Measured twice: on 2026-12-02 ~30 per-wallet stake reads every ~55 s drew a CloudFront
   403 "Request blocked" on the whole path, `rewards-info` included, while `/dag/total-supply` and

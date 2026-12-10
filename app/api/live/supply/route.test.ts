@@ -41,7 +41,9 @@ const LEDGER = { ledger: 4.04e9, delegated: 1.0e9, excess: 0.084e9, at: 900_000 
 const KUCOIN = "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2";
 
 /** The whole upstream: the stocks, DAGScan (one exchange wallet), the explorer and the stake reads. */
-type Over = { stocksDown?: boolean; total?: number; dagscanDown?: boolean; balancesDown?: boolean; slowMs?: number };
+type Over = { stocksDown?: boolean; total?: number; dagscanDown?: boolean; balancesDown?: boolean; slowMs?: number; stakingBad?: boolean };
+/** DAGScan's staking reading (`supply/staking.ts`): the rewards inside Staked. */
+const STAKING = { asOfOrdinal: 7533388, totalLocked: 915716093.33, accruedRewards: 106806350.66, capturedAt: "2026-12-10T08:00:46.757Z" };
 function upstream(over: Over = {}) {
   return vi.fn(async (u: string) => {
     const url = new URL(u);
@@ -52,6 +54,7 @@ function upstream(over: Over = {}) {
     }
     if (url.host === "api.dagscan.io") {
       if (over.dagscanDown) return new Response("", { status: 503 });
+      if (url.pathname === "/stats/staking") return new Response(JSON.stringify(over.stakingBad ? { asOfOrdinal: 1 } : STAKING));
       const q = url.searchParams.get("q");
       return new Response(JSON.stringify(q === "exchange" ? { matchCount: 1, holders: [{ address: KUCOIN, label: "Kucoin Exchange", frozen: false }] } : { matchCount: 0, holders: [] }));
     }
@@ -121,6 +124,21 @@ describe("/api/live/supply", () => {
     expect(body.stocks.ledger).toBe(4.04e9);
     expect(body.month).toBeNull();
   });
+  it("carries DAGScan's staking reading — the rewards inside Staked — and holds the last one through a bad read", async () => {
+    vi.stubGlobal("fetch", upstream());
+    let body = await (await GET()).json();
+    expect(body.staking).toEqual({ accrued: 106806350.66, locked: 915716093.33, asOfOrdinal: 7533388, at: Date.parse(STAKING.capturedAt) });
+    vi.setSystemTime(1_000_000 + 400_000); // past the staking memo
+    vi.stubGlobal("fetch", upstream({ stakingBad: true }));
+    body = await (await GET()).json();
+    expect(body.staking.accrued).toBe(106806350.66);
+  });
+  it("answers staking null when DAGScan has never answered here", async () => {
+    vi.stubGlobal("fetch", upstream({ dagscanDown: true }));
+    const body = await (await GET()).json();
+    expect(body.stocks.ledger).toBe(4.04e9);
+    expect(body.staking).toBeNull();
+  });
   it("answers holders null only when no pass has ever landed here, and lets the slow pass land", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(1_000_000);
@@ -130,7 +148,7 @@ describe("/api/live/supply", () => {
     const body = await (await res).json();
     expect(body.stocks.ledger).toBe(4.04e9);
     expect(body.holders).toBeNull();
-    expect(pending.length).toBe(2); // the pass and the 30-day read keep running and land after the answer
+    expect(pending.length).toBe(3); // the pass, the 30-day read and the staking read keep running and land after the answer
   });
   it("serves the last pass that landed, dated, while a new one runs late or after one fails — a level moves only when a reading lands", async () => {
     vi.useFakeTimers();
@@ -170,7 +188,7 @@ describe("/api/live/supply", () => {
     vi.stubGlobal("fetch", upstream({ stocksDown: true }));
     const res = await GET();
     expect(res.status).toBe(503);
-    expect(pending.length).toBe(2); // only the pass's and the 30-day read's landings, scheduled before the stocks were read
+    expect(pending.length).toBe(3); // only the pass's, the 30-day read's and the staking read's landings, scheduled before the stocks were read
   });
   it("takes each wallet's stake from the stored set, once that set has been round", async () => {
     vi.useFakeTimers();

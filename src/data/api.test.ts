@@ -404,6 +404,18 @@ describe("NetworkData supply feed", () => {
     }
     vi.unstubAllGlobals();
   });
+  it("carries the rewards inside Staked, keeps the one at the later global, and keeps it through an answer without one", async () => {
+    const stocks = { ledger: 4e9, delegated: 1e9, excess: 0.1e9, ledgerAt: 0, total: 3.9e9, circulated: 2.9e9, at: 0 };
+    const staking = (asOfOrdinal: number) => ({ accrued: 106.8e6, locked: 915.7e6, asOfOrdinal, at: 5_000 });
+    const answers: unknown[] = [staking(70), staking(60), undefined, { accrued: "1" }];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ stocks, holders: null, staking: answers.shift(), memoAgeMs: 0 }))));
+    const nd = new NetworkData();
+    for (let i = 0; i < 4; i++) {
+      await nd._fetchSupply();
+      expect(nd.supply()?.staking).toEqual(staking(70));
+    }
+    vi.unstubAllGlobals();
+  });
   it("carries the holder groups beside the stocks; a malformed partition reads as none", async () => {
     const stocks = { ledger: 4e9, delegated: 1e9, excess: 0.1e9, ledgerAt: 0, total: 3.9e9, circulated: 2.9e9, at: 0 };
     const holders = partitionHolders(stocks, [], true);

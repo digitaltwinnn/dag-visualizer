@@ -8,7 +8,7 @@ import { BreakdownRows } from "@/components/inspector/AnchoredTags";
 import { Fact, FactGroup } from "@/components/inspector/parts";
 import { NodeStars } from "@/components/state/StateAtoms";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { DISAGREE_WORDS, lockedHoldings, stockPlanes, supplyTitle } from "@/src/data/supplyStocks";
+import { DISAGREE_WORDS, lockedHoldings, rewardsWords, stockPlanes, supplyTitle } from "@/src/data/supplyStocks";
 import { compactDag } from "@/src/util/format";
 
 // THE SUPPLY CARD (2026-12-02): the Supply view's own top card, the plant read whole — a slot with no
@@ -21,6 +21,10 @@ import { compactDag } from "@/src/util/format";
 //   · the split by stock — Liquid, Staked, Locked — as the card table every breakdown uses
 //     (`BreakdownRows`): a share bar of the ledger and the amount (`stockPlanes`, the plant's own cut —
 //     Locked is the locked set's balances the holder pass reads, so the cut stands once that pass has);
+//   · under it, THE REWARDS INSIDE STAKED (user, 2026-12-10: "State the rewards share on the card, keep
+//     the name"): Staked holds every delegator's accrued, unpaid reward beside the principal — a tenth
+//     of it — so one fact states their amount and their share of Staked, from DAGScan's staking reading
+//     (`supplyStocks.rewardsWords`, `SupplyReading.staking`); the stars until it lands.
 // No read time (user, 2026-12-07: "remove the 'read' dates at the bottom of the card") — the supply
 // is stable and rounded, as on the vital.
 // The mint rule is the Issued and removed card's.
@@ -39,6 +43,7 @@ export default function SupplyPane({ collapsed, onToggle }: { collapsed?: boolea
   // locked set's balances beyond the excess (`lockedOver`) are a disagreement: no cut is drawn — its
   // three parts would overrun the ledger — and Staked and Locked say so in the one wording.
   const disagree = planes?.lockedOver != null;
+  const rewards = supply?.staking ? rewardsWords(supply.staking) : null;
   const rows = planes && planes.locked != null && !disagree
     ? [
         { id: "liquid", label: "Liquid", hue: "var(--primary)", n: planes.liquid },
@@ -64,7 +69,12 @@ export default function SupplyPane({ collapsed, onToggle }: { collapsed?: boolea
       {!collapsed && (
         <div>
           {rows && read ? (
-            <BreakdownRows rows={rows} denom={read.ledger} focusId={null} head={{ name: "Stock", figure: "$DAG" }} format={compactDag} />
+            <>
+              <BreakdownRows rows={rows} denom={read.ledger} focusId={null} head={{ name: "Stock", figure: "$DAG" }} format={compactDag} />
+              <FactGroup className="mt-1.5">
+                <Fact label="Rewards in Staked">{rewards ? <>{rewards.amount}<span className="text-muted-foreground">, {rewards.share}</span></> : stars}</Fact>
+              </FactGroup>
+            </>
           ) : (
             <FactGroup>
               <Fact label="Liquid">{disagree && planes ? compactDag(planes.liquid) : stars}</Fact>

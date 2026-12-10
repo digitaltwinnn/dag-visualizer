@@ -2564,7 +2564,10 @@ enough" — no explorer row, no card; the vitals' Supply cell states it), a cont
 line opens Issued and removed** (user: "Open Issued and removed"): it commits under the deck, the scene
 lights it, and the card leads its body with the line's own section (its name, then `FlowBody`). There is
 no part card. The **Supply card** (`inspector/SupplyPane.tsx`, the plant read whole —
-the ledger supply split into Liquid, Staked and Locked; eyebrow "Supply", TITLE THE FIGURE, "4.0 Billion
+the ledger supply split into Liquid, Staked and Locked, and under the split ONE FACT, "Rewards in Staked" —
+"107M $DAG, 10.4%", the accrued unpaid rewards inside Staked and their share of it from DAGScan's staking
+reading (`SupplyReading.staking`, `supplyStocks.rewardsWords`; user, 2026-12-10: "State the rewards share
+on the card, keep the name"), the stars until it lands; eyebrow "Supply", TITLE THE FIGURE, "4.0 Billion
 $DAG" — `supplyStocks.supplyTitle`, "Ledger supply" until read; user, same day) is the lane's REST (`LANE_REST.supply`) and the
 view is ENTERED on it, a carried node and its ancestors folded to entries (`entryRestOf`,
 `overridesOnViewEntry`; a view with an AI note is entered on the note instead — `railCollapse.test.ts`).

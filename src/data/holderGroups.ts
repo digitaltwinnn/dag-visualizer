@@ -30,7 +30,7 @@
 import type { HolderGroup, LiquidTank } from "./supplyFacts";
 import type { MonthRead } from "./supplyMonth";
 import { LIQUID_TANKS, LOCKED_ADDRESSES, STRANDED_STARDUST, TEAM_WALLETS } from "./supplyFacts";
-import { lockedHoldings, stockPlanes, type SupplyStocks } from "./supplyStocks";
+import { lockedHoldings, stockPlanes, type StakedRewards, type SupplyStocks } from "./supplyStocks";
 
 /**
  * DAGScan's labels, one table (the spec's "one table with a test"). The strings are DAGScan's own,
@@ -147,7 +147,7 @@ export type HolderPartition = {
  *  holder reads have not landed or failed wholesale — the plant then stands as `READ_TANKS`). */
 /** `month`: the last 30 days — epochs and fees — the inflation and the Inflation card read
  *  (`supplyMonth.MonthRead`), absent until the route has served one. */
-export type SupplyReading = { stocks: SupplyStocks; holders: HolderPartition | null; month?: MonthRead };
+export type SupplyReading = { stocks: SupplyStocks; holders: HolderPartition | null; month?: MonthRead; staking?: StakedRewards };
 
 /** What the reads add beside the wallets: every metagraph wallet by role, and the networks whose
  *  record could not be read. */

@@ -227,6 +227,32 @@ export function tankReadings(s: SupplyStocks | null, holders: HolderLevels | nul
   return out;
 }
 
+// WHAT STAKED IS MADE OF (2026-12-10). The Staked plane is exact, but it is more than stake: measured at
+// global 7,528,998 it was the delegated principal (87.65%), the ACCRUED, UNPAID REWARDS (10.26%), the
+// unbonding queue's principal and rewards (1.79%), the plain $DAG token locks (0.30%) and the locked
+// set's own locks — zero residue. The name stays "Staked" and the Supply card STATES THE REWARDS'
+// SHARE (user, 2026-12-10: "State the rewards share on the card, keep the name"). The figure is
+// DAGScan's `/stats/staking` (`app/api/supply/staking.ts`): `accruedRewards` is every stake's unpaid
+// reward, the queue's included — exactly the rewards inside Staked — and `totalLocked` the rest
+// (principal, the queue's principal, the plain locks), so the SHARE is accrued ÷ (locked + accrued),
+// one record at one ordinal, never our Staked plane of another age under DAGScan's figure.
+
+/** DAGScan's staking reading: the accrued rewards and the locked principal, in $DAG, as of one global. */
+export type StakedRewards = { accrued: number; locked: number; asOfOrdinal: number; at: number };
+
+export function isStakedRewards(v: unknown): v is StakedRewards {
+  const o = v as Partial<StakedRewards> | null;
+  if (!o || typeof o !== "object") return false;
+  const finite = (x: unknown) => typeof x === "number" && Number.isFinite(x) && x >= 0;
+  return [o.accrued, o.locked, o.asOfOrdinal, o.at].every(finite) && o.locked! + o.accrued! > 0;
+}
+
+/** The rewards inside Staked, as the Supply card states them: the amount, and its share of Staked
+ *  from the same reading ("107M $DAG", "10.4%"). */
+export function rewardsWords(r: StakedRewards): { amount: string; share: string } {
+  return { amount: `${compactDag(r.accrued)} $DAG`, share: sharePercent(r.accrued / (r.locked + r.accrued)) };
+}
+
 /** THE SUPPLY CARD'S TITLE (user, 2026-12-07: "for title say 4.x Billion $DAG"): the ledger supply
  *  spelled in billions to one decimal — millions under a billion, so a small figure never reads "0.0". */
 export function supplyTitle(ledger: number): string {
