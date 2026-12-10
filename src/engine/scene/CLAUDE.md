@@ -1213,17 +1213,22 @@ Engine arms the begin/release pair (`entryBeatBoundary.test.ts` lists this view)
    input pipes, then output pipes, then fills"): the fall waits until the CAST is known (`castKnown`, true
    from the first supply reading; a re-entry knows it at once), at most `CAST_WAIT_S`; past it the shells
    fall alone, and a staked tank a later reading brings falls in then (`Tank.onAt`).
-2. **The pipes lay themselves** once the camera has landed (`cameraRig.FLIGHT_DUR`) and the last vessel
-   stands, in TWO phases (user: "draw the pipes first for issued, then for removed and they each their own
-   timing"): the Issued side over `LAY_IN_S`, then the Removed side over `LAY_OUT_S`. A front with a glowing
-   tip runs along the flow — `pipeLay` takes each point as the earliest any bead ride reaches it, baked once
-   per layout into a per-vertex `aLay` (`SupplyView._bakeLay`) that the pipe glass discards past `uLay`.
-   Each circle arrives as its side starts laying (`PORT_IN_S`; user: "first draw the related circle as
-   well").
-3. **The contents grow up from each vessel's bottom** to their level, once the pipes are laid and the
-   choreography has released the beat. The level is the measured one; every later reading lands whole.
-4. **The legend fades in** over `LEGEND_S`: every scene word, the marks and their figures, the tags and the
-   locks, and the phone's DOM names with them.
+2. **The pipes lay themselves** the moment the last vessel stands (the camera still landing), in TWO
+   phases (user: "draw the pipes first for issued, then for removed and they each their own timing"): the
+   Issued side over `LAY_IN_S`, then the Removed side over `LAY_OUT_S`. A front with a glowing tip runs
+   along the flow — `pipeLay` takes each point as the earliest any bead ride reaches it, baked once per
+   layout into a per-vertex `aLay` (`SupplyView._bakeLay`) that the pipe glass discards past `uLay`. Each
+   circle arrives as its side starts laying (`PORT_IN_S`; user: "first draw the related circle as well").
+3. **The contents grow up from each vessel's bottom** to their level, column after column, once the ISSUED
+   side is laid and the choreography has released the beat — the Removed side lays while the first columns
+   fill. The level is the measured one; every later reading lands whole.
+4. **The legend fades in** over `LEGEND_S` as the last column's contents start: every scene word, the marks
+   and their figures, the tags and the locks, and the phone's DOM names with them.
+
+**The steps OVERLAP** (user, 2026-12-10: the entry "is just too slow, can we combine few things or speed it
+up?"): each starts as soon as the one before has shown what it is. Measured on the wide plant, layout landing
+to park: 4.8 s before (the pipes waited on the camera, the fills on the whole lay, the legend on the last
+fill), about 3.4 s now, the order unchanged. `plantEntry.test.ts` pins the hand-offs.
 
 Until the entry parks NOTHING PICKS and NO BEAD IS RELEASED (`SupplyView.pickables`, `release`): a part not
 yet drawn answers no pointer, and a bead drawn at nothing would still arrive and restart Removed's clock.

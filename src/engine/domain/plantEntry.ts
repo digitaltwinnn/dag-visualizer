@@ -6,17 +6,23 @@
 //   1. the VESSELS fall into place on the shared fall (`entryBeat.entryStep`), column after column, from
 //      `VESSEL_LIFT` vessel heights above, while the camera flies — once the plant's CAST is known, at most
 //      `CAST_WAIT_S` after the start;
-//   2. the PIPES lay once the camera has landed (`FLIGHT_DUR`) and the last vessel stands, the Issued side
+//   2. the PIPES lay the moment the last vessel stands (while the camera is still landing), the Issued side
 //      over `LAY_IN_S` then the Removed side over `LAY_OUT_S`, each circle arriving with its side (`PORT_IN_S`);
-//   3. the CONTENTS grow up from the vessel's bottom once the pipes are laid and the choreography has
-//      released the beat (`release`);
-//   4. the LEGEND fades in over `LEGEND_S`, and the entry parks.
+//   3. the CONTENTS grow up from the vessel's bottom, column after column, once the ISSUED side is laid and
+//      the choreography has released the beat (`release`) — so the Removed side lays while the first
+//      columns fill;
+//   4. the LEGEND fades in over `LEGEND_S` as the LAST column's contents start, and the entry parks when
+//      both stand.
+//
+// THE STEPS OVERLAP (user, 2026-12-10: the entry "is just too slow, can we combine few things or speed it
+// up?" — measured 4.8 s from the layout landing to the park, with the pipes waiting on the camera, the
+// fills on the whole lay and the legend on the last fill): each step starts as soon as the one before has
+// shown what it is, not when it has finished — about 3.4 s now, the order unchanged.
 //
 // Reduced motion (`still`) takes the fades alone: nothing falls, the pipes stand laid, nothing grows. Pure
 // state and arithmetic; the per-frame calls allocate nothing (rule 5) — a tank's step is written into the
 // caller's struct.
-import { FLIGHT_DUR } from "./cameraRig";
-import { entryStepInto, type EntryStep } from "./entryBeat";
+import { ENTRY_FALL, entryStepInto, type EntryStep } from "./entryBeat";
 import { LAY_TIP } from "./pipeLay";
 import { smooth } from "./nodeLayout";
 
@@ -31,8 +37,8 @@ export const CAST_WAIT_S = 4;
 /** THE PIPES LAY IN TWO PHASES, EACH ON ITS OWN CLOCK (user, 2026-12-08: "can we draw the pipes first for
  *  issued, then for removed and they each their own timing?"): the Issued side over `LAY_IN_S`, then the
  *  Removed side over `LAY_OUT_S` (`pipeLay.layPhases`). */
-export const LAY_IN_S = 1.1;
-export const LAY_OUT_S = 0.8;
+export const LAY_IN_S = 0.7;
+export const LAY_OUT_S = 0.5;
 export const LAY_S = LAY_IN_S + LAY_OUT_S;
 /** A CIRCLE ARRIVES WITH ITS PIPES (user, 2026-12-08: "when we draw the pipes on view enter, first draw the
  *  related circle as well (not both at last)"): Issued fades in over `PORT_IN_S` as the Issued side starts
@@ -40,8 +46,8 @@ export const LAY_S = LAY_IN_S + LAY_OUT_S;
 export const PORT_IN_S = 0.35;
 /** THE LEGEND COMES LAST (user, 2026-12-08: "Show the circles and text lines & legend as the last step"):
  *  every sign and word, the measuring marks and their figures and the share tags fade in over this long
- *  (seconds) once the contents stand. */
-export const LEGEND_S = 0.5;
+ *  (seconds), starting as the last column's contents begin to grow. */
+export const LEGEND_S = 0.4;
 /** The lay front's resting value: past every pipe, so all glass stands whole. */
 export const LAID = 1e9;
 /** The longest frame the clock takes (the scene's own `dt` clamp). */
@@ -64,11 +70,11 @@ export class PlantEntry {
   /** Seconds the vessels have been falling (the cast wait excluded): when a tank the readings bring on the
    *  stage mid-entry starts its fall. */
   t = 0;
-  /** Seconds since the entry began, the cast wait included (the camera's flight runs on it). */
+  /** Seconds since the entry began, the cast wait included. */
   private _age = 0;
-  /** Seconds into the pipes' lay (-1 until the camera has landed and the last vessel stands). */
+  /** Seconds into the pipes' lay (-1 until the last vessel stands). */
   private _layT = -1;
-  /** Seconds into the legend's fade (-1 until the contents stand). */
+  /** Seconds into the legend's fade (-1 until the last column's contents start). */
   private _legendT = -1;
   /** The contents' beat: seconds into it (Infinity at rest), held until released. */
   private _sec = Infinity;
@@ -103,26 +109,30 @@ export class PlantEntry {
   }
 
   /** One frame of the clock (`dt` clamped to the scene's 0.05): the vessels fall once the cast is known (or
-   *  `CAST_WAIT_S` has passed), all on one clock; the pipes lay once the last vessel stands and the camera
-   *  has landed; the contents grow once they are laid and released; then the legend fades in and the entry
-   *  parks. False when no entry runs. */
+   *  `CAST_WAIT_S` has passed), all on one clock; the pipes lay once the last vessel stands; the contents
+   *  grow once the Issued side is laid and the beat released; the legend fades in as the last column's
+   *  contents start; the entry parks when the contents and the legend both stand. False when no entry runs. */
   step(dt: number, castKnown: boolean, still: boolean): boolean {
     if (!this.entering) return false;
     const step = Math.min(dt, STEP_MAX);
     this._age += step;
     if (castKnown || this.t > 0 || this._age >= CAST_WAIT_S) this.t += step;
     if (this._layT >= 0) this._layT += step;
-    else if (this.t >= this._end && this._age >= FLIGHT_DUR) this._layT = 0;
-    const laid = still || this._layT >= LAY_S;
+    else if (this.t >= this._end) this._layT = 0;
+    const issuedLaid = still || this._layT >= LAY_IN_S;
     if (this._sec !== Infinity) {
-      if (!this._hold && laid) this._sec += step;
-      if (this._sec >= this._end) { this._sec = Infinity; this._legendT = 0; } // every tank stands full
-    } else if ((this._legendT += step) >= LEGEND_S) this.entering = false; // park — the legend stands
+      if (!this._hold && issuedLaid) this._sec += step;
+      // The last column's contents have started: the legend may come in over them.
+      if (this._legendT < 0 && this._sec >= this._end - ENTRY_FALL) this._legendT = 0;
+      if (this._sec >= this._end) this._sec = Infinity; // every tank stands full
+    }
+    if (this._legendT >= 0) this._legendT += step;
+    if (this._sec === Infinity && this._legendT >= LEGEND_S) this.entering = false; // park — both stand
     return true;
   }
 
-  /** The legend's share of the furniture's alpha: 0 through the entry until the contents stand, then eased
-   *  in over `LEGEND_S`; 1 outside the entry. */
+  /** The legend's share of the furniture's alpha: 0 through the entry until the last column's contents
+   *  start, then eased in over `LEGEND_S`; 1 outside the entry. */
   legend(): number {
     return !this.entering ? 1 : this._legendT < 0 ? 0 : smooth(Math.min(1, this._legendT / LEGEND_S));
   }

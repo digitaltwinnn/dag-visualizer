@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { CAST_WAIT_S, LAID, LAY_IN_S, LAY_OUT_S, LAY_S, LEGEND_S, PORT_IN_S, PlantEntry, VESSEL_LIFT, tankEntry } from "./plantEntry";
-import { FLIGHT_DUR } from "./cameraRig";
 import { ENTRY_FALL } from "./entryBeat";
 import { LAY_TIP } from "./pipeLay";
 
@@ -50,10 +49,10 @@ describe("PlantEntry — the four steps, in order", () => {
     e.tank(0, e.t, false, out);
     expect(out.lift).toBeCloseTo(VESSEL_LIFT);
   });
-  it("2. the pipes lay once the last vessel stands AND the camera has landed — Issued, then Removed", () => {
+  it("2. the pipes lay the moment the last vessel stands — Issued, then Removed", () => {
     const e = armed();
     const startedAt = runUntil(e, () => e.layFront(false) >= 0);
-    expect(startedAt).toBeGreaterThanOrEqual(FLIGHT_DUR - 1e-9);
+    expect(startedAt).toBeCloseTo(0.5 + ENTRY_FALL, 1);
     expect(e.portIn(false, false)).toBe(0);
     runUntil(e, () => e.layFront(false) >= 10 - 1e-9);
     // Issued's side has laid; Issued's circle stands, Removed's is arriving now.
@@ -76,7 +75,7 @@ describe("PlantEntry — the four steps, in order", () => {
     expect(tOut).toBeCloseTo(LAY_OUT_S, 1);
     expect(LAY_S).toBe(LAY_IN_S + LAY_OUT_S);
   });
-  it("3. the contents wait for the pipes AND the release, then grow up to their level", () => {
+  it("3. the contents wait for the Issued side AND the release, then grow while the Removed side lays", () => {
     const e = armed(), out = tankEntry();
     runUntil(e, () => e.layFront(false) === LAID);
     runUntil(e, () => false, { max: 1 });
@@ -86,15 +85,31 @@ describe("PlantEntry — the four steps, in order", () => {
     runUntil(e, () => e.tank(0, 0, false, out).grow > 0.5);
     expect(out.entry).toBeGreaterThan(0);
     expect(e.legend()).toBe(0);
+    // Released from the start: the first column grows as soon as Issued's side is laid, Removed's still laying.
+    const r = armed();
+    r.release();
+    runUntil(r, () => r.tank(0, 0, false, out).grow > 0);
+    expect(r.layFront(false)).toBeGreaterThanOrEqual(10 - 1e-9);
+    expect(r.layFront(false)).not.toBe(LAID);
   });
-  it("4. the legend fades in last, over LEGEND_S, and the entry parks", () => {
+  it("4. the legend fades in as the last column's contents start, over LEGEND_S, and the entry parks once both stand", () => {
     const e = armed(), out = tankEntry();
     e.release();
     runUntil(e, () => e.legend() > 0);
+    // The first column stands full; the last (starting at 0.5) has just begun.
     expect(e.tank(0, 0, false, out)).toMatchObject({ grow: 1, entry: 1 });
+    expect(e.tank(0.5, 0, false, out).grow).toBeLessThan(0.2);
     const t = runUntil(e, () => !e.entering);
-    expect(t).toBeCloseTo(LEGEND_S, 1);
+    expect(t).toBeCloseTo(Math.max(LEGEND_S, ENTRY_FALL), 1);
+    expect(e.tank(0.5, 0, false, out)).toMatchObject({ grow: 1, entry: 1 });
     expect([e.legend(), e.layFront(false)]).toEqual([1, LAID]);
+  });
+  it("the whole entry, released from the start, is the vessels + the Issued lay + the fills (was ~4.75 s)", () => {
+    const e = armed();
+    e.release();
+    const t = runUntil(e, () => !e.entering);
+    const end = 0.5 + ENTRY_FALL;
+    expect(t).toBeCloseTo(end + LAY_IN_S + end, 1);
   });
 });
 
