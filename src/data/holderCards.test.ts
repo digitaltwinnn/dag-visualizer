@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { partitionHolders, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { groupStaked, bracketHoldings, bracketTanks, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
+import { bySize, groupStaked, bracketHoldings, bracketTanks, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 
 const S: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, excess: 0.084e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
@@ -68,11 +68,13 @@ describe("the holder cards' facts", () => {
     expect(bracketTanks("team")).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "stk.treasury", "stk.stardust", "stk.foundation", "stk.bridge"]);
     expect(bracketTanks("deck")).toEqual([]);
   });
-  it("a tank lists its wallets, a team wallet by the protocol's name", () => {
+  it("a tank lists its wallets largest first, a team wallet by the protocol's name", () => {
     expect(tankWallets(H, "treasury")).toEqual([
-      { address: "DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", name: "Protocol wallet", balance: 10e6 },
       { address: "DAG1nw5WkZdQf96Df3PkrjLxeHj2EV3oLkWPZQcD", name: "Treasury wallet 3", balance: 20e6 },
+      { address: "DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", name: "Protocol wallet", balance: 10e6 },
     ]);
+    // An unread wallet stands last, whatever its place in the partition.
+    expect(bySize([{ balance: null, n: 1 }, { balance: 2, n: 2 }, { balance: 5, n: 3 }, { balance: 2, n: 4 }]).map((r) => r.n)).toEqual([3, 2, 4, 1]);
     expect(tankWallets(H, "foundation").map((r) => r.name)).toEqual(["Team Foundation"]);
   });
   it("exchanges by exchange, largest first; the bridge's wallets stand in Team's Bridge container", () => {
@@ -82,7 +84,7 @@ describe("the holder cards' facts", () => {
     ]);
     expect(tankWallets(H, "bridge").map((r) => r.name)).toEqual(["Bridge Cold Wallet", "Bridge Hot Wallet", "Bridge Hot Wallet"]);
   });
-  it("the Metagraphs rows are the wallets the tank sums, each once with every role it holds", () => {
+  it("the Metagraphs rows are the wallets the tank sums, largest first, each once with every role it holds", () => {
     const BOTH = "DAG5DATZApWhWE1QaCfuf5JDABwubh8xzLNRbGmC";
     const TEAM = "DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX"; // the protocol wallet, also named as a network's staking wallet
     const metas: MetagraphWallet[] = [
@@ -99,9 +101,9 @@ describe("the holder cards' facts", () => {
     const h = partitionHolders(S, wallets, true, { metagraphs: metas });
     const rows = metagraphRows(h);
     expect(rows).toEqual([
-      { netId: DOR, address: DOR_OWNER, roles: ["owner"], balance: 0.2e6, discount: null },
       { netId: SWAP, address: SWAP_STAKING, roles: ["staking"], balance: 5e6, discount: expect.closeTo(0.5, 9) },
       { netId: SWAP, address: BOTH, roles: ["owner", "staking"], balance: 1e6, discount: expect.closeTo(1 - 1 / 1.2, 9) },
+      { netId: DOR, address: DOR_OWNER, roles: ["owner"], balance: 0.2e6, discount: null },
     ]);
     expect(rows.reduce((a, r) => a + (r.balance ?? 0), 0)).toBeCloseTo(h.liquid.metagraphs, 6); // the rows are the tank
   });

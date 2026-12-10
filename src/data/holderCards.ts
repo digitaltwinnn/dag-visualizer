@@ -72,12 +72,19 @@ const TEAM_NAME = new Map(TEAM_WALLETS.map((w) => [w.address, w.name]));
  *  else null), its address and its liquid balance (null: not read). */
 export type WalletRow = { address: string; name: string | null; balance: number | null };
 
-/** The wallets a liquid tank sums, in the partition's order. */
+/** LARGEST FIRST (user, 2026-12-10: "Sort the table in the cards where it makes sense, treasury
+ *  wallets are not sorted on size"): every table of the holders card orders its rows by balance, an
+ *  unread one (no balance) last, ties in the partition's own order (`sort` is stable). */
+export function bySize<R extends { balance: number | null }>(rows: readonly R[]): R[] {
+  return [...rows].sort((a, b) => (b.balance ?? -Infinity) - (a.balance ?? -Infinity));
+}
+
+/** The wallets a liquid tank sums, largest first (`bySize`). */
 export function tankWallets(h: HolderPartition, tank: LiquidTank): WalletRow[] {
   const place = placeOf(h);
-  return h.wallets
+  return bySize(h.wallets
     .filter((w) => place(w)?.tank === tank)
-    .map((w) => ({ address: w.address, name: TEAM_NAME.get(w.address) ?? w.label, balance: w.liquid }));
+    .map((w) => ({ address: w.address, name: TEAM_NAME.get(w.address) ?? w.label, balance: w.liquid })));
 }
 
 /** One row of a labelled breakdown: a name, its balance over the wallets read, how many wallets it
@@ -138,7 +145,7 @@ export function metagraphRows(h: HolderPartition): MetagraphRow[] {
       discount: rs.includes("staking") && w.liquid != null ? feeDiscount(w.liquid) : null,
     });
   }
-  return out;
+  return bySize(out);
 }
 
 /** A group's stake as the L0 states it, summed over its wallets: principal, accruing rewards and

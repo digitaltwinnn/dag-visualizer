@@ -2544,7 +2544,9 @@ owns is the head's chip (`HolderAmount` in `aside`; user, 2026-12-07: "next to t
 amount"), then its Share of supply and ONE SPLIT BAR of Liquid and Staked
 with its legend, then STACKED SECTIONS, NO TABS (user, 2026-12-07: Transfers "remove the tab"; the list and
 the staking "are unrelated to be both tabs next to each other") — the holder's own list under the heading LIQUID
-with its amount (what makes the level up: by exchange, by network, a container's wallets — user, 2026-12-10: "'wallets' and
+with its amount (what makes the level up: by exchange, by network, a container's wallets, EVERY table LARGEST FIRST, an
+unread wallet last — `holderCards.bySize`, user 2026-12-10: "Sort the table in the cards where it makes sense, treasury wallets are not
+sorted on size" — user, 2026-12-10: "'wallets' and
 'staking' is inconsistent; all is related to wallets, and it's liquid vs staking"; Community lists none — "ignore the lattice treasury" — and counts its
 ADDRESSES in the table's place, "Held by N addresses", `communityAddresses` — user, 2026-12-10: the share-of-supply head is the SAME
 for every holder, "show the addresses count if the individual addresses are too much to show in table"); the Bridge's wallets are followed by its CHAINS, "Base, Ink" (Constellation's bridge docs, Ethereum's community wDAG left out), as
