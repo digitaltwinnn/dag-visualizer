@@ -10,7 +10,6 @@
  * Consumed by the scene adapter, the selection table, the bead system and the holder groups.
  */
 import type { HolderGroup, LiquidTank, MintClass } from "@/src/data/supplyFacts";
-import { UNLISTED_KEY } from "./ledgerBands";
 
 export type Vec3 = readonly [number, number, number];
 
@@ -343,20 +342,18 @@ export const communityLine = (line: `fee.${string}`): PipeId => `${line}${COMMUN
 /** Is this pipe a fee line's Community variant? */
 export const isCommunityLine = (pipe: PipeId): boolean => /^fee\..+\.community$/.test(pipe);
 
-/** The unlisted networks' one fee line: every network outside the catalog burns on it, summed. */
-export const UNLISTED_FEE_LINE = `fee.${UNLISTED_KEY}` as const;
-
-/** A bracket's parts; the deck gains one fee line per listed network, then the unlisted networks'
- *  line, then the transfers' line. */
+/** A bracket's parts; the deck gains one fee line per listed network, then the transfers' line.
+ *  NO UNLISTED LINE (user, 2026-12-10: "Remove unlisted network fees from the fee pipes, its not
+ *  active (only for views that have history its relevant, same reason we don't show it in geo or
+ *  hyper)"): the unlisted chains are History's subject; the plant draws the live networks' lines. */
 export function partsOf(bracket: BracketId, feeNets: readonly string[]): readonly PartId[] {
   if (bracket !== "deck") return PARTS_OF[bracket];
-  return [...PARTS_OF.deck, ...feeNets.map((n): PartId => `fee.${n}`), UNLISTED_FEE_LINE, "fee.transfers"];
+  return [...PARTS_OF.deck, ...feeNets.map((n): PartId => `fee.${n}`), "fee.transfers"];
 }
 
 /** THE NETWORK A FEE LINE IS (convention 9: a fee line is a network, so it also pairs on the network
- *  channel): a listed network's id, the unlisted set's for the unlisted line, the DAG's for the
- *  transfers' line — the inverse of `feeLineOfNet`, so a hover runs both ways — and null for every
- *  other plant id. */
+ *  channel): a listed network's id, the DAG's for the transfers' line — the inverse of `feeLineOfNet`,
+ *  so a hover runs both ways — and null for every other plant id. */
 export function feeNetOf(id: PlantId): string | null {
   if (familyOf(id) !== "fee") return null;
   if (id === "fee.transfers") return "dag";
@@ -375,13 +372,13 @@ export function pipeSubject(pipe: PipeId): PlantId {
 
 /** THE FEE LINE A NETWORK BURNS ON — ONE RULE for the filter's lit line and a hovered network's
  *  preview: a listed network (in `feeNets`) its own line; the DAG the transfers' line (its transfer
- *  fees are the DAG's own burn); any other network the unlisted networks' line, which carries its
- *  fees; none for All or no network. A former id is resolved to its network by the caller's data
- *  layer before it reaches here (a filter is always a current id). */
+ *  fees are the DAG's own burn); none for All, no network, or a network with no line (an unlisted
+ *  chain: the plant lays none, so its filter lights nothing and dims nothing). A former id is resolved
+ *  to its network by the caller's data layer before it reaches here (a filter is always a current id). */
 export function feeLineOfNet(net: string | null, feeNets: readonly string[]): PipeId | null {
   if (net == null || net === "all") return null;
   if (net === "dag") return "fee.transfers";
-  return feeNets.includes(net) ? `fee.${net}` : UNLISTED_FEE_LINE;
+  return feeNets.includes(net) ? `fee.${net}` : null;
 }
 
 /** IS THIS PIPE DIMMED UNDER A FILTER'S LINE: only a fee line other than the filter's own steps back;
@@ -928,11 +925,11 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
     pipes.set(id, l.pipe);
     beadPaths.set(id, l.ride);
   };
-  for (const net of [UNLISTED_KEY, ...feeNets]) {
+  for (const net of feeNets) {
     const own = fees.line(net, false);
     line(`fee.${net}`, own);
     anchors.set(`fee.${net}`, own.pipe[0]);
-    if (feeNets.includes(net)) line(communityLine(`fee.${net}`), fees.line(net, true));
+    line(communityLine(`fee.${net}`), fees.line(net, true));
   }
   const transfers = fees.line("transfers", true);
   line("fee.transfers", transfers);
@@ -992,7 +989,7 @@ function placeWide(feeNets: readonly string[]): Placement {
   // The deck's outflow. Every line RISES STRAIGHT into the collector (`feeCollectorAcross`, 2026-12-07)
   // — no lane, no bend: the networks' from the Metagraphs tank, the transfers' from Community's out
   // port, a payer-less network's variant right of it.
-  const fromMet = [UNLISTED_KEY, ...feeNets];
+  const fromMet = feeNets;
   const met = liqTop("metagraphs"), com = comOut;
   const n = fromMet.length;
   const pitch = n > 1 ? Math.min(FEE_DY, (2 * FEE_RISE) / (n - 1)) : 0;
@@ -1120,7 +1117,7 @@ function placeTall(feeNets: readonly string[]): Placement {
   // up into Removed. The tee stands as the wide plant's does (user, 2026-12-07: "do it like you do it
   // for normal mode"), BETWEEN Community's riser (the transfers', the last lane) and Metagraphs', with
   // `TEE_CLEAR` either side; the networks' risers keep one pitch, so the bundle has no gap inside it.
-  const lanes = feeNets.length + 2, com = lanes - 1;
+  const lanes = feeNets.length + 1, com = lanes - 1;
   const riseX = (rank: number) => sr + TALL.rise0 + TALL.riseDX * (lanes - 1 - rank) + (rank < com ? 2 * TEE_CLEAR - TALL.riseDX : 0);
   const riseMax = riseX(0);
   const Rx = (riseX(com) + riseX(com - 1)) / 2;
@@ -1154,10 +1151,14 @@ function placeTall(feeNets: readonly string[]): Placement {
   // so their staked place is the lines' (user, 2026-12-05: "don't reserve room for future unexpected
   // scenario") — then up its own riser outside the staked column into the collector. Nested so none
   // crosses another.
-  const fromMet = [UNLISTED_KEY, ...feeNets];
-  const n = fromMet.length;
+  const fromMet = feeNets;
+  // Community's ports: each network's variant, and the transfers' (the last and lowest).
+  const n = fromMet.length + 1;
   const feeY = base.metagraphs + h / 2;
-  const laneY = (rank: number) => feeY + FEE_DY * (rank - (lanes - 1) / 2);
+  // An odd stack steps up half a lane, so no lane runs along the Metagraphs valve's own line (the row's
+  // middle, `SIDE_PORT.mid`): a lane there would take the valve's lay (`pipeLay.layAt`) and grow in the
+  // Issued phase. The catalog's 11 networks and the transfers make an even stack, which straddles it.
+  const laneY = (rank: number) => feeY + FEE_DY * (rank - (lanes - 1) / 2 + (lanes % 2) / 2);
   // Community's lines nest: the one that comes down furthest right leaves highest and takes the
   // highest lane, so none of them crosses another. The transfers' line is the outermost.
   const downX = (i: number) => xr + TALL.feeX0 + TALL.feeDX * i;
@@ -1195,9 +1196,9 @@ function placeTall(feeNets: readonly string[]): Placement {
     },
     fees: {
       line: (net, viaCommunity) => {
-        if (net === "transfers") return { pipe: fromCom(n - 1, n), ride: fromCom(n - 1, n, true) };
+        if (net === "transfers") return { pipe: fromCom(n - 1, com), ride: fromCom(n - 1, com, true) };
         const rank = fromMet.indexOf(net);
-        if (viaCommunity) return { pipe: fromCom(rank - 1, rank), ride: fromCom(rank - 1, rank, true) };
+        if (viaCommunity) return { pipe: fromCom(rank, rank), ride: fromCom(rank, rank, true) };
         const start: Vec3 = [xr, laneY(rank), Z];
         return { pipe: [start, ...up(rank)], ride: [start, ...up(rank, true)] };
       },

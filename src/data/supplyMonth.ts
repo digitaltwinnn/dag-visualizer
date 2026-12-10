@@ -1,7 +1,7 @@
 import { MINT_CLASSES, MINT_PER_EPOCH, MINT_SPLIT, type MintClass } from "@/src/data/supplyFacts";
 import type { SupplyStocks } from "@/src/data/supplyStocks";
 import { isEpochPace, netInflation, secondsPerEpoch, type EpochMark } from "@/src/data/supplyWindow";
-import { UNLISTED_FEE_LINE, type PipeId } from "@/src/engine/domain/plantLayout";
+import type { PipeId } from "@/src/engine/domain/plantLayout";
 
 // THE SUPPLY'S LAST 30 DAYS (user, 2026-12-07: "if we know exact across 30 days, use that instead of
 // saying 'since…' x epochs. Skip the entire short-term numbers and present information based on the 30
@@ -51,14 +51,15 @@ export function monthRemoved(m: MonthRead): number {
 }
 
 /** THE FEES BY FEE LINE, as the plant draws them (`supplyEvents.feesByLine`'s keys): each listed fee
- *  network on its own `fee.<id>`, every other network on the unlisted line, the transfers on theirs; a
- *  zero line is left out. The card's Removed tab and the band's Fees cell both read it. */
+ *  network on its own `fee.<id>`, the transfers on theirs; a zero line is left out. The card's Removed
+ *  tab and the band's Fees cell both read it. A fee no line carries — an unlisted chain's, a network
+ *  the plant lays no line for — stays in `monthRemoved` (it left the supply) and is listed nowhere
+ *  (user, 2026-12-10: the plant draws no unlisted line; the last 30 days held none). */
 export function monthFeeLines(m: MonthRead, feeNets: readonly string[]): Map<PipeId, number> {
   const out = new Map<PipeId, number>();
   const add = (pipe: PipeId, v: number) => { if (v > 0) out.set(pipe, (out.get(pipe) ?? 0) + v); };
   const listed = new Set(feeNets);
-  for (const [net, v] of Object.entries(m.fees.byNet)) add(listed.has(net) ? `fee.${net}` : UNLISTED_FEE_LINE, v);
-  add(UNLISTED_FEE_LINE, m.fees.unlisted);
+  for (const [net, v] of Object.entries(m.fees.byNet)) if (listed.has(net)) add(`fee.${net}`, v);
   add("fee.transfers", m.fees.transfers);
   return out;
 }

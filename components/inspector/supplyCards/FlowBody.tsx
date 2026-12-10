@@ -10,7 +10,7 @@ import { NodeStars } from "@/components/state/StateAtoms";
 import { feePayerFacts } from "@/src/data/holderCards";
 import { flowEnds } from "@/src/data/plantNames";
 import type { MintClass } from "@/src/data/supplyFacts";
-import { UNLISTED_FEE_LINE, familyOf, feeNetOf, tailOf, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
+import { familyOf, feeNetOf, tailOf, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { midHash, dagAmount, percentWords } from "@/src/util/format";
 
 // THE FLOW BODY (2026-12-02, the Supply view's cards): a mint drop, a fee line, a valve pair (whose body
@@ -47,7 +47,7 @@ function WindowAmountFact({ id }: { id: PlantId }) {
 
 export default function FlowBody({ id }: { id: PlantId }) {
   const net = feeNetOf(id);
-  const listed = net != null && net !== "dag" && id !== UNLISTED_FEE_LINE;
+  const listed = net != null && net !== "dag";
   const supply = useSupplyStocks("Flow card", listed);
   const facts = listed && supply?.holders ? feePayerFacts(supply.holders, net) : null;
   const community = listed && facts?.owner == null;
@@ -58,7 +58,6 @@ export default function FlowBody({ id }: { id: PlantId }) {
         <Fact key={e.label} label={e.label}>{`${e.from} → ${e.to}`}</Fact>
       ))}
       {id === "fee.transfers" && <Fact label="Paid by">The sender of each transfer</Fact>}
-      {id === UNLISTED_FEE_LINE && <Fact label="Paid by">Each network&apos;s own owner wallet, not read</Fact>}
       {listed && (
         <>
           <Fact label="Paid by">
@@ -76,7 +75,6 @@ export default function FlowBody({ id }: { id: PlantId }) {
         </>
       )}
       {id === "fee.transfers" && <Fact label="Fee">Set by the sender</Fact>}
-      {id === UNLISTED_FEE_LINE && <Fact label="Fee">{FEE_RATE}</Fact>}
       <WindowAmountFact id={id} />
     </FactGroup>
   );

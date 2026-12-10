@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { UNLISTED_FEE_LINE } from "@/src/engine/domain/plantLayout";
 import { isMonthRead, monthEpochs, monthFeeLines, monthInflation, monthIssued, monthIssuedBy, monthRemoved, type MonthRead } from "./supplyMonth";
 
 const H = 3_600_000;
@@ -27,9 +26,10 @@ describe("the 30-day reading", () => {
     expect(monthEpochs(month())).toBe(43_200);
     expect(monthRemoved(month())).toBeCloseTo(12_312, 9);
   });
-  it("splits the fees by fee line: listed networks their own, the rest unlisted, the transfers theirs", () => {
-    const lines = monthFeeLines(month({ fees: { byNet: { dor: 9_000, ded: 3_000 }, unlisted: 290, transfers: 0 } }), ["dor"]);
-    expect([...lines]).toEqual([["fee.dor", 9_000], [UNLISTED_FEE_LINE, 3_290]]);
+  it("splits the fees by fee line: listed networks their own, the transfers theirs; a network with no line and the unlisted chains stay in the total only (no unlisted line, user 2026-12-10)", () => {
+    const lines = monthFeeLines(month({ fees: { byNet: { dor: 9_000, ded: 3_000 }, unlisted: 290, transfers: 22 } }), ["dor"]);
+    expect([...lines]).toEqual([["fee.dor", 9_000], ["fee.transfers", 22]]);
+    expect(monthRemoved(month({ fees: { byNet: { dor: 9_000, ded: 3_000 }, unlisted: 290, transfers: 22 } }))).toBe(12_312);
   });
   it("issues each epoch's share of the supply, compounded back from the ledger read", () => {
     const r = 0.02 / 485_502;

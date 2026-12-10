@@ -307,7 +307,7 @@ export const PLANT_FEE_NETS: readonly string[] = METAGRAPHS.map((m) => m.id);
 
 /** A BRACKET'S PARTS THAT HAVE A CARD, in the layout's own order (`cardPartsOf`): Team's three
  *  containers; the deck's mint lines, then its fee lines one per network in `feeNets`' order, then the
- *  unlisted networks' and the transfers' lines. A group that is one container, Locked and the bus hold none. */
+ *  transfers' line (no unlisted line since 2026-12-10). A group that is one container, Locked and the bus hold none. */
 export function plantPartsLevel(bracket: BracketId, feeNets: readonly string[]): readonly PartId[] {
   return cardPartsOf(bracket, feeNets);
 }

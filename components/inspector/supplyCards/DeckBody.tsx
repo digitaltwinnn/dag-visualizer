@@ -13,7 +13,7 @@ import type { MintClass } from "@/src/data/supplyFacts";
 import { monthEpochs, monthFeeLines, monthInflation, monthIssued, monthIssuedBy, monthRemoved, type MonthRead } from "@/src/data/supplyMonth";
 import { inflationPercent, paceDays, secondsPerEpoch } from "@/src/data/supplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { UNLISTED_FEE_LINE, tailOf, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
+import { tailOf, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { identityHudCss } from "@/src/palette/identity";
 import { compactDag, dagAmount, percentWords } from "@/src/util/format";
 
@@ -43,11 +43,10 @@ const CLASSES: readonly { cls: MintClass; to: string }[] = [
 ];
 const signed = (v: number): string => `${v > 0 ? "+" : v < 0 ? "−" : ""}${compactDag(Math.abs(v))}`;
 
-/** The fees by fee line, as the plant draws them: each listed fee network on its own line, every other
- *  chain on the unlisted one, the transfers on theirs. */
+/** The fees by fee line, as the plant draws them: each listed fee network on its own line, the
+ *  transfers on theirs (no unlisted line, user 2026-12-10). */
 function feeRows(m: MonthRead) {
-  const hueOf = (id: PipeId): string | null =>
-    id === UNLISTED_FEE_LINE ? null : id === "fee.transfers" ? "var(--primary)" : identityHudCss(tailOf(id));
+  const hueOf = (id: PipeId): string | null => (id === "fee.transfers" ? "var(--primary)" : identityHudCss(tailOf(id)));
   return [...monthFeeLines(m, PLANT_FEE_NETS)]
     .map(([id, n]) => ({ id, label: plantRowName(id as PlantId), hue: hueOf(id), n }))
     .sort((a, b) => b.n - a.n);

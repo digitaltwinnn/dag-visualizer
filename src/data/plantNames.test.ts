@@ -31,7 +31,6 @@ describe("plantName — the plant's one home for its words", () => {
   });
   it("names a fee line by its network, the catalog's name by default", () => {
     expect(plantName("fee.transfers")).toBe("Transfer fees");
-    expect(plantName("fee.unlisted")).toBe("Unlisted networks' fees");
     expect(plantName("fee.x", (n) => (n === "x" ? "Dor" : n))).toBe("Dor fees");
     const m = METAGRAPHS[0]!;
     expect(plantName(`fee.${m.id}`)).toBe(`${m.name} fees`);
@@ -64,7 +63,6 @@ describe("flowEnds — a flow's from → to, read off the layout", () => {
   it("a fee line rises from its tank to the burn: a network's from Metagraphs, the transfers' from Community", () => {
     expect(flowEnds(`fee.${METAGRAPHS[0]!.id}`)).toEqual([{ label: "Flow", from: "Metagraphs", to: "Fees" }]);
     expect(flowEnds("fee.transfers")).toEqual([{ label: "Flow", from: "Community", to: "Fees" }]);
-    expect(flowEnds("fee.unlisted")).toEqual([{ label: "Flow", from: "Metagraphs", to: "Fees" }]);
   });
   it("a valve pair locks down into the staked tank and pays out back up", () => {
     expect(flowEnds("valve.foundation")).toEqual([
@@ -95,9 +93,8 @@ describe("plantSceneName — a part's short name on the scene", () => {
 });
 
 describe("plantRowName — a fee line as a burn-table row", () => {
-  it("names the network short: listed by its name, the unlisted set and the transfers by their own word", () => {
+  it("names the network short: listed by its name, the transfers by their own word", () => {
     expect(plantRowName(`fee.${METAGRAPHS[0]!.id}`)).toBe(METAGRAPHS[0]!.name);
-    expect(plantRowName("fee.unlisted")).toBe("Unlisted networks");
     expect(plantRowName("fee.transfers")).toBe("Transfers");
     expect(plantRowName("liq.treasury")).toBe(plantName("liq.treasury"));
   });

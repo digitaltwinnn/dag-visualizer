@@ -23,7 +23,6 @@ import { BandCard, Donut, MicroBars, foldOther } from "@/components/vitals/bandP
 import { StackedLead } from "@/components/vitals/viewCells";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { METAGRAPHS } from "@/src/engine/config";
-import { UNLISTED_FEE_LINE } from "@/src/engine/domain/plantLayout";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { DISAGREE_WORDS, lockedHoldings, sharePercent, stockPlanes } from "@/src/data/supplyStocks";
 import type { MintClass } from "@/src/data/supplyFacts";
@@ -62,12 +61,12 @@ export default function SupplyCells({ accent }: { accent: string }) {
   const removed = month ? monthRemoved(month) : null;
   const span = month && month.measured < month.hours ? `30 days, ${month.measured} of ${month.hours} hours read` : "30 days";
   const lines = useMemo(() => (month ? monthFeeLines(month, PLANT_FEE_NETS) : new Map<string, number>()), [month]);
-  // WHO PAYS: the networks busiest first (the unlisted ones as one), folded past three, then the
+  // WHO PAYS: the listed networks busiest first, folded past three, then the
   // transfers' fees when the window holds one (user, 2026-12-05: hidden at zero).
   const feeRows = useMemo(() => {
-    // A band row is short: a network by its ticker, the unlisted ones as one word.
+    // A band row is short: a network by its ticker.
     const row = (line: `fee.${string}`, label: string, hue?: string) => ({ key: line as string, label, count: lines.get(line) ?? 0, hue });
-    const nets = [...PLANT_FEE_NETS.map((n) => row(`fee.${n}`, METAGRAPHS.find((m) => m.id === n)?.ticker ?? n, identityHudCss(n))), row(UNLISTED_FEE_LINE, "Unlisted", "var(--muted-foreground)")]
+    const nets = [...PLANT_FEE_NETS.map((n) => row(`fee.${n}`, METAGRAPHS.find((m) => m.id === n)?.ticker ?? n, identityHudCss(n)))]
       .filter((r) => r.count > 0)
       .sort((x, y) => y.count - x.count);
     const transfers = row("fee.transfers", "Transfers");

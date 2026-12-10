@@ -276,7 +276,7 @@ describe("the plant's levels", () => {
     // Only what has a card of its own: Team's four containers; a group that is one container lists none.
     expect(plantPartsLevel("team", ["a"])).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge"]);
     expect(plantPartsLevel("exchanges", ["a"])).toEqual([]);
-    expect(plantPartsLevel("deck", ["a", "b"])).toEqual(["drop.protocol", "drop.stardust", "drop.validators", "drop.delegators", "fee.a", "fee.b", "fee.unlisted", "fee.transfers"]);
+    expect(plantPartsLevel("deck", ["a", "b"])).toEqual(["drop.protocol", "drop.stardust", "drop.validators", "drop.delegators", "fee.a", "fee.b", "fee.transfers"]);
     expect(plantPartsLevel("locked", ["a"])).toEqual([]);
     // The fee lines' networks are the catalog's, in its order.
     expect(PLANT_FEE_NETS).toEqual(METAGRAPHS.map((m) => m.id));

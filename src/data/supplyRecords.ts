@@ -4,8 +4,7 @@ import { feesByLine, payerOf, transferSource } from "@/src/data/supplyEvents";
 import { classifyTransfers, type PlaceOf } from "@/src/data/supplyTransfers";
 import type { SnapshotExact } from "@/src/data/types";
 import { withdrawalAmount, type Unbonding } from "@/src/data/unbonding";
-import { UNLISTED_FEE_LINE, tailOf } from "@/src/engine/domain/plantLayout";
-import { plantRowName } from "@/src/data/plantNames";
+import { tailOf } from "@/src/engine/domain/plantLayout";
 
 // THE SUPPLY VIEW'S RAW RECORDS (2026-12-03, Task 20): the live window's supply events as ROWS, one per
 // reward, fee payment, cross-bracket transfer and staking event, newest global first. Pure; amounts in
@@ -15,8 +14,9 @@ import { plantRowName } from "@/src/data/plantNames";
 //    by the snapshot as one sum, so it has no address: it accrues in stake). A read cached before the
 //    validators were listed (`validatorRewards` absent) says its validators as one row, never invents
 //    recipients.
-//  - FEES: one row per network that paid a snapshot fee in the global (`feesByLine`, the plant's own
-//    split of listed and unlisted), and one for the global's transfer fees, each into "burn".
+//  - FEES: one row per LISTED network that paid a snapshot fee in the global (`feesByLine`, the
+//    plant's own lines — an unlisted chain's fee rides no line, 2026-12-10), and one for the global's
+//    transfer fees, each into "burn".
 //  - TRANSFERS: a $DAG transfer that CROSSES brackets, or enters a locked wallet (`classifyTransfers`'
 //    own rule — a within-bracket transfer moves no bracket's total and is no row). With no placement
 //    (labels unavailable, holders not read) nothing can be classified: NO transfer rows, and the
@@ -129,8 +129,6 @@ function feeRows(
       // and none at all without a placement (no sender can be placed).
       const src = ctx.placeOf ? transferSource(e, { feeNets: ctx.feeNets, groupOf: (a) => groupOf(a) ?? "community" }) : {};
       push({ kind: "fee", from: null, to: null, fromGroup: src.fromGroup ?? null, toGroup: "burn", amount, note: "Transfer fees" });
-    } else if (pipe === UNLISTED_FEE_LINE) {
-      push({ kind: "fee", from: null, to: null, fromGroup: ctx.metaWallets ? "metagraphs" : null, toGroup: "burn", amount, note: plantRowName(pipe, ctx.netName) });
     } else {
       const net = tailOf(pipe);
       const payer = payerOf(net, ctx.metaWallets) ?? null;

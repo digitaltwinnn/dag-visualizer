@@ -374,8 +374,9 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   two sums is bare with `windowNote`'s "N of M snapshots read". `windowAmount` is the card wording's one
   rule for an absent, zero or floor amount.
 - **Events** (`supplyEvents.ts`): what a global's exact read releases on the plant's pipes — the mint on
-  the header and its drops, each network's snapshot fees on its fee line (`feesByLine`, unlisted summed on
-  one line), the transfers' fees, each crossing on the bus (`transferSource`), the staking events
+  the header and its drops, each listed network's snapshot fees on its fee line (`feesByLine`; an unlisted chain's
+  fee rides NO line since 2026-12-10 — the plant lays none, user: "its not active" — and counts only in the burn
+  header's whole burn and `monthRemoved`), the transfers' fees, each crossing on the bus (`transferSource`), the staking events
   (locks, collateral, delegations, withdrawals, and up the payout valve each UNLOCK — the snapshot's
   `TokenUnlock` — and each unstake's reward payment, `exact.payouts`), the burn on the burn header. Fees are paid by the
   network's owner wallet and credited to NO address (read in Tessellation v3.6.2, 2026-12-03:

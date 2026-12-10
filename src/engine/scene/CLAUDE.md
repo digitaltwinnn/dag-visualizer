@@ -955,7 +955,9 @@ that crosses the tier (`_relayPlant`).
   straight down left of Team's columns to the STAKED ROW'S HEADER, which runs behind the plant's plane
   under the liquid tanks with a stub down into each staked tank. Every fee line RISES STRAIGHT into one
   level collector that carries on into Removed's side (`feeCollectorAcross`: no tee, no neck) — the
-  networks' (the unlisted networks' line among them, user 2026-12-04) from the Metagraphs tank's top
+  networks' from the Metagraphs tank's top (the unlisted networks' line stood among them from 2026-12-04 until
+  2026-12-10 — user: "Remove unlisted network fees from the fee pipes, its not active (only for views that have
+  history its relevant, same reason we don't show it in geo or hyper)"; `partsOf` lays none)
   (`FEE_DY` apart, inside `FEE_RISE`), the transfers' from Community's out port. The transfers' riser is the
   collector's leftmost, so it TURNS in through an ELBOW and the collector starts where that elbow ends
   (user, 2026-12-07: "transfer fees needs a curved element"; `elbowed`); a payer-less network's Community

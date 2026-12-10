@@ -86,7 +86,7 @@ import { pointAt } from "../../domain/polyline";
 import { EASE_EPS, easeUnit, plantEmphasis, type PlantUnit } from "../../domain/plantEmphasis";
 import { SIGN_H, holderFitBox, plantFitBox, type FitBox } from "../../domain/plantFit";
 import {
-  FILM_MIN, IO_PORT, rideEnd, entryStarts, containerStakeOf, UNLISTED_FEE_LINE, bracketOf, tailOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, stubStands, tankOnStage, valveTankOf,
+  FILM_MIN, IO_PORT, rideEnd, entryStarts, containerStakeOf, bracketOf, tailOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, stubStands, tankOnStage, valveTankOf,
   type BracketFrame, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Terminal, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -515,7 +515,7 @@ export class SupplyView implements SceneView {
     let changed = false;
     for (const p of this._pipework.pipes) {
       const net = feeNetOf(p.id);
-      if (net == null || !this._feeNets.includes(net) || p.id === UNLISTED_FEE_LINE) continue;
+      if (net == null || !this._feeNets.includes(net)) continue;
       const community = isCommunityLine(p.pipe);
       const on = community === this._payerless.has(net);
       if (this._pipework.setOn(p, on)) changed = true;

@@ -57,12 +57,14 @@ describe("supplyEvents", () => {
     expect(amountOn(ev, "fee.transfers")).toBeCloseTo(0.75, 10);
     expect(ev.find((e) => e.pipe === "fee.dor")!.part).toBe("fee.dor");
   });
-  it("a network with no fee line (unlisted) joins fee.unlisted", () => {
+  it("a network with no fee line (unlisted) releases no fee event — the plant lays no unlisted line (user, 2026-12-10)", () => {
     const ev = supplyEvents(ex({ perMeta: { dor: 1e8, DAGx: 2e7, DAGy: 3e7 } }), { feeNets: ["dor"], metaWallets: WALLETS });
-    expect(amountOn(ev, "fee.unlisted")).toBeCloseTo(0.5, 10);
-    expect(ev.some((e) => e.pipe === "fee.DAGx")).toBe(false);
+    expect(ev.filter((e) => e.pipe.startsWith("fee.")).map((e) => e.pipe)).toEqual(["fee.dor"]);
+    expect(ev.some((e) => e.pipe.includes("unlisted") || e.pipe === "fee.DAGx")).toBe(false);
+    // The burn header still carries the global's WHOLE burn, the unlisted chains' fees included.
+    expect(amountOn(ev, "burn.header")).toBeCloseTo(1.5, 10);
   });
-  it("a retired chain's fees burn on its network's own line, never as unlisted", () => {
+  it("a retired chain's fees burn on its network's own line, never dropped as unlisted", () => {
     const net = METAGRAPHS.find((m) => m.formerIds?.length)!;
     const former = net.formerIds![0]!;
     const ev = supplyEvents(ex({ perMeta: { [net.id]: 1e8, [former]: 5e7 } }), { feeNets: METAGRAPHS.map((m) => m.id), metaWallets: METAGRAPHS.map((m): MetagraphWallet => ({ netId: m.id, role: "owner", address: `DAG${m.id}` })) });
@@ -90,7 +92,7 @@ describe("feesByLine", () => {
     };
     const lines = feesByLine([{ ordinal: 1 }, { ordinal: 2 }, { ordinal: 2 }, { ordinal: 3 }], exact, { feeNets: ["dor", "ded"] });
     expect(lines.get("fee.dor")).toBeCloseTo(3, 10);
-    expect(lines.get("fee.unlisted")).toBeCloseTo(0.1, 10);
+    expect([...lines.keys()].some((p) => p.includes("unlisted"))).toBe(false); // no unlisted line (user, 2026-12-10)
     expect(lines.get("fee.transfers")).toBeCloseTo(0.5, 10);
     expect(lines.has("fee.ded")).toBe(false);
   });
@@ -113,9 +115,7 @@ describe("who pays a fee line", () => {
     expect(own.fromGroup).toBe("community");
     expect(own.payer).toBeUndefined();
     expect(ev.some((e) => e.pipe === "fee.pacaswap")).toBe(false);
-    const unlisted = ev.find((e) => e.pipe === "fee.unlisted")!;
-    expect(unlisted.fromGroup).toBe("metagraphs");
-    expect(unlisted.payer).toBeUndefined();
+    expect(ev.some((e) => e.pipe.includes("unlisted"))).toBe(false);
   });
   it("without a holders reading every listed line is the Community variant", () => {
     const ev = supplyEvents(ex({ perMeta: { dor: 3e7 } }), { feeNets: ["dor"] });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, UNLISTED_FEE_LINE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, nearPoint, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
+  FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, nearPoint, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 import { MINT_CLASSES } from "@/src/data/supplyFacts";
@@ -82,14 +82,14 @@ describe("plantLayout", () => {
     const L = layoutPlant(["dor", "ded"]);
     // Each from its OWN port on the tank's top: the lines stand apart at the tank and meet only at the Output.
     const top = L.anchors.get("liq.metagraphs")!;
-    const ports = ["dor", "ded", "unlisted"].map((net) => L.pipes.get(`fee.${net}`)![0]);
+    const ports = ["dor", "ded"].map((net) => L.pipes.get(`fee.${net}`)![0]);
     for (const p of ports) {
       expect([p[1], p[2]]).toEqual([top[1], top[2]]);
       expect(Math.abs(p[0] - top[0])).toBeLessThan(TANK_SIZE.w / 2);
     }
-    expect(new Set(ports.map((p) => p[0])).size).toBe(3);
+    expect(new Set(ports.map((p) => p[0])).size).toBe(2);
     // The riser stands straight up from the port.
-    for (const net of ["dor", "ded", "unlisted", "transfers"]) { const p = L.pipes.get(`fee.${net}`)!; expect(p[1][0]).toBe(p[0][0]); }
+    for (const net of ["dor", "ded", "transfers"]) { const p = L.pipes.get(`fee.${net}`)!; expect(p[1][0]).toBe(p[0][0]); }
     expect(L.anchors.get("fee.dor")).toEqual(L.pipes.get("fee.dor")![0]);
     // Community's in and out stand apart: the mint lands left of its top's centre, the transfers' fee
     // leaves from the right, at the same height.
@@ -101,18 +101,18 @@ describe("plantLayout", () => {
     // collector, all of them ending at one height.
     const met = L.anchors.get("liq.metagraphs")!;
     expect(com[0]).toBeLessThan(met[0]);
-    const lines = ["dor", "ded", "unlisted"].map((id) => L.pipes.get(`fee.${id}`)!);
+    const lines = ["dor", "ded"].map((id) => L.pipes.get(`fee.${id}`)!);
     for (const p of lines) expect(p).toHaveLength(2);
     expect(new Set(lines.map((p) => p[1][1])).size).toBe(1);
     // The transfers' riser rises straight too, then turns into the collector through its elbow.
     const tr = L.pipes.get("fee.transfers")!;
     expect(tr).toHaveLength(3);
     expect(tr[1][0]).toBe(tr[0][0]);
-    // The unlisted networks' line is always laid, and rises from Metagraphs with the listed ones.
-    expect(UNLISTED_FEE_LINE).toBe("fee.unlisted");
-    expect(L.pipes.get(UNLISTED_FEE_LINE)![0][1]).toBe(L.anchors.get("liq.metagraphs")![1]);
-    expect(L.pipes.has(communityLine(UNLISTED_FEE_LINE))).toBe(false);
-    expect(layoutPlant([]).pipes.has(UNLISTED_FEE_LINE)).toBe(true);
+    // NO UNLISTED LINE (user, 2026-12-10): the plant lays the listed networks' lines and the transfers' only.
+    for (const arr of ["wide", "tall"] as const) {
+      expect([...layoutPlant(["dor"], arr).pipes.keys()].some((p) => p.includes("unlisted"))).toBe(false);
+      expect([...layoutPlant([], arr).pipes.keys()].filter((p) => p.startsWith("fee."))).toEqual(["fee.transfers"]);
+    }
   });
   it("the deck is one subject: the mint's drops and the fee lines are its parts", () => {
     expect(partsOf("deck", ["dor"])).toEqual(expect.arrayContaining(["drop.protocol", "drop.delegators", "fee.dor", "fee.transfers"]));
@@ -120,8 +120,9 @@ describe("plantLayout", () => {
     // imports data TYPES only), held to `supplyFacts.MINT_CLASSES` here.
     expect(partsOf("deck", []).filter((p) => familyOf(p) === "drop")).toEqual(MINT_CLASSES.map((c) => `drop.${c}`));
     expect(partsOf("team", ["dor"])).toEqual(PARTS_OF.team);
-    // Listed networks first, then the unlisted networks' line, then the transfers'.
-    expect(partsOf("deck", ["dor", "ded"]).slice(-4)).toEqual(["fee.dor", "fee.ded", UNLISTED_FEE_LINE, "fee.transfers"]);
+    // Listed networks first, then the transfers' — no unlisted line (user, 2026-12-10).
+    expect(partsOf("deck", ["dor", "ded"]).slice(-3)).toEqual(["fee.dor", "fee.ded", "fee.transfers"]);
+    expect(partsOf("deck", ["dor", "ded"]).some((p) => p.includes("unlisted"))).toBe(false);
     expect(cardKindOf("deck")).toBe("deck");
     expect(cardKindOf("fee.dor")).toBe("flow");
     expect(cardKindOf("stk.treasury")).toBe("vessel");
@@ -358,7 +359,6 @@ describe("plantLayout", () => {
   });
   it("a fee line is its network; the transfers' line is the DAG's under a filter", () => {
     expect(feeNetOf("fee.dor")).toBe("dor");
-    expect(feeNetOf(UNLISTED_FEE_LINE)).toBe("unlisted");
     expect(feeNetOf("fee.transfers")).toBe("dag");
     expect(feeNetOf("drop.protocol")).toBeNull();
     expect(feeNetOf("deck")).toBeNull();
@@ -367,12 +367,11 @@ describe("plantLayout", () => {
     expect(feeLineOfNet(null, nets)).toBeNull();
     expect(feeLineOfNet("dor", nets)).toBe("fee.dor");
     expect(feeLineOfNet("dag", nets)).toBe("fee.transfers");
-    // A network outside the catalog burns on the unlisted networks' line, which exists.
-    expect(feeLineOfNet("unlisted", nets)).toBe(UNLISTED_FEE_LINE);
-    expect(feeLineOfNet("DAGsomeoneelse", nets)).toBe(UNLISTED_FEE_LINE);
-    expect(layoutPlant(nets).pipes.has(feeLineOfNet("DAGsomeoneelse", nets)!)).toBe(true);
+    // A network outside the catalog has no line (user, 2026-12-10): its filter lights nothing.
+    expect(feeLineOfNet("unlisted", nets)).toBeNull();
+    expect(feeLineOfNet("DAGsomeoneelse", nets)).toBeNull();
     // The two are inverse on every fee line, so a hover runs both ways.
-    for (const line of ["fee.dor", "fee.ded", UNLISTED_FEE_LINE, "fee.transfers"] as const) expect(feeLineOfNet(feeNetOf(line), nets)).toBe(line);
+    for (const line of ["fee.dor", "fee.ded", "fee.transfers"] as const) expect(feeLineOfNet(feeNetOf(line), nets)).toBe(line);
   });
   it("a filter keeps its own fee line lit and dims the other fee lines only", () => {
     const nets = ["dor", "ded"];
@@ -380,9 +379,9 @@ describe("plantLayout", () => {
     expect(dimmed("dor", "fee.dor")).toBe(false);
     expect(dimmed("dor", "fee.ded")).toBe(true);
     expect(dimmed("dor", "fee.transfers")).toBe(true);
-    expect(dimmed("someone", "fee.dor")).toBe(true);
-    expect(dimmed("someone", UNLISTED_FEE_LINE)).toBe(false);
-    expect(dimmed("unlisted", UNLISTED_FEE_LINE)).toBe(false);
+    // A network with no line (an unlisted chain) lights none and dims none.
+    expect(dimmed("someone", "fee.dor")).toBe(false);
+    expect(dimmed("unlisted", "fee.dor")).toBe(false);
     expect(dimmed("dag", "fee.transfers")).toBe(false);
     expect(dimmed("dag", "fee.dor")).toBe(true);
     for (const pipe of [...layoutPlant(nets).pipes.keys()]) {
@@ -453,7 +452,7 @@ describe("plantLayout", () => {
     for (const arr of ["wide", "tall"] as const) {
       const L = layoutPlant(["dor"], arr);
       const neck = L.pipes.get("burn.header")!;
-      for (const id of ["fee.dor", "fee.transfers", UNLISTED_FEE_LINE, communityLine("fee.dor")] as const) {
+      for (const id of ["fee.dor", "fee.transfers", communityLine("fee.dor")] as const) {
         const ride = L.beadPaths.get(id)!, all = L.pipes.get(id)!;
         // The wide transfers riser's drawn end is its elbow's leg: its ride turns at the corner.
         const own = arr === "wide" && id === "fee.transfers" ? all.slice(0, -1) : all;
@@ -549,9 +548,8 @@ describe("a fee line's Community variant", () => {
     }
     expect(isCommunityLine("fee.dor")).toBe(false);
   });
-  it("the unlisted and transfers lines have no variant", () => {
+  it("the transfers line has no variant", () => {
     const L = layoutPlant(["dor"]);
-    expect(L.pipes.has(communityLine(UNLISTED_FEE_LINE))).toBe(false);
     expect(L.pipes.has("fee.transfers.community")).toBe(false);
   });
 });
@@ -564,7 +562,6 @@ describe("a container's pipes", () => {
     expect(pipeTanks("drop.delegators")).toContain("stk.community");
     expect(pipeTanks("drop.delegators").every((t) => t.startsWith("stk."))).toBe(true);
     expect(pipeTanks("fee.dor")).toEqual(["liq.metagraphs"]);
-    expect(pipeTanks(UNLISTED_FEE_LINE)).toEqual(["liq.metagraphs"]);
     expect(pipeTanks("fee.transfers")).toEqual(["liq.community"]);
     expect(pipeTanks(communityLine("fee.dor"))).toEqual(["liq.community"]);
     expect(pipeTanks("lock.bridge")).toEqual(["liq.bridge", "stk.bridge"]);
@@ -716,7 +713,7 @@ describe("the tall arrangement (a phone)", () => {
   });
   it("every network's fee line runs straight and level from the Metagraphs tank's side to the collector", () => {
     const met = slot(T, "liq.metagraphs");
-    for (const id of [UNLISTED_FEE_LINE, ...nets.map((n) => `fee.${n}` as const)]) {
+    for (const id of nets.map((n) => `fee.${n}` as const)) {
       const run = T.pipes.get(id)!;
       expect(run[0][0]).toBe(met.x + met.w / 2);
       expect(run[0][1]).toBeGreaterThan(met.y);
@@ -1072,7 +1069,7 @@ describe("elbowSplit", () => {
     const L = layoutPlant(Array.from({ length: 11 }, (_, i) => `net${i}`));
     const met = L.tanks.find((t) => t.id === "liq.metagraphs")!;
     const xs = [...L.pipes.entries()].filter(([k]) => k.startsWith("fee.") && !isCommunityLine(k) && k !== "fee.transfers").map(([, v]) => v[0][0]).sort((a, b) => a - b);
-    expect(xs).toHaveLength(12);
+    expect(xs).toHaveLength(11);
     for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThan(0.28);
     for (const x of xs) expect(Math.abs(x - met.x)).toBeLessThan(met.w / 2 - 0.13);
   });

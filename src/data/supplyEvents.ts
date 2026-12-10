@@ -1,5 +1,5 @@
 import { MINT_CLASSES } from "@/src/data/supplyFacts";
-import { UNLISTED_FEE_LINE, communityLine, type PartId, type PipeId } from "@/src/engine/domain/plantLayout";
+import { communityLine, type PartId, type PipeId } from "@/src/engine/domain/plantLayout";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import type { PlaceOf } from "@/src/data/supplyTransfers";
 import type { MetagraphWallet } from "@/src/data/holderGroups";
@@ -100,9 +100,8 @@ export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyE
     // A payer-less network's line is the scene's Community variant; the part (and the card) stay `fee.<net>`.
     const payer = payerOf(net, ctx.metaWallets);
     const line: PipeId = `fee.${net}`;
-    push(payer ? line : communityLine(line), fees.listed.get(net) ?? 0, line, payer ? { fromGroup: "metagraphs", payer } : { fromGroup: "community" });
+    push(payer ? line : communityLine(line), fees.get(net) ?? 0, line, payer ? { fromGroup: "metagraphs", payer } : { fromGroup: "community" });
   }
-  push(UNLISTED_FEE_LINE, fees.unlisted, UNLISTED_FEE_LINE, { fromGroup: "metagraphs" });
   const transfers = transferFees(exact);
   push("fee.transfers", transfers, "fee.transfers", transferSource(exact, ctx));
   if (ctx.placeOf) {
@@ -164,28 +163,26 @@ export function feesByLine(
     seen.add(t.ordinal);
     const e = exact[t.ordinal];
     if (!e) continue;
-    const fees = snapshotFees(e, ctx.feeNets);
-    for (const [net, v] of fees.listed) add(`fee.${net}`, v);
-    add(UNLISTED_FEE_LINE, fees.unlisted);
+    for (const [net, v] of snapshotFees(e, ctx.feeNets)) add(`fee.${net}`, v);
     add("fee.transfers", transferFees(e));
   }
   return out;
 }
 
-/** One global's snapshot fees in $DAG: per listed network, and the rest summed as unlisted. A
- *  network's FORMER address is that network (`currentIdOf`, the lineage's one rule, resolves a retired
- *  chain to its catalog id, as `ledgerStory.storyCount` counts it), so a retired chain's fees burn on its own line. */
-function snapshotFees(e: SnapshotExact, feeNets: readonly string[]): { listed: Map<string, number>; unlisted: number } {
+/** One global's snapshot fees in $DAG, per listed network. A network's FORMER address is that network
+ *  (`currentIdOf`, the lineage's one rule, resolves a retired chain to its catalog id, as
+ *  `ledgerStory.storyCount` counts it), so a retired chain's fees burn on its own line. An unlisted
+ *  chain's fee rides no line (user, 2026-12-10: the plant lays none) — it is still in the burn header's
+ *  whole burn. */
+function snapshotFees(e: SnapshotExact, feeNets: readonly string[]): Map<string, number> {
   const listedIds = new Set(feeNets);
   const listed = new Map<string, number>();
-  let unlisted = 0;
   for (const [id, m] of Object.entries(e.perMeta ?? {})) {
     const fee = m.fee / DATUM;
     const net = listedIds.has(id) ? id : currentIdOf(id);
     if (listedIds.has(net)) listed.set(net, (listed.get(net) ?? 0) + fee);
-    else unlisted += fee;
   }
-  return { listed, unlisted };
+  return listed;
 }
 
 /** Where a global's transfer fees came from: the senders' one group when they all share it, else

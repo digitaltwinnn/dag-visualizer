@@ -73,10 +73,10 @@ describe("supplyRecords: fees", () => {
   it("one row per network that paid, from its owner wallet when the holders have it, into the burn", () => {
     expect(rows.find((r) => r.note === "DOR")).toMatchObject({ from: OWNER_DOR, fromGroup: "metagraphs", toGroup: "burn", amount: 0.2 });
   });
-  it("the unlisted networks are one row, and the transfer fees another", () => {
-    expect(rows.find((r) => r.note === "Unlisted networks")).toMatchObject({ from: null, toGroup: "burn", amount: 0.3 });
+  it("an unlisted network's fee is no row (the plant lays no line for it); the transfer fees are one", () => {
+    expect(rows.some((r) => r.note === "Unlisted networks")).toBe(false);
     expect(rows.find((r) => r.note === "Transfer fees")).toMatchObject({ amount: 0.25, toGroup: "burn" });
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(2);
   });
   it("a network that paid nothing has no row; with no wallets read the payer is not guessed", () => {
     expect(rows.some((r) => r.note === "DED")).toBe(false);

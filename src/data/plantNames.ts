@@ -4,7 +4,7 @@
 // never an id or an instrument code. Pure: the catalog is static data.
 import { METAGRAPHS } from "@/src/engine/config";
 import type { HolderGroup } from "@/src/data/supplyFacts";
-import { UNLISTED_FEE_LINE, familyOf, isBracketId, tailOf, type PlantId } from "@/src/engine/domain/plantLayout";
+import { familyOf, isBracketId, tailOf, type PlantId } from "@/src/engine/domain/plantLayout";
 
 const GROUP_NAMES: Readonly<Record<HolderGroup, string>> = {
   team: "Team",
@@ -33,7 +33,6 @@ const NAMES: Readonly<Record<string, string>> = {
   "drop.validators": "Mint to validators",
   "drop.delegators": "Mint to delegators",
   "fee.transfers": "Transfer fees",
-  [UNLISTED_FEE_LINE]: "Unlisted networks' fees",
 };
 
 /** A network's name from the catalog, else what it is called on the wire (an unlisted address). */
@@ -89,9 +88,7 @@ const DROP_TO: Readonly<Record<string, string>> = {
 export function flowEnds(id: PlantId, opts: { community?: boolean } = {}): FlowEnd[] {
   const drop = DROP_TO[id];
   if (drop) return [{ label: "Flow", from: "Mint", to: drop }];
-  // The transfers' line rises from Community (paid by the sender); the unlisted networks' from
-  // Metagraphs, with the listed ones.
-  if (id === UNLISTED_FEE_LINE) return [{ label: "Flow", from: NAMES["liq.metagraphs"]!, to: "Fees" }];
+  // The transfers' line rises from Community (paid by the sender); a network's from Metagraphs.
   if (id === "fee.transfers") return [{ label: "Flow", from: NAMES["liq.community"]!, to: "Fees" }];
   const family = familyOf(id);
   // A listed network's line rises from Metagraphs, or from Community while its owner wallet is unread.
@@ -118,9 +115,8 @@ export function plantSceneName(id: PlantId): string {
 }
 
 /** A FEE LINE AS A ROW of the deck card's burn table: the network it is, said short — a listed
- *  network's name, "Unlisted networks", "Transfers". Every other id is its `plantName`. */
+ *  network's name, "Transfers". Every other id is its `plantName`. */
 const ROW_NAMES: Readonly<Record<string, string>> = {
-  [UNLISTED_FEE_LINE]: "Unlisted networks",
   "fee.transfers": "Transfers",
 };
 export function plantRowName(id: PlantId, netName: (netId: string) => string = catalogName): string {

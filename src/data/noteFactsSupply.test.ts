@@ -67,7 +67,6 @@ describe("supplyNoteFacts", () => {
       "$DAG removed in fees in the last 30 days: 3.05",
       "Dor Technologies fees in the last 30 days, in $DAG: 2",
       "Digital Evidence fees in the last 30 days, in $DAG: 0.8",
-      "Unlisted networks' fees in the last 30 days, in $DAG: 0.2",
       "Transfer fees in the last 30 days, in $DAG: 0.05",
       "Net inflation a year, from the last 30 days: 1.2%",
       "The supply, in $DAG: 4K",
