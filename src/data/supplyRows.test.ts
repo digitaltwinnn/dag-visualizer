@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlantId } from "@/src/engine/domain/plantLayout";
 import { PLANT_BRACKETS, plantPartsLevel } from "./ladderLevels";
-import { bracketShare, containerShare, supplyHolderRows } from "./supplyRows";
+import { bracketShare, containerShare, insideRows, supplyHolderRows } from "./supplyRows";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 import { partitionHolders } from "./holderGroups";
 import { LOCKED_ADDRESSES, STRANDED_STARDUST } from "./supplyFacts";
@@ -96,5 +96,57 @@ describe("the supply explorer's rows", () => {
     expect(bracketShare("team", r)).toEqual({ share: 0.01, floor: true }); // one treasury balance unread
     expect(rows.get("community")!.ceiling).toBe(true); // the unread wallets are still in the remainder
     expect(rows.get("liq.treasury")).toEqual({ id: "liq.treasury", share: 0.01, floor: true });
+  });
+});
+
+describe("what is inside a holder — the explorer's second level (2026-12-10)", () => {
+  const big: SupplyStocks = { ledger: 1000, delegated: 200, excess: 100, ledgerAt: 1, total: 900, circulated: 600, at: 1 };
+  const wallets = [
+    { address: "DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX", label: null, meta: null, liquid: 10, staked: 0, accrued: 0, unbonding: 0 },
+    { address: "DAG1nw5WkZdQf96Df3PkrjLxeHj2EV3oLkWPZQcD", label: null, meta: null, liquid: 40, staked: 0, accrued: 0, unbonding: 0 },
+    { address: "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2", label: "Kucoin Exchange", meta: null, liquid: 100, staked: 0, accrued: 0, unbonding: 0 },
+    { address: "DAGkucoin2", label: "Kucoin Exchange", meta: null, liquid: null, staked: 0, accrued: 0, unbonding: 0 },
+    { address: "DAGgate", label: "Gate Exchange", meta: null, liquid: 30, staked: 0, accrued: 0, unbonding: 0 },
+    { address: "DAGowner", label: null, meta: { netId: "n1", role: "owner" as const, address: "DAGowner" }, liquid: 7, staked: 0, accrued: 0, unbonding: 0 },
+    { address: "DAGstaking", label: null, meta: { netId: "n1", role: "staking" as const, address: "DAGstaking" }, liquid: 70, staked: 0, accrued: 0, unbonding: 0 },
+  ];
+  const h = partitionHolders(big, wallets, true);
+  const r = tankReadings(big, h);
+  const name = (id: string) => `net ${id}`;
+  it("is null until the holder pass has landed, and for an id that is no holder", () => {
+    expect(insideRows("liq.treasury", null, r, name)).toBeNull();
+    expect(insideRows("team", h, r, name)).toBeNull();
+    expect(insideRows("deck", h, r, name)).toBeNull();
+    expect(insideRows("stk.treasury", h, r, name)).toBeNull();
+  });
+  it("a container lists its wallets largest first, a wallet with no name by its address, mono", () => {
+    const rows = insideRows("liq.treasury", h, r, name)!;
+    expect(rows.map((x) => x.amount)).toEqual([40, 10]);
+    expect(rows.every((x) => x.name.length > 0)).toBe(true);
+    // The protocol's team list names both; a wallet it does not name would be its address in mono.
+    expect(rows.some((x) => x.mono)).toBe(false);
+  });
+  it("Exchanges lists each exchange with its wallet count; a wallet not read makes it a floor", () => {
+    const rows = insideRows("exchanges", h, r, name)!;
+    expect(rows.map((x) => x.name)).toEqual(["Kucoin", "Gate"]);
+    expect(rows[0]).toMatchObject({ amount: 100, tag: "2 wallets", floor: true });
+    expect(rows[1]).toMatchObject({ amount: 30, tag: "1 wallet" });
+    expect(rows[1]!.floor).toBeUndefined();
+    // Labels unavailable: no exchange is known, so the list is empty, never a guess.
+    expect(insideRows("exchanges", partitionHolders(big, wallets, false), r, name)).toEqual([]);
+  });
+  it("Metagraphs lists each wallet by its network and role", () => {
+    const rows = insideRows("metagraphs", h, r, name)!;
+    expect(rows.map((x) => [x.name, x.tag, x.amount])).toEqual([["net n1", "staking", 70], ["net n1", "owner", 7]]);
+  });
+  it("Community is its Liquid and its Staked from the one readings source, the addresses counted beside the liquid", () => {
+    const rows = insideRows("community", h, r, name)!;
+    expect(rows.map((x) => x.name)).toEqual(["Liquid", "Staked"]);
+    expect(rows[0]!.amount).toBe(r.get("liq.community")!.amount);
+    expect(rows[1]!.amount).toBe(r.get("stk.community")!.amount);
+    // No holder count read: no address tag, never a 0.
+    expect(rows[0]!.tag).toBeUndefined();
+    const counted = insideRows("community", { ...h, holderCount: { count: 1000, frozen: 0 } }, r, name)!;
+    expect(counted[0]!.tag).toMatch(/addresses$/);
   });
 });

@@ -2612,12 +2612,18 @@ a statement ("Nothing staked", "Nothing burned since <time>"), never an omission
 DAGScan" and "Queue: DAGScan" (`supplyCards/holderParts`' `LABEL_CREDITED`); Community's staked tank and
 valve carry the labels credit because Community is defined by what the labels did not name.
 
-**The explorer** (`SupplyExplore.tsx`, a description for the one `Explorer`): ONE level, the holders, Team
+**The explorer** (`SupplyExplore.tsx`, a description for the one `Explorer`): the holders, Team
 spelled as its containers, SORTED HIGH TO LOW (user, 2026-12-07: "Sort the explorer and vitals from high
 to low"; `supplyRows.supplyHolderRows`, a row with no reading last); the measure is Share or Amount,
 figures bare, a bound's word riding the row's tag. Every row opens the Holders card and pairs on
 `hoverPlant`. The Holders pager and the ghost under Issued and removed step the SAME sorted list
-(`SiblingState.holders`, one list per level).
+(`SiblingState.holders`, one list per level). **Under a committed holder a SECOND LEVEL opens: what it
+is made of** (user, 2026-12-10; `supplyRows.insideRows`, the rows the Holders card tables, largest
+first — a container's wallets, Exchanges by exchange with its wallet count, Metagraphs by wallet with
+its network and role, Community's Liquid and Staked with its addresses counted). READING ROWS: the
+ladder has no rung under a holder, so they commit nothing, pair with nothing and page nothing, and
+`ladderLevels` lists nothing for the level; a wallet not read has no figure and no bar, a floor says
+"at least" in the tag. The crumbs release the holder (`plantClearActions`).
 
 **The band** (`vitals/SupplyCells.tsx`) holds four cells — SUPPLY, INFLATION, MINTED and FEES (user,
 2026-12-07). INFLATION (over FEES ÷ MINT: "show inflation … (data must be accurate, no approximation).

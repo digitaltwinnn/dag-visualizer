@@ -10,17 +10,18 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantSceneName } from "@/src/data/plantNames";
 import { SUPPLY_MEASURE_OPTIONS, type SupplyMeasure } from "@/src/data/supplyMeasure";
-import { supplyHolderRows, type PlantRow } from "@/src/data/supplyRows";
-import { compactDag } from "@/src/util/format";
+import { insideRows, supplyHolderRows, type InsideRow, type PlantRow } from "@/src/data/supplyRows";
+import { compactDag, midHash } from "@/src/util/format";
+import { networkMark } from "@/components/explorer/nodeRow";
 import { sharePercent, tankReadings } from "@/src/data/supplyStocks";
-import { plantSelectActions } from "@/src/engine/domain/pickActions";
+import { plantClearActions, plantSelectActions } from "@/src/engine/domain/pickActions";
 import { holderOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import { applyClickActions } from "@/src/store/applyClickActions";
 import { useStore } from "@/src/store/store";
 
 // THE SUPPLY VIEW'S EXPLORER — a DESCRIPTION for the one `Explorer` component (read
 // `components/explorer/Explorer.tsx`). HOLDERS ONLY (user, 2026-12-04: "Input and output should not be
-// in the subject of the explorer, focus on the holders only"): ONE level, each group of holders and
+// in the subject of the explorer, focus on the holders only"): the holders, each group of holders and
 // Locked, sorted high to low (user, 2026-12-07; `supplyRows.supplyHolderRows`), with Team SPELLED AS ITS FOUR CONTAINERS (user, 2026-12-07: "do the same for the explorer" —
 // the plant names Treasury, Stardust, Foundation and Bridge, never "Team"), each container's row its
 // liquid and its stake together. A container row commits the container, as a click on its tank does,
@@ -29,6 +30,13 @@ import { useStore } from "@/src/store/store";
 // `src/data/supplyRows.ts`); this file only dresses a row. The open level is READ FROM THE STORE
 // (`plantBracket` / `plantPart`), so a click on a tank, a row here and a card all land the same level,
 // and every commit goes through the table and the one executor (rule 2).
+//
+// THE SECOND LEVEL IS WHAT IS INSIDE THE COMMITTED HOLDER (user, 2026-12-10: "do the explorer row
+// change" — the path plate had promised "what is inside" with no level to open): the rows the Holders
+// card tables (`supplyRows.insideRows` — a container's wallets, Exchanges by exchange, Metagraphs by
+// wallet, Community's Liquid and Staked), largest first, in the root's measure. They are READING ROWS:
+// the ladder has no rung under a holder, so they commit nothing, pair with nothing and page nothing —
+// the Snapshots explorer's network-row precedent. The crumbs release the holder through the table.
 //
 // A row states a share of the LEDGER supply only where a tank is read for it (rule 10): a subject with
 // no reading shows no figure and no bar, never 0. Hover is rule 9: a row previews on `hoverPlant` for
@@ -55,6 +63,21 @@ export default function SupplyExplore() {
   const readings = useMemo(() => tankReadings(supply?.stocks ?? null, supply?.holders ?? null), [supply]);
   const current = { bracket: plantBracket, part: plantPart };
   const holder = holderOf(plantBracket, plantPart);
+  const release = () => applyClickActions(plantClearActions());
+  const inside = useMemo(() => (holder ? insideRows(holder, supply?.holders ?? null, readings, (id) => networkMark(id).label) : null), [holder, supply, readings]);
+  // The level's busiest row sets the bars; a row not read has none.
+  const insideMax = inside?.reduce((m, r) => Math.max(m, r.amount ?? 0), 0) ?? 0;
+  const dressInside = (r: InsideRow): ExplorerRowSpec => ({
+    key: r.key,
+    name: r.mono ? midHash(r.name, 12) : r.name,
+    nameMono: r.mono,
+    hue: UNOWNED_HUE,
+    // Not read: no figure and no bar (rule 10); a floor says so in the tag, beside the row's own qualifier.
+    ...(r.amount != null
+      ? { share: insideMax > 0 ? r.amount / insideMax : 0, figure: supplyMeasure === "dag" || !ledger ? compactDag(r.amount) : sharePercent(r.amount / ledger) }
+      : {}),
+    tag: [r.tag, r.amount == null ? "not read" : r.floor ? "at least" : null].filter(Boolean).join(" · ") || undefined,
+  });
   const dress = (r: PlantRow): ExplorerRowSpec => {
     // Every row is a holder, on the one Holders card (a container is a holder of its own, 2026-12-07).
     const rung = "bracket";
@@ -80,7 +103,7 @@ export default function SupplyExplore() {
     {
       key: "holders",
       parent: "supply",
-      crumb: { label: "Breakdown" },
+      crumb: { label: "Breakdown", onRelease: release },
       // The heading's control: the share of the supply, or the same holding in $DAG (user, 2026-12-05).
       measure,
       hasFigure: true,
@@ -90,13 +113,29 @@ export default function SupplyExplore() {
       rows: supplyHolderRows(PLANT_FEE_NETS, readings).map(dress),
     },
   ];
+  if (holder) {
+    levels.push({
+      key: "inside",
+      parent: "bracket",
+      crumb: { label: plantSceneName(holder), onRelease: release },
+      meaning: "What this holder is made of",
+      measure,
+      hasFigure: true,
+      figureW: FIGURE_W,
+      nameW: NAME_W,
+      pager: <LiveFoot />,
+      // No wallet is known until the holder pass lands; a known set with nothing in it says so.
+      empty: inside == null ? "Wallets not read yet." : "Nothing to list here.",
+      rows: (inside ?? []).map(dressInside),
+    });
+  }
 
   return (
     <Explorer
       id="supplyexplore"
       title="Breakdown"
       hint={null}
-      placeholder="Select a row to view what is inside."
+      placeholder="Select a holder to see what it is made of."
       levels={levels}
       onLeave={() => setHoverPlant(null)}
     />
