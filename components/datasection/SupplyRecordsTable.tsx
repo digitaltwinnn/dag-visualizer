@@ -35,6 +35,12 @@ import { relativeAge } from "@/src/util/relativeAge";
 // The window is 50 globals, rendered whole like the blocks' (no pager). Rows are records, not
 // subjects: they commit nothing and hover nothing.
 //
+// THE KIND CARRIES THE DECK'S WORD where the record is one of its two flows (user, 2026-12-10: "add
+// tag in the row about what type it shows; i.e. 'fees removed' and/or 'mint issued'"): a reward is
+// $DAG ISSUED into the supply, a fee $DAG REMOVED from it — the Issued and Removed circles' own words,
+// one tag per distinction. A transfer or a staking event moves $DAG and issues or removes none, so it
+// carries no tag.
+//
 // Each address wears its NAME where one is known (the protocol's team wallet names, DAGScan's labels,
 // "<Network> owner", a validator's alias) else its short address, with its holder group beside it as a
 // small muted tag. "Mint" and "Burn" are the plain words for those ends. Honest states (rule 10): a
@@ -46,11 +52,14 @@ import { relativeAge } from "@/src/util/relativeAge";
 // ran between, and the amount stay.
 const PHONE_HIDDEN = "max-[700px]:hidden";
 const PHONE_ONLY = "hidden max-[700px]:block";
-const COLUMNS: { label: string; right?: boolean; phone?: false }[] = [
-  { label: "Kind" },
+// KIND and AMOUNT take their content's width (`w-px` + nowrap, the table's own shrink-to-fit); FROM and
+// TO share the rest and truncate inside it (`max-w-0`), so a long owner-wallet name never runs under
+// the next column and never squeezes the parties to three letters (both seen 2026-12-10).
+const COLUMNS: { label: string; right?: boolean; phone?: false; fit?: true }[] = [
+  { label: "Kind", fit: true },
   { label: "From", phone: false },
   { label: "To", phone: false },
-  { label: "Amount ($DAG)", right: true },
+  { label: "Amount ($DAG)", right: true, fit: true },
 ];
 
 const KIND_WORDS: Record<RecordKind, string> = {
@@ -64,6 +73,9 @@ const KIND_WORDS: Record<RecordKind, string> = {
   unlock: "Unlock",
   payout: "Unstake rewards",
 };
+
+/** The deck's word for a record that enters or leaves the supply; none for one that only moves it. */
+const DECK_WORD: Partial<Record<RecordKind, string>> = { reward: "issued", fee: "removed" };
 
 /** A group's words as a tag: a holder bracket by the plant's own name, plus the two staking ends. */
 const groupWord = (g: Exclude<RecordFromGroup | RecordToGroup, "mint" | "burn" | null>): string =>
@@ -79,9 +91,11 @@ function End({ address, group, label, phone }: { address: string | null; group: 
   if (address) {
     const named = label;
     return (
-      <span className="inline-flex min-w-0 items-baseline">
-        <span className={cn("truncate", named ? "text-foreground" : "font-mono tabular-nums text-foreground-dim")}>{named ?? midHash(address, phone ? 9 : 14)}</span>
-        {tag}
+      // `max-w-full` + a shrinkable name: the name truncates inside its cell, and the tag never runs
+      // into the next column (it overran "Fees" under a long owner-wallet name, 2026-12-10).
+      <span className="inline-flex max-w-full min-w-0 items-baseline">
+        <span className={cn("min-w-0 truncate", named ? "text-foreground" : "font-mono tabular-nums text-foreground-dim")}>{named ?? midHash(address, phone ? 9 : 14)}</span>
+        {tag && <span className="flex-none">{tag}</span>}
       </span>
     );
   }
@@ -163,7 +177,7 @@ export default function SupplyRecordsTable() {
         <TableHeader className="sticky top-0 z-10 bg-[var(--panel-solid)] backdrop-blur-md max-[700px]:hidden">
           <TableRow className="border-border">
             {COLUMNS.map((c) => (
-              <TableHead key={c.label} className={cn("text-label uppercase tracking-caps text-muted-foreground", c.right && "text-right", c.phone === false && PHONE_HIDDEN)}>
+              <TableHead key={c.label} className={cn("text-label uppercase tracking-caps text-muted-foreground whitespace-nowrap", c.right && "text-right", c.fit && "w-px", c.phone === false && PHONE_HIDDEN)}>
                 {c.label}
               </TableHead>
             ))}
@@ -200,18 +214,21 @@ export default function SupplyRecordsTable() {
                   ) : (
                     rows.map((r, i) => (
                       <TableRow key={i} className="text-body touch:h-11 hover:bg-transparent max-[700px]:grid max-[700px]:grid-cols-[auto_minmax(0,1fr)_auto] max-[700px]:items-center max-[700px]:gap-x-2 max-[700px]:[&>td]:py-2">
-                        <TableCell className="text-foreground-dim">
-                          <span className="whitespace-nowrap">{KIND_WORDS[r.kind]}</span>
+                        <TableCell className="w-px whitespace-nowrap text-foreground-dim">
+                          <span className="whitespace-nowrap">
+                            {KIND_WORDS[r.kind]}
+                            {DECK_WORD[r.kind] && <span className="ml-1.5 text-label text-muted-foreground">{DECK_WORD[r.kind]}</span>}
+                          </span>
                           {r.note && <span className="block text-label text-muted-foreground">{r.note}</span>}
                         </TableCell>
-                        <TableCell className={cn("min-w-0 max-w-0", PHONE_HIDDEN)}>
+                        <TableCell className={cn("min-w-0 max-w-0 overflow-hidden", PHONE_HIDDEN)}>
                           <End address={r.from} group={r.fromGroup} label={recordPartyLabel(r, "from", party)} phone={phone} />
                         </TableCell>
-                        <TableCell className={cn("min-w-0 max-w-0", PHONE_HIDDEN)}>
+                        <TableCell className={cn("min-w-0 max-w-0 overflow-hidden", PHONE_HIDDEN)}>
                           <End address={r.to} group={r.toGroup} label={recordPartyLabel(r, "to", party)} phone={phone} />
                         </TableCell>
                         <TableCell className={cn("text-label text-muted-foreground min-w-0 truncate", PHONE_ONLY)}>{groupsLine(r)}</TableCell>
-                        <TableCell className="text-right tabular-nums whitespace-nowrap">
+                        <TableCell className="w-px text-right tabular-nums whitespace-nowrap">
                           {r.amount != null ? compactDag(r.amount) : <span className="text-label text-muted-foreground">amount not known</span>}
                         </TableCell>
                       </TableRow>
