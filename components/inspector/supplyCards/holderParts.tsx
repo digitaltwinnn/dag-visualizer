@@ -23,12 +23,12 @@ const rowAddr = (a: string) => midHash(a, 10);
 const fig = (v: number | null) => (v == null ? "···" : compactDag(v));
 
 /** A tank's wallets: name, address, balance. */
-export function WalletTable({ rows, label = "Wallets", bare = false }: { rows: readonly WalletRow[]; label?: string; /** In a tab that names it: no section label (a balance not read is its row's dash). */ bare?: boolean }) {
+export function WalletTable({ rows, label = "Liquid", total, bare = false }: { rows: readonly WalletRow[]; label?: string; total?: ReactNode; /** In a tab that names it: no section label (a balance not read is its row's dash). */ bare?: boolean }) {
   if (!rows.length) return null;
   const floor = rows.some((r) => r.balance == null);
   return (
     <>
-      {!bare && <SectionLabel label={label} unit={floor ? "at least" : undefined} className="mt-3" />}
+      {!bare && <SectionLabel label={label} total={total} unit={floor ? "at least" : undefined} className="mt-3" />}
       <div className={cn(CARD_TABLE, !bare && "mt-1.5")} style={{ ...figWidth(rows.map((r) => fig(r.balance)), "$DAG"), ["--cut-name" as string]: "10em" }}>
         <TableHead name="Name" mark="Address" figure="$DAG" />
         {rows.map((r) => (
@@ -44,12 +44,12 @@ export function WalletTable({ rows, label = "Wallets", bare = false }: { rows: r
 }
 
 /** A labelled breakdown — per exchange, or the bridge's wallets by label: name, wallets, balance. */
-export function LabelTable({ rows, label, name, bare = false }: { rows: readonly LabelRow[]; label: string; name: string; bare?: boolean }) {
+export function LabelTable({ rows, label = "Liquid", total, name, bare = false }: { rows: readonly LabelRow[]; label?: string; total?: ReactNode; name: string; bare?: boolean }) {
   if (!rows.length) return null;
   const floor = rows.some((r) => r.unread > 0);
   return (
     <>
-      {!bare && <SectionLabel label={label} unit={floor ? "at least" : undefined} className="mt-3" />}
+      {!bare && <SectionLabel label={label} total={total} unit={floor ? "at least" : undefined} className="mt-3" />}
       <div className={cn(CARD_TABLE, !bare && "mt-1.5")} style={{ ...figWidth(rows.map((r) => compactDag(r.balance)), "$DAG"), ["--cut-name" as string]: "10em" }}>
         <TableHead name={name} mark="Wallets" figure="$DAG" />
         {rows.map((r) => (
@@ -70,7 +70,7 @@ const offWords = (d: number) => `${shareWords(d, 1) ?? "0%"} off`;
 /** The Metagraphs card's wallets: each wallet the Metagraphs tank sums, once, with its network and
  *  what it does there — the owner "pays its fees", the staking wallet earns the discount its balance
  *  sets — so the rows add up to the tank. */
-export function MetagraphTable({ rows, bare = false }: { rows: readonly MetagraphRow[]; bare?: boolean }) {
+export function MetagraphTable({ rows, total, bare = false }: { rows: readonly MetagraphRow[]; total?: ReactNode; bare?: boolean }) {
   if (!rows.length) return null;
   const role = (r: MetagraphRow): string => {
     const words: string[] = [];
@@ -81,7 +81,7 @@ export function MetagraphTable({ rows, bare = false }: { rows: readonly Metagrap
   const floor = rows.some((r) => r.balance == null);
   return (
     <>
-      {!bare && <SectionLabel label="By network" unit={floor ? "at least" : undefined} className="mt-3" />}
+      {!bare && <SectionLabel label="Liquid" total={total} unit={floor ? "at least" : undefined} className="mt-3" />}
       <div className={cn(CARD_TABLE, !bare && "mt-1.5")} style={{ ...figWidth(rows.map((r) => fig(r.balance)), "$DAG"), ...nameWidth([...rows.map((r) => networkMark(r.netId).label), "Network__"]) }}>
         <TableHead name="Network" mark="Wallet" figure="$DAG" />
         {rows.map((r) => (

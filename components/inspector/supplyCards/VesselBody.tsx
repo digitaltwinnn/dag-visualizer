@@ -24,9 +24,10 @@ import { dagAmount } from "@/src/util/format";
 //     DAGScan's holder count less every address a group or Locked holds, `communityAddresses`);
 //   · STACKED, NO TABS (user, 2026-12-07: Transfers "remove the tab"; the list and the staking "are
 //     unrelated to be both tabs next to each other"): the holder's OWN LIST under its own heading
-//     (Exchanges by exchange, Metagraphs by network, a container's wallets; Community lists none —
-//     "ignore the lattice treasury"), then STAKING, headed by the amount staked — its standing stake,
-//     the window's staking events and, on Community, the unbonding queue;
+//     as its LIQUID level, headed by the amount (Exchanges by exchange, Metagraphs by network, a
+//     container's wallets; Community lists none — "ignore the lattice treasury"), then STAKED, headed by
+//     the amount staked — its standing stake and, on Community, the unbonding queue; the two headings are
+//     the split bar's words (user, 2026-12-10);
 //   · DAGScan named ONCE, at the foot, as its website (`SourceCredit` — "just once at the bottom").
 // Every amount comes from `tankReadings`, the one reading the plant's levels, labels and explorer rows
 // are drawn from, and every breakdown from the one partition (`src/data/holderCards.ts`), so the card
@@ -186,7 +187,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
   const listed = group ? bracketTanks(group).some((t) => readings.has(t)) : readings.has(id);
 
   // THE HOLDER'S OWN LIST, under its own heading.
-  const own = ownTable(group, tank, holders, listed);
+  const own = ownTable(group, tank, holders, listed, h.liquid.amount != null ? dagAmount(h.liquid.amount) : undefined);
   // STAKING: a group's staked tank, or a container's own wallets' stake.
   const plate = group ? plateOf(group, readings) : undefined;
   const ownStake = tank ? containerStakeOf(id) : null;
@@ -211,7 +212,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
       )}
       {staking && group !== "community" && (
         <>
-          <SectionLabel label="Staking" total={h.staked.amount != null ? dagAmount(h.staked.amount) : undefined} className="mt-4" />
+          <SectionLabel label="Staked" total={h.staked.amount != null ? dagAmount(h.staked.amount) : undefined} className="mt-4" />
           <div className="mt-1.5">
             {holders && <StakeSection s={group ? stakeFacts(holders, group) : tankStakeFacts(holders, tank!)} />}
           </div>
@@ -227,21 +228,22 @@ export default function VesselBody({ id }: { id: PlantId }) {
   );
 }
 
-/** The holder's own list, under its own heading (the tables' section label, with "at least" when a
- *  balance in it was not read): Exchanges by exchange, Metagraphs by network, a container's wallets.
- *  Null where it holds none. */
+/** The holder's LIQUID level, headed by its amount like the Staked section under it (user, 2026-12-10:
+ *  "'wallets' and 'staking' is inconsistent; all is related to wallets, and it's liquid vs staking" — the
+ *  two sections are the split bar's two words), listing what makes it up: Exchanges by exchange, Metagraphs
+ *  by network, a container's wallets ("at least" when a balance was not read). Null where it holds none. */
 function ownTable(
-  group: HolderGroup | null, tank: LiquidTank | null, holders: HolderPartition | null, listed: boolean,
+  group: HolderGroup | null, tank: LiquidTank | null, holders: HolderPartition | null, listed: boolean, total: ReactNode,
 ): ReactNode {
   if (!holders || !listed) return null;
   if (group === "exchanges") {
     if (!holders.labelsOk) return null;
     const rows = exchangeRows(holders);
-    return rows.length ? <LabelTable rows={rows} label="By exchange" name="Exchange" /> : null;
+    return rows.length ? <LabelTable rows={rows} total={total} name="Exchange" /> : null;
   }
   if (group === "metagraphs") {
     const rows = metagraphRows(holders);
-    return rows.length ? <MetagraphTable rows={rows} /> : null;
+    return rows.length ? <MetagraphTable rows={rows} total={total} /> : null;
   }
   // Community lists no wallets (user, 2026-12-07: "ignore the lattice treasury … Instead, can we show
   // the number of addresses perhaps?"): its addresses are counted at the top (`CommunityFacts`).
@@ -251,7 +253,7 @@ function ownTable(
   if (!rows.length) return null;
   return (
     <>
-      <WalletTable rows={rows} />
+      <WalletTable rows={rows} total={total} />
       {(tank === "treasury" || tank === "stardust") && <MintShare tank={tank} />}
       {tank === "bridge" && <BridgeChains />}
     </>
