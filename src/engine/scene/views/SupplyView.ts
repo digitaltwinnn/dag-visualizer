@@ -402,7 +402,11 @@ export class SupplyView implements SceneView {
       if (slosh) { sloshes(fillMat, slosh); sloshes(capMat, slosh); }
       const trimMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, envMap: this._env, metalness: PLANT_LOOK.metal, roughness: PLANT_LOOK.trimRough }); // event-time
       const base = new THREE.Mesh(baseGeo, trimMat), band = new THREE.Mesh(bandGeo, trimMat); // event-time
-      base.renderOrder = 3;
+      // THE DISH PAINTS FIRST (user, 2026-12-10: hovered, "the bottom dish is too much to the front"): nothing
+      // here writes depth, so paint order is depth, and a dish painted after the fill and the glass laid its
+      // top face over the liquid's bottom — a plate in front of the tank once the focus lit its trim. Under
+      // them the liquid stands on it and the glass closes over it, which is what a dish is.
+      base.renderOrder = 0;
       band.renderOrder = 3;
       g.add(fill, shell, edges, base, band);
       let unb: THREE.Mesh | null = null, unbMat: THREE.MeshStandardMaterial | null = null;
