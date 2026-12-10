@@ -6,6 +6,10 @@
 //   delegated  — the $DAG delegated to validators (`totalDelegatedAmount`)
 //   excess     — the ledger's excess over the total, both read IN THE LEDGER'S PASS (held as a value)
 //   ledgerAt   — ms epoch the three above were read
+//   ledgerEpoch — the EPOCH the ledger figure stands at (the global `/dag/total-supply` answered at in the
+//                ledger's pass, resolved to its epoch by the route; 2026-12-10) — what the issued amount
+//                compounds back from (`supplyMonth.monthIssued`); absent on a reading stored before, or
+//                while the explorer has not indexed that global
 //   total      — the protocol's total supply (`total`)
 //   circulated — the supply that is liquid (`circulated`)
 //   at         — ms epoch total and circulated were read
@@ -42,6 +46,7 @@ export type SupplyStocks = {
   delegated: number;
   excess: number;
   ledgerAt: number;
+  ledgerEpoch?: number;
   total: number;
   circulated: number;
   at: number;
@@ -54,7 +59,7 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
 export function isSupplyStocks(v: unknown): v is SupplyStocks {
   if (!v || typeof v !== "object") return false;
   const o = v as Record<string, unknown>;
-  return [o.ledger, o.delegated, o.excess, o.ledgerAt, o.total, o.circulated, o.at].every(finite);
+  return [o.ledger, o.delegated, o.excess, o.ledgerAt, o.total, o.circulated, o.at].every(finite) && (o.ledgerEpoch === undefined || finite(o.ledgerEpoch));
 }
 
 /** The newest of two readings, part by part: the ledger part (ledger, delegated, excess, ledgerAt)
@@ -70,7 +75,7 @@ export function newerStocks(held: SupplyStocks | null, incoming: SupplyStocks): 
   const l = incoming.ledgerAt >= held.ledgerAt ? incoming : held;
   const f = incoming.at >= held.at ? incoming : held;
   if (l === incoming && f === incoming) return incoming;
-  return { ledger: l.ledger, delegated: l.delegated, excess: l.excess, ledgerAt: l.ledgerAt, total: f.total, circulated: f.circulated, at: f.at };
+  return { ledger: l.ledger, delegated: l.delegated, excess: l.excess, ledgerAt: l.ledgerAt, ...(l.ledgerEpoch != null ? { ledgerEpoch: l.ledgerEpoch } : {}), total: f.total, circulated: f.circulated, at: f.at };
 }
 
 /** The three planes the ledger is cut into. They sum to `ledger` plus the mint since `ledgerAt`.

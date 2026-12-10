@@ -752,7 +752,7 @@ export default function SceneCallout() {
         // days issued and removed (`supplyMonth`, the card's own reading); reading until it lands.
         const month = supply?.month ?? null;
         const v = monthInflation(month, supply?.stocks.ledger);
-        const issued = month ? monthIssued(month, supply?.stocks.ledger) : null;
+        const issued = month ? monthIssued(month, supply?.stocks) : null;
         m = {
           ...head,
           ...(v != null ? { title: inflationPercent(v) } : {}),

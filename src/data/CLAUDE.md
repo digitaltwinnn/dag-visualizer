@@ -414,9 +414,15 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   numbers"). The epochs are exact (`to.epoch − from.epoch`, the last global before each hour edge);
   ISSUED is those epochs under the protocol's rule, `MINT_RATE / EPOCHS_PER_YEAR` of the ledger each,
   compounded back from the ledger read (`monthIssued`; the route serves that read no older than a day,
-  `LEDGER_MAX_AGE_MS`) — the rule verified exact on a decoded epoch
-  (166.40171 $DAG minted against 166.40166), since the store keeps no mint and no upstream serves a past
-  supply; its split is `MINT_SPLIT`. REMOVED is History's stored fees over the same 720 hours, exact per
+  `LEDGER_MAX_AGE_MS`) — FROM THE EPOCH THE LEDGER FIGURE STANDS AT (`SupplyStocks.ledgerEpoch`, user
+  2026-12-10: the sampler stores the global `/dag/total-supply` answered at with the reading, the route
+  resolves its epoch from the block explorer and attaches it; placing a 10-minute-old reading at the TIP
+  epoch understated 30 days' issue by ~210 $DAG), else from `tipEpoch` while no epoch is served — the rule
+  verified exact on a decoded epoch (166.40171 $DAG minted against 166.40166), since the store keeps no
+  mint and no upstream serves a past supply; its split is `MINT_SPLIT`. The epoch count is exact and the
+  amount is BY THE RULE: the ledger dips below the 2% curve (fees, a withdrawal's dropped rewards), so
+  compounding back reads each earlier base a little low — measured 327 $DAG under the decoded mints over
+  30 days (0.005%), inherent, accepted. REMOVED is History's stored fees over the same 720 hours, exact per
   snapshot (`monthRemoved`), a floor said with the hours read when `measured < hours`.
   `monthInflation` annualises the mint at the span's measured epoch pace less its fees per measured hour
   — the fees paid IN the measured hours (`measuredFees`) over their count, so a partly read hour adds to

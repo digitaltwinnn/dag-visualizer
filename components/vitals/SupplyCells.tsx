@@ -58,7 +58,7 @@ export default function SupplyCells({ accent }: { accent: string }) {
   const supply = useSupplyStocks("SupplyCells");
   const stocks = supply?.stocks ?? null;
   const month = supply?.month ?? null;
-  const issued = month ? monthIssued(month, stocks?.ledger) : null;
+  const issued = month ? monthIssued(month, stocks) : null;
   const removed = month ? monthRemoved(month) : null;
   const span = month && month.measured < month.hours ? `30 days, ${month.measured} of ${month.hours} hours read` : "30 days";
   const lines = useMemo(() => (month ? monthFeeLines(month, PLANT_FEE_NETS) : new Map<string, number>()), [month]);

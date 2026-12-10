@@ -98,6 +98,12 @@ describe("newerStocks", () => {
     expect(newerStocks(held, both)).toBe(both);
     const sameLedger = { ...held, at: 300, total: 2 }; // the same ledger reading, a newer flow
     expect(newerStocks(held, sameLedger)).toBe(sameLedger);
+    // The epoch the ledger stands at rides with the ledger part, and only when the reading has one.
+    const dated = newerStocks({ ...held, ledgerEpoch: 2_990_000 }, { ...held, ledgerAt: 50, total: 9, at: 300 });
+    expect(dated).toEqual({ ...held, ledgerEpoch: 2_990_000, total: 9, at: 300 });
+    expect(newerStocks(held, { ...held, ledgerAt: 150, ledgerEpoch: 2_990_100, total: 1, at: 100 })).toEqual({ ...held, ledgerAt: 150, ledgerEpoch: 2_990_100 });
+    expect(isSupplyStocks({ ...held, ledgerEpoch: 2_990_000 })).toBe(true);
+    expect(isSupplyStocks({ ...held, ledgerEpoch: "x" })).toBe(false);
   });
 });
 

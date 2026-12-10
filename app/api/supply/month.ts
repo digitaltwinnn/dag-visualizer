@@ -35,6 +35,15 @@ function markOf(j: unknown): EpochMark {
   return { ordinal: o.ordinal, epoch: o.epochProgress, ts };
 }
 
+/** THE EPOCH A LEDGER READING STANDS AT (2026-12-10): the stored reading carries the global
+ *  `/dag/total-supply` answered at (`LedgerReading.ordinal`), and the live route reads that global's
+ *  record from the block explorer for its epoch — one ~330 B read per new reading per instance (the
+ *  sampler writes one every 10 minutes), memoised by ordinal. Throws while the explorer has not indexed
+ *  it yet (the route retries on its next poll). */
+export async function ledgerEpochOf(getJson: GetJson, ordinal: number, be: string = HOSTS.be): Promise<number> {
+  return markOf(await getJson(`${be}/global-snapshots/${ordinal}`)).epoch;
+}
+
 /** The span's hour edges for a clock reading: [from, to), `to` an hour before the current hour. */
 export function monthEdges(now: number): { fromMs: number; toMs: number } {
   const toMs = Math.floor(now / HOUR) * HOUR - HOUR;

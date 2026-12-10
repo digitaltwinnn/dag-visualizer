@@ -1,4 +1,5 @@
 import { MINT_CLASSES, MINT_PER_EPOCH, MINT_SPLIT, type MintClass } from "@/src/data/supplyFacts";
+import type { SupplyStocks } from "@/src/data/supplyStocks";
 import { isEpochPace, netInflation, secondsPerEpoch, type EpochMark } from "@/src/data/supplyWindow";
 import { UNLISTED_FEE_LINE, type PipeId } from "@/src/engine/domain/plantLayout";
 
@@ -12,12 +13,19 @@ import { UNLISTED_FEE_LINE, type PipeId } from "@/src/engine/domain/plantLayout"
 //     each listed network's snapshot fees, the unlisted chains' summed, and the DAG's transfer fees, in
 //     $DAG; `measured` of `hours` were fully read (a bucket short of its coverage marks is a floor), and
 //     `measuredFees` is every fee paid in those measured hours alone — the fee RATE's numerator;
-//   · `tipEpoch`: the newest global's epoch, to carry the ledger supply back to `to`.
+//   · `tipEpoch`: the newest global's epoch — the fallback the ledger is carried back from when the
+//     stocks reading does not say which epoch its ledger figure stands at.
 // ISSUED is the exact epoch count under the protocol's rule — every epoch mints `MINT_PER_EPOCH` of the
 // ledger supply (`supplyFacts.ts`, the rule's one home) — compounded back from the ledger reading
-// (`monthIssued`, carried back from the newest epoch, `tipEpoch`, to the span's end); its split is the rule's own
+// (`monthIssued`): from THE EPOCH THE LEDGER FIGURE STANDS AT (`SupplyStocks.ledgerEpoch`, the global
+// `/dag/total-supply` answered at in the ledger's pass, resolved by the route — user, 2026-12-10, after the
+// check found ~210 $DAG of a 537 $DAG shortfall in placing a 10-minute-old reading at the tip), else from
+// `tipEpoch`, to the span's end, then every epoch's mint in the span; its split is the rule's own
 // (`MINT_SPLIT`). The store keeps no mint and no upstream serves a past supply, so this is the one
-// derivation, and it is the rule's, not a heuristic. Pure.
+// derivation, and it is the rule's, not a heuristic. THE EPOCH COUNT IS EXACT, THE AMOUNT IS BY THE RULE:
+// the ledger does not follow the 2% curve exactly — the fees debit it, and a withdrawal that drops its
+// rewards lowers it — so compounding backwards from a later ledger reads each earlier epoch's base a
+// little low (measured 2026-12-09: 327 $DAG under the decoded mints over 30 days, 0.005%). Pure.
 
 export type MonthFees = { byNet: Record<string, number>; unlisted: number; transfers: number };
 export type MonthRead = { from: EpochMark; to: EpochMark; tipEpoch: number; hours: number; measured: number; measuredFees: number; fees: MonthFees };
@@ -55,15 +63,17 @@ export function monthFeeLines(m: MonthRead, feeNets: readonly string[]): Map<Pip
   return out;
 }
 
-/** ISSUED over the span, in $DAG: the ledger supply — read by the sampler every 10 minutes and served
- *  no older than a day (`app/api/supply/stakeStore.ts` `LEDGER_MAX_AGE_MS`), so taken as standing at the
- *  newest global's epoch, `tipEpoch`: at that limit it stands at most a day's mint (~0.006% of the
- *  ledger) behind, under the figure's precision — carried back to the span's end
- *  (`tipEpoch − to.epoch` epochs), then every epoch's mint in the span compounded backward. Null with no
- *  ledger read. */
-export function monthIssued(m: MonthRead, ledger: number | null | undefined): number | null {
-  if (ledger == null || !(ledger > 0)) return null;
-  const atEnd = ledger / Math.pow(1 + MINT_PER_EPOCH, Math.max(0, m.tipEpoch - m.to.epoch));
+/** ISSUED over the span, in $DAG: the ledger supply carried to the span's end from the epoch it stands
+ *  at — `ledgerEpoch` when the reading says (the ledger's own global; a reading older than the span's
+ *  end is carried FORWARD by the same rule), else the newest global's epoch, `tipEpoch` (the sampler's
+ *  reading is served no older than a day, `LEDGER_MAX_AGE_MS`, so at that limit the fallback stands at
+ *  most a day's mint behind, ~0.006% of the ledger) — then every epoch's mint in the span compounded
+ *  backward. Null with no ledger read. */
+export function monthIssued(m: MonthRead, stocks: Pick<SupplyStocks, "ledger" | "ledgerEpoch"> | null | undefined): number | null {
+  if (!stocks || !(stocks.ledger > 0)) return null;
+  const ledger = stocks.ledger;
+  const standsAt = stocks.ledgerEpoch ?? m.tipEpoch;
+  const atEnd = ledger * Math.pow(1 + MINT_PER_EPOCH, m.to.epoch - standsAt);
   return atEnd * (1 - Math.pow(1 + MINT_PER_EPOCH, -monthEpochs(m)));
 }
 

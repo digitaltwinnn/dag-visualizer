@@ -21,8 +21,12 @@ const DATUM = 1e8;
 
 export type GetJson = (url: string) => Promise<unknown>;
 
-/** The ledger part of a stocks reading: what the sampler stores, and when `rewards-info` landed. */
-export type LedgerReading = Pick<SupplyStocks, "ledger" | "delegated" | "excess"> & { at: number };
+/** The ledger part of a stocks reading: what the sampler stores, and when `rewards-info` landed.
+ *  `ordinal` (2026-12-10) is the global `/dag/total-supply` answered AT in the same pass — the global
+ *  the figure stands at — stored with the reading; a reading stored before it has none. The live route resolves
+ *  it to its epoch from the block explorer (`ledgerEpochOf`) and serves that as `SupplyStocks.ledgerEpoch`,
+ *  what the issued amount compounds back from (`supplyMonth.monthIssued`); the epoch is never stored. */
+export type LedgerReading = Pick<SupplyStocks, "ledger" | "delegated" | "excess"> & { at: number; ordinal?: number };
 
 const datum = (v: unknown, what: string): number => {
   if (typeof v !== "number" || !Number.isFinite(v) || v < 0) throw new Error(`supply: ${what} is not an amount`);
@@ -33,6 +37,13 @@ const field = (j: unknown, k: string): unknown => (j && typeof j === "object" ? 
 /** The total supply in $DAG, from a `/dag/total-supply` answer. Throws on a body that is not one. */
 export function totalOf(body: unknown): number {
   return datum(field(body, "total"), "total");
+}
+
+/** The total AND the global it was answered at (`ordinal`; null when the body carries none — the total
+ *  still reads, the figure is then dated by time alone). */
+export function totalReadOf(body: unknown): { total: number; ordinal: number | null } {
+  const o = field(body, "ordinal");
+  return { total: totalOf(body), ordinal: typeof o === "number" && Number.isInteger(o) && o >= 0 ? o : null };
 }
 
 /** The ledger part from a `rewards-info` answer and the total read IN THE SAME PASS — `excess` is the

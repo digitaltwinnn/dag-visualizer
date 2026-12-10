@@ -182,10 +182,12 @@ describe("runStakeSample — the ledger reading, one a run", () => {
 describe("readLedger — the total first, then rewards-info, paired", () => {
   it("reads /dag/total-supply on the open path before asking the gateway, and pairs the excess with it", async () => {
     const order: string[] = [];
-    const getJson = async (u: string) => { order.push(new URL(u).pathname); return { total: 395600000000000000 }; };
+    const getJson = async (u: string) => { order.push(new URL(u).pathname); return { ordinal: 7_533_000, total: 395600000000000000 }; };
     const gate = { ledger: async () => { order.push("rewards-info"); return { totalDagAmount: 404000000000000000, totalDelegatedAmount: 100000000000000000 }; } };
-    expect(await readLedger(getJson, gate, "https://l0.test")).toEqual({ ledger: 4.04e9, delegated: 1e9, excess: expect.closeTo(0.084e9, 0) });
+    expect(await readLedger(getJson, gate, "https://l0.test")).toEqual({ ledger: 4.04e9, delegated: 1e9, excess: expect.closeTo(0.084e9, 0), ordinal: 7_533_000 });
     expect(order).toEqual(["/dag/total-supply", "rewards-info"]);
+    // A total answered without its ordinal is still a reading, dated by time alone.
+    expect(await readLedger(async () => ({ total: 395600000000000000 }), gate, "https://l0.test")).toEqual({ ledger: 4.04e9, delegated: 1e9, excess: expect.closeTo(0.084e9, 0) });
     // A total that does not land spends no rewards-info.
     order.length = 0;
     await expect(readLedger(async () => { throw new Error("503 x"); }, gate, "https://l0.test")).rejects.toThrow("503");

@@ -56,7 +56,7 @@ const dag = (label: string, amount: number): Fact => fact(label, amount, "amount
 export function supplyNoteFacts(input: SupplyNoteInput): { facts: Fact[]; names: string[]; lead: NoteLead } | null {
   const { stocks, month: m } = input;
   if (!stocks || !(stocks.ledger > 0) || !m) return null;
-  const issued = monthIssued(m, stocks.ledger);
+  const issued = monthIssued(m, stocks);
   if (issued == null) return null;
   const netName = (id: string) => input.names[id] ?? id;
 

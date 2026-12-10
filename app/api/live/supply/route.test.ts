@@ -37,11 +37,13 @@ const stocksAnswers: Record<string, unknown> = {
   "/dag/circulated-supply": { circulated: 292470000000000000 },
 };
 /** The ledger reading the sampler stored: read a minute before the test's clock starts. */
-const LEDGER = { ledger: 4.04e9, delegated: 1.0e9, excess: 0.084e9, at: 900_000 };
+const LEDGER = { ledger: 4.04e9, delegated: 1.0e9, excess: 0.084e9, at: 900_000, ordinal: 7_533_000 };
+/** The epoch the block explorer gives that global (`ledgerEpochOf`). */
+const LEDGER_EPOCH = 2_990_100;
 const KUCOIN = "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2";
 
 /** The whole upstream: the stocks, DAGScan (one exchange wallet), the explorer and the stake reads. */
-type Over = { stocksDown?: boolean; total?: number; dagscanDown?: boolean; balancesDown?: boolean; slowMs?: number; stakingBad?: boolean };
+type Over = { stocksDown?: boolean; total?: number; dagscanDown?: boolean; balancesDown?: boolean; slowMs?: number; stakingBad?: boolean; epochDown?: boolean };
 /** DAGScan's staking reading (`supply/staking.ts`): the rewards inside Staked. */
 const STAKING = { asOfOrdinal: 7533388, totalLocked: 915716093.33, accruedRewards: 106806350.66, capturedAt: "2026-12-10T08:00:46.757Z" };
 function upstream(over: Over = {}) {
@@ -59,6 +61,10 @@ function upstream(over: Over = {}) {
       return new Response(JSON.stringify(q === "exchange" ? { matchCount: 1, holders: [{ address: KUCOIN, label: "Kucoin Exchange", frozen: false }] } : { matchCount: 0, holders: [] }));
     }
     if (url.pathname.startsWith("/currency/")) return new Response("", { status: 404 });
+    if (url.pathname === `/global-snapshots/${LEDGER.ordinal}`) {
+      if (over.epochDown) return new Response("", { status: 404 });
+      return new Response(JSON.stringify({ data: { ordinal: LEDGER.ordinal, epochProgress: LEDGER_EPOCH, timestamp: "2026-12-10T08:00:00Z" } }));
+    }
     if (url.pathname.endsWith("/balance")) {
       if (over.balancesDown) return new Response("", { status: 503 });
       return new Response(JSON.stringify({ data: { balance: url.pathname.includes(KUCOIN) ? "50000000000000000" : 100000000000000 } }));
@@ -93,7 +99,7 @@ describe("/api/live/supply", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe(cacheControl(cacheWindow(60_000)));
     const body = await res.json();
-    expect(body.stocks).toMatchObject({ ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, excess: 0.084e9, ledgerAt: LEDGER.at }); // the stored ledger part, as it stands
+    expect(body.stocks).toMatchObject({ ledger: 4.04e9, total: 3.956e9, circulated: 2.9247e9, delegated: 1.0e9, excess: 0.084e9, ledgerAt: LEDGER.at, ledgerEpoch: LEDGER_EPOCH }); // the stored ledger part, as it stands, at the epoch the explorer gives its ordinal
     expect(body.limits).toEqual({ ledgerAt: body.stocks.ledgerAt, stakeAt: null, breakerOpenUntil: null });
     expect(body.memoAgeMs).toBe(0);
     expect(body.holders.labelsOk).toBe(true);
@@ -133,6 +139,16 @@ describe("/api/live/supply", () => {
     body = await (await GET()).json();
     expect(body.staking.accrued).toBe(106806350.66);
   });
+  it("carries no ledgerEpoch while the explorer has not indexed the reading's global, and reads it once it has", async () => {
+    vi.stubGlobal("fetch", upstream({ epochDown: true }));
+    let body = await (await GET()).json();
+    expect(body.stocks.ledger).toBe(4.04e9);
+    expect(body.stocks.ledgerEpoch).toBeUndefined();
+    vi.setSystemTime(1_000_000 + 61_000); // past the failure hold and the stocks memo
+    vi.stubGlobal("fetch", upstream());
+    body = await (await GET()).json();
+    expect(body.stocks.ledgerEpoch).toBe(LEDGER_EPOCH);
+  });
   it("answers staking null when DAGScan has never answered here", async () => {
     vi.stubGlobal("fetch", upstream({ dagscanDown: true }));
     const body = await (await GET()).json();
@@ -148,7 +164,7 @@ describe("/api/live/supply", () => {
     const body = await (await res).json();
     expect(body.stocks.ledger).toBe(4.04e9);
     expect(body.holders).toBeNull();
-    expect(pending.length).toBe(3); // the pass, the 30-day read and the staking read keep running and land after the answer
+    expect(pending.length).toBe(4); // the pass, the 30-day read, the staking read and the epoch read keep running and land after the answer
   });
   it("serves the last pass that landed, dated, while a new one runs late or after one fails — a level moves only when a reading lands", async () => {
     vi.useFakeTimers();
@@ -188,7 +204,7 @@ describe("/api/live/supply", () => {
     vi.stubGlobal("fetch", upstream({ stocksDown: true }));
     const res = await GET();
     expect(res.status).toBe(503);
-    expect(pending.length).toBe(3); // only the pass's, the 30-day read's and the staking read's landings, scheduled before the stocks were read
+    expect(pending.length).toBe(4); // only the pass's, the 30-day read's, the staking read's and the epoch read's landings, scheduled before the stocks were read
   });
   it("takes each wallet's stake from the stored set, once that set has been round", async () => {
     vi.useFakeTimers();

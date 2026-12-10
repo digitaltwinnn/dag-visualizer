@@ -6,7 +6,8 @@
 // reads the stored readings. No visitor, preview or dev server asks anything on that path.
 //
 // THE LEDGER (`stake:mainnet:ledger`, `trends/keys.ts`), one current reading:
-//   reading    JSON { ledger, delegated, excess, at }   the last reading that landed, in $DAG
+//   reading    JSON { ledger, delegated, excess, at, ordinal }   the last reading that landed, in $DAG;
+//              `ordinal` the global `/dag/total-supply` answered at (since 2026-12-10; older readings have none)
 //   tried      ms epoch   when `rewards-info` was last asked
 //   _refused   ms epoch   when the path last refused this read (403 / 429)
 // A run asks `rewards-info` once, unless it was asked under `LEDGER_GAP_MS` ago (a re-run or a manual
@@ -39,7 +40,7 @@ import { stakeLedgerKeyOf, stakeLockKeyOf, stakeWalletsKeyOf } from "../trends/k
 import { HOSTS } from "@/src/engine/config";
 import { PathRefused, STAKE_BATCH, STAKE_GAP_MS, delegatedStakes, type DelegatedStakes, type StakeAmounts } from "./delegatedStakes";
 import { FIELD, pathShutUntil, storedLedger, storedStakes, type StakeReading } from "./stakeStore";
-import { ledgerPartOf, totalOf, type GetJson, type LedgerReading } from "./stocks";
+import { ledgerPartOf, totalReadOf, type GetJson, type LedgerReading } from "./stocks";
 
 /** The least time between two `rewards-info` reads: under the cron's 10 minutes, so every run reads
  *  one, and a re-run or a manual hit inside it reads none. */
@@ -52,8 +53,10 @@ export async function readLedger(
   gate: Pick<DelegatedStakes, "ledger"> = delegatedStakes,
   l0: string = HOSTS.l0,
 ): Promise<Omit<LedgerReading, "at">> {
-  const total = totalOf(await getJson(`${l0}/dag/total-supply`));
-  return ledgerPartOf(await gate.ledger(getJson, l0), total);
+  const { total, ordinal } = totalReadOf(await getJson(`${l0}/dag/total-supply`));
+  // The global the total stands at rides with the reading (2026-12-10): the issued amount compounds
+  // back from ITS epoch, not the tip's — the ledger is read every 10 minutes and the tip may be an hour on.
+  return { ...ledgerPartOf(await gate.ledger(getJson, l0), total), ...(ordinal != null ? { ordinal } : {}) };
 }
 
 /** The wallets a run asks: the `n` wanted ones asked longest ago, a never-asked wallet first, ties in

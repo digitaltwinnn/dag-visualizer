@@ -451,7 +451,12 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   answer), all or nothing — a failed read or a span with no measured hour throws and the last reading
   is held, the read itself retried after two minutes (the memo's own failure hold, `{ ok, fail }`), not
   the hour; `null` before one has landed. The issued amount is the protocol's rule over the exact
-  epochs, the net inflation annualises at the span's measured epoch pace (~60 s against the 65 s the
+  epochs, compounded from THE EPOCH THE LEDGER READING STANDS AT (2026-12-10, `supply/month.ts`
+  `ledgerEpochOf`: the stored reading's `ordinal` read from the block explorer, one ~330 B read per new
+  reading per instance, memoised a day, a failure held 30 s; it runs beside the holder pass under the same
+  budget, a slow one landing through `after`, and is ATTACHED to the stocks served as `ledgerEpoch` when it
+  is the served ledger part's — else the stocks carry none and the client compounds from the tip); the
+  net inflation annualises at the span's measured epoch pace (~60 s against the 65 s the
   rule's 485,502 a year assumes). **And `staking`** (2026-12-10, `supply/staking.ts`): DAGScan's
   `/stats/staking` — the accrued unpaid rewards inside Staked and the locked principal beside them, as of
   one global — once every five minutes per instance, held like `month` (the last reading through a failed
@@ -496,7 +501,9 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   claim), released when the run ends; a run that finds it held answers `{ state: "busy" }` and asks
   nothing, so two runs at once (a cron retry beside a manual hit) never both read the same due wallets.
   **Then it reads the LEDGER** (2026-12-08, `readLedger`): `/dag/total-supply` on the open path, then
-  `rewards-info` through the gateway, paired into `{ ledger, delegated, excess, at }` and written as
+  `rewards-info` through the gateway, paired into `{ ledger, delegated, excess, at, ordinal }` — `ordinal`
+  the global the total was answered at, since 2026-12-10, so the issued amount compounds from the figure's
+  own epoch (a reading stored before has none) — and written as
   `reading` in `stake:mainnet:ledger` with `tried` — unless it was asked under 5 minutes ago
   (`LEDGER_GAP_MS`: every 10-minute run reads one, a re-run or a manual hit reads none); a total that
   does not land spends no `rewards-info`, and a failed read keeps the last reading. Then it reads

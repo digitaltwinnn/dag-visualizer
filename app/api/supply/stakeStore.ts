@@ -11,7 +11,7 @@
 // (`src/data/noImportCycles.test.ts`).
 //
 // The hashes' fields (`stakeSample.ts` writes them, its header has the design):
-//   ledger   reading (JSON { ledger, delegated, excess, at }), tried, _refused — a reading stored before
+//   ledger   reading (JSON { ledger, delegated, excess, at, ordinal? }), tried, _refused — a reading stored before
 //            2026-12-09 names `excess` `locked` (the same figure, ledger − that pass's total): read under
 //            either name (`storedLedger`), never rewritten
 //   wallets  <address> (JSON { staked, accrued, unbonding, at }), tried.<address>, _cycle, _refused
@@ -65,12 +65,16 @@ const num = (v: unknown): number | null => {
 
 /** A stored JSON value in either form the client hands back (an object, or the JSON string), as its
  *  numeric fields `keys`; null when it is not an object or any field is not an amount. */
-function parsedReading<K extends string>(v: unknown, keys: readonly K[]): Record<K, number> | null {
+function parsedObject(v: unknown): Record<string, unknown> | null {
   let o: unknown = v;
   if (typeof v === "string") {
     try { o = JSON.parse(v); } catch { return null; }
   }
-  if (!o || typeof o !== "object") return null;
+  return o && typeof o === "object" ? (o as Record<string, unknown>) : null;
+}
+function parsedReading<K extends string>(v: unknown, keys: readonly K[]): Record<K, number> | null {
+  const o = parsedObject(v);
+  if (!o) return null;
   const out = {} as Record<K, number>;
   for (const k of keys) {
     const n = num((o as Record<string, unknown>)[k]);
@@ -85,12 +89,15 @@ const LEDGER_KEYS = ["ledger", "delegated", "excess", "at"] as const;
 /** A ledger reading stored before 2026-12-09 named its excess `locked` (it was misread as Locked). */
 const LEDGER_KEYS_BEFORE = ["ledger", "delegated", "locked", "at"] as const;
 
-/** A stored ledger reading in either naming. */
+/** A stored ledger reading in either naming, with the global it stands at when the sampler stored one
+ *  (`ordinal`, since 2026-12-10; absent on an older reading, and on one whose total came without it). */
 function ledgerReading(v: unknown): LedgerReading | null {
   const now = parsedReading(v, LEDGER_KEYS);
-  if (now) return now;
-  const before = parsedReading(v, LEDGER_KEYS_BEFORE);
-  return before ? { ledger: before.ledger, delegated: before.delegated, excess: before.locked, at: before.at } : null;
+  const before = now ? null : parsedReading(v, LEDGER_KEYS_BEFORE);
+  const r: LedgerReading | null = now ?? (before ? { ledger: before.ledger, delegated: before.delegated, excess: before.locked, at: before.at } : null);
+  if (!r) return null;
+  const ordinal = num(parsedObject(v)?.ordinal);
+  return ordinal != null && Number.isInteger(ordinal) ? { ...r, ordinal } : r;
 }
 
 /** The wallets hash as HGETALL hands it back, parsed. An absent hash is an empty set. */

@@ -55,7 +55,7 @@ export default function DeckBody() {
   const supply = useSupplyStocks("Issued and removed card");
   const m = supply?.month ?? null;
   const ledger = supply?.stocks.ledger ?? null;
-  const issued = m ? monthIssued(m, ledger) : null;
+  const issued = m ? monthIssued(m, supply?.stocks) : null;
   if (!m || issued == null) {
     return (
       <FactGroup>

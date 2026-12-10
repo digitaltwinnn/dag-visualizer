@@ -2,7 +2,7 @@ import { NextResponse, after, connection } from "next/server";
 import { partitionHolders, type HolderPartition } from "@/src/data/holderGroups";
 import type { StakedRewards, SupplyStocks } from "@/src/data/supplyStocks";
 import { sampledIds } from "@/src/net/lineage";
-import { readMonth } from "../../supply/month";
+import { ledgerEpochOf, readMonth } from "../../supply/month";
 import { readStakedRewards } from "../../supply/staking";
 import type { MonthRead } from "@/src/data/supplyMonth";
 import { ledgerCurrent, pathShutUntil, servedStakes, storedLedger, storedStakes, type StoredLedger } from "../../supply/stakeStore";
@@ -127,6 +127,16 @@ const STAKING_MS = { ok: 300_000, fail: 60_000 };
 const heldStaking = heldRead<StakedRewards | null>("the staking reading", null,
   async () => (await memo("supply-staking", STAKING_MS, () => readStakedRewards(getJson))).value);
 
+const EPOCH_MS = { ok: 86_400_000, fail: 30_000 };
+async function ledgerEpoch(ordinal: number): Promise<{ epoch?: number }> {
+  try {
+    return { epoch: (await memo(`supply-ledger-epoch:${ordinal}`, EPOCH_MS, () => ledgerEpochOf(getJson, ordinal))).value };
+  } catch (e) {
+    console.error("live/supply: the ledger reading's epoch was not read; issued compounds from the tip", e instanceof Error ? e.message : e);
+    return {};
+  }
+}
+
 /** The instance's last complete stocks reading. */
 const hold = new StocksHold();
 
@@ -150,6 +160,14 @@ export async function GET() {
   // it, and a held reading standing on it is no reading — the empty store's 503, never a day-old figure.
   const current = (at: number) => ledgerCurrent(at, Date.now());
   const reading = ledger.reading && current(ledger.reading.at) ? ledger.reading : null;
+  // The epoch the ledger figure stands at (`ledgerEpochOf`): one explorer read per stored ordinal,
+  // memoised a day, run beside the holder pass under the same budget and ATTACHED to the stocks served
+  // (`ledgerEpoch`); while it has not landed (the explorer's index a step behind, a failed read — held
+  // 30 s, then asked again, a slow one landing through `after` for the next poll) the stocks carry no
+  // `ledgerEpoch` and the issued amount compounds from the tip.
+  const epochP = reading?.ordinal != null ? ledgerEpoch(reading.ordinal) : Promise.resolve<{ epoch?: number }>({});
+  after(() => epochP);
+  const epochRead: Promise<{ epoch?: number }> = within(epochP, HOLDER_BUDGET_MS).then((e) => e ?? {}, () => ({}));
   let fresh: { value: SupplyStocks; ageMs: number } | null = null;
   try {
     fresh = await memo(`supply`, WINDOW.memoMs, () => readStocks(getJson, reading));
@@ -162,7 +180,9 @@ export async function GET() {
   if (!stocks) {
     return NextResponse.json({ error: "live feed unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
-  const [used, stakes, month, staking] = await Promise.all([passFor(pass, deadline), stakesRead, monthRead, stakingRead]);
+  const [used, stakes, month, staking, epoch] = await Promise.all([passFor(pass, deadline), stakesRead, monthRead, stakingRead, epochRead]);
+  // The epoch belongs to the ledger part served only when that is the reading it was read for.
+  const served: SupplyStocks = epoch.epoch != null && reading && stocks.ledgerAt === reading.at ? { ...stocks, ledgerEpoch: epoch.epoch } : stocks;
   let holders: HolderPartition | null = null;
   if (used) {
     const r = used.value;
@@ -176,5 +196,5 @@ export async function GET() {
   // The memo's age dates this pass's reading; a held one is dated by its own `at` (the client reads
   // both, and never reports a held reading as fresh).
   const memoAgeMs = fresh && fresh.value.at === stocks.at ? fresh.ageMs : Math.max(0, Date.now() - stocks.at);
-  return NextResponse.json({ stocks, holders, limits, month, staking, memoAgeMs }, { headers: { "Cache-Control": cacheControl(WINDOW) } });
+  return NextResponse.json({ stocks: served, holders, limits, month, staking, memoAgeMs }, { headers: { "Cache-Control": cacheControl(WINDOW) } });
 }

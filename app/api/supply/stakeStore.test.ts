@@ -28,6 +28,10 @@ describe("the stored set, read back", () => {
   it("reads the ledger hash in either form, and a reading that is not one is none", () => {
     expect(storedLedger({ reading: { ...PART, at: 4 }, tried: 4, _refused: 3 })).toEqual({ reading: { ...PART, at: 4 }, triedAt: 4, refusedAt: 3 });
     expect(storedLedger({ reading: JSON.stringify({ ...PART, at: 4 }) }).reading).toEqual({ ...PART, at: 4 });
+    // The global the reading stands at rides along when stored (2026-12-10), in either form; a bad one is dropped, not the reading.
+    expect(storedLedger({ reading: JSON.stringify({ ...PART, at: 4, ordinal: 7_533_000 }) }).reading).toEqual({ ...PART, at: 4, ordinal: 7_533_000 });
+    expect(storedLedger({ reading: { ...PART, at: 4, ordinal: "7533000" } }).reading).toEqual({ ...PART, at: 4, ordinal: 7_533_000 });
+    expect(storedLedger({ reading: { ...PART, at: 4, ordinal: 1.5 } }).reading).toEqual({ ...PART, at: 4 });
     expect(storedLedger({ reading: { ...PART, at: "x" } }).reading).toBeNull();
     expect(storedLedger(null)).toEqual({ reading: null, triedAt: null, refusedAt: null });
   });

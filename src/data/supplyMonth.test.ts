@@ -34,10 +34,16 @@ describe("the 30-day reading", () => {
   it("issues each epoch's share of the supply, compounded back from the ledger read", () => {
     const r = 0.02 / 485_502;
     // At the span's end the ledger is L; 43,200 epochs before it the supply was L(1+r)^-43200.
-    expect(monthIssued(month(), 4e9)).toBeCloseTo(4e9 * (1 - Math.pow(1 + r, -43_200)), 3);
-    // A ledger read 100 epochs after the span's end is carried back first.
-    expect(monthIssued(month({ tipEpoch: 2_988_300 }), 4e9 * Math.pow(1 + r, 100))).toBeCloseTo(4e9 * (1 - Math.pow(1 + r, -43_200)), 3);
+    expect(monthIssued(month(), { ledger: 4e9 })).toBeCloseTo(4e9 * (1 - Math.pow(1 + r, -43_200)), 3);
+    // A ledger read 100 epochs after the span's end is carried back first — from ITS epoch when the
+    // reading says it, else from the tip's.
+    const L100 = 4e9 * Math.pow(1 + r, 100);
+    expect(monthIssued(month({ tipEpoch: 2_988_300 }), { ledger: L100 })).toBeCloseTo(4e9 * (1 - Math.pow(1 + r, -43_200)), 3);
+    expect(monthIssued(month({ tipEpoch: 2_988_400 }), { ledger: L100, ledgerEpoch: 2_988_300 })).toBeCloseTo(4e9 * (1 - Math.pow(1 + r, -43_200)), 3);
+    // A reading older than the span's end is carried forward by the same rule.
+    expect(monthIssued(month({ tipEpoch: 2_988_400 }), { ledger: 4e9 * Math.pow(1 + r, -50), ledgerEpoch: 2_988_150 })).toBeCloseTo(4e9 * (1 - Math.pow(1 + r, -43_200)), 3);
     expect(monthIssued(month(), null)).toBeNull();
+    expect(monthIssued(month(), { ledger: 0 })).toBeNull();
   });
   it("splits the issued by the protocol's own shares", () => {
     const by = monthIssuedBy(1_000);
