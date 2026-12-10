@@ -344,6 +344,10 @@ describe("/api/live/supply", () => {
     const stale = await ask();
     expect(stale.status).toBe(503);
     expect(stale.headers.get("Cache-Control")).toBe("no-store");
+    // The log names the aged reading, not an empty store (chased as one, 2026-12-10).
+    const logged = (console.error as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => c.join(" ")).join("\n");
+    expect(logged).toMatch(/stored ledger reading is 24 h old \(past a day\), treated as none/);
+    expect(logged).not.toMatch(/stored yet/);
     // A fresh reading lands: served at once.
     ledgerHash.value = { reading: { ...LEDGER, at: Date.now() } };
     await vi.advanceTimersByTimeAsync(61_000);

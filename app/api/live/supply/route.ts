@@ -160,6 +160,11 @@ export async function GET() {
   // it, and a held reading standing on it is no reading — the empty store's 503, never a day-old figure.
   const current = (at: number) => ledgerCurrent(at, Date.now());
   const reading = ledger.reading && current(ledger.reading.at) ? ledger.reading : null;
+  // The log tells the two absences apart: an empty store, and a stored reading aged past the limit
+  // (the sampler stopped) — the second reads as the first otherwise, and was chased as one (2026-12-10).
+  const ledgerAbsence = ledger.reading && !reading
+    ? `supply: the stored ledger reading is ${Math.round((Date.now() - ledger.reading.at) / 3_600_000)} h old (past a day), treated as none`
+    : null;
   // The epoch the ledger figure stands at (`ledgerEpochOf`): one explorer read per stored ordinal,
   // memoised a day, run beside the holder pass under the same budget and ATTACHED to the stocks served
   // (`ledgerEpoch`); while it has not landed (the explorer's index a step behind, a failed read — held
@@ -173,7 +178,7 @@ export async function GET() {
     fresh = await memo(`supply`, WINDOW.memoMs, () => readStocks(getJson, reading));
     hold.keep(fresh.value);
   } catch (e) {
-    console.error("live/supply: the stocks pass did not complete; serving the held reading", e instanceof Error ? e.message : e);
+    console.error("live/supply: the stocks pass did not complete; serving the held reading", ledgerAbsence ?? (e instanceof Error ? e.message : e));
   }
   const held = hold.held();
   const stocks: SupplyStocks | null = held && current(held.ledgerAt) ? held : null;
