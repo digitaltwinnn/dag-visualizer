@@ -6,11 +6,10 @@ import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import { KIND_MARK_CLASS, iconForPlant } from "@/components/icons";
 import { bothPairings, subjectPairing } from "@/components/useSubjectPairing";
 import DeckBody from "@/components/inspector/supplyCards/DeckBody";
-import FlowBody from "@/components/inspector/supplyCards/FlowBody";
 import VesselBody, { HolderAmount } from "@/components/inspector/supplyCards/VesselBody";
 import { plantKind, plantName } from "@/src/data/plantNames";
 import { cardKindOf, feeNetOf, holderOf, type PlantId } from "@/src/engine/domain/plantLayout";
-import { QualifierChip, SectionLabel } from "@/components/inspector/parts";
+import { QualifierChip } from "@/components/inspector/parts";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { INFLATION_BASIS, inflationPercent } from "@/src/data/supplyWindow";
 import { monthInflation } from "@/src/data/supplyMonth";
@@ -28,7 +27,8 @@ import { UNOWNED_HUE } from "@/src/data/hoverSubject";
 // (`netInflation`), its name until the fee rate and the supply are read. The body is
 // the card's kind (`cardKindOf`): the deck's, or a vessel (a group, or a container: its liquid tank and
 // its stake together). A MINT OR FEE LINE held under the deck opens this card (user, same day: "Open
-// Issued and removed") and leads its body with the line's own facts, under the line's name.
+// Issued and removed") and ADDS NOTHING TO IT (user, 2026-12-10: one tube "is not the whole story", and
+// the tabs already state each line's figure) — the line is lit in the scene and read in the tabs.
 // The eyebrow says what kind of thing it is in a reader's words (`plantKind`), never "Bracket"/"Part". The × comes from the lane (`plantClearActions` through the executor — rule 2).
 // HOVER PAIRS ON THE SUBJECT IT WOULD COMMIT (convention 9): `hoverPlant`, for this slot's own id, the
 // channel the scene's tanks, frames and pipes ride (`components/cardHoverBoundary.test.ts`). A plant
@@ -98,18 +98,10 @@ export default function PlantPartPane({ slot, onClose, collapsed, onToggle }: { 
         collapsed={collapsed}
         onToggle={onToggle}
       />
-      {!collapsed && (
-        <div>
-          {line && (
-            <>
-              <SectionLabel label={plantName(line)} />
-              {cardKindOf(line) === "flow" ? <FlowBody id={line} /> : <VesselBody id={line} />}
-              <div className="mt-3" />
-            </>
-          )}
-          {kind === "deck" ? <DeckBody /> : <VesselBody id={id} />}
-        </div>
-      )}
+      {/* A COMMITTED LINE ADDS NO SECTION (user, 2026-12-10: a pipe's "'flow' section … its not the whole
+          story that one tube so it should not be shown inside that card", and "similar info is also
+          already in the tabs"): the line lights the scene and the card is the deck's own, whole. */}
+      {!collapsed && <div>{kind === "deck" ? <DeckBody /> : <VesselBody id={id} />}</div>}
       <PulseEdge pulseKey={pulseKey} rail="right" off={collapsed} />
     </RailPane>
   );

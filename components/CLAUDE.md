@@ -2579,8 +2579,9 @@ to hold is left out; DAGScan is named ONCE, at the card's foot, as its website (
 nor is Locked (user, 2026-12-07: "No holder card for protocol (nothing to show on screen). Vitals is
 enough" — no explorer row, no card; the vitals' Supply cell states it), a container's re-click releases, and the card's × releases the plant. **A mint or fee
 line opens Issued and removed** (user: "Open Issued and removed"): it commits under the deck, the scene
-lights it, and the card leads its body with the line's own section (its name, then `FlowBody`). There is
-no part card. The **Supply card** (`inspector/SupplyPane.tsx`, the plant read whole —
+lights it, and the card is unchanged — a line adds NO section (user, 2026-12-10: "its not the whole story
+that one tube so it should not be shown inside that card", "similar info is also already in the tabs"; a
+`FlowBody` section led the card from 2026-12-02 until then). There is no part card. The **Supply card** (`inspector/SupplyPane.tsx`, the plant read whole —
 the ledger supply split into Liquid, Staked and Locked; eyebrow "Supply", TITLE THE FIGURE, "4.0 Billion
 $DAG" — `supplyStocks.supplyTitle`, "Ledger supply" until read; user, same day) is the lane's REST (`LANE_REST.supply`) and the
 view is ENTERED on it, a carried node and its ancestors folded to entries (`entryRestOf`,
@@ -2592,13 +2593,11 @@ day): the Supply card the coins (the $DAG amount's own mark), Issued and removed
 a diamond icon"); `iconForPlant` is the one map, so the card, the rail entry, the callout and the hover
 card agree.
 
-**Three bodies, one reading.** `PlantPartPane` keys the bracket and part cards by `cardKindOf`:
-`supplyCards/VesselBody` (a bracket, tank or Locked), `FlowBody` (a drop, a fee line, a valve pair, the
-bus) and `DeckBody` (the ONE Input and output card, user 2026-12-04; a group card states its staked tank too, a container card its liquid and its own wallets' stake; the lane holds no Metagraph or Node card). Every tank amount and share comes from
+**Two bodies, one reading.** `PlantPartPane` keys the bracket and part cards by `cardKindOf`:
+`supplyCards/VesselBody` (a bracket, tank or Locked) and `DeckBody` (the ONE Input and output card, user 2026-12-04; a group card states its staked tank too, a container card its liquid and its own wallets' stake; the lane holds no Metagraph or Node card). Every tank amount and share comes from
 `tankReadings` (`src/data/CLAUDE.md`), the one reading the scene's levels, the labels and the explorer
 rows are drawn from, and every window figure from `useSupplyWindow`, the one derivation, so a card and
-the scene cannot disagree. A fee-line card states what it burned and a drop card what it minted over the
-window (`windowAmount`).
+the scene cannot disagree. A line's own figure is the deck card's tabs' (`monthFeeLines`, `monthIssuedBy`).
 
 **Honesty, in the words (rule 10).** Before a reading lands the figure is the stars or "reading…", never
 a number. **The live window is "reading…" until its reads have settled, then stated whole** (user,

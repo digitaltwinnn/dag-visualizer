@@ -1,5 +1,5 @@
-// THE SUPPLY PLANT'S WORDS (2026-12-02) — one home for what every bracket and part is called, and for
-// where each flow runs from and to. The scene's labels, the rail's cards and pagers and the hover card
+// THE SUPPLY PLANT'S WORDS (2026-12-02) — one home for what every bracket and part is called. The
+// scene's labels, the rail's cards and pagers and the hover card
 // all read these, so a part is never named two ways. Named by what it is (the spec's vocabulary),
 // never an id or an instrument code. Pure: the catalog is static data.
 import { METAGRAPHS } from "@/src/engine/config";
@@ -68,39 +68,6 @@ export function plantKind(id: PlantId): string {
   if (family === "valve") return "Staking";
   if (family === "fee") return "Fees";
   return "Mint";
-}
-
-/** One run of a flow: its label on the card and its two ends. */
-export type FlowEnd = { label: string; from: string; to: string };
-
-/** Where each mint drop lands (the layout's drop pipes end on these). */
-const DROP_TO: Readonly<Record<string, string>> = {
-  "drop.protocol": NAMES["liq.treasury"]!,
-  "drop.stardust": NAMES["liq.stardust"]!,
-  "drop.validators": "Validators",
-  "drop.delegators": "Staked tanks",
-};
-
-/** A FLOW's from → to, read off the layout's own pipes: a mint drop runs from the mint to the tank it
- *  lands in, a fee line rises from its tank to the burn (a network's from Metagraphs, the transfers'
- *  from Community), a valve pair locks down into its group's staked tank and pays out back up, and
- *  the bus runs between holder brackets. Vessels and the deck run nowhere: none. */
-export function flowEnds(id: PlantId, opts: { community?: boolean } = {}): FlowEnd[] {
-  const drop = DROP_TO[id];
-  if (drop) return [{ label: "Flow", from: "Mint", to: drop }];
-  // The transfers' line rises from Community (paid by the sender); a network's from Metagraphs.
-  if (id === "fee.transfers") return [{ label: "Flow", from: NAMES["liq.community"]!, to: "Fees" }];
-  const family = familyOf(id);
-  // A listed network's line rises from Metagraphs, or from Community while its owner wallet is unread.
-  if (family === "fee") return [{ label: "Flow", from: NAMES[opts.community ? "liq.community" : "liq.metagraphs"]!, to: "Fees" }];
-  if (family === "valve") {
-    const g = groupOf(id);
-    return [
-      { label: "Lock", from: g, to: `${g} staked` },
-      { label: "Unstake", from: `${g} staked`, to: g },
-    ];
-  }
-  return [];
 }
 
 /** A PART'S NAME ON THE SCENE AND IN THE EXPLORER, said short: "Stardust Collective" and "Team

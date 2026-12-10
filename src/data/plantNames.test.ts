@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { flowEnds, plantKind, plantName, plantRowName, plantSceneName } from "./plantNames";
-import { PARTS_OF, cardKindOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
+import { plantKind, plantName, plantRowName, plantSceneName } from "./plantNames";
+import { PARTS_OF, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
 import { METAGRAPHS } from "@/src/engine/config";
 
 const BRACKETS = Object.keys(PARTS_OF) as BracketId[];
@@ -36,39 +36,6 @@ describe("plantName — the plant's one home for its words", () => {
     expect(plantName(`fee.${m.id}`)).toBe(`${m.name} fees`);
     // A network the catalog does not hold is still a fee line, named by what it is called.
     expect(plantName("fee.DAGnotlisted")).toBe("DAGnotlisted fees");
-  });
-});
-
-describe("flowEnds — a fee line's source follows its payer", () => {
-  it("a listed network's line is Metagraphs → Burn, or Community → Burn while its owner wallet is unread", () => {
-    expect(flowEnds("fee.dor")).toEqual([{ label: "Flow", from: "Metagraphs", to: "Fees" }]);
-    expect(flowEnds("fee.dor", { community: true })).toEqual([{ label: "Flow", from: "Community", to: "Fees" }]);
-  });
-});
-
-describe("flowEnds — a flow's from → to, read off the layout", () => {
-  it("every flow part states where it runs from and to; vessels and the deck state none", () => {
-    for (const id of [...BRACKETS, ...STATIC_PARTS, "fee.transfers", `fee.${METAGRAPHS[0]!.id}`] as const) {
-      const ends = flowEnds(id);
-      if (cardKindOf(id) === "flow") expect(ends.length, id).toBeGreaterThan(0);
-      else expect(ends, id).toEqual([]);
-    }
-  });
-  it("a drop runs from the mint to the tank it lands in", () => {
-    expect(flowEnds("drop.protocol")).toEqual([{ label: "Flow", from: "Mint", to: "Treasury" }]);
-    expect(flowEnds("drop.stardust")).toEqual([{ label: "Flow", from: "Mint", to: "Stardust Collective" }]);
-    expect(flowEnds("drop.validators")).toEqual([{ label: "Flow", from: "Mint", to: "Validators" }]);
-    expect(flowEnds("drop.delegators")).toEqual([{ label: "Flow", from: "Mint", to: "Staked tanks" }]);
-  });
-  it("a fee line rises from its tank to the burn: a network's from Metagraphs, the transfers' from Community", () => {
-    expect(flowEnds(`fee.${METAGRAPHS[0]!.id}`)).toEqual([{ label: "Flow", from: "Metagraphs", to: "Fees" }]);
-    expect(flowEnds("fee.transfers")).toEqual([{ label: "Flow", from: "Community", to: "Fees" }]);
-  });
-  it("a valve pair locks down into the staked tank and pays out back up", () => {
-    expect(flowEnds("valve.foundation")).toEqual([
-      { label: "Lock", from: "Team Foundation", to: "Team Foundation staked" },
-      { label: "Unstake", from: "Team Foundation staked", to: "Team Foundation" },
-    ]);
   });
 });
 
