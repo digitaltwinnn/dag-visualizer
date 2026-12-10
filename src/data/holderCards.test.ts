@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { partitionHolders, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { bySize, groupStaked, bracketHoldings, bracketTanks, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
+import { bySize, communityStake, mintShareOf, groupStaked, bracketHoldings, bracketTanks, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 
 const S: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, excess: 0.084e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
@@ -215,6 +215,27 @@ describe("each staked tank's unbonding", () => {
   });
   it("no queue reading: Community's is null (NO SIGNAL); a queue that names no Community source is a measured 0", () => {
     expect(unbondingByGroup(H, null).community).toEqual({ amount: null });
+  });
+  it("who receives the mint: Treasury the protocol share, Stardust its own, Community the validators' and delegators', every other holder none", () => {
+    expect(mintShareOf("treasury")).toEqual({ share: 0.3, parts: [] });
+    expect(mintShareOf("stardust")).toEqual({ share: 0.25, parts: [] });
+    // Community's share is stated by class (user, 2026-12-10), and the classes add up to it.
+    const c = mintShareOf("community")!;
+    expect(c.share).toBeCloseTo(0.45, 9);
+    expect(c.parts).toEqual([{ as: "validators", share: 0.135 }, { as: "delegators", share: 0.315 }]);
+    expect(c.parts.reduce((a, p) => a + p.share, 0)).toBeCloseTo(c.share, 9);
+    for (const h of ["foundation", "bridge", "exchanges", "metagraphs", "team"] as const) expect(mintShareOf(h)).toBeNull();
+  });
+  it("Community's stake in the standard's lines: principal and accruing = the delegated total less the named groups' (principal and accrued), unstaking its own queue", () => {
+    const named = (["team", "exchanges", "metagraphs"] as const).reduce((a, g) => a + stakeFacts(H, g).principal + stakeFacts(H, g).accruing, 0);
+    expect(named).toBeGreaterThan(stakeFacts(H, "team").principal); // the accrued rewards count too
+    const s = communityStake(H, 100e6, QUEUE);
+    expect(s.active).toBeCloseTo(100e6 - named, 6);
+    expect(s.unstaking).toBeCloseTo(26.5e6, 6); // Community's own entries, principal and rewards
+    // No queue: unstaking is unknown, never 0.
+    expect(communityStake(H, 100e6, null)).toEqual({ active: 100e6 - named, unstaking: null });
+    // Readings a moment apart never go negative.
+    expect(communityStake(H, 1e6, QUEUE).active).toBe(0);
     expect(unbondingByGroup(H, [QUEUE[0]!]).community).toEqual({ amount: 0 });
   });
   it("the compartment is the unbonding's share of its tank; nothing to draw in an empty tank", () => {

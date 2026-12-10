@@ -5,14 +5,14 @@ import { Empty, Fact, FactGroup, SectionLabel } from "@/components/inspector/par
 import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
-import { CommunityUnstakes } from "@/components/inspector/supplyCards/StakingParts";
-import { BridgeChains, LABEL_CREDITED, LabelTable, MintShare, SourceCredit, SplitBar, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
-import { bracketHoldings, bracketTanks, groupStaked, exchangeRows, metagraphRows, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type StakeFacts, type Unread } from "@/src/data/holderCards";
+import { CommunityStakeSection } from "@/components/inspector/supplyCards/StakingParts";
+import { BridgeChains, LABEL_CREDITED, LabelTable, SourceCredit, SplitBar, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
+import { bracketHoldings, bracketTanks, groupStaked, exchangeRows, metagraphRows, mintShareOf, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type StakeFacts, type Unread } from "@/src/data/holderCards";
 import { communityAddresses, type HolderPartition } from "@/src/data/holderGroups";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import { DISAGREE_WORDS, boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
 import { containerStakeOf, tailOf, type PlantId } from "@/src/engine/domain/plantLayout";
-import { dagAmount } from "@/src/util/format";
+import { dagAmount, percentWords } from "@/src/util/format";
 
 // THE HOLDERS CARD'S BODY (2026-12-02; design 3A, user 2026-12-07, in the brainstorming companion — "clean
 // information, no large texts, and nice visual … consistency with other view cards and re-use"). One
@@ -205,20 +205,26 @@ export default function VesselBody({ id }: { id: PlantId }) {
   const dated = walletsAt != null && supply != null && supply.stocks.at - walletsAt > HOLDERS_STALE_MS;
   return (
     <>
+      {/* THE MINT LEADS (user, 2026-12-10: "Move 'receives x % of each mint' as the 1st section. If it
+          does not receive a mint, mention that instead"): what this holder is paid of each mint, or that
+          it is paid nothing — `holderCards.mintShareOf`. */}
+      <MintReceipt holder={group ?? tank!} />
       <HoldingTop h={h} />
       {/* STACKED, NO TABS (user, 2026-12-07, over the counted tabs: Transfers "remove the tab", and the
           list and the staking "are unrelated to be both tabs next to each other"): the holder's own list
           under its own heading, then its staking. */}
       {own}
-      {/* Community's staked tank is a remainder with no stake facts of its own: under the STAKED heading
-          (headed by its amount like every holder's — user, 2026-12-10, over 2026-12-07's "no empty
-          Staking heading", when it carried no figure) stand what qualifies the remainder, then its unstake
-          queue under the queue's own heading. */}
+      {/* Community's staked tank is a remainder: under the STAKED heading (headed by its amount like every
+          holder's — user, 2026-12-10, over 2026-12-07's "no empty Staking heading", when it carried no
+          figure) the standard's three lines as remainders of exact totals (`CommunityStakeSection`, user
+          2026-12-10: "use the standard we agreed on"), then what qualifies the remainder. */}
       {group === "community" && (
         <>
           <SectionLabel label="Staked" total={h.staked.amount != null ? dagAmount(h.staked.amount) : undefined} className="mt-4" />
-          {holders && <div className="mt-1.5"><CommunityStakeFacts holders={holders} /></div>}
-          <CommunityUnstakes holders={holders} />
+          <div className="mt-1.5">
+            {holders && supply && <CommunityStakeSection holders={holders} delegated={supply.stocks.delegated} staked={h.staked.amount} />}
+          </div>
+          {holders && <div className="mt-2.5"><CommunityStakeFacts holders={holders} /></div>}
         </>
       )}
       {staking && group !== "community" && (
@@ -265,9 +271,20 @@ function ownTable(
   return (
     <>
       <WalletTable rows={rows} total={total} />
-      {(tank === "treasury" || tank === "stardust") && <MintShare tank={tank} />}
       {tank === "bridge" && <BridgeChains />}
     </>
+  );
+}
+
+/** What a holder receives of each mint, first on its card: its share as the protocol splits it, or none. */
+function MintReceipt({ holder }: { holder: HolderGroup | LiquidTank }) {
+  const m = mintShareOf(holder);
+  return (
+    <FactGroup className="mb-2.5">
+      <Fact label="Receives">{m ? `${percentWords(m.share, { digits: 0 })} of each mint` : "No share of the mint"}</Fact>
+      {/* A share paid to two classes states each (user, 2026-12-10: "show how much % for each type"). */}
+      {m?.parts.map((p) => <Fact key={p.as} label={`As ${p.as}`}>{percentWords(p.share, { trim: true })}</Fact>)}
+    </FactGroup>
   );
 }
 

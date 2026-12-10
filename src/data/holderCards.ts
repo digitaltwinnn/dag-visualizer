@@ -8,7 +8,7 @@
 // stage and has no figure (null), never a 0.
 import { PARTS_OF, cardKindOf, familyOf, tailOf, type BracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { exchangeName, feeDiscount, groupOf, queueOfGroup, type HolderPartition, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { TEAM_WALLETS, type HolderGroup, type LiquidTank } from "./supplyFacts";
+import { MINT_SPLIT, TEAM_WALLETS, type HolderGroup, type LiquidTank } from "./supplyFacts";
 import type { TankReading } from "./supplyStocks";
 import { unbondingTotals, type Unbonding } from "./unbonding";
 
@@ -77,6 +77,26 @@ export type WalletRow = { address: string; name: string | null; balance: number 
  *  unread one (no balance) last, ties in the partition's own order (`sort` is stable). */
 export function bySize<R extends { balance: number | null }>(rows: readonly R[]): R[] {
   return [...rows].sort((a, b) => (b.balance ?? -Infinity) - (a.balance ?? -Infinity));
+}
+
+/** WHO RECEIVES THE MINT, as the protocol splits it (`MINT_SPLIT`, tessellation v3.6.2): the Treasury
+ *  container the protocol share, Stardust its share, Community the validators' and the delegators'
+ *  shares (their reward addresses are Community's wallets), and every other holder NOTHING — stated,
+ *  never left out (user, 2026-12-10: the mint share "as the 1st section. If it does not receive a
+ *  mint, mention that instead"). Team as a group has no card. */
+export type MintShare = { share: number; parts: readonly { as: string; share: number }[] };
+/** Community's share is two of the split's classes, each stated (user, 2026-12-10: "45% of each mint,
+ *  as validators and delegators: show how much % for each type"). */
+export function mintShareOf(holder: HolderGroup | LiquidTank): MintShare | null {
+  switch (holder) {
+    case "treasury": return { share: MINT_SPLIT.protocol, parts: [] };
+    case "stardust": return { share: MINT_SPLIT.stardust, parts: [] };
+    case "community": return {
+      share: MINT_SPLIT.validators + MINT_SPLIT.delegators,
+      parts: [{ as: "validators", share: MINT_SPLIT.validators }, { as: "delegators", share: MINT_SPLIT.delegators }],
+    };
+    default: return null;
+  }
 }
 
 /** The wallets a liquid tank sums, largest first (`bySize`). */
@@ -155,6 +175,34 @@ export type StakeFacts = { principal: number; accruing: number; unbonding: numbe
 export function stakeFacts(h: HolderPartition, group: HolderGroup): StakeFacts {
   if (group === "community") return { principal: 0, accruing: 0, unbonding: 0, read: 0, unread: 0 };
   return stakeOver(h, (at) => at?.group === group);
+}
+
+/** COMMUNITY'S STAKE IN THE STANDARD'S LINES (user, 2026-12-10: the card "has extra 'unstake queue'
+ *  section for 'staked'; use the standard we agreed on (when stake is not 0 see 'team foundation')").
+ *  Community's staked tank is a remainder, so its lines are remainders of EXACT totals, and only
+ *  those: the ledger's delegated total (`rewards-info`'s `totalDelegatedAmount`) is every active
+ *  delegation's principal WITH its accrued rewards — measured 2026-12-10: 1,000.1M against the staked
+ *  plane's 87.65% principal + 10.26% accrued = 1,001M — and nothing reads the rewards apart, so the
+ *  standard's first two lines are ONE here, "Principal and accruing": that total less every named
+ *  group's read principal and accrued (an unread named wallet's stake is counted in Community's tank,
+ *  so it stays in this figure too). UNSTAKING is Community's own entries of the unbonding queue,
+ *  principal and issued rewards (what the scene's band reads, `unbondingByGroup`), null while the
+ *  queue is not read. The tank's few million beyond the two (the plain token locks and the escrow the
+ *  protocol counts in the staked plane, 0.3%, read nowhere) are stated nowhere — never a line that
+ *  guesses (rule 10). */
+export type CommunityStake = { active: number; unstaking: number | null };
+export function communityStake(h: HolderPartition, delegated: number, queue: readonly Unbonding[] | null): CommunityStake {
+  let named = 0;
+  for (const g of NAMED_GROUPS) {
+    const f = stakeFacts(h, g);
+    named += f.principal + f.accruing;
+  }
+  let unstaking: number | null = null;
+  if (queue) {
+    const t = unbondingTotals(queueOfGroup(h, queue, "community"));
+    unstaking = t.principal + t.rewards;
+  }
+  return { active: Math.max(0, delegated - named), unstaking };
 }
 
 /** A CONTAINER'S STAKE (user, 2026-12-04: a container's card states "both liquid + staked"): the same

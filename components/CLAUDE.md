@@ -2553,19 +2553,26 @@ for every holder, "show the addresses count if the individual addresses are too 
 Constellation's bridge docs list them (`config.BRIDGE_CHAINS`, with each chain's $DAG contract; user, 2026-12-07), then STAKED, headed by the amount staked (ONE component for a group's staked tank and a container's own
 wallets' stake, `StakeSection` — user, 2026-12-10: "Standard component for the staking section, if 0 just show a simple text, if not
 0 show the principal/accruing/unstaking section but without the 'stake read'": a measured zero is the one line "Nothing staked", else
-Principal, Accruing, Unstaking, "at least" with wallets unread; no read time, no wallet count; on Community,
-whose staked tank is a remainder, the same STAKED heading with its amount stands over the unstake queue (user, 2026-12-10;
-until then the queue stood alone — "no empty Staking heading", when the heading carried no figure), the queue
-under its own label, written as a SUM — Principal, + Issued rewards, ruled off, = Waiting to unstake — then
-Withdrawals (no "Community's share" — "always 100% … not to show the user"; the queue is COMMUNITY'S OWN
-entries, its sources placed by the partition's rule, `holderGroups.queueOfGroup` — a named or locked wallet's
-withdrawal is not Community's, and a named holder's unbonding is its own "Unstaking"; "reading…" until the holder
-pass lands, since a source cannot be placed before it; **the scene's unbonding band on Community's staked tank is
-the SAME sum**, `holderCards.unbondingByGroup` reading `queueOfGroup` — it was the whole queue less the named
-groups' stake reads, hours older, until 2026-12-09; the queue section stands under the card's own "Labels:
-unavailable" fact when the labels are down, where the fold puts an exchange wallet's withdrawal in Community's) (user, 2026-12-07: the rows "all look
-the same"; "don't repeat the same visual … as for addresses": the holding's Liquid/Staked split bar is `SplitBar`,
-the queue is not). No next payouts and no live window's staking (user, same day: "Remove the 'next to unstake'
+Principal, Accruing, Unstaking, "at least" with wallets unread; no read time, no wallet count. **THE MINT LEADS EVERY HOLDERS CARD**
+(user, 2026-12-10: "Move 'receives x % of each mint' as the 1st section. If it does not receive a mint, mention that instead";
+`holderCards.mintShareOf`, `MintReceipt` in `VesselBody`): its first fact group is "Receives · 30% of each mint" (Treasury, the
+protocol's share), 25% (Stardust), or 45% on Community, stated BY CLASS under it — "As validators · 13.5%", "As delegators · 31.5%"
+(user, same day: "show how much % for each type") — and "No share of the mint" on every other holder, never left out. On Community,
+whose staked tank is a remainder, the same STAKED heading with its amount stands over THE SAME THREE LINES as remainders of exact
+totals (`holderCards.communityStake`, `CommunityStakeSection` — user, 2026-12-10, later the same day: the card "has extra 'unstake queue'
+section for 'staked'; use the standard we agreed on": "Principal and accruing" as ONE line — the ledger's delegated total counts every
+active delegation's principal WITH its accrued rewards (measured 2026-12-10 against the 2026-12-09 decomposition) and nothing reads the
+rewards apart, so a split line would be a guess (rule 10) — less the named groups' own, and Unstaking = Community's own queue entries;
+the tank's few million of plain token locks and escrow are stated nowhere; the queue's own section, its sum and
+withdrawal count, went with it; until then the queue stood alone — "no empty Staking heading", when the heading carried no figure; the queue's
+sum "Principal + Issued rewards = Waiting to unstake" and its Withdrawals count stood from 2026-12-07 to 2026-12-10). The queue
+is COMMUNITY'S OWN entries, its sources placed by the partition's rule, `holderGroups.queueOfGroup` — a named or locked wallet's
+withdrawal is not Community's, and a named holder's unbonding is its own "Unstaking"; NO SIGNAL while the queue is not read (rule 10),
+never an empty sum; **the scene's unbonding band on Community's staked tank is the SAME sum**, `holderCards.unbondingByGroup` reading
+`queueOfGroup` — it was the whole queue less the named groups' stake reads, hours older, until 2026-12-09; the section stands under
+the card's own "Labels: unavailable" fact when the labels are down, where the fold puts an exchange wallet's withdrawal in
+Community's (user, 2026-12-07: "don't repeat the same visual … as for addresses": the holding's Liquid/Staked split bar is `SplitBar`,
+the stake lines are not). No next payouts and no live window's staking (user, same day: "Remove the 'next to unstake'
 section entirely (users can go to dagscan.io which provides much better insights, my focus is on 3d viz)"). A section with nothing
 to hold is left out; DAGScan is named ONCE, at the card's foot, as its website ("Source dagscan.io",
 `SourceCredit` — "just once at the bottom"; no credit inside a section); the explaining sentences left the card. Team is no subject (`isPlantSubject`: its slab picks nothing, its id commits nothing),

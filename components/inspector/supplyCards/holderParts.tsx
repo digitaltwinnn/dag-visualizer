@@ -6,9 +6,8 @@ import { CARD_TABLE, CUT_ROW, Empty, Fact, FactGroup, Foot, FootRow, SectionLabe
 import { networkMark } from "@/components/explorer/nodeRow";
 import { cn } from "@/lib/utils";
 import type { Figure, LabelRow, MetagraphRow, WalletRow } from "@/src/data/holderCards";
-import { MINT_SPLIT, type TeamTank } from "@/src/data/supplyFacts";
 import { BRIDGE_CHAINS, DAGSCAN_SITE } from "@/src/engine/config";
-import { compactDag, midHash, dagAmount, percentWords } from "@/src/util/format";
+import { compactDag, midHash, dagAmount } from "@/src/util/format";
 
 // THE HOLDER CARDS' PARTS (2026-12-02): the tables and the credit the Vessel card's holder sections
 // share — a tank's wallets, a labelled breakdown, the Metagraphs card's networks. Every row is one the
@@ -159,17 +158,6 @@ export function SplitBar({ parts }: { parts: readonly { label: string; amount: n
         )}
       </div>
     </>
-  );
-}
-
-/** A team tank's mint share, as the protocol states it. */
-export function MintShare({ tank }: { tank: TeamTank }) {
-  const share = tank === "treasury" ? MINT_SPLIT.protocol : tank === "stardust" ? MINT_SPLIT.stardust : null;
-  if (share == null) return null;
-  return (
-    <FactGroup className="mt-2.5">
-      <Fact label="Receives">{`${percentWords(share, { digits: 0 })} of each mint`}</Fact>
-    </FactGroup>
   );
 }
 
