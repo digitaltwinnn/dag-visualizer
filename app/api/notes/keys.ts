@@ -22,12 +22,12 @@ export function noteKeyOf(view: NoteView, subject: string, span: NoteSpan): stri
   return `ai:${STORE_NS}:v${NOTES_VERSION}:${view}:${subject}:${span}`;
 }
 
-/** THE FOUR NOTES THE BRIEFING READS (`components/notes/briefingNote.ts`), which also carry its one
- *  short line: the Geography, Snapshots and Hypergraph notes at their widest, and History over its
- *  resting window. The block DAG's note is the Transaction blocks register's own card note, warmed
- *  on its timing, not a tour line. */
+/** THE FIVE NOTES THE BRIEFING READS (`components/notes/briefingNote.ts`), which also carry its one
+ *  short line: the Geography, Snapshots, Supply (its stop since 2026-12-10) and Hypergraph notes at
+ *  their widest, and History over its resting window. The block DAG's and the data blocks' notes are
+ *  their registers' own card notes, warmed on their timing, not a tour line. */
 export function isBriefingNote(view: NoteView, subject: string, span: NoteSpan): boolean {
-  if (view === "blocks" || view === "data" || view === "supply") return false; // the tour keeps its four stops
+  if (view === "blocks" || view === "data") return false; // a register inside a view is not a stop
   return view === "trend" ? subject === "dag" && span === "30d" : subject === "all";
 }
 

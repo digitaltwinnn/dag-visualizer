@@ -76,7 +76,8 @@ Five views drive the 3D scene:
   (`viewPolicy.noteScope: "whole"`): the last 30 days' issue, fees and net inflation (the Issued and removed
   card's figures, since 2026-12-08), then the supply's cut and its largest holders as the explorer lists
   them (`src/data/noteFactsSupply.ts`), leading the lane like every noted view's. **Not built yet**:
-  the team trace (the plan's Phase 4, an experiment) and a Briefing stop (the tour keeps its four). The design
+  the team trace (the plan's Phase 4, an experiment). Its Briefing stop stands since 2026-12-10, straight after
+  Snapshots (the mint and the fees land in the global snapshots). The design
   rounds (materials, lighting, the phone's tall plant, the entry, emphasis) ran live with the user through
   2026-12-08; `src/engine/scene/CLAUDE.md`'s "Supply — the plant" records each ruling.
 - **History** (`trend`) — the measured past: one CHART PLANE per network, receding into depth over a
@@ -92,7 +93,8 @@ Five views drive the 3D scene:
 
 **The Briefing** (2026-10-31, `domain/briefing.ts`, `components/Briefing.tsx`,
 `docs/superpowers/specs/2026-10-31-briefing-design.md`): `/` opens on Geography and plays every 3D
-view but Supply once — four stops, one per view, the Snapshots view in its Metagraph snapshots register (`BRIEFING_STOPS`; a register inside a view is not a stop) —
+view once — five stops, one per view, in the order where · when · how much · who · how it changed (Geography,
+Snapshots in its Metagraph snapshots register, Supply, Hypergraph, History — `BRIEFING_STOPS`; a register inside a view is not a stop) —
 one AI line per stop, on a cleared stage; a drag orbits the scene and holds the stop, and
 only Skip or Escape ends the tour. Only on `/`, once per browser session. `store.briefing` is the one channel: `useBootStage` stands the HUD
 down on it, `RouteSync` holds the URL so a stop is never a page view, and the Engine reads it for the

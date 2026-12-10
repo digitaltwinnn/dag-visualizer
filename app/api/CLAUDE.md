@@ -282,7 +282,7 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   figures a view is showing. Notes live in
   their OWN key family, `ai:mainnet:v{NOTES_VERSION}:{view}:{subject}:{span}` (`keys.ts`), never under
   `t:` (a rebuild wipes that prefix) or `geo:`: a note is a losable cache entry, and the families
-  must not share a fate. The four notes the Briefing reads (`isBriefingNote`) also carry its one short `line`, asked for in
+  must not share a fate. The five notes the Briefing reads (`isBriefingNote`; Supply's since 2026-12-10) also carry its one short `line`, asked for in
   the same answer and held to the same gate; a line that fails is dropped, never retried, and the
   tour reads the note's opening. ⚠️ **A prompt or a facts change bumps `NOTES_VERSION`**, which orphans every
   stored note at once (their TTLs reap them). Timing is `KIND_TIMING` in `keys.ts`: hyper and
@@ -366,8 +366,9 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   `npx tsx scripts/notes-stats.ts` prints the last 14 days on the read-only token: it is the
   instrument for how the model is holding up.
   **The Supply note** (view `supply`, subject `all` only, span `hours`, 2026-12-05; a new kind, no
-  `NOTES_VERSION` bump) is warmed hourly on the ledger's clock (`KIND_TIMING.supply`) and is not a
-  Briefing note. Its facts (`src/data/noteFactsSupply.ts`, on THE LAST 30 DAYS since 2026-12-08) are
+  `NOTES_VERSION` bump) is warmed hourly on the ledger's clock (`KIND_TIMING.supply`) and, since
+  2026-12-10, is a Briefing note too (the tour's third stop, after Snapshots), so it carries the tour's
+  `line` — a note written before carries none and the stop reads its opening. Its facts (`src/data/noteFactsSupply.ts`, on THE LAST 30 DAYS since 2026-12-08) are
   the Issued and removed card's own: what the 30 days issued and its split by who receives it, what
   they removed in fees by fee line, and the net inflation a year (`supplyMonth`'s functions), then the
   supply, its cut and each holder's whole share as the explorer lists them (`supplyHolderRows`, Team's

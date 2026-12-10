@@ -43,10 +43,10 @@ describe("the Supply note's source", () => {
     expect(noteSupported("supply", "all", "day")).toBe(false);
     expect(parseNoteParams(new URLSearchParams({ view: "supply", subject: "dag" }), NOW)).toEqual({ view: "supply", subject: "all", span: "hours" });
   });
-  it("is warmed hourly beside the chamber's notes, and is no tour stop", () => {
+  it("is warmed hourly beside the chamber's notes, and carries the tour's line (its stop since 2026-12-10)", () => {
     expect(timingOf("supply", "hours", "all")).toBe(KIND_TIMING.supply);
     expect(KIND_TIMING.supply).toEqual(KIND_TIMING.data);
-    expect(isBriefingNote("supply", "all", "hours")).toBe(false);
+    expect(isBriefingNote("supply", "all", "hours")).toBe(true);
     expect(warmCandidates(["all", NET.id], []).filter((c) => c.view === "supply")).toEqual([{ view: "supply", subject: "all", span: "hours" }]);
   });
   it("builds its facts from the supply route's last 30 days and stocks, spanning the 30 days' hour edges", async () => {
