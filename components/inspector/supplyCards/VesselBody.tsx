@@ -164,7 +164,7 @@ function CommunityLiquid({ holders, total }: { holders: HolderPartition; total: 
   return (
     <>
       <SectionLabel label="Liquid" total={total} className="mt-3" />
-      <p className="mt-1.5 text-muted-foreground">{a ? `Held by ${a.atMost ? "at most " : ""}${a.count.toLocaleString()} addresses` : <Empty why={NOT_READ} />}</p>
+      <p className="mt-1.5 text-body text-muted-foreground">{a ? `Held by ${a.atMost ? "at most " : ""}${a.count.toLocaleString()} addresses` : <Empty why={NOT_READ} />}</p>
       {notes && (
         <FactGroup className="mt-1.5">
           {!holders.labelsOk && <Fact label="Labels">unavailable</Fact>}
@@ -293,7 +293,7 @@ function CommunityStakeFacts({ holders }: { holders: HolderPartition }) {
  *  and no wallet count: the stake's age is the sampler's concern, and the figures are the section. */
 function StakeSection({ s }: { s: StakeFacts }) {
   if (s.read === 0) return null;
-  if (s.principal + s.accruing + s.unbonding <= 0) return s.unread > 0 ? null : <p className="text-muted-foreground">Nothing staked</p>;
+  if (s.principal + s.accruing + s.unbonding <= 0) return s.unread > 0 ? null : <p className="text-body text-muted-foreground">Nothing staked</p>;
   const at = s.unread > 0 ? "at least " : "";
   return (
     <FactGroup>
