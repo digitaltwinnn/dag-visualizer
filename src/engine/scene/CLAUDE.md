@@ -997,7 +997,12 @@ that crosses the tier (`_relayPlant`).
 ### The look
 
 - **Every tank is one round GLASS VESSEL** (design round 1, user 2026-12-03: "glass and liquid"): an open
-  cylinder in `TANK_SIZE` on a lit-metal base with a rim band. The glass is `vesselGlass` — unlit, a
+  cylinder in `TANK_SIZE` on a lit-metal base with a rim band — a round DISH, except EXCHANGES' tanks,
+  which stand on a flat square SLAB (`plantLayout.tankBase`; user, 2026-12-10: the one holder no pipe
+  reaches "can we make this visually more distinct?" → "go for a flat slab base, distance is ok already").
+  The dish paints BEFORE the fill and the glass (render order 0; nothing in a vessel writes depth, so paint
+  order is depth — painted last it stood in front of the liquid once the focus lit its trim, user 2026-12-10).
+  The glass is `vesselGlass` — unlit, a
   Fresnel that firms toward the sides, its own numbers per ground (`PLANT_LOOK.glass*` / `glass*Paper`) —
   with a GLINT down the near wall from the rig's key (the one `keyDir` vector, by reference). LIQUID is the
   accent, translucent, under a surface disc (opaque on paper, user 2026-12-08: a thin film showed "too much

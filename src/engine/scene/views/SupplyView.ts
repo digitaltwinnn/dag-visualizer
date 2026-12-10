@@ -86,7 +86,7 @@ import { pointAt } from "../../domain/polyline";
 import { EASE_EPS, easeUnit, plantEmphasis, type PlantUnit } from "../../domain/plantEmphasis";
 import { SIGN_H, holderFitBox, plantFitBox, type FitBox } from "../../domain/plantFit";
 import {
-  FILM_MIN, IO_PORT, rideEnd, entryStarts, containerStakeOf, bracketOf, tailOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, stubStands, tankOnStage, valveTankOf,
+  FILM_MIN, IO_PORT, rideEnd, entryStarts, containerStakeOf, bracketOf, tankBase, tailOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, stubStands, tankOnStage, valveTankOf,
   type BracketFrame, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Terminal, type Vec3,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
@@ -365,8 +365,10 @@ export class SupplyView implements SceneView {
     const rindGeo = new THREE.CylinderGeometry(ri * 1.004, ri * 1.004, 1, ROUND_SEG, 1, true).translate(0, 0.5, 0); // event-time
     const capGeo = new THREE.CircleGeometry(ri, ROUND_SEG).rotateX(-Math.PI / 2).translate(0, 1, 0); // event-time
     const baseGeo = new THREE.CylinderGeometry(r * TANK_BASE.over, r * TANK_BASE.over, TANK_BASE.h, ROUND_SEG).translate(0, -TANK_BASE.h / 2, 0); // event-time
+    // Exchanges' tanks stand on a flat SLAB, square in plan, the dish's reach to a side (`tankBase`).
+    const slabGeo = new THREE.BoxGeometry(w * TANK_BASE.over, TANK_BASE.h, w * TANK_BASE.over).translate(0, -TANK_BASE.h / 2, 0); // event-time
     const bandGeo = new THREE.CylinderGeometry(r * TANK_BASE.band, r * TANK_BASE.band, 0.16, ROUND_SEG, 1, true).translate(0, h - 0.08, 0); // event-time
-    this._geo.push(shellGeo, edgeGeo, fillGeo, rindGeo, capGeo, baseGeo, bandGeo);
+    this._geo.push(shellGeo, edgeGeo, fillGeo, rindGeo, capGeo, baseGeo, slabGeo, bandGeo);
 
     const starts = entryStarts(L.tanks, arrangement);
     const entryEnd = Math.max(0, ...starts.values()) + ENTRY_FALL;
@@ -401,7 +403,7 @@ export class SupplyView implements SceneView {
       const slosh = frosted ? null : rindMat.uniforms.uSlosh;
       if (slosh) { sloshes(fillMat, slosh); sloshes(capMat, slosh); }
       const trimMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, envMap: this._env, metalness: PLANT_LOOK.metal, roughness: PLANT_LOOK.trimRough }); // event-time
-      const base = new THREE.Mesh(baseGeo, trimMat), band = new THREE.Mesh(bandGeo, trimMat); // event-time
+      const base = new THREE.Mesh(tankBase(slot.id) === "slab" ? slabGeo : baseGeo, trimMat), band = new THREE.Mesh(bandGeo, trimMat); // event-time
       // THE DISH PAINTS FIRST (user, 2026-12-10: hovered, "the bottom dish is too much to the front"): nothing
       // here writes depth, so paint order is depth, and a dish painted after the fill and the glass laid its
       // top face over the liquid's bottom — a plate in front of the tank once the focus lit its trim. Under

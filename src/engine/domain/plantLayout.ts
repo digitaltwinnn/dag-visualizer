@@ -409,6 +409,15 @@ export function bracketOf(id: PartId): BracketId {
   return name as HolderGroup;
 }
 
+/** WHAT A TANK STANDS ON: the plant's tanks stand on a round DISH; Exchanges' stand on a flat SLAB
+ *  (user, 2026-12-10: "exchanges are different (not linked to issues / removed); can we make this
+ *  visually more distinct?" → "go for a flat slab base"). Exchanges is the one holder the deck never
+ *  reaches — no drop lands on it, no fee leaves it (the note above `COL_X`) — so its vessel is of
+ *  another kind at a glance, the glass and the level rule the same. */
+export function tankBase(id: PlantId): "dish" | "slab" {
+  return !isBracketId(id) && (familyOf(id) === "liq" || familyOf(id) === "stk") && bracketOf(id) === "exchanges" ? "slab" : "dish";
+}
+
 export function cardKindOf(id: PlantId): "vessel" | "flow" | "deck" {
   if (id === "deck") return "deck";
   const family = familyOf(id);
