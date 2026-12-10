@@ -68,7 +68,7 @@ export const PLANT_LOOK: Readonly<{
   // (user, 2026-12-07: "give the connecting elements subtle bit of extra fill"), so a joint reads as
   // a part of the line, not more of the same tube.
   fit: 0.07, fitPaper: 0.07,
-  pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.62, tubeRimPaper: 0.95, tubeR: 0.13, machine: 0.16, pick: 0.45,
+  pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.4, tubeRimPaper: 0.7, tubeR: 0.13, machine: 0.16, pick: 0.45,
   // `idle` the gain an idle valve pair's lines take (no beads on it, no release for `wakeS` seconds).
   idle: 0.6,
   // `unbonding` the unbonding compartment's opacity (over the frost tone), `wakeS` how long a valve
@@ -87,5 +87,7 @@ export const PLANT_LOOK: Readonly<{
   // does not add much value"). ON PAPER THE PIPES ARE THE ACCENT ITSELF (user, 2026-12-08: "in light mode,
   // the pipes are too dark green/gray; should be more vivid cyan"): the page's cyan (`SceneColors.core`)
   // at rest and lit, the body doing the emphasis; a mix with the muted ink read as grey-green there.
+  // Its body is PALE: `tubeBodyPaper` / `tubeRimPaper` were 0.62 / 0.95 until the user asked for the
+  // pipes "more lighter still" (2026-12-10) — the same cyan, less of it, a bead still deeper than its pipe.
   pipeTint: 0.5,
 };

@@ -1021,7 +1021,9 @@ that crosses the tier (`_relayPlant`).
   cyan", "the plates with the % are also hardly visible", the beads "need to be vibrant", "the fill for
   staked dag is hardly visible in light mode"): paper blends in linear light, so translucent dark ink reads
   pale. There a plain pipe IS the accent (`SceneColors.core`), lit or not, at a denser body
-  (`tubeBodyPaper`), against which a bead stands deeper (Beads, below); the liquid's surface disc is opaque
+  (`tubeBodyPaper`) — denser than dark's, but LIGHT: a pale translucent cyan, body 0.4 and rim 0.7 (user,
+  2026-12-10: "make the pipes in light mode more lighter still", over the 0.62 / 0.95 of 2026-12-08) —
+  against which a bead stands deeper (Beads, below); the liquid's surface disc is opaque
   and keeps the accent (`capPaper`, `capLiftPaper`; a near-empty tank showed "too much of the dark bottom"
   and Metagraphs' film mirrored the studio env white); the stake is the accent only `frozenPaper` of the way
   to the page; the words take the muted ink `WORD_LOOK.inkPaper` of the way to the foreground at
