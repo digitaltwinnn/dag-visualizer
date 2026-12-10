@@ -27,6 +27,11 @@ export type ViewDef = {
   soon?: true;
 };
 
+// THE ORDER IS THE BRIEFING'S (user, 2026-12-10: "the view sequence in the top bar should be adjusted
+// according to intro sequence"): where · when · how much · who · how it changed — Geography, Snapshots,
+// Supply, Hypergraph, History (`domain/briefing.ts`' `BRIEFING_STOPS`; `views.test.ts` holds the two
+// together), so the switch, the phone's ‹ › steps and swipes, the footer and the sitemap all read in the
+// order the tour showed them.
 export const VIEWS: readonly ViewDef[] = [
   {
     id: "geo",
@@ -37,14 +42,6 @@ export const VIEWS: readonly ViewDef[] = [
       "the countries, cities and hosting providers behind the $DAG hypergraph.",
   },
   {
-    id: "hyper",
-    name: "Hypergraph",
-    slug: "hypergraph",
-    desc:
-      "The Constellation Network's architecture as a living 3D structure: the Global L0 core, " +
-      "its validator shells, and every metagraph orbiting with its own layers.",
-  },
-  {
     id: "ledger",
     name: "Snapshots",
     slug: "snapshots",
@@ -53,18 +50,26 @@ export const VIEWS: readonly ViewDef[] = [
       "the Constellation Network's global snapshots as they happen.",
   },
   {
+    id: "supply",
+    name: "Supply",
+    slug: "supply",
+    desc: "How much $DAG there is, how fast it grows, and who holds it — live.",
+  },
+  {
+    id: "hyper",
+    name: "Hypergraph",
+    slug: "hypergraph",
+    desc:
+      "The Constellation Network's architecture as a living 3D structure: the Global L0 core, " +
+      "its validator shells, and every metagraph orbiting with its own layers.",
+  },
+  {
     id: "trend",
     name: "History",
     slug: "trends",
     desc:
       "The Constellation Network's measured history in 3D: one chart per metagraph, stacked " +
       "through time, with a shared cursor reading every chain at the same moment.",
-  },
-  {
-    id: "supply",
-    name: "Supply",
-    slug: "supply",
-    desc: "How much $DAG there is, what the mint adds and fees remove, and who holds it.",
   },
   // ONE consolidated entry (user, 2026-09-04): three dimmed dead buttons spent bar width saying
   // the same nothing — the generic soon view's Blueprint gallery names what is coming instead.

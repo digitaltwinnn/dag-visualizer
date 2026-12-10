@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { BLOCKS_PAGE, PAGE_VIEW_PATHS, REGISTER_NAMES, registerLine, REGISTER_PAGE_LIST, REGISTER_PAGES, modeForPath, pathFor, pathForMode, registerForPath, titleNameFor } from "./views";
+import { BLOCKS_PAGE, LISTED_VIEWS, PAGE_VIEW_PATHS, REGISTER_NAMES, registerLine, REGISTER_PAGE_LIST, REGISTER_PAGES, modeForPath, pathFor, pathForMode, registerForPath, titleNameFor } from "./views";
+import { BRIEFING_STOPS } from "@/src/engine/domain/briefing";
+
+describe("the view switch's order", () => {
+  // User, 2026-12-10: "the view sequence in the top bar should be adjusted according to intro sequence".
+  it("is the Briefing's: the listed views stand in the order the tour shows them", () => {
+    expect(LISTED_VIEWS.map((v) => v.id)).toEqual(BRIEFING_STOPS.map((s) => s.mode));
+  });
+});
 
 describe("the Snapshots view's register URLs", () => {
   it("publishes /blocks and /data-blocks for the ledger in those registers, and /snapshots otherwise", () => {
