@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { partitionHolders, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { groupStakeAt, groupStaked, bracketHoldings, bracketTanks, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
+import { groupStaked, bracketHoldings, bracketTanks, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 
 const S: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, excess: 0.084e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
@@ -63,10 +63,6 @@ describe("the holder cards' facts", () => {
     expect(groupStaked("team", new Map())).toBeUndefined(); // off the stage
     const cold = partitionHolders(S, WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null })), true, { metagraphs: METAS });
     expect(groupStaked("team", tankReadings(S, cold))).toBeNull(); // not read yet
-    const at = partitionHolders(S, WALLETS.map((x, i) => ({ ...x, stakeAt: 1000 + i })), true, { metagraphs: METAS });
-    expect(groupStakeAt(at, "team")).toBe(1000);
-    expect(groupStakeAt(at, "exchanges")).toBe(1003);
-    expect(groupStakeAt(H, "team")).toBeNull();
   });
   it("a bracket's tanks are its vessel parts on both planes", () => {
     expect(bracketTanks("team")).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "stk.treasury", "stk.stardust", "stk.foundation", "stk.bridge"]);

@@ -245,17 +245,6 @@ export function groupStaked(group: HolderGroup, readings: Readings): TankReading
   return out;
 }
 
-/** The oldest stake reading a group's staked tanks sum (ms epoch), null when none was made. */
-export function groupStakeAt(h: HolderPartition, group: HolderGroup): number | null {
-  let at: number | null = null;
-  for (const t of bracketTanks(group)) {
-    if (familyOf(t) !== "stk") continue;
-    const v = h.stakeAtOf[tailOf(t) as LiquidTank];
-    if (v != null) at = at == null ? v : Math.min(at, v);
-  }
-  return at;
-}
-
 /** What a tank or a holder bracket could not read: its wallets with a read missing, and (on
  *  Metagraphs) the listed networks whose record was not read — each said in its own noun. */
 export type Unread = { wallets: number; networks: number };

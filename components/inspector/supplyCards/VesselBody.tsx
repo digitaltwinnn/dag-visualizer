@@ -7,7 +7,7 @@ import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { CommunityUnstakes } from "@/components/inspector/supplyCards/StakingParts";
 import { BridgeChains, LABEL_CREDITED, LabelTable, MintShare, SourceCredit, SplitBar, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
-import { bracketHoldings, bracketTanks, groupStakeAt, groupStaked, exchangeRows, metagraphRows, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type Unread } from "@/src/data/holderCards";
+import { bracketHoldings, bracketTanks, groupStaked, exchangeRows, metagraphRows, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type StakeFacts, type Unread } from "@/src/data/holderCards";
 import { communityAddresses, type HolderPartition } from "@/src/data/holderGroups";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import { DISAGREE_WORDS, boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
@@ -205,7 +205,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
           section, under its own heading, with no empty "Staking" heading over it. */}
       {group === "community" && (
         <>
-          {holders && <div className="mt-3"><GroupStake group="community" holders={holders} plate={false} /></div>}
+          {holders && <div className="mt-3"><CommunityStakeFacts holders={holders} /></div>}
           <CommunityUnstakes holders={holders} />
         </>
       )}
@@ -213,8 +213,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
         <>
           <SectionLabel label="Staking" total={h.staked.amount != null ? dagAmount(h.staked.amount) : undefined} className="mt-4" />
           <div className="mt-1.5">
-            {group && holders && <GroupStake group={group} holders={holders} plate={plate === true} />}
-            {tank && ownStake && <ContainerStake tank={tank} holders={holders} />}
+            {holders && <StakeSection s={group ? stakeFacts(holders, group) : tankStakeFacts(holders, tank!)} />}
           </div>
         </>
       )}
@@ -259,71 +258,35 @@ function ownTable(
   );
 }
 
-/** A group's standing stake: principal, accruing and unstaking (Community's is a remainder, said by its
- *  figure alone), or the measured zero. */
-function GroupStake({ group, holders, plate }: { group: HolderGroup; holders: HolderPartition; plate: boolean }) {
-  if (group === "community") {
-    const u = holders.unread.staked;
-    const unread = u.treasury + u.stardust + u.foundation + u.exchanges + u.bridge + u.metagraphs;
-    if (holders.stakedMismatch == null && unread === 0) return null;
-    return (
-      <FactGroup>
-        {holders.stakedMismatch != null && <Fact label="Readings disagree by">{dagAmount(holders.stakedMismatch)}</Fact>}
-        {unread > 0 && <Fact label="Stake not read">{`${unread.toLocaleString()} ${unread === 1 ? "wallet" : "wallets"}, counted here`}</Fact>}
-      </FactGroup>
-    );
-  }
-  const s = stakeFacts(holders, group);
-  // The stake is read hours apart from the balances beside it (cached 24 h), so the card says when.
-  const at0 = groupStakeAt(holders, group);
-  const readAt = at0 != null && s.read > 0 ? <Fact label="Stake read"><Stamp ms={at0} /></Fact> : null;
-  if (plate) {
-    return (
-      <FactGroup>
-        <Fact label="None staked">0 $DAG</Fact>
-        <Fact label="Wallets read">{s.read.toLocaleString()}</Fact>
-        {readAt}
-      </FactGroup>
-    );
-  }
-  if (s.read === 0) return null;
-  const at = s.unread > 0 ? "at least " : "";
+/** Community's staked tank is a remainder with no stake facts of its own: only what qualifies it — the
+ *  readings' disagreement, and the named wallets whose stake was not read and so is counted here. */
+function CommunityStakeFacts({ holders }: { holders: HolderPartition }) {
+  const u = holders.unread.staked;
+  const unread = u.treasury + u.stardust + u.foundation + u.exchanges + u.bridge + u.metagraphs;
+  if (holders.stakedMismatch == null && unread === 0) return null;
   return (
     <FactGroup>
-      <Fact label="Principal">{`${at}${dagAmount(s.principal)}`}</Fact>
-      <Fact label="Accruing">{`${at}${dagAmount(s.accruing)}`}</Fact>
-      <Fact label="Unstaking">{`${at}${dagAmount(s.unbonding)}`}</Fact>
-      {readAt}
+      {holders.stakedMismatch != null && <Fact label="Readings disagree by">{dagAmount(holders.stakedMismatch)}</Fact>}
+      {unread > 0 && <Fact label="Stake not read">{`${unread.toLocaleString()} ${unread === 1 ? "wallet" : "wallets"}, counted here`}</Fact>}
     </FactGroup>
   );
 }
 
-/** A container's own wallets' standing stake, dated as a group's is: its tank's oldest stake reading
- *  (`stakeAtOf`), read hours apart from the balance beside it. */
-function ContainerStake({ tank, holders }: { tank: LiquidTank; holders: HolderPartition | null }) {
-  if (!holders) return null;
-  const s = tankStakeFacts(holders, tank);
-  const stake = s.principal + s.accruing + s.unbonding;
+/** THE STAKING SECTION — one component for a group's staked tank and a container's own wallets' stake
+ *  (user, 2026-12-10: "Standard component for the staking section, if 0 just show a simple text, if not 0
+ *  show the principal/accruing/unstaking section but without the 'stake read'"): nothing until a wallet's
+ *  stake was read; a measured zero is one line (a zero with wallets unread is a floor, not stated — rule
+ *  10); else Principal, Accruing and Unstaking, "at least" when some wallets were not read. No read time
+ *  and no wallet count: the stake's age is the sampler's concern, and the figures are the section. */
+function StakeSection({ s }: { s: StakeFacts }) {
   if (s.read === 0) return null;
-  const at0 = holders.stakeAtOf[tank];
-  const readAt = at0 != null ? <Fact label="Stake read"><Stamp ms={at0} /></Fact> : null;
-  // A measured zero is stated, with the wallets read for it (rule 10) — a floor of zero is not.
-  if (stake <= 0) {
-    return s.unread > 0 ? null : (
-      <FactGroup>
-        <Fact label="None staked">0 $DAG</Fact>
-        <Fact label="Wallets read">{s.read.toLocaleString()}</Fact>
-        {readAt}
-      </FactGroup>
-    );
-  }
+  if (s.principal + s.accruing + s.unbonding <= 0) return s.unread > 0 ? null : <p className="text-muted-foreground">Nothing staked</p>;
   const at = s.unread > 0 ? "at least " : "";
   return (
     <FactGroup>
       <Fact label="Principal">{`${at}${dagAmount(s.principal)}`}</Fact>
       <Fact label="Accruing">{`${at}${dagAmount(s.accruing)}`}</Fact>
       <Fact label="Unstaking">{`${at}${dagAmount(s.unbonding)}`}</Fact>
-      {readAt}
     </FactGroup>
   );
 }
