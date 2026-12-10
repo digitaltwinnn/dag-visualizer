@@ -783,12 +783,13 @@ export class SupplyView implements SceneView {
       }
       if (!found) return false;
     } else if (id === "deck") {
-      // ISSUED AND REMOVED STANDS ON ISSUED (user, 2026-12-07: "check all callouts positions"): the top
-      // of the Issued circle, at the plant's left, where the panel has room on its right. The deck's own
-      // anchor, the middle of the line, put it over the right rail.
-      const io = terminalOf(L, "io.in");
-      if (!io) return false;
-      v.set(io.at[0], io.at[1] + IO_PORT.r, io.at[2]);
+      // ISSUED AND REMOVED STANDS MID-LINE (user, 2026-12-10: "inflation callout, why not in the middle
+      // of the issued and removed circles?" — over 2026-12-07's Issued-circle top, chosen when the middle
+      // put the panel over the right rail): the layout's own deck anchor, the middle of the header line
+      // between the two circles, lifted to the tube's top so the leg meets the line.
+      const at = L.anchors.get("deck");
+      if (!at) return false;
+      v.set(at[0], at[1] + PLANT_LOOK.tubeR, at[2]);
     } else {
       const t = this._tankBy.get(id);
       if (!t?.shown || !this._rimSide(t, v)) return false;
