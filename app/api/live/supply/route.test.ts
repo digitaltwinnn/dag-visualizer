@@ -43,9 +43,7 @@ const LEDGER_EPOCH = 2_990_100;
 const KUCOIN = "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2";
 
 /** The whole upstream: the stocks, DAGScan (one exchange wallet), the explorer and the stake reads. */
-type Over = { stocksDown?: boolean; total?: number; dagscanDown?: boolean; balancesDown?: boolean; slowMs?: number; stakingBad?: boolean; epochDown?: boolean };
-/** DAGScan's staking reading (`supply/staking.ts`): the rewards inside Staked. */
-const STAKING = { asOfOrdinal: 7533388, totalLocked: 915716093.33, accruedRewards: 106806350.66, capturedAt: "2026-12-10T08:00:46.757Z" };
+type Over = { stocksDown?: boolean; total?: number; dagscanDown?: boolean; balancesDown?: boolean; slowMs?: number; epochDown?: boolean };
 function upstream(over: Over = {}) {
   return vi.fn(async (u: string) => {
     const url = new URL(u);
@@ -56,7 +54,6 @@ function upstream(over: Over = {}) {
     }
     if (url.host === "api.dagscan.io") {
       if (over.dagscanDown) return new Response("", { status: 503 });
-      if (url.pathname === "/stats/staking") return new Response(JSON.stringify(over.stakingBad ? { asOfOrdinal: 1 } : STAKING));
       const q = url.searchParams.get("q");
       return new Response(JSON.stringify(q === "exchange" ? { matchCount: 1, holders: [{ address: KUCOIN, label: "Kucoin Exchange", frozen: false }] } : { matchCount: 0, holders: [] }));
     }
@@ -130,15 +127,6 @@ describe("/api/live/supply", () => {
     expect(body.stocks.ledger).toBe(4.04e9);
     expect(body.month).toBeNull();
   });
-  it("carries DAGScan's staking reading — the rewards inside Staked — and holds the last one through a bad read", async () => {
-    vi.stubGlobal("fetch", upstream());
-    let body = await (await GET()).json();
-    expect(body.staking).toEqual({ accrued: 106806350.66, locked: 915716093.33, asOfOrdinal: 7533388, at: Date.parse(STAKING.capturedAt) });
-    vi.setSystemTime(1_000_000 + 400_000); // past the staking memo
-    vi.stubGlobal("fetch", upstream({ stakingBad: true }));
-    body = await (await GET()).json();
-    expect(body.staking.accrued).toBe(106806350.66);
-  });
   it("carries no ledgerEpoch while the explorer has not indexed the reading's global, and reads it once it has", async () => {
     vi.stubGlobal("fetch", upstream({ epochDown: true }));
     let body = await (await GET()).json();
@@ -149,12 +137,6 @@ describe("/api/live/supply", () => {
     body = await (await GET()).json();
     expect(body.stocks.ledgerEpoch).toBe(LEDGER_EPOCH);
   });
-  it("answers staking null when DAGScan has never answered here", async () => {
-    vi.stubGlobal("fetch", upstream({ dagscanDown: true }));
-    const body = await (await GET()).json();
-    expect(body.stocks.ledger).toBe(4.04e9);
-    expect(body.staking).toBeNull();
-  });
   it("answers holders null only when no pass has ever landed here, and lets the slow pass land", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(1_000_000);
@@ -164,7 +146,7 @@ describe("/api/live/supply", () => {
     const body = await (await res).json();
     expect(body.stocks.ledger).toBe(4.04e9);
     expect(body.holders).toBeNull();
-    expect(pending.length).toBe(4); // the pass, the 30-day read, the staking read and the epoch read keep running and land after the answer
+    expect(pending.length).toBe(3); // the pass, the 30-day read and the epoch read keep running and land after the answer
   });
   it("serves the last pass that landed, dated, while a new one runs late or after one fails — a level moves only when a reading lands", async () => {
     vi.useFakeTimers();
@@ -204,7 +186,7 @@ describe("/api/live/supply", () => {
     vi.stubGlobal("fetch", upstream({ stocksDown: true }));
     const res = await GET();
     expect(res.status).toBe(503);
-    expect(pending.length).toBe(4); // only the pass's, the 30-day read's, the staking read's and the epoch read's landings, scheduled before the stocks were read
+    expect(pending.length).toBe(3); // only the pass's, the 30-day read's and the epoch read's landings, scheduled before the stocks were read
   });
   it("takes each wallet's stake from the stored set, once that set has been round", async () => {
     vi.useFakeTimers();

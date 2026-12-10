@@ -349,14 +349,7 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   surface in the one wording, `DISAGREE_WORDS` ("readings disagree"). A floor plane is never disagreed
   with: `partitionHolders` states no `stakedMismatch` against one (a floor cannot be exceeded).
   `newerStocks` takes each part only when newer, so a held or older answer moves no level; the band's
-  Supply cell is dated by `ledgerAt`, the time of the figure it shows. **What Staked is made of**
-  (checked at global 7,528,998, 2026-12-09, zero residue): the delegated principal 87.65%, the accrued
-  UNPAID REWARDS 10.26%, the unbonding queue's principal and rewards 1.79%, the plain $DAG token locks
-  0.30%, the locked set's own locks. The name stays and the Supply card states the rewards' share (user,
-  2026-12-10): `StakedRewards` is DAGScan's `/stats/staking` reading — `accruedRewards` (every stake's
-  unpaid reward, the queue's included) and `totalLocked` (the rest of Staked) at one `asOfOrdinal` —
-  carried as `SupplyReading.staking`, taken only at a later global, and `rewardsWords` states the amount
-  and the share accrued ÷ (locked + accrued) from that one record, never over our plane of another age.
+  Supply cell is dated by `ledgerAt`, the time of the figure it shows.
 - **Who holds it** (`holderGroups.ts`, `partitionHolders`): one wallet, ONE group, the first source that
   names it — the protocol's locked set (no group, Locked stands outside) → the protocol's own team list
   (`TEAM_WALLETS`, with `PROTOCOL_WALLET` and `STARDUST_WALLET` named) → a listed metagraph's owner or

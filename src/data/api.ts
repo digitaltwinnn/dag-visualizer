@@ -5,7 +5,7 @@
 
 import { dataTime } from "./liveAge";
 import { isHolderPartition, repartition, type SupplyReading } from "./holderGroups";
-import { isStakedRewards, isSupplyStocks, newerStocks } from "./supplyStocks";
+import { isSupplyStocks, newerStocks } from "./supplyStocks";
 import { isMonthRead } from "./supplyMonth";
 import type { Unbonding } from "./unbonding";
 import { META_CATCHUP_MAX, chainNeedsCatchUp, chainToRecord, globalsToAppend, missedGlobals, nextCatchUpLimit } from "./liveMerge";
@@ -530,16 +530,8 @@ export class NetworkData {
         const mj: unknown = json?.month;
         const prevM = prev?.month;
         const month = isMonthRead(mj) && (!prevM || mj.to.ts > prevM.to.ts) ? mj : prevM;
-        // And the rewards inside Staked (`supplyStocks.StakedRewards`, DAGScan's reading): a well-formed
-        // one replaces the held one when it stands at a later global, else the held one stays.
-        const rj: unknown = json?.staking;
-        const prevR = prev?.staking;
-        const staking = isStakedRewards(rj) && (!prevR || rj.asOfOrdinal > prevR.asOfOrdinal) ? rj : prevR;
-        if (stocksMoved || holders !== prevH || month !== prevM || staking !== prevR) {
-          const next: SupplyReading = { stocks, holders };
-          if (month) next.month = month;
-          if (staking) next.staking = staking;
-          this._supply = next;
+        if (stocksMoved || holders !== prevH || month !== prevM) {
+          this._supply = month ? { stocks, holders, month } : { stocks, holders };
           this._emit("supply", this._supply);
         }
         // Dated by the reading's own time, never by "now": a held reading ages, and the pulse strip's

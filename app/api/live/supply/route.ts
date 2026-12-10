@@ -1,9 +1,8 @@
 import { NextResponse, after, connection } from "next/server";
 import { partitionHolders, type HolderPartition } from "@/src/data/holderGroups";
-import type { StakedRewards, SupplyStocks } from "@/src/data/supplyStocks";
+import type { SupplyStocks } from "@/src/data/supplyStocks";
 import { sampledIds } from "@/src/net/lineage";
 import { ledgerEpochOf, readMonth } from "../../supply/month";
-import { readStakedRewards } from "../../supply/staking";
 import type { MonthRead } from "@/src/data/supplyMonth";
 import { ledgerCurrent, pathShutUntil, servedStakes, storedLedger, storedStakes, type StoredLedger } from "../../supply/stakeStore";
 import { StocksHold, readStocks } from "../../supply/stocks";
@@ -120,13 +119,6 @@ const MONTH_MS = { ok: 3_600_000, fail: 120_000 };
 const heldMonth = heldRead<MonthRead | null>("the 30-day reading", null,
   async () => (await memo("supply-month", MONTH_MS, () => readMonth(getJson, (k) => readStore().hgetall(k), Date.now()))).value);
 
-/** THE REWARDS INSIDE STAKED (`supply/staking.ts`, 2026-12-10): DAGScan's staking reading, once every
- *  five minutes per instance, held like the 30 days — the last reading when a read fails or runs past
- *  the budget, null before one has landed here; a failed read is retried after a minute. */
-const STAKING_MS = { ok: 300_000, fail: 60_000 };
-const heldStaking = heldRead<StakedRewards | null>("the staking reading", null,
-  async () => (await memo("supply-staking", STAKING_MS, () => readStakedRewards(getJson))).value);
-
 const EPOCH_MS = { ok: 86_400_000, fail: 30_000 };
 async function ledgerEpoch(ordinal: number): Promise<{ epoch?: number }> {
   try {
@@ -151,9 +143,6 @@ export async function GET() {
   const monthP = heldMonth.now();
   after(() => monthP);
   const monthRead = within(monthP, HOLDER_BUDGET_MS).then((m) => m ?? heldMonth.last(), () => heldMonth.last());
-  const stakingP = heldStaking.now();
-  after(() => stakingP);
-  const stakingRead = within(stakingP, HOLDER_BUDGET_MS).then((r) => r ?? heldStaking.last(), () => heldStaking.last());
   const stakesRead = heldStakes.now();
   const ledger = await heldLedger.now();
   // A ledger reading past `LEDGER_MAX_AGE_MS` is ABSENT (the sampler has stopped): no pass completes on
@@ -185,7 +174,7 @@ export async function GET() {
   if (!stocks) {
     return NextResponse.json({ error: "live feed unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
-  const [used, stakes, month, staking, epoch] = await Promise.all([passFor(pass, deadline), stakesRead, monthRead, stakingRead, epochRead]);
+  const [used, stakes, month, epoch] = await Promise.all([passFor(pass, deadline), stakesRead, monthRead, epochRead]);
   // The epoch belongs to the ledger part served only when that is the reading it was read for.
   const served: SupplyStocks = epoch.epoch != null && reading && stocks.ledgerAt === reading.at ? { ...stocks, ledgerEpoch: epoch.epoch } : stocks;
   let holders: HolderPartition | null = null;
@@ -201,5 +190,5 @@ export async function GET() {
   // The memo's age dates this pass's reading; a held one is dated by its own `at` (the client reads
   // both, and never reports a held reading as fresh).
   const memoAgeMs = fresh && fresh.value.at === stocks.at ? fresh.ageMs : Math.max(0, Date.now() - stocks.at);
-  return NextResponse.json({ stocks: served, holders, limits, month, staking, memoAgeMs }, { headers: { "Cache-Control": cacheControl(WINDOW) } });
+  return NextResponse.json({ stocks: served, holders, limits, month, memoAgeMs }, { headers: { "Cache-Control": cacheControl(WINDOW) } });
 }

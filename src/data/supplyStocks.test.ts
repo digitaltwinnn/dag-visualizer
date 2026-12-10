@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DISAGREE_WORDS, HOLDER_TANKS, READ_TANKS, boundWords, isStakedRewards, isSupplyStocks, lockedHoldings, newerStocks, panelWords, rewardsWords, sharePercent, stockPlanes, supplyTitle, tankReadings, type SupplyStocks } from "./supplyStocks";
+import { DISAGREE_WORDS, HOLDER_TANKS, READ_TANKS, boundWords, isSupplyStocks, lockedHoldings, newerStocks, panelWords, sharePercent, stockPlanes, supplyTitle, tankReadings, type SupplyStocks } from "./supplyStocks";
 import { partitionHolders, type WalletReading } from "./holderGroups";
 import { LOCKED_ADDRESSES, STRANDED_STARDUST } from "./supplyFacts";
 
@@ -264,18 +264,3 @@ describe("panelWords", () => {
   });
 });
 
-
-describe("the rewards inside Staked (DAGScan's staking reading)", () => {
-  const R = { accrued: 106_806_350.66, locked: 915_716_093.33, asOfOrdinal: 7_533_388, at: 1_765_353_646_757 };
-  it("takes a well-formed reading with every figure finite and a stake to share", () => {
-    expect(isStakedRewards(R)).toBe(true);
-    expect(isStakedRewards({ ...R, accrued: -1 })).toBe(false);
-    expect(isStakedRewards({ ...R, at: undefined })).toBe(false);
-    expect(isStakedRewards({ ...R, accrued: 0, locked: 0 })).toBe(false); // nothing staked: no share
-    expect(isStakedRewards(null)).toBe(false);
-  });
-  it("states the amount and its share of Staked from the one reading, accrued over locked + accrued", () => {
-    expect(rewardsWords(R)).toEqual({ amount: "107M $DAG", share: "10.4%" });
-    expect(rewardsWords({ accrued: 0, locked: 10, asOfOrdinal: 1, at: 1 })).toEqual({ amount: "0 $DAG", share: "0.0%" });
-  });
-});

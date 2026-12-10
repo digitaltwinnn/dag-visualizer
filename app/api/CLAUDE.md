@@ -457,11 +457,7 @@ holds years of history under it, and the four `keys.test.ts` files (trends, note
   budget, a slow one landing through `after`, and is ATTACHED to the stocks served as `ledgerEpoch` when it
   is the served ledger part's — else the stocks carry none and the client compounds from the tip); the
   net inflation annualises at the span's measured epoch pace (~60 s against the 65 s the
-  rule's 485,502 a year assumes). **And `staking`** (2026-12-10, `supply/staking.ts`): DAGScan's
-  `/stats/staking` — the accrued unpaid rewards inside Staked and the locked principal beside them, as of
-  one global — once every five minutes per instance, held like `month` (the last reading through a failed
-  or slow read, a failure retried after a minute, `null` before one has landed), for the Supply card's
-  "Rewards in Staked" fact. A malformed answer throws, never half a reading.
+  rule's 485,502 a year assumes).
   ⚠️ **L0's `/delegated-stakes/*` is rate-limited BY PATH at its CDN, and the limit is UNKNOWN — do not
   probe it.** Measured twice: on 2026-12-02 ~30 per-wallet stake reads every ~55 s drew a CloudFront
   403 "Request blocked" on the whole path, `rewards-info` included, while `/dag/total-supply` and
