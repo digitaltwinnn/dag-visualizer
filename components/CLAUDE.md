@@ -2549,8 +2549,10 @@ for every holder, "show the addresses count if the individual addresses are too 
 Constellation's bridge docs list them (`config.BRIDGE_CHAINS`, with each chain's $DAG contract; user, 2026-12-07), then STAKED, headed by the amount staked (ONE component for a group's staked tank and a container's own
 wallets' stake, `StakeSection` — user, 2026-12-10: "Standard component for the staking section, if 0 just show a simple text, if not
 0 show the principal/accruing/unstaking section but without the 'stake read'": a measured zero is the one line "Nothing staked", else
-Principal, Accruing, Unstaking, "at least" with wallets unread; no read time, no wallet count; on Community, whose staked tank is a remainder, the unstake queue
-stands in its place, written as a SUM — Principal, + Issued rewards, ruled off, = Waiting to unstake — then
+Principal, Accruing, Unstaking, "at least" with wallets unread; no read time, no wallet count; on Community,
+whose staked tank is a remainder, the same STAKED heading with its amount stands over the unstake queue (user, 2026-12-10;
+until then the queue stood alone — "no empty Staking heading", when the heading carried no figure), the queue
+under its own label, written as a SUM — Principal, + Issued rewards, ruled off, = Waiting to unstake — then
 Withdrawals (no "Community's share" — "always 100% … not to show the user"; the queue is COMMUNITY'S OWN
 entries, its sources placed by the partition's rule, `holderGroups.queueOfGroup` — a named or locked wallet's
 withdrawal is not Community's, and a named holder's unbonding is its own "Unstaking"; "reading…" until the holder

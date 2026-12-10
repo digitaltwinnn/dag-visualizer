@@ -210,11 +210,14 @@ export default function VesselBody({ id }: { id: PlantId }) {
           list and the staking "are unrelated to be both tabs next to each other"): the holder's own list
           under its own heading, then its staking. */}
       {own}
-      {/* Community's staked tank is a remainder with no stake facts of its own: its unstake queue is the
-          section, under its own heading, with no empty "Staking" heading over it. */}
+      {/* Community's staked tank is a remainder with no stake facts of its own: under the STAKED heading
+          (headed by its amount like every holder's — user, 2026-12-10, over 2026-12-07's "no empty
+          Staking heading", when it carried no figure) stand what qualifies the remainder, then its unstake
+          queue under the queue's own heading. */}
       {group === "community" && (
         <>
-          {holders && <div className="mt-3"><CommunityStakeFacts holders={holders} /></div>}
+          <SectionLabel label="Staked" total={h.staked.amount != null ? dagAmount(h.staked.amount) : undefined} className="mt-4" />
+          {holders && <div className="mt-1.5"><CommunityStakeFacts holders={holders} /></div>}
           <CommunityUnstakes holders={holders} />
         </>
       )}
