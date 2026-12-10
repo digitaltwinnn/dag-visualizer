@@ -20,12 +20,13 @@ import { dagAmount } from "@/src/util/format";
 // containers (Treasury, Stardust Collective, Team Foundation, Bridge). What it OWNS is the head's chip
 // (`HolderAmount`, beside the title — user, 2026-12-07: "next to the title mention the amount"). Then:
 //   · its SHARE of the supply, and the holding cut into Liquid and Staked as ONE SPLIT BAR with its
-//     legend — the plant's two levels, read as one row (Community adds its ADDRESSES under the share:
-//     DAGScan's holder count less every address a group or Locked holds, `communityAddresses`);
+//     legend — the plant's two levels, read as one row, the same for every holder;
 //   · STACKED, NO TABS (user, 2026-12-07: Transfers "remove the tab"; the list and the staking "are
 //     unrelated to be both tabs next to each other"): the holder's OWN LIST under its own heading
 //     as its LIQUID level, headed by the amount (Exchanges by exchange, Metagraphs by network, a
-//     container's wallets; Community lists none — "ignore the lattice treasury"), then STAKED, headed by
+//     container's wallets; Community lists none — "ignore the lattice treasury" — and counts its ADDRESSES in
+//     the table's place: DAGScan's holder count less every address a group or Locked holds,
+//     `communityAddresses`), then STAKED, headed by
 //     the amount staked — its standing stake and, on Community, the unbonding queue; the two headings are
 //     the split bar's words (user, 2026-12-10);
 //   · DAGScan named ONCE, at the foot, as its website (`SourceCredit` — "just once at the bottom").
@@ -127,14 +128,15 @@ export function HolderAmount({ id }: { id: PlantId }) {
   return <>{holdingOf(id, readings, supply?.holders ?? null, absentWords(id, supply)).owns}</>;
 }
 
-/** The share of the supply, then the split bar and its legend (Liquid, Staked); a side not read draws no segment. */
-function HoldingTop({ h, facts }: { h: Holding; facts?: ReactNode }) {
+/** The share of the supply, then the split bar and its legend (Liquid, Staked); a side not read draws no
+ *  segment. THE SAME FOR EVERY HOLDER (user, 2026-12-10: "share of supply should be re-used, same for all
+ *  holders card"): no holder adds a fact here — Community's addresses stand in its Liquid section. */
+function HoldingTop({ h }: { h: Holding }) {
   const words = unreadWordsOf(h.unread);
   return (
     <>
       <FactGroup>
         <Fact label="Share of supply">{h.share}</Fact>
-        {facts}
       </FactGroup>
       <SplitBar
         parts={[
@@ -152,17 +154,23 @@ function HoldingTop({ h, facts }: { h: Holding; facts?: ReactNode }) {
 }
 const unreadWordsOf = (u: Unread | null) => (u ? unreadWords(u) : null);
 
-/** Community's own facts under its share: how many addresses hold its $DAG (`communityAddresses`,
- *  DAGScan's holder count less every address a group or Locked holds), and the notes its remainder
- *  needs — labels unavailable, readings that disagree. */
-function CommunityFacts({ holders }: { holders: HolderPartition | null }) {
-  if (!holders) return <Fact label="Addresses">{stars}</Fact>;
+/** Community's LIQUID section: its addresses are too many for a table, so in the table's place one line
+ *  counts them (user, 2026-12-10: "show the addresses count if the individual addresses are too much to
+ *  show in table"; `communityAddresses` — DAGScan's holder count less every address a group or Locked
+ *  holds), then the notes its remainder needs — labels unavailable, readings that disagree. */
+function CommunityLiquid({ holders, total }: { holders: HolderPartition; total: ReactNode }) {
   const a = communityAddresses(holders);
+  const notes = !holders.labelsOk || holders.mismatch != null;
   return (
     <>
-      <Fact label="Addresses">{a ? `${a.atMost ? "at most " : ""}${a.count.toLocaleString()}` : <Empty why={NOT_READ} />}</Fact>
-      {!holders.labelsOk && <Fact label="Labels">unavailable</Fact>}
-      {holders.mismatch != null && <Fact label="Readings disagree by">{dagAmount(holders.mismatch)}</Fact>}
+      <SectionLabel label="Liquid" total={total} className="mt-3" />
+      <p className="mt-1.5 text-muted-foreground">{a ? `Held by ${a.atMost ? "at most " : ""}${a.count.toLocaleString()} addresses` : <Empty why={NOT_READ} />}</p>
+      {notes && (
+        <FactGroup className="mt-1.5">
+          {!holders.labelsOk && <Fact label="Labels">unavailable</Fact>}
+          {holders.mismatch != null && <Fact label="Readings disagree by">{dagAmount(holders.mismatch)}</Fact>}
+        </FactGroup>
+      )}
     </>
   );
 }
@@ -197,7 +205,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
   const dated = walletsAt != null && supply != null && supply.stocks.at - walletsAt > HOLDERS_STALE_MS;
   return (
     <>
-      <HoldingTop h={h} facts={group === "community" ? <CommunityFacts holders={holders} /> : undefined} />
+      <HoldingTop h={h} />
       {/* STACKED, NO TABS (user, 2026-12-07, over the counted tabs: Transfers "remove the tab", and the
           list and the staking "are unrelated to be both tabs next to each other"): the holder's own list
           under its own heading, then its staking. */}
@@ -246,8 +254,8 @@ function ownTable(
     return rows.length ? <MetagraphTable rows={rows} total={total} /> : null;
   }
   // Community lists no wallets (user, 2026-12-07: "ignore the lattice treasury … Instead, can we show
-  // the number of addresses perhaps?"): its addresses are counted at the top (`CommunityFacts`).
-  if (group === "community") return null;
+  // the number of addresses perhaps?"): its addresses are counted in the table's place (`CommunityLiquid`).
+  if (group === "community") return <CommunityLiquid holders={holders} total={total} />;
   if (!tank) return null;
   const rows = tankWallets(holders, tank);
   if (!rows.length) return null;

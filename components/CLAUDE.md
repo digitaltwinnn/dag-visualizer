@@ -2543,8 +2543,9 @@ amount"), then its Share of supply and ONE SPLIT BAR of Liquid and Staked
 with its legend, then STACKED SECTIONS, NO TABS (user, 2026-12-07: Transfers "remove the tab"; the list and
 the staking "are unrelated to be both tabs next to each other") — the holder's own list under the heading LIQUID
 with its amount (what makes the level up: by exchange, by network, a container's wallets — user, 2026-12-10: "'wallets' and
-'staking' is inconsistent; all is related to wallets, and it's liquid vs staking"; Community lists none — "ignore the lattice treasury" — and states its
-ADDRESSES under its share instead, `communityAddresses`); the Bridge's wallets are followed by its CHAINS, "Base, Ink" (Constellation's bridge docs, Ethereum's community wDAG left out), as
+'staking' is inconsistent; all is related to wallets, and it's liquid vs staking"; Community lists none — "ignore the lattice treasury" — and counts its
+ADDRESSES in the table's place, "Held by N addresses", `communityAddresses` — user, 2026-12-10: the share-of-supply head is the SAME
+for every holder, "show the addresses count if the individual addresses are too much to show in table"); the Bridge's wallets are followed by its CHAINS, "Base, Ink" (Constellation's bridge docs, Ethereum's community wDAG left out), as
 Constellation's bridge docs list them (`config.BRIDGE_CHAINS`, with each chain's $DAG contract; user, 2026-12-07), then STAKED, headed by the amount staked (ONE component for a group's staked tank and a container's own
 wallets' stake, `StakeSection` — user, 2026-12-10: "Standard component for the staking section, if 0 just show a simple text, if not
 0 show the principal/accruing/unstaking section but without the 'stake read'": a measured zero is the one line "Nothing staked", else
