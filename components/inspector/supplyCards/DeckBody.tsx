@@ -24,7 +24,9 @@ import { compactDag, dagAmount, percentWords } from "@/src/util/format";
 // inflation, "Based on last 30-day issuance"), "Last 30 days" with its epochs as the chip, then THREE VALUE
 // TABS, the cards' counted tabs (`CABINET_COUNT_TAB`) with the AMOUNT where a count would be: Issued (the
 // epochs' mint by the protocol's split), Removed (the store's fees by network, the fee lines' own listed
-// / unlisted split, and the transfers), Net (the comparison and the inflation). The live window's
+// / unlisted split, and the transfers), Increase (issued less removed — the supply's increase, the word
+// the inflation is about; "Net" until the user's 2026-12-10 "'Net' could be named 'Increase'?" — the
+// comparison and the inflation). The live window's
 // figures drive the scene's beads alone. No "Issued a year" row: the head states the inflation (user,
 // 2026-12-07). No records door (user, 2026-12-07: "Remove 'snapshot record'
 // from inflation card").
@@ -76,13 +78,13 @@ export default function DeckBody() {
   const tabs = [
     { id: "issued", name: "Issued", figure: compactDag(issued) },
     { id: "removed", name: "Removed", figure: compactDag(removed) },
-    { id: "net", name: "Net", figure: signed(net) },
+    { id: "net", name: "Increase", figure: signed(net) },
   ];
   return (
     <>
       <Lead aside={`${epochs.toLocaleString()} epochs`}>Last {paceDays(m)} days</Lead>
       <Tabs defaultValue="issued" className="gap-0">
-        <TabsList variant="line" className={CABINET_LIST} aria-label="Issued, removed and the net over the last 30 days, in $DAG">
+        <TabsList variant="line" className={CABINET_LIST} aria-label="Issued, removed and the increase over the last 30 days, in $DAG">
           {tabs.map((t) => (
             <TabsTrigger key={t.id} value={t.id} className={cn(CABINET_TRIGGER, CABINET_COUNT_TAB)}>
               <CountTabLabel count={t.figure} name={t.name} />
@@ -110,8 +112,11 @@ export default function DeckBody() {
           </TabsContent>
           <TabsContent value="net">
             <FactGroup>
-              <Fact label="Issued − removed">{dagAmount(net)}</Fact>
-              <Fact label="Removed ÷ issued">{issued > 0 ? percentWords(removed / issued, { digits: 2 }) : <Empty why="Nothing issued" />}</Fact>
+              {/* Words, not arithmetic (user, 2026-12-10: "Find better labels for the arithmetic text" —
+                  was "Issued − removed", "Removed ÷ issued"): what the 30 days added to the supply, and
+                  what the fees took back as a share of what was issued. */}
+              <Fact label="Added to supply">{dagAmount(net)}</Fact>
+              <Fact label="Removed by fees">{issued > 0 ? `${percentWords(removed / issued, { digits: 2 })} of issued` : <Empty why="Nothing issued" />}</Fact>
               <Fact label="Inflation">{inflation != null ? inflationPercent(inflation) : <Empty why="Not read yet" />}</Fact>
             </FactGroup>
           </TabsContent>

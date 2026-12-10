@@ -2533,7 +2533,9 @@ the events, [put] the value in the tab header … combine the tab and section ab
 AMOUNT in the count's place (`CountTabLabel` takes a written figure) — Issued (the mint by destination, then
 Epoch pace; no "Issued a year", the head states the inflation — user, 2026-12-07), Removed (the fees by fee line — each listed fee network, the unlisted
 networks as one, the transfers — and "Hours read N of 720, so at least …" only when the store did not
-cover every hour), Net (issued − removed, removed ÷ issued, the inflation), each panel the shared
+cover every hour), Increase ("Added to supply", "Removed by fees" as a share of issued, the inflation — words, not arithmetic: "Net" with
+"Issued − removed" / "Removed ÷ issued" until the user's 2026-12-10 "'Net' could be named 'Increase'?" and "Find better labels for
+the arithmetic text"), each panel the shared
 `BreakdownRows`; no records door (user, 2026-12-07). The fee sentence and the mint rule left the card. **The Supply card
 is design 1A**: the stock split as `BreakdownRows` (share bar, amount) (no read time — user, 2026-12-07). **Holders** (slot `bracket`) is
 ONE card for any holder — a group or one of Team's containers, each its own (`plantLayout.holderOf`;
