@@ -13,6 +13,7 @@ import {
   CALLOUT_HANG_REACH_X,
   CALLOUT_HANG_REACH_Y,
   CALLOUT_NAME_GAP,
+  calloutCrowns,
   calloutHangs,
   calloutPlacement,
   calloutPhoneName,
@@ -181,6 +182,33 @@ describe("calloutHangs — the second Snapshots label, below-left of its bar", (
   it("mirrors the factor app/globals.css hardcodes", () => {
     // :is(#callout, #callout-2)[data-hang] { --co-k: 0.55 } — change both or neither.
     expect(CALLOUT_HANG_K).toBe(0.55);
+  });
+});
+
+describe("calloutCrowns — Issued and removed's label, centred over the line between its circles", () => {
+  // Measured live at 2536×1624 (the user's frame): the header line's middle projects to about
+  // (1170, 495) with the free band 650..1750 and the command bar's bottom at 130.
+  const MID = { x: 1170, y: 495 };
+  const BAND = { l: 650, r: 1750 };
+
+  it("crowns a line with room above it and the panel's width on both sides", () => {
+    expect(calloutCrowns(MID.x, MID.y, BAND.l, BAND.r, 130)).toBe(true);
+  });
+
+  it("declines when the panel would overrun either edge of the band", () => {
+    expect(calloutCrowns(BAND.l + CALLOUT_W / 2 - 1, MID.y, BAND.l, BAND.r, 130)).toBe(false);
+    expect(calloutCrowns(BAND.r - CALLOUT_W / 2 + 1, MID.y, BAND.l, BAND.r, 130)).toBe(false);
+    expect(calloutCrowns(BAND.l + CALLOUT_W / 2, MID.y, BAND.l, BAND.r, 130)).toBe(true);
+  });
+
+  it("declines when the line is too near the top for the standoff and the panel", () => {
+    expect(calloutCrowns(MID.x, 130 + CALLOUT_REACH_Y - 1, BAND.l, BAND.r, 130)).toBe(false);
+    expect(calloutCrowns(MID.x, 130 + CALLOUT_REACH_Y, BAND.l, BAND.r, 130)).toBe(true);
+  });
+
+  it("declines an anchor outside the band, and a band that does not exist", () => {
+    expect(calloutCrowns(100, MID.y, BAND.l, BAND.r, 130)).toBe(false);
+    expect(calloutCrowns(MID.x, MID.y, 900, 900, 130)).toBe(false);
   });
 });
 

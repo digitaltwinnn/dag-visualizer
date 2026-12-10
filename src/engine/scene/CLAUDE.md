@@ -1256,9 +1256,15 @@ Reduced motion takes the fades alone — nothing falls, the pipes stand laid, no
   slides the camera and its look-at together inside the plant's height (`cameraRig.panRise`,
   `SupplyView.heightSpan`); the next pose flight takes it back.
 - **The callout** (`viewPolicy.callout`, the app's one species; none on a phone) names the boxed card's
-  subject (`SupplyView.calloutAnchor`, layout data). Issued and removed's label stands on the Issued circle
-  — the plant's left, room on its right — with an extra leg to Removed (user, 2026-12-08: "draw the line to
-  both issued & removed circle"). A holder's meets its tank at the RIM'S SIDE (user, 2026-12-08: "too much
+  subject (`SupplyView.calloutAnchor`, layout data). Issued and removed's label CROWNS its line (user,
+  2026-12-10: "why not in the middle of the issued and removed circles?" — then, of a mid-line anchor with
+  the corner standoff, "line attached to both circles (is wrong now) and the callout card centered between
+  them (also wrong now)"): the panel stands centred over the middle of the header line (`calloutCrowns`,
+  `CalloutSync`'s `data-crown`: the standoff straight up, no leader and no ring at the anchor) and the
+  multi-leader's two legs reach the two circles from the panel's bottom centre (`calloutLegs`; user,
+  2026-12-08: "draw the line to both issued & removed circle"); where the crown has no room it stands as
+  every callout does, the legs from the corner. From 2026-12-07 it stood on the Issued circle with one extra
+  leg to Removed. A holder's meets its tank at the RIM'S SIDE (user, 2026-12-08: "too much
   going on already at the center"; `_rimSide`), a group's on its rightmost standing liquid tank, with a leg
   to each of its standing staked tanks ("holders with both liquid and staked $DAG should be drawn to both
   containers"; `calloutLegs`, into `CalloutSync`'s multi-leader).

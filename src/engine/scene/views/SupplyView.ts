@@ -789,10 +789,11 @@ export class SupplyView implements SceneView {
       }
       if (!found) return false;
     } else if (id === "deck") {
-      // ISSUED AND REMOVED STANDS MID-LINE (user, 2026-12-10: "inflation callout, why not in the middle
-      // of the issued and removed circles?" — over 2026-12-07's Issued-circle top, chosen when the middle
-      // put the panel over the right rail): the layout's own deck anchor, the middle of the header line
-      // between the two circles, lifted to the tube's top so the leg meets the line.
+      // ISSUED AND REMOVED CROWNS ITS LINE (user, 2026-12-10: "inflation callout, why not in the middle
+      // of the issued and removed circles?", and of the mid-line anchor with the corner standoff: the
+      // line to both circles and the centred card were both "wrong now"): the anchor is the layout's own
+      // deck point, the middle of the header line, lifted to the tube's top; the panel stands centred
+      // over it (`calloutCrowns`, no leader to the line) and `calloutLegs` reaches each circle.
       const at = L.anchors.get("deck");
       if (!at) return false;
       v.set(at[0], at[1] + PLANT_LOOK.tubeR, at[2]);
@@ -812,9 +813,16 @@ export class SupplyView implements SceneView {
     return true;
   }
 
+  /** Whether a plant subject's label stands CENTRED over its anchor (`calloutPlacement.calloutCrowns`):
+   *  Issued and removed, whose anchor is the middle of a line between two circles (user, 2026-12-10). */
+  calloutCrowns(id: PlantId): boolean {
+    return id === "deck";
+  }
+
   /** THE CALLOUT'S EXTRA LEGS (the multi-leader, `CalloutSync._syncCalloutMulti`), world points into
-   *  `out`, their count: Issued and removed reaches Removed too (its label stands on Issued — user,
-   *  2026-12-08: "draw the line to both issued & removed circle"), and a holder that holds staked $DAG
+   *  `out`, their count: Issued and removed reaches BOTH circles (user, 2026-12-08: "draw the line to
+   *  both issued & removed circle"; its panel crowns the line between them, 2026-12-10, so the primary
+   *  leader is gone and the legs are its only ties), and a holder that holds staked $DAG
    *  reaches its staked tank too (same day: "holders with both liquid and staked $DAG should be drawn to
    *  both containers") — a group's standing staked tanks, a Team container's own. None for the rest. */
   calloutLegs(id: PlantId, out: readonly THREE.Vector3[]): number {
@@ -822,8 +830,10 @@ export class SupplyView implements SceneView {
     if (!L) return 0;
     let n = 0;
     if (id === "deck") {
-      const io = terminalOf(L, "io.out");
-      if (io && n < out.length) out[n++]!.set(io.at[0], io.at[1] + IO_PORT.r, io.at[2]);
+      for (const t of ["io.in", "io.out"] as const) {
+        const io = terminalOf(L, t);
+        if (io && n < out.length) out[n++]!.set(io.at[0], io.at[1] + IO_PORT.r, io.at[2]);
+      }
     } else {
       const stake = isBracketId(id) ? null : this._containerStake(id);
       for (const t of this._tanks) {

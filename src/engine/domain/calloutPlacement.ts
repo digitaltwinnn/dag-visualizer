@@ -126,6 +126,26 @@ export function calloutPlacement(
   return { show: true, flip: !fitR, drop: y < top + CALLOUT_REACH_Y };
 }
 
+// ---- the crowning label --------------------------------------------------------------------
+//
+// ISSUED AND REMOVED STANDS CENTRED OVER ITS LINE, A LEG TO EACH CIRCLE (user, 2026-12-10: "inflation
+// callout, why not in the middle of the issued and removed circles?", then on the mid-line anchor with
+// the corner standoff: "line attached to both circles (is wrong now) and the callout card centered
+// between them (also wrong now)"). The subject is a PAIR of circles joined by a line, and a panel
+// standing up-right of one point reads as that point's. So the panel crowns the pair: centred on the
+// line's middle, `CALLOUT_OFF_Y` above it, no leader and no ring at the anchor, and the two legs of the
+// multi-leader fan from the panel's bottom centre to the circles. Where the crown has no room — the
+// band narrower than the panel, the line too near the top — the label stands as every callout does.
+
+/**
+ * May a label crown an anchor at `(x, y)`: the panel centred over it, standing `CALLOUT_OFF_Y` up?
+ * `top` is where the free band begins. False sends the caller to `calloutPlacement`.
+ */
+export function calloutCrowns(x: number, y: number, bandL: number, bandR: number, top: number): boolean {
+  if (!(bandR > bandL) || x < bandL || x > bandR) return false;
+  return x - CALLOUT_W / 2 >= bandL && x + CALLOUT_W / 2 <= bandR && y - CALLOUT_REACH_Y >= top;
+}
+
 // ---- the hanging label ---------------------------------------------------------------------
 //
 // Snapshots stands TWO callouts (2026-10-03): the metagraph snapshot's on its tile and the global
