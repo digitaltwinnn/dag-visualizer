@@ -10,7 +10,7 @@
 // (`easeUnit`) and writes its materials. Event-time: a change of subject, side, filter or shown set.
 import { FOCUS_ROWS } from "./dimModel";
 import {
-  bracketOf, familyOf, feeLineDimmed, isBracketId, isHolderSide, litTerminals, nearPoint, pipeLit, tankOfSubject,
+  bracketOf, feeLineDimmed, isBracketId, isHolderSide, litTerminals, nearPoint, pipeLit, tankOfSubject,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantSide, type Vec3,
 } from "./plantLayout";
 
@@ -43,8 +43,6 @@ export interface EmphasisPort extends PlantUnit {
 export interface EmphasisPiece {
   of: PipeId;
   serves: readonly PlantId[];
-  /** The fee lines whose beads ride it (a draw tube's): under a fee line it lights for these alone. */
-  lines?: readonly PipeId[];
   litBy?: readonly PlantId[];
   at?: Vec3;
   run?: readonly Vec3[];
@@ -135,8 +133,7 @@ export function plantEmphasis<T extends PlantUnit, P extends EmphasisPipe>(u: Em
   for (const st of u.pieces) {
     if (st.at) continue;
     // With its pipe when the subject is that pipe or its group's own; else with its tanks.
-    // A piece that names its lines (a draw tube) lights under a fee line only when it is one of them.
-    const own = !all && (s == null || (st.lines != null && familyOf(s) === "fee" ? st.lines.includes(s as PipeId) : pipeLit(st.of, s, NO_TANK, side)));
+    const own = !all && (s == null || pipeLit(st.of, s, NO_TANK, side));
     st.lit = own;
     for (const id of st.litBy ?? st.serves) if ((side == null || side === "staked") && tankOfSubject(id as PartId, s, side) && u.standing(id as PartId)) st.lit = true;
     st.via = own ? st.of : subjectPipe ?? st.of;

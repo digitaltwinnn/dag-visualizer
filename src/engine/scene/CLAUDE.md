@@ -996,24 +996,15 @@ that crosses the tier (`_relayPlant`).
   every drop leaves it through a tee but the last, the validators' over Community, where the header turns.
   The delegators' drop is the header's FIRST (2026-12-05: "the pipes for staking can go down first"),
   straight down left of Team's columns to the STAKED ROW'S HEADER, which runs behind the plant's plane
-  under the liquid tanks with a stub down into each staked tank. **A mint line POURS IN at its tank's rim; a
-  fee line DRAWS FROM ITS TANK'S BOTTOM** (user, 2026-12-11: "should the ends of the tube that mints show
-  different than the start of those that remove?" → "yes, build the draw tubes"; `plantLayout.DRAW`): each
-  outlet tank holds ONE DRAW TUBE from just above its floor straight up beside its right wall, in the plant's
-  plane — not on the back wall, where perspective pulled it onto the scale figures — and over the rim it
-  turns through an elbow into a level RUN that goes left over the tank and carries the risers. Metagraphs'
-  run is the networks' (drawn as `burn.header` pieces a fitting wide, lit under a fee line only for the
-  lines that ride it — `pieces[].lines`); Community's is the transfers' own pipe, with a payer-less
-  network's variant riser `FEE_COM_OFF` right of the transfers' on it. Every bead on a fee line starts at its
-  tube's foot. From the runs every fee line RISES STRAIGHT into one level collector that carries on into
-  Removed's side (`feeCollectorAcross`: no tee, no neck) — the networks' from the Metagraphs run (the unlisted
-  networks' line stood among them from 2026-12-04 until 2026-12-10 — user: "Remove unlisted network fees from
-  the fee pipes, its not active (only for views that have history its relevant, same reason we don't show it in
-  geo or hyper)"; `partsOf` lays none) (`FEE_DY` apart, closer where the run has no room, never under
-  `FEE_MIN` — at 11 networks the leftmost stands just past the tank's left wall), the transfers' from
-  Community's. The transfers' riser is the collector's leftmost, so it TURNS in through an ELBOW and the
-  collector starts where that elbow ends (user, 2026-12-07: "transfer fees needs a curved element";
-  `elbowed`). The tall plant's lines still leave their tanks' sides (its mint drops enter sides too).
+  under the liquid tanks with a stub down into each staked tank. Every fee line RISES STRAIGHT into one
+  level collector that carries on into Removed's side (`feeCollectorAcross`: no tee, no neck) — the
+  networks' from the Metagraphs tank's top (the unlisted networks' line stood among them from 2026-12-04 until
+  2026-12-10 — user: "Remove unlisted network fees from the fee pipes, its not active (only for views that have
+  history its relevant, same reason we don't show it in geo or hyper)"; `partsOf` lays none)
+  (`FEE_DY` apart, inside `FEE_RISE`), the transfers' from Community's out port. The transfers' riser is the
+  collector's leftmost, so it TURNS in through an ELBOW and the collector starts where that elbow ends
+  (user, 2026-12-07: "transfer fees needs a curved element"; `elbowed`); a payer-less network's Community
+  variant stands `FEE_COM_OFF` clear of it.
 - **The tall plant** is one ROW per container (user, 2026-12-05, option B): liquid tank left, staked tank
   right, one level staking pipe between; Issued top left and Removed top right, level; the stack in ONE ROW
   under them — the Bridge, Exchanges, then Locked, side by side across the plant (`TALL.stackDX`), no staked tank,
