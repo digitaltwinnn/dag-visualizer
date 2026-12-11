@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { METAGRAPHS } from "@/src/engine/config";
+import type { HolderPartition } from "@/src/data/holderGroups";
+import { checkNote, sentences } from "@/src/data/noteHonesty";
 import type { MonthRead } from "@/src/data/supplyMonth";
 import { isBriefingNote, KIND_TIMING, timingOf } from "./keys";
 import { parseNoteParams } from "./params";
@@ -25,6 +27,26 @@ const MONTH: MonthRead = {
   measured: 720,
   measuredFees: 2,
   fees: { byNet: { [NET.id]: 2 }, unlisted: 0, transfers: 0 },
+};
+const zeros = { treasury: 0, stardust: 0, foundation: 0, exchanges: 0, bridge: 0, metagraphs: 0, community: 0 };
+/** A holder pass with the cut and the groups read, so the facts state the shares the note cites. */
+const HOLDERS: HolderPartition = {
+  liquid: { ...zeros, treasury: 40, exchanges: 680, bridge: 400, community: 1_780 },
+  staked: { ...zeros, foundation: 20, community: 1_000 },
+  locked: { noKey: 1, frozen: 79 },
+  labelsOk: true,
+  mismatch: null,
+  stakedMismatch: null,
+  wallets: [],
+  ungrouped: [],
+  unread: { liquid: { ...zeros }, staked: { ...zeros }, wallets: 0 },
+  read: { liquid: { ...zeros, treasury: 1, exchanges: 1, bridge: 1 }, staked: { ...zeros, foundation: 1 } },
+  stakeAt: null,
+  stakeAtOf: { treasury: null, stardust: null, foundation: null, exchanges: null, bridge: null, metagraphs: null, community: null },
+  holdersAt: null,
+  metagraphs: [],
+  unreadNets: [],
+  partial: false,
 };
 const reads = (over: Partial<NoteReads> = {}): NoteReads => ({
   span: async () => { throw new Error("not read"); },
@@ -74,6 +96,25 @@ describe("the Supply note's source", () => {
     expect(await factsFor("supply", "all", "hours", NOW, reads({ supply: async () => null }))).toBeNull();
     expect(await factsFor("supply", "all", "hours", NOW, reads({ supply: async () => ({ stocks: STOCKS, holders: null }) }))).toBeNull();
     expect(await factsFor("supply", "all", "hours", NOW, reads({ supply: undefined }))).toBeNull();
+  });
+  // FOUR SENTENCES FAILED THE GATE ON EVERY PRODUCTION PASS (2026-12-11, the view's first day live):
+  // the prompt asked the 30 days, the fee lines, the supply and the holders each as a sentence, and
+  // the gate caps a note at three. The fee lines fold into the 30 days' sentence; a note in the asked
+  // shape, worded from the facts' own texts, passes at the cap.
+  it("asks three sentences, the gate's cap, the two fee lines inside the 30 days' sentence", async () => {
+    const q = PROMPTS.supply.question;
+    expect(q).toMatch(/Three sentences/);
+    expect(q).toContain("$DAG of it by");
+    expect(q).not.toMatch(/Then, in one sentence, the two fee lines/);
+    const out = (await factsFor("supply", "all", "hours", NOW, reads({ supply: async () => ({ stocks: STOCKS, holders: HOLDERS, month: MONTH }) })))!;
+    const t = (label: RegExp) => out.facts.find((f) => label.test(f.label))!.text;
+    const note =
+      `Over the last 30 days the network issued ${t(/^\$DAG issued in/)} $DAG and ${t(/^\$DAG removed/)} $DAG was removed in fees, ${t(/fees in the last 30 days, in \$DAG$/)} $DAG of it by ${NET.name}, a net inflation of ${t(/^Net inflation/)} a year. ` +
+      `The supply stands at ${t(/^The supply/)} $DAG: ${t(/^Liquid/)} liquid, ${t(/^Staked/)} staked and ${t(/^Locked/)} locked. ` +
+      `The community holds ${t(/^Community/)} of the supply and the labelled exchanges hold ${t(/^Exchanges/)}.`;
+    expect(sentences(note)).toHaveLength(3);
+    const check = checkNote(note, out.facts, out.names, { maxSentences: 3, minWords: 6 });
+    expect(check.ok ? [] : check.reasons).toEqual([]);
   });
   it("asks for fees, never a burn", () => {
     expect(PROMPTS.supply.system(SUPPLY_WHOLE)).toContain("Subject: the $DAG supply.");
