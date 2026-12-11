@@ -11,6 +11,7 @@ import { exchangeName, feeDiscount, groupOf, queueOfGroup, type HolderPartition,
 import { LOCKED_ADDRESSES, MINT_SPLIT, STRANDED_STARDUST, TEAM_WALLETS, type HolderGroup, type LiquidTank } from "./supplyFacts";
 import type { TankReading } from "./supplyStocks";
 import { unbondingTotals, type Unbonding } from "./unbonding";
+import { plural } from "@/src/util/format";
 
 type Readings = ReadonlyMap<PlantId, TankReading | null>;
 
@@ -346,7 +347,7 @@ export function unreadOf(h: HolderPartition, id: PlantId): Unread {
  *  or null when nothing was missed. */
 export function unreadWords(u: Unread): string | null {
   const parts: string[] = [];
-  if (u.wallets > 0) parts.push(`${u.wallets.toLocaleString()} ${u.wallets === 1 ? "wallet" : "wallets"}`);
+  if (u.wallets > 0) parts.push(`${u.wallets.toLocaleString()} ${plural(u.wallets, "wallet")}`);
   if (u.networks > 0) parts.push(u.networks === 1 ? "1 network's record" : `${u.networks.toLocaleString()} networks' records`);
   return parts.length ? parts.join(" and ") : null;
 }

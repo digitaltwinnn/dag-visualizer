@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { compactDag, compactNumber, dagAmount, percentWords, fmtDagShort, fmtBytes, fmtKB, midHash, fmtShareKB, shortBlockHash, BLOCK_HASH_GLYPHS } from "./format";
+import { plural, compactDag, compactNumber, dagAmount, percentWords, fmtDagShort, fmtBytes, fmtKB, midHash, fmtShareKB, shortBlockHash, BLOCK_HASH_GLYPHS } from "./format";
 
 // The sub-KB boundary is the whole reason `fmtBytes` exists, so it is pinned here: the
 // metagraph-snapshot card states an application state's size, and mainnet states routinely
@@ -136,5 +136,17 @@ describe("shortBlockHash — the one short form of a block hash", () => {
     expect(shortBlockHash(h)).toBe(midHash(h, BLOCK_HASH_GLYPHS));
     expect(shortBlockHash(h)).toHaveLength(BLOCK_HASH_GLYPHS);
     expect(shortBlockHash("abc")).toBe("abc");
+  });
+});
+
+describe("plural — a count's noun", () => {
+  it("is singular at exactly one and plural otherwise, zero included", () => {
+    expect(plural(1, "snapshot")).toBe("snapshot");
+    expect(plural(2, "snapshot")).toBe("snapshots");
+    expect(plural(0, "snapshot")).toBe("snapshots");
+  });
+  it("takes an irregular plural", () => {
+    expect(plural(3, "entry", "entries")).toBe("entries");
+    expect(plural(1, "entry", "entries")).toBe("entry");
   });
 });

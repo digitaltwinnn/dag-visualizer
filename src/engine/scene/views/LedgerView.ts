@@ -89,7 +89,7 @@ import type { ViewPolicy } from "../../domain/viewPolicy";
 /** A register of the Snapshots view — named through the policy row that lists them, since scene/
  *  reaches nothing in the store, types included (`layerBoundaries.test.ts`). */
 type LedgerRegister = ViewPolicy["registers"][number];
-import { fmtKB } from "@/src/util/format"; // the HUD's own size vocabulary — one formatter, so scene and cards can't disagree
+import { plural, fmtKB } from "@/src/util/format"; // the HUD's own size vocabulary — one formatter, so scene and cards can't disagree
 import { SUBMITTERS } from "@/src/data/submitters";
 import { SUBMITTER_NEUTRAL_HEX_BY_THEME, submitterSceneHex } from "@/src/palette/submitterHue";
 import { LEDGER_LAYERS } from "@/src/data/ledgerLayers"; // shared display copy — floor labels = panel rows
@@ -1869,9 +1869,9 @@ export class LedgerView implements SceneView {
   private _pickFor(snap: GlobalSnapshot): PickDescriptor {
     const total = typeof snap.metagraphSnapshotCount === "number" ? snap.metagraphSnapshotCount : 0;
     const blk = Array.isArray(snap.blocks) ? snap.blocks.length : 0;
-    const blkTxt = blk > 0 ? ` · ${blk} DAG-L1 block${blk === 1 ? "" : "s"}` : "";
+    const blkTxt = blk > 0 ? ` · ${blk} DAG-L1 ${plural(blk, "block")}` : "";
     // event-time: one descriptor per slot per tick
-    return { ...globalPick(snap), sub: `${total} metagraph snapshot${total === 1 ? "" : "s"} anchored${blkTxt}` } satisfies PickDescriptor;
+    return { ...globalPick(snap), sub: `${total} metagraph ${plural(total, "snapshot")} anchored${blkTxt}` } satisfies PickDescriptor;
   }
 
   /** The tick the LIVE EDGE is naming: the newest one, while its exact read is genuinely in

@@ -12,7 +12,7 @@ import { communityAddresses, type HolderPartition } from "@/src/data/holderGroup
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import { DISAGREE_WORDS, boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
 import { tailOf, type PlantId } from "@/src/engine/domain/plantLayout";
-import { dagAmount, percentWords } from "@/src/util/format";
+import { plural, dagAmount, percentWords } from "@/src/util/format";
 
 // THE HOLDERS CARD'S BODY (2026-12-02; design 3A, user 2026-12-07, in the brainstorming companion — "clean
 // information, no large texts, and nice visual … consistency with other view cards and re-use"). One
@@ -328,7 +328,7 @@ function CommunityStakeFacts({ holders }: { holders: HolderPartition }) {
   return (
     <FactGroup>
       {holders.stakedMismatch != null && <Fact label="Readings disagree by">{dagAmount(holders.stakedMismatch)}</Fact>}
-      {unread > 0 && <Fact label="Stake not read">{`${unread.toLocaleString()} ${unread === 1 ? "wallet" : "wallets"}, counted here`}</Fact>}
+      {unread > 0 && <Fact label="Stake not read">{`${unread.toLocaleString()} ${plural(unread, "wallet")}, counted here`}</Fact>}
     </FactGroup>
   );
 }

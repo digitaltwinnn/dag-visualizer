@@ -2,6 +2,7 @@ import type { ChangeBrief, NoteLead, NoteView, NotableDay } from "@/src/data/not
 import { DAY_WORDS, WEEK_WORDS } from "@/src/data/noteChanges";
 import { utcDayKey } from "@/src/util/localTime";
 import type { NoteSpan, SubjectKind } from "./keys";
+import { plural } from "@/src/util/format";
 
 // THE PROMPTS OF AI NOTES — one home for what the model is told and how its answer is read back.
 // The voice is the About page's (`components/aboutCopy.ts`): plain, present tense, nodes not
@@ -232,7 +233,7 @@ export function spanWords(view: NoteView, span: NoteSpan, spanFrom: number, span
   // The Supply note reads the last 30 days, the Issued and removed card's span.
   if (view === "supply") return PILL_WORDS["30d"]!;
   // The data note's window is the chamber's: a few minutes, measured when the note was written.
-  if (view === "data") { const min = Math.max(1, Math.round((spanTo - spanFrom) / 60_000)); return `the last ${min} ${min === 1 ? "minute" : "minutes"}`; }
+  if (view === "data") { const min = Math.max(1, Math.round((spanTo - spanFrom) / 60_000)); return `the last ${min} ${plural(min, "minute")}`; }
   if (span in PILL_WORDS) return PILL_WORDS[span]!;
   const a = utcDay(spanFrom);
   const b = utcDay(Math.max(spanFrom, spanTo - 1));
