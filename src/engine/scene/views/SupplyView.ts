@@ -231,7 +231,7 @@ export class SupplyView implements SceneView {
    *  panels, the ports' names and their clocks. */
   private _signs: THREE.Mesh[] = [];
   /** The flow's dotted frame (`FLOW_FRAME_LOOK`), built per layout; null before one. */
-  private _frameLine: THREE.LineLoop | null = null;
+  private _frameLine: THREE.Line | null = null;
   private _readings: ReadonlyMap<PlantId, TankReading | null> = new Map();
   /** The last levels handed in, re-applied after a re-layout. */
   private _levels: ReadonlyMap<PlantId, number | null> = new Map();
@@ -478,13 +478,17 @@ export class SupplyView implements SceneView {
     const fb = flowFrameBox(L);
     if (fb) {
       const fz = (fb.min[2] + fb.max[2]) / 2;
+      // A LINE, its first corner repeated, never a LineLoop: `computeLineDistances` writes one distance
+      // per point, so a loop's closing edge runs from the whole perimeter back to 0 and its dashes come
+      // out compressed to a near-solid line (user, 2026-12-11: "left dotted line looks different").
       const fgeo = new THREE.BufferGeometry().setFromPoints([ // event-time
         new THREE.Vector3(fb.min[0], fb.min[1], fz), new THREE.Vector3(fb.max[0], fb.min[1], fz),
         new THREE.Vector3(fb.max[0], fb.max[1], fz), new THREE.Vector3(fb.min[0], fb.max[1], fz),
+        new THREE.Vector3(fb.min[0], fb.min[1], fz),
       ]);
       this._geo.push(fgeo);
       const fmat = new THREE.LineDashedMaterial({ color: frameInk(this._colors), transparent: true, opacity: 0, depthWrite: false, dashSize: FLOW_FRAME_LOOK.dash, gapSize: FLOW_FRAME_LOOK.gap }); // event-time
-      const line = this._frameLine = new THREE.LineLoop(fgeo, fmat); // event-time
+      const line = this._frameLine = new THREE.Line(fgeo, fmat); // event-time
       line.computeLineDistances();
       line.frustumCulled = false;
       this.group.add(line);
