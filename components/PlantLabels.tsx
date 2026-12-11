@@ -32,11 +32,11 @@ import { useBreakpoint } from "@/components/useBreakpoint";
 // word in the scene fades on, so a name arrives in the entry's last step with them.
 
 /** WHERE A LABEL HANGS OFF ITS ANCHOR. A PHONE STANDS THE PLANT TALL (`plantLayout.plantArrangement`),
- *  and there a tank's words stand BESIDE it, outside the headers: a liquid tank's to its left, a staked
- *  tank's and Locked's to its right — the name alone. */
+ *  and there a tank's words stand BESIDE it, outside the headers: a liquid tank's and Locked's to its
+ *  left (the liquid column), a staked tank's to its right — the name alone. */
 const BESIDE_LEFT = "-translate-x-full -translate-y-1/2 text-right";
 const BESIDE_RIGHT = "-translate-y-1/2 text-left";
-const besideOf = (id: PlantId): string => (familyOf(id) === "liq" ? BESIDE_LEFT : BESIDE_RIGHT);
+const besideOf = (id: PlantId): string => (familyOf(id) === "stk" ? BESIDE_RIGHT : BESIDE_LEFT);
 
 export default function PlantLabels() {
   // Convention 7: the view this layer is FOR, read from the allow-list.
@@ -45,8 +45,9 @@ export default function PlantLabels() {
   return on ? <PlantLabelLayer /> : null;
 }
 
-/** The tanks that carry a name on the tall plant: every liquid tank of the roster. */
-const NAMED_TANKS: readonly PlantId[] = HOLDER_TANKS.filter((id) => familyOf(id) === "liq");
+/** The tanks that carry a name on the tall plant: every liquid tank of the roster, and Locked (in the
+ *  liquid column, 2026-12-11). */
+const NAMED_TANKS: readonly PlantId[] = HOLDER_TANKS.filter((id) => familyOf(id) === "liq" || id === "locked");
 
 function PlantLabelLayer() {
   // A PHONE HAS NO GROUP SIGNS, so there the tanks keep their names beside them.

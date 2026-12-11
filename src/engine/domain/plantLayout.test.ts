@@ -251,12 +251,11 @@ describe("plantLayout", () => {
     expect(deck.map((b) => b.side).sort()).toEqual(["in", "out"]);
     expect(L.brackets.some((b) => b.id === "locked")).toBe(false);
   });
-  it("nothing stands under the tanks: the layout names no pad, upright or pane; Locked has no tank in the scene", () => {
+  it("nothing stands under the tanks: the layout names no pad, upright or pane", () => {
     for (const arrangement of ["wide", "tall"] as const) {
       const L = layoutPlant([], arrangement);
       expect("shelves" in L).toBe(false);
       expect("posts" in L).toBe(false);
-      expect(L.tanks.some((t) => t.id === "locked")).toBe(false);
     }
     // The groups stay apart by their columns' spacing: no two groups' bases in a row come within a gap.
     const L = layoutPlant([]);
@@ -265,6 +264,38 @@ describe("plantLayout", () => {
       if (a.plane !== o.plane || bracketOf(a.id as PartId) === bracketOf(o.id as PartId)) continue;
       expect(Math.abs(a.x - o.x) - 2 * rb).toBeGreaterThan(1);
     }
+  });
+  it("Locked is one tank no pipe reaches: right of Exchanges on the liquid row (wide), the last row (tall); a slab, no lock, no frame", () => {
+    for (const arrangement of ["wide", "tall"] as const) {
+      const L = layoutPlant(["dor"], arrangement);
+      const lk = L.tanks.find((t) => t.id === "locked")!;
+      expect(lk.plane).toBe("locked");
+      expect(L.tanks.filter((t) => t.plane === "locked")).toHaveLength(1);
+      const ex = L.tanks.find((t) => t.id === "liq.exchanges")!;
+      if (arrangement === "wide") {
+        expect(lk.y).toBe(ex.y);
+        expect(lk.x - ex.x).toBe(5);
+        expect(Math.max(...L.tanks.filter((t) => t.id !== "locked").map((t) => t.x))).toBe(ex.x);
+      } else {
+        expect(lk.x).toBe(ex.x);
+        expect(lk.y).toBe(0);
+        expect(Math.min(...L.tanks.filter((t) => t.id !== "locked").map((t) => t.y))).toBeGreaterThan(lk.y + TANK_SIZE.h);
+      }
+      // No pipe, ride, stub, piece or tee comes within its footprint; no valve, lock or frame is its.
+      const rb = (lk.w / 2) * TANK_BASE.over;
+      const inside = (p: readonly number[]) => Math.abs(p[0] - lk.x) < rb + 0.5 && p[1] > lk.y - TANK_BASE.h - 0.5 && p[1] < lk.y + lk.h + 0.5;
+      for (const run of [...L.pipes.values(), ...L.beadPaths.values(), ...L.stubs.map((s) => s.run), ...L.pieces.map((s) => s.run)]) for (const p of run) expect(inside(p)).toBe(false);
+      for (const t of L.tees) expect(inside(t.at)).toBe(false);
+      expect(L.pipes.has("lock.locked" as never)).toBe(false);
+      expect(L.locks.has("locked")).toBe(false);
+      expect(L.brackets.some((b) => b.id === "locked")).toBe(false);
+      expect(L.anchors.get("locked")).toEqual([lk.x, lk.y + lk.h, lk.z]);
+      expect(L.tags.has("locked")).toBe(true);
+      expect(L.labels.has("locked")).toBe(true);
+    }
+    expect(tankBase("locked")).toBe("slab");
+    expect(layoutPlant([], "wide").signs.find((s) => s.name === "locked")).toBeTruthy();
+    expect(layoutPlant([], "tall").signs).toEqual([]);
   });
   it("the delegators' bead parts at the staked header: one ride per staked tank, the drop's path and on into that tank", () => {
     const L = layoutPlant([]);
@@ -832,16 +863,17 @@ describe("the tall arrangement (a phone)", () => {
     for (const t of T.tanks) {
       const at = T.labels.get(t.id)!;
       expect(at[1]).toBe(t.y + t.h / 2);
-      if (t.plane === "liquid") expect(at[0]).toBeLessThan(headX);
-      else expect(at[0]).toBeGreaterThan(stakeX);
+      // Locked's name stands on the left with the liquid tanks': it is in their column.
+      if (t.plane === "staked") expect(at[0]).toBeGreaterThan(stakeX);
+      else expect(at[0]).toBeLessThan(headX);
     }
   });
   it("the wide plant's signs: a name under each column's staked tags — Team's containers by their own names — and no row word", () => {
-    expect(W.signs.map((s) => s.name)).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "exchanges", "community", "metagraphs"]);
+    expect(W.signs.map((s) => s.name)).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "exchanges", "community", "metagraphs", "locked"]);
     const floor = Math.min(...W.tanks.map((t) => t.y - TANK_BASE.h));
-    for (const s of W.signs.slice(0, 7)) {
+    for (const s of W.signs) {
       expect(s.at[1]).toBe(floor - TAG.gap - TAG.h - SIGN_PLACE.drop);
-      const liq = s.name.startsWith("liq.") ? s.name : `liq.${s.name}`;
+      const liq = s.name === "locked" ? "locked" : s.name.startsWith("liq.") ? s.name : `liq.${s.name}`;
       expect(s.at[0]).toBe(W.tanks.find((t) => t.id === liq)!.x);
     }
     for (const t of W.tanks) expect(W.labels.get(t.id)![1]).toBe(t.y - TANK_BASE.h);

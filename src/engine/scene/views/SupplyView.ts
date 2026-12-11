@@ -14,8 +14,10 @@
 // says the KIND: LIQUID is the accent, translucent, under a paler surface disc; STAKED is the same
 // $DAG FROZEN — the accent lifted toward the pale end of the ground, denser, no lid; its UNBONDING
 // band, at the top of the block, is halfway back to liquid (it is thawing). A bracket draws nothing
-// of its own: its column, its names under it and an invisible pick slab are the bracket. Locked has no
-// tank in the scene (the vitals state it).
+// of its own: its column, its names under it and an invisible pick slab are the bracket. LOCKED IS ONE
+// TANK NO PIPE REACHES (user, 2026-12-11: "on the right next to exchanges (no pipes)"; out of the scene
+// 2026-12-06 → 12-11): frozen like a stake, on a slab, a READING — its level and its tag — that answers no
+// pointer (`isPlantSubject`: no card, no commit; the vitals state its figure).
 //
 // PLAIN LIGHT, FROZEN MATERIAL (round 1's lighting; user 2026-12-03: "simple lights and it's the
 // material (not all, just the staked ones) that should look frozen"). The plant's rig row is neutral.
@@ -535,7 +537,8 @@ export class SupplyView implements SceneView {
    *  pieces', the circles. */
   private _syncPickables(): void {
     this._pickables.length = 0;
-    for (const t of this._tanks) if (t.shown) this._pickables.push(t.shell);
+    // A tank that is no subject (Locked) is a reading: it answers no pointer, like Team's slab.
+    for (const t of this._tanks) if (t.shown && isPlantSubject(t.id)) this._pickables.push(t.shell);
     for (const f of this._frames) if (isPlantSubject(f.id)) this._pickables.push(f.slab);
     for (const p of this._pipework.pipes) if (p.on) for (const x of p.proxies) this._pickables.push(x);
     for (const st of this._pipework.pieces) if (st.proxy && st.tube.visible) this._pickables.push(st.proxy);
@@ -729,7 +732,7 @@ export class SupplyView implements SceneView {
   }
 
   /** THE BOX THE CAMERA FITS FOR A HOLDER (layout data, rule 6): `plantFit.holderFitBox` over the tanks
-   *  that stand. Null for a holder with nothing on the stage (Locked), or before a layout. */
+   *  that stand. Null for a holder none of whose tanks stand, or before a layout. */
   holderBox(holder: PlantId): FitBox | null {
     return this._layout ? holderFitBox(this._layout, holder, this._shownTank) : null;
   }
@@ -776,7 +779,6 @@ export class SupplyView implements SceneView {
   calloutAnchor(id: PlantId, v: THREE.Vector3): boolean {
     const L = this._layout;
     if (!L) return false;
-    // Locked is a bracket with no tank in the scene: it finds none and the label stays down.
     // A HOLDER'S LEG MEETS ITS TANK'S RIM AT THE SIDE (user, 2026-12-08: "the callout for holders should
     // connect the line to the side of the top of container, too much going on already at the center" —
     // the pipes enter there): the right edge of the top rim, the side the label stands on.

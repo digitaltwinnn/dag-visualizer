@@ -3,7 +3,8 @@
  * join them and the anchors a card or a bead reads. Two arrangements of one plant (`PlantArrangement`):
  * the WIDE plant is three levels stacked straight up on one z — the flow deck on top (Issued left,
  * Removed right), the liquid tanks under it, each staked tank directly beneath its liquid tank; the
- * TALL plant (a phone) is one row per container. Locked has no tank in the scene. Each arrangement is a
+ * TALL plant (a phone) is one row per container. Locked is one tank no pipe reaches (wide: right of Exchanges;
+ * tall: the last row). Each arrangement is a
  * `Placement` (`placeWide`, `placeTall`) — where things stand and the routes that are its own — and ONE
  * assembler (`assemblePlant`) builds the layout from either. Coordinates are plain tuples; the
  * distances are tuned live.
@@ -48,7 +49,8 @@ export type TankSlot = {
   id: PlantId;
   x: number; y: number; z: number; // the tank's base centre
   w: number; h: number; d: number;
-  plane: "liquid" | "staked";
+  /** `locked`: the protocol's locked set — one tank, frozen like a stake, no pipe, no valve. */
+  plane: "liquid" | "staked" | "locked";
 };
 export type BracketFrame = { id: BracketId; min: Vec3; max: Vec3; side?: "in" | "out" };
 export type PlantLayout = {
@@ -100,7 +102,7 @@ export type PlantLayout = {
    *  view draws the text; it never works a place out for itself. No row or column is NAMED "Liquid" /
    *  "Staked" (user, 2026-12-08, on the phone, then "same for normal mode?"): the liquid reads as liquid
    *  and every staked tank's tag wears the lock. */
-  signs: { name: HolderGroup | PartId; at: Vec3; align: "center" }[];
+  signs: { name: HolderGroup | PartId | "locked"; at: Vec3; align: "center" }[];
   /** WHERE EACH TANK'S AND TERMINAL'S LABEL STANDS (the DOM words, `PlantLabels`): under the base's
    *  front edge in the wide plant, beside the tank in the tall one. */
   labels: Map<LabelId, Vec3>;
@@ -208,6 +210,9 @@ const WIDE_SHIFT = 4.2;
 const shifted = <K extends string>(xs: Record<K, number>): Record<K, number> =>
   Object.fromEntries(Object.entries<number>(xs).map(([k, v]) => [k, v + WIDE_SHIFT])) as Record<K, number>;
 const COL_X: Record<HolderGroup, number> = shifted({ team: -15, community: -0.5, metagraphs: 6.5, exchanges: 15.5 });
+/** LOCKED STANDS RIGHT OF EXCHANGES, one column's pitch on (user, 2026-12-11: "on the right next to
+ *  exchanges (no pipes)"), on the liquid row — a holder's place, not a stake's. */
+const LOCKED_X = COL_X.exchanges + 5;
 const LIQ_X: Record<LiquidTank, number> = shifted({
   treasury: -22.5, stardust: -17.5, foundation: -12.5, bridge: -7.5,
   community: -0.5, metagraphs: 6.5, exchanges: 15.5,
@@ -323,8 +328,8 @@ export function isBracketId(id: PlantId): id is BracketId {
  *  'team' grouping at all)") — its four containers are, each its own. The scene leaves Team's slab
  *  out of the pick list and the table answers its id with nothing. NOR IS LOCKED (user, 2026-12-07:
  *  "No holder card for protocol (nothing to show on screen). Vitals is enough"): the protocol's locked
- *  set stands nowhere in the scene, so it has no row, no card and no commit — the vitals' Supply cell
- *  states it. */
+ *  set has no row, no card and no commit — the vitals' Supply cell states it. Its tank (back in the
+ *  scene 2026-12-11) is a READING: its level and tag, answering no pointer. */
 export const isPlantSubject = (id: PlantId): boolean => id !== "team" && id !== "locked";
 
 /** THE HOLDER THE RAIL'S HOLDERS CARD STANDS ON, read off the committed pair: a container (Team's part)
@@ -409,12 +414,14 @@ export function bracketOf(id: PartId): BracketId {
   return name as HolderGroup;
 }
 
-/** WHAT A TANK STANDS ON: the plant's tanks stand on a round DISH; Exchanges' stand on a flat SLAB
- *  (user, 2026-12-10: "exchanges are different (not linked to issues / removed); can we make this
- *  visually more distinct?" → "go for a flat slab base"). Exchanges is the one holder the deck never
- *  reaches — no drop lands on it, no fee leaves it (the note above `COL_X`) — so its vessel is of
- *  another kind at a glance, the glass and the level rule the same. */
+/** WHAT A TANK STANDS ON: the plant's tanks stand on a round DISH; a tank NO PIPE REACHES stands on a
+ *  flat SLAB — Exchanges' (user, 2026-12-10: "exchanges are different (not linked to issues / removed);
+ *  can we make this visually more distinct?" → "go for a flat slab base") and Locked's (2026-12-11, back
+ *  in the scene with no pipe). Neither is reached by the deck — no drop lands on them, no fee leaves
+ *  them (the note above `COL_X`) — so their vessels are of another kind at a glance, the glass and the
+ *  level rule the same. */
 export function tankBase(id: PlantId): "dish" | "slab" {
+  if (id === "locked") return "slab";
   return !isBracketId(id) && (familyOf(id) === "liq" || familyOf(id) === "stk") && bracketOf(id) === "exchanges" ? "slab" : "dish";
 }
 
@@ -807,7 +814,10 @@ type StakedChannel = {
 type Placement = {
   arrangement: PlantArrangement;
   /** A tank's base centre: every tank stands on the plant's one z. */
-  tank: (t: LiquidTank, plane: TankSlot["plane"]) => { x: number; y: number };
+  tank: (t: LiquidTank, plane: "liquid" | "staked") => { x: number; y: number };
+  /** LOCKED'S base centre: one tank past the holders, on the plant's one z (user, 2026-12-11: "Add locked
+   *  container again, on the right next to exchanges (no pipes)"). */
+  locked: { x: number; y: number };
   /** A group's frame round its tanks, and its anchor. */
   group: (g: HolderGroup) => { min: Vec3; max: Vec3; at: Vec3 };
   /** THE MINT HEADER, from Issued (`from`) along `run`, its drops leaving it along `branch`, in the
@@ -858,9 +868,6 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   const stubs: PlantLayout["stubs"] = [];
 
   // Every liquid tank, then one staked tank for each: Team's four containers each have their own.
-  // LOCKED IS NOT IN THE SCENE (user, 2026-12-06, option C: "leave the scene, its still shows in the
-  // supply vitals"): the protocol's frozen addresses take no mint, pay no fee and send nothing, so a
-  // tank on a shelf read as a disconnected holder.
   for (const plane of ["liquid", "staked"] as const) {
     for (const t of all) {
       const id: PlantId = plane === "liquid" ? `liq.${t}` : `stk.${t}`;
@@ -869,6 +876,14 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
       anchors.set(id, [x, y + h, PLANT_Z]);
     }
   }
+  // LOCKED IS ONE TANK NO PIPE REACHES (user, 2026-12-11: "Add locked container again, on the right next
+  // to exchanges (no pipes)" — it left the scene on 2026-12-06, when as a tank on a shelf it read as a
+  // disconnected holder): the protocol's locked set takes no mint, pays no fee and sends nothing, so it
+  // stands past the holders with no pipe, no valve and no staked tank, frozen like a stake (it cannot
+  // move) and on a slab like Exchanges' (`tankBase`: no pipe reaches either). A reading, never a subject
+  // (`isPlantSubject`).
+  tanks.push({ id: "locked", x: P.locked.x, y: P.locked.y, z: PLANT_Z, w, h, d, plane: "locked" });
+  anchors.set("locked", [P.locked.x, P.locked.y + h, PLANT_Z]);
   const brackets: BracketFrame[] = [];
   for (const g of GROUPS) {
     const { min, max, at } = P.group(g);
@@ -1026,10 +1041,12 @@ function placeWide(feeNets: readonly string[]): Placement {
     if (cols.length) for (const c of cols) signs.push({ name: c, at: [LIQ_X[tailOf(c) as LiquidTank], signY, front], align: "center" });
     else signs.push({ name: g, at: [LIQ_X[g as LiquidTank], signY, front], align: "center" });
   }
+  signs.push({ name: "locked", at: [LOCKED_X, signY, front], align: "center" });
 
   return {
     arrangement: "wide",
     tank: (t, plane) => ({ x: LIQ_X[t], y: plane === "liquid" ? LIQ_Y : STK_Y }),
+    locked: { x: LOCKED_X, y: LIQ_Y },
     // Each holder column's frame spans both of its levels.
     group: (g) => {
       const xs = g === "team" ? [LIQ_X.treasury, LIQ_X.bridge] : [COL_X[g], COL_X[g]];
@@ -1130,12 +1147,12 @@ function placeTall(feeNets: readonly string[]): Placement {
   const riseX = (rank: number) => sr + TALL.rise0 + TALL.riseDX * (lanes - 1 - rank) + (rank < com ? 2 * TEE_CLEAR - TALL.riseDX : 0);
   const riseMax = riseX(0);
   const Rx = (riseX(com) + riseX(com - 1)) / 2;
-  // Row bases, from the floor up: the lowest row stands on it, then a pitch per row, and a gap more
-  // where the group changes.
-  const base = {} as Record<LiquidTank, number>;
+  // Row bases, from the floor up: the lowest row — Locked's, the last (2026-12-11) — stands on it, then
+  // a pitch per row, and a gap more where the group changes.
+  const base = {} as Record<LiquidTank | "locked", number>;
   let y = 0, below: BracketId | null = null;
-  for (const t of [...TALL_ROWS].reverse()) {
-    const g = bracketOf(`liq.${t}`);
+  for (const t of [...TALL_ROWS, "locked" as const].reverse()) {
+    const g: BracketId = t === "locked" ? "locked" : bracketOf(`liq.${t}`);
     if (below != null) y += TALL.pitch + (g !== below ? TALL.gap : 0);
     base[t] = y;
     below = g;
@@ -1184,6 +1201,8 @@ function placeTall(feeNets: readonly string[]): Placement {
   return {
     arrangement: "tall",
     tank: (t, plane) => ({ x: plane === "liquid" ? CL : CR, y: base[t] }),
+    // Locked's row: in the liquid column, under Exchanges', nothing beside it.
+    locked: { x: CL, y: base.locked },
     // A group's frame spans its rows; Metagraphs' stops at its liquid tank, where the fee lines start.
     group: (g) => {
       const rows = TALL_ROWS.filter((t) => bracketOf(`liq.${t}`) === g);
@@ -1229,7 +1248,7 @@ function placeTall(feeNets: readonly string[]): Placement {
     // tags): the columns' words and their rules went, and the circles came down onto the tanks
     // (`portUp`). A tank's words stand beside it, outside the headers.
     signs: [],
-    label: (t) => [t.plane === "liquid" ? Lx - TALL.label : riseMax + TALL.label, t.y + h / 2, Z],
+    label: (t) => [t.plane === "staked" ? riseMax + TALL.label : Lx - TALL.label, t.y + h / 2, Z],
     // Removed's clock stands BESIDE it on the right, as Issued's does on the left: its pipe comes in
     // from below (2026-12-07), so nothing may stand under it.
     terminalLabel: (t) => (t.id === "io.in" ? [t.at[0] - r - TALL.label, t.at[1], t.at[2]] : [t.at[0] + r + TALL.label, t.at[1], t.at[2]]),

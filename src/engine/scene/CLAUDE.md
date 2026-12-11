@@ -923,9 +923,15 @@ words, so a ruling that moves a pipe gets a test that says so.
 - **The plant draws NO transfers between groups** (user, 2026-12-05: "focus on the mint / fees, it logical
   that it can move between groups no need to show it"; a transfer bus was built and removed). The cards
   state them.
-- **Locked is not in the scene** (user, 2026-12-06: as a tank "it looks disconnected and off in the scene";
-  2026-12-07: "Vitals is enough"): no tank, row, card or commit (`isPlantSubject`). The wide plant is
-  centred on x = 0 without it (`plantLayout`'s `WIDE_SHIFT`).
+- **Locked is ONE TANK NO PIPE REACHES, and a READING only** (user, 2026-12-11: "Add locked container again,
+  on the right next to exchanges (no pipes)"; it had left the scene on 2026-12-06 — as a tank on a shelf "it
+  looks disconnected and off in the scene" — and from 2026-12-07 was the vitals' alone, "Vitals is enough"):
+  its tank stands right of Exchanges on the liquid row of the wide plant (`LOCKED_X`) and as the LAST ROW of
+  the tall plant, on a flat slab like Exchanges' (`tankBase`), its contents frozen like a stake (it cannot
+  move), its level the locked set's share and its tag the figure, its name a sign (wide) or the phone's DOM
+  word (tall). No pipe, lock, bracket frame, row, card, hover or commit: `isPlantSubject` still answers
+  false, so it is never a pick target (`SupplyView._syncPickables`) and the holder rung falls through to the
+  plant's pose. The camera's fit box spans it (`plantFit.plantFitBox`).
 - **"Burn" is identifiers-only**: the protocol has no burn operation (`src/data/CLAUDE.md`, "The supply"),
   so nothing in the scene is a flame and the out terminal is "Removed".
 
@@ -963,7 +969,8 @@ that crosses the tier (`_relayPlant`).
   (user, 2026-12-07: "transfer fees needs a curved element"; `elbowed`); a payer-less network's Community
   variant stands `FEE_COM_OFF` clear of it.
 - **The tall plant** is one ROW per container (user, 2026-12-05, option B): liquid tank left, staked tank
-  right, one level staking pipe between; Issued top left and Removed top right, level. The mint header runs
+  right, one level staking pipe between; Issued top left and Removed top right, level; Locked the last row,
+  in the liquid column, nothing between it and the rows above but the groups' gap (2026-12-11). The mint header runs
   down outside the liquid column and each drop turns into its tank's side; the delegators' drop leaves
   Issued sideways and runs down a CHANNEL behind the plane just left of the staked column, a stub into each
   staked tank. Every network's fee line runs level from the Metagraphs tank's side straight across its row
@@ -997,9 +1004,10 @@ that crosses the tier (`_relayPlant`).
 ### The look
 
 - **Every tank is one round GLASS VESSEL** (design round 1, user 2026-12-03: "glass and liquid"): an open
-  cylinder in `TANK_SIZE` on a lit-metal base with a rim band — a round DISH, except EXCHANGES' tanks,
-  which stand on a flat square SLAB (`plantLayout.tankBase`; user, 2026-12-10: the one holder no pipe
-  reaches "can we make this visually more distinct?" → "go for a flat slab base, distance is ok already").
+  cylinder in `TANK_SIZE` on a lit-metal base with a rim band — a round DISH, except the tanks NO PIPE
+  REACHES, Exchanges' and Locked's, which stand on a flat square SLAB (`plantLayout.tankBase`; user,
+  2026-12-10, of Exchanges: "can we make this visually more distinct?" → "go for a flat slab base, distance
+  is ok already"; Locked took the same base when it returned, 2026-12-11).
   The dish paints BEFORE the fill and the glass (render order 0; nothing in a vessel writes depth, so paint
   order is depth — painted last it stood in front of the liquid once the focus lit its trim, user 2026-12-10).
   The glass is `vesselGlass` — unlit, a

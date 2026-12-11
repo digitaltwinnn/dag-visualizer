@@ -66,7 +66,7 @@ export function plantFitBox(L: PlantLayout): FitBox | null {
  *  holder to holder slides along the plant. On a phone's TALL plant a holder is one ROW: UP its own tanks'
  *  height down to its hanging tag, ACROSS its name, its liquid tank and the staked column (whether a stake
  *  stands), so every row is framed at one zoom. `shown` says which tanks stand. Null for a holder with
- *  nothing on the stage (Locked). */
+ *  no tank on the stage. */
 export function holderFitBox(L: PlantLayout, holder: PlantId, shown: (id: PlantId) => boolean): FitBox | null {
   const tall = L.arrangement === "tall";
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];

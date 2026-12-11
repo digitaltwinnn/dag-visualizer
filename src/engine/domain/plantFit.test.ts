@@ -50,8 +50,9 @@ describe("plantFitBox — the plant's box for the camera", () => {
         expect(b!.max[i]).toBeCloseTo(max[i], 6);
       }
     };
-    near(plantFitBox(layoutPlant(["dor", "ded"], "wide")), [-27.35, -4.435, -1.925], [21.625, 22.825, 1.925]);
-    near(plantFitBox(layoutPlant(["dor", "ded"], "tall")), [-10.4, -0.28, -1.925], [12.6, 60.975, 1.925]);
+    // Locked's tank (2026-12-11) is the wide plant's right end and the tall plant's lowest row.
+    near(plantFitBox(layoutPlant(["dor", "ded"], "wide")), [-27.35, -4.435, -1.925], [26.625, 22.825, 1.925]);
+    near(plantFitBox(layoutPlant(["dor", "ded"], "tall")), [-10.4, -0.28, -1.925], [12.6, 69.975, 1.925]);
   });
   it("is null for a layout with no tank", () => {
     expect(plantFitBox({ ...layoutPlant([]), tanks: [] })).toBeNull();
@@ -59,9 +60,9 @@ describe("plantFitBox — the plant's box for the camera", () => {
 });
 
 describe("holderFitBox — a holder's box for the camera", () => {
-  it("is null for a holder with nothing on the stage", () => {
+  it("is null for a holder none of whose tanks stand", () => {
     const L = layoutPlant(["dor"]);
-    expect(holderFitBox(L, "locked", all)).toBeNull();
+    expect(holderFitBox(L, "exchanges", (id) => id !== "liq.exchanges" && id !== "stk.exchanges")).toBeNull();
     expect(holderFitBox(L, "liq.treasury", () => false)).toBeNull();
   });
   it("wide: across the container's own tanks, up every standing tank's height (one zoom for every holder)", () => {
