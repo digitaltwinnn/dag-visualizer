@@ -308,15 +308,29 @@ function ownTable(
   );
 }
 
-/** What a holder receives of each mint, first on its card: its share as the protocol splits it, or none. */
+/** What a holder receives of each mint, first on its card: its share as the protocol splits it, or none.
+ *  A share paid to two classes is a BREAKDOWN, in the card's own section shape (user, 2026-12-11: "add a
+ *  separator between receives and as validators / delegators and present those as a breakdown of the
+ *  total; its unclear they are related"): the heading states the whole share over its hairline, the
+ *  classes stand under it as the Liquid and Staked sections' parts do — each stated (user, 2026-12-10:
+ *  "show how much % for each type"). */
 function MintReceipt({ holder }: { holder: HolderGroup | LiquidTank | "locked" }) {
   const m = mintShareOf(holder);
+  const whole = m ? `${percentWords(m.share, { digits: 0 })} of each mint` : "No share of the mint";
+  if (!m?.parts.length) {
+    return (
+      <FactGroup className="mb-2.5">
+        <Fact label="Receives">{whole}</Fact>
+      </FactGroup>
+    );
+  }
   return (
-    <FactGroup className="mb-2.5">
-      <Fact label="Receives">{m ? `${percentWords(m.share, { digits: 0 })} of each mint` : "No share of the mint"}</Fact>
-      {/* A share paid to two classes states each (user, 2026-12-10: "show how much % for each type"). */}
-      {m?.parts.map((p) => <Fact key={p.as} label={`As ${p.as}`}>{percentWords(p.share, { trim: true })}</Fact>)}
-    </FactGroup>
+    <div className="mb-4">
+      <SectionLabel label="Receives" total={whole} />
+      <FactGroup className="mt-1.5">
+        {m.parts.map((p) => <Fact key={p.as} label={p.as.charAt(0).toUpperCase() + p.as.slice(1)}>{percentWords(p.share, { trim: true })}</Fact>)}
+      </FactGroup>
+    </div>
   );
 }
 
