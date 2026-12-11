@@ -246,6 +246,8 @@ export class SupplyView implements SceneView {
   private readonly _G = plantGround(false, {} as PlantGround);
   /** The frame's opacity on the ground in hand (`FLOW_FRAME_LOOK.op` / `opPaper`, `_restyle`). */
   private _frameOp: number = FLOW_FRAME_LOOK.op;
+  /** The ground is paper (`_restyle`): a fee bead wears its network there. */
+  private _paper = false;
   /** The emphasis or the alpha changed since the last material write. */
   private _dirty = true;
   private _alphaSeen = -1;
@@ -289,9 +291,11 @@ export class SupplyView implements SceneView {
       if (!p) { out.setHex(this._colors.core); trail.copy(out); return 1; }
       // The trail wears the pipe's own colour: a fee line's network, the bead's accent elsewhere.
       if (p.plain) trail.setHex(this._colors.core); else trail.setHex(p.hue);
-      // EVERY BEAD IS $DAG, SO EVERY BEAD IS ONE COLOUR (user, 2026-12-06): a fee line's network is
-      // its pipe's colour and the Fees port's light, not the bead's.
-      out.setHex(this._colors.core);
+      // EVERY BEAD IS $DAG, SO EVERY BEAD IS ONE COLOUR on dark (user, 2026-12-06): a fee line's network
+      // is its pipe's colour and the Fees port's light, not the bead's. ON PAPER A FEE BEAD WEARS ITS
+      // NETWORK (user, 2026-12-11: "it should also have the metagraph color for the fees"): there the
+      // accent bead read too bright against a network's tube.
+      if (this._paper && !p.plain) out.setHex(p.hue); else out.setHex(this._colors.core);
       return Math.min(1, p.presence * p.filterMul + FOCUS_ROWS.supply.boost * p.focus);
     };
     this._markLive = (_slot, pipe, t) => {
@@ -1019,6 +1023,7 @@ export class SupplyView implements SceneView {
     const light = isLightGround(this._colors);
     const G = plantGround(light, this._G);
     this._frameOp = light ? FLOW_FRAME_LOOK.opPaper : FLOW_FRAME_LOOK.op;
+    this._paper = light;
     this._pipework.fitFill = G.fit;
     this._accentC.setHex(structureInk(this._colors));
     this._wordC.setHex(wordInk(this._colors));

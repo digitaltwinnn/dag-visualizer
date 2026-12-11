@@ -49,7 +49,8 @@ export const BEAD_LOOK: Readonly<{
   // `vividLightPaper` lightness (HSL) — a clear cyan, a fee trail's network hue as clear — and the tube
   // it rides pales under it (`PLANT_LOOK.rideLightPaper`). The trail fades back into its PIPE'S OWN
   // colour, never toward the page (`trailCurvePaper` shapes that fade).
-  vividSatPaper: 1, vividLightPaper: 0.4,
+  // 2026-12-11, "the bead front in light mode is too bright": 1 / 0.4 toned to 0.75 / 0.36.
+  vividSatPaper: 0.75, vividLightPaper: 0.36,
 };
 
 /** A pipe's point at `t` (0..1 along its length) into `out`, in the plant's frame. */

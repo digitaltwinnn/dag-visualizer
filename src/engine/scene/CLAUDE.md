@@ -1116,11 +1116,14 @@ that crosses the tier (`_relayPlant`).
   scaled so the time between beads holds. **The mint's rides take the same trip** (user, 2026-12-08: on the
   wide plant "the issued bead animations is much slower than the fee output"): one multiple (`ridePace`)
   runs the longest mint ride in `FEE_TRIP_S`, so the delegators' beads still part together.
-- **Every bead is $DAG, so every bead is one colour** (user, 2026-12-06): the accent on both grounds. **On
+- **Every bead is $DAG, so every bead is one colour** (user, 2026-12-06): the accent — on dark. **On paper a
+  FEE bead wears its network's hue** (user, 2026-12-11: "it should also have the metagraph color for the
+  fees"), the mint's and the staking beads the accent. **On
   paper a bead is VIVID and its tube PALES while it rides** (user, 2026-12-11: "the beads are difficult to
   see because the tubes are dark; when a bead animates can we lighten the pipes a bit and make the beads
   vibrant color"): the bead and its trail's head keep their hue at full saturation and a set lightness
-  (`BEAD_LOOK.vividSatPaper` / `vividLightPaper` — it was the accent deepened toward the foreground ink,
+  (`BEAD_LOOK.vividSatPaper` / `vividLightPaper`, toned down the same day: "the bead front in light mode is
+  too bright" — it was the accent deepened toward the foreground ink,
   2026-12-08), and every tube a bead is in, with the header it runs along (`plantLayout.rideHeader`), gives
   up `PLANT_LOOK.rideLightPaper` of its body and rim, eased in and out (`PlantPipe.ride`). Its TRAIL wears
   the pipe's colour — a fee line's network (user, 2026-12-06) — and on paper fades into the pipe, never the
