@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Empty, Fact, FactGroup, SectionLabel } from "@/components/inspector/parts";
+import { Empty, Fact, FactGroup, Foot, SectionLabel } from "@/components/inspector/parts";
 import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
@@ -233,11 +233,13 @@ export default function VesselBody({ id }: { id: PlantId }) {
   const dated = walletsAt != null && supply != null && supply.stocks.at - walletsAt > HOLDERS_STALE_MS;
   return (
     <>
-      {/* THE MINT LEADS (user, 2026-12-10: "Move 'receives x % of each mint' as the 1st section. If it
-          does not receive a mint, mention that instead"): what this holder is paid of each mint, or that
-          it is paid nothing — `holderCards.mintShareOf`. */}
-      <MintReceipt holder={locked ? "locked" : group ?? tank!} />
+      {/* THE SHARE LEADS, THE MINT IS THE FIRST SECTION (user, 2026-12-11, over the separators: the share
+          bar floated between Receives and Liquid with no heading — it is the card's lead, the summary of
+          the Liquid and Staked sections below; 2026-12-10: "Move 'receives x % of each mint' as the 1st
+          section. If it does not receive a mint, mention that instead"): what this holder is paid of each
+          mint, or that it is paid nothing — `holderCards.mintShareOf`. */}
       <HoldingTop h={h} first={locked ? "Locked" : "Liquid"} liquidStated={own != null} />
+      <MintReceipt holder={locked ? "locked" : group ?? tank!} />
       {/* STACKED, NO TABS (user, 2026-12-07, over the counted tabs: Transfers "remove the tab", and the
           list and the staking "are unrelated to be both tabs next to each other"): the holder's own list
           under its own heading, then its staking. */}
@@ -261,11 +263,13 @@ export default function VesselBody({ id }: { id: PlantId }) {
           <div className="mt-1.5">{locked ? NOTHING_STAKED : stake && <StakeSection s={stake} />}</div>
         </>
       )}
+      {/* THE REFERENCES ARE THE FOOT (user, 2026-12-11: "Source" read as a Staked row): below one
+          hairline, as every card's reference values. */}
       {(dated || sources.length > 0) && (
-        <FactGroup className="mt-2.5">
+        <Foot>
           {dated && <Fact label="Wallets read"><Stamp ms={walletsAt} /></Fact>}
           <HolderSourceFact sources={sources} />
-        </FactGroup>
+        </Foot>
       )}
     </>
   );
@@ -319,13 +323,13 @@ function MintReceipt({ holder }: { holder: HolderGroup | LiquidTank | "locked" }
   const whole = m ? `${percentWords(m.share, { digits: 0 })} of each mint` : "No share of the mint";
   if (!m?.parts.length) {
     return (
-      <FactGroup className="mb-2.5">
+      <FactGroup className="mt-3">
         <Fact label="Receives">{whole}</Fact>
       </FactGroup>
     );
   }
   return (
-    <div className="mb-4">
+    <div className="mt-4">
       <SectionLabel label="Receives" total={whole} />
       <FactGroup className="mt-1.5">
         {m.parts.map((p) => <Fact key={p.as} label={p.as.charAt(0).toUpperCase() + p.as.slice(1)}>{percentWords(p.share, { trim: true })}</Fact>)}
