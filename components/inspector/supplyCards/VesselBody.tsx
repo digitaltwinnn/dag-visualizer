@@ -44,7 +44,7 @@ const stars = <NodeStars count={3} />;
 
 /** The parts that rest on DAGScan's labels alone: with the labels unavailable they are off the stage,
  *  and their cards say why. */
-const LABEL_BORNE: ReadonlySet<string> = new Set(["exchanges", "liq.foundation", "liq.exchanges", "liq.bridge", "stk.exchanges", "stk.bridge", "stk.foundation"]);
+const LABEL_BORNE: ReadonlySet<string> = new Set(["exchanges", "liq.foundation", "liq.exchanges", "liq.bridge", "stk.bridge", "stk.foundation"]);
 /** A wallet pass older than the stocks by more than this is dated on the card. */
 const HOLDERS_STALE_MS = 90_000;
 
@@ -59,11 +59,15 @@ function groupHolding(group: HolderGroup, readings: Readings, holders: HolderPar
   const listed = bracketTanks(group).some((t) => readings.has(t));
   const value = (say: (h: NonNullable<typeof held>) => ReactNode) => (!listed ? absent : held ? say(held) : stars);
   const sr = groupStaked(group, readings);
+  // A group with NO staked tank (Exchanges — user, 2026-12-11: "they will not stake") states no Staked
+  // side — unless its wallets' measured stake is not zero, which the card then says (rule 10: the plant
+  // draws no tank for it, the figure still stands here).
+  const bare = sr === undefined && listed && holders && group !== "team" && holders.staked[group] > 0 ? holders.staked[group] : null;
   return {
     owns: value((h) => figureWords(h.owns)),
     share: value((h) => boundWords(h.owns, sharePercent(h.share))),
     liquid: { amount: held && listed ? held.canSpend.amount : null, words: value((h) => figureWords(h.canSpend)) },
-    staked: {
+    staked: bare != null ? { amount: bare, words: dagAmount(bare) } : {
       amount: sr && !sr.disagree ? sr.amount : null,
       words: sr === undefined ? null : !sr ? stars : sr.disagree ? DISAGREE_WORDS : boundWords(sr, dagAmount(sr.amount)),
     },

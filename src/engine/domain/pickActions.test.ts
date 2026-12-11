@@ -1181,9 +1181,10 @@ describe("plantSelectActions (a holder, the deck or a line on the Supply view's 
       .toEqual([{ kind: "plant", bracket: "deck", part: "fee.dor" }]);
   });
   it("a tank or a valve with no card of its own is its group: it commits, steps up and releases as the bracket does", () => {
-    for (const id of ["liq.exchanges", "stk.exchanges", "valve.exchanges"] as const) {
-      expect(plantSelectActions(id, none)).toEqual([{ kind: "plant", bracket: "exchanges", part: null }]);
-      expect(plantSelectActions(id, { bracket: "exchanges", part: null })).toEqual([{ kind: "plant", bracket: null, part: null }]);
+    for (const id of ["liq.exchanges", "stk.metagraphs", "valve.metagraphs"] as const) {
+      const group = id === "liq.exchanges" ? "exchanges" : "metagraphs";
+      expect(plantSelectActions(id, none)).toEqual([{ kind: "plant", bracket: group, part: null }]);
+      expect(plantSelectActions(id, { bracket: group, part: null })).toEqual([{ kind: "plant", bracket: null, part: null }]);
     }
     // A container's own staked tank and valve open the container, as its liquid tank does.
     expect(plantSelectActions("stk.foundation", { bracket: "team", part: "liq.treasury" })).toEqual([{ kind: "plant", bracket: "team", part: "liq.foundation" }]);

@@ -136,7 +136,15 @@ const SLAB_H = 0.25;
  *  in the words' ink at `op` of the legend's alpha, its dots `dash` long and `gap` apart (world units).
  *  Exchanges and Locked stand outside it, unframed: they are unrelated to the flow and to each other.
  *  Furniture — never picked, never emphasised. */
-const FLOW_FRAME_LOOK: Readonly<{ op: number; dash: number; gap: number }> = { op: 0.55, dash: 0.16, gap: 0.34 };
+const FLOW_FRAME_LOOK: Readonly<{ op: number; opPaper: number; inkPaper: number; dash: number; gap: number }> = { op: 0.55, opPaper: 1, inkPaper: 0.45, dash: 0.16, gap: 0.34 };
+/** THE FRAME ON PAPER (user, 2026-12-11: "the frame line in light mode is too thin, make it a bit more
+ *  visible"): a GL line is one device pixel on every ground, so on paper it is carried by its ink alone —
+ *  at full opacity (`opPaper`) and `inkPaper` of the way from the words' ink to the foreground, where
+ *  dark keeps the words' ink at `op`. */
+const frameInk = (colors: SceneColors): number =>
+  isLightGround(colors) ? _frameC.setHex(wordInk(colors)).lerp(_frameFg.setHex(colors.fg), FLOW_FRAME_LOOK.inkPaper).getHex() : wordInk(colors);
+const frameOp = (colors: SceneColors): number => (isLightGround(colors) ? FLOW_FRAME_LOOK.opPaper : FLOW_FRAME_LOOK.op);
+const _frameC = new THREE.Color(), _frameFg = new THREE.Color();
 
 /** One drawn unit the emphasis reaches (`plantEmphasis.PlantUnit`): a tank, a bracket's pick slab, a pipe
  *  or a port. */
@@ -475,7 +483,7 @@ export class SupplyView implements SceneView {
         new THREE.Vector3(fb.max[0], fb.max[1], fz), new THREE.Vector3(fb.min[0], fb.max[1], fz),
       ]);
       this._geo.push(fgeo);
-      const fmat = new THREE.LineDashedMaterial({ color: wordInk(this._colors), transparent: true, opacity: 0, depthWrite: false, dashSize: FLOW_FRAME_LOOK.dash, gapSize: FLOW_FRAME_LOOK.gap }); // event-time
+      const fmat = new THREE.LineDashedMaterial({ color: frameInk(this._colors), transparent: true, opacity: 0, depthWrite: false, dashSize: FLOW_FRAME_LOOK.dash, gapSize: FLOW_FRAME_LOOK.gap }); // event-time
       const line = this._frameLine = new THREE.LineLoop(fgeo, fmat); // event-time
       line.computeLineDistances();
       line.frustumCulled = false;
@@ -1062,7 +1070,7 @@ export class SupplyView implements SceneView {
     this._dirty = false;
     const a = this._furnA, la = this._fades.alpha, pa = this._pipeA;
     for (const sg of this._signs) (sg.material as THREE.MeshBasicMaterial).opacity = SIGN.op * la;
-    if (this._frameLine) (this._frameLine.material as THREE.LineDashedMaterial).opacity = FLOW_FRAME_LOOK.op * la;
+    if (this._frameLine) (this._frameLine.material as THREE.LineDashedMaterial).opacity = frameOp(this._colors) * la;
     // A STAKED TANK'S LOCK ANSWERS ITS TANK (user, 2026-12-08: "dim/highlight the lock icon as well"):
     // it steps back with the vessel's presence and turns from the words' ink to the accent with its
     // eased focus, the vessel's own two channels — so a lit holder's lock lights with it.
@@ -1175,7 +1183,7 @@ export class SupplyView implements SceneView {
    *  dark, the page on paper), its unbonding band part-way back. */
   private _restyle(): void {
     for (const sg of this._signs) retintSign(sg, this._colors);
-    if (this._frameLine) (this._frameLine.material as THREE.LineDashedMaterial).color.setHex(wordInk(this._colors));
+    if (this._frameLine) (this._frameLine.material as THREE.LineDashedMaterial).color.setHex(frameInk(this._colors));
     // THE GROUND IS DECIDED HERE, ONCE PER THEME FLIP: the frame reads `_light` and the look's own
     // numbers, never `isLightGround` again.
     const light = this._light = isLightGround(this._colors);

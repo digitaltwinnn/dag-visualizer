@@ -33,9 +33,15 @@ export type LiquidTank =
   | "metagraphs"
   | "community";
 
-/** EVERY LIQUID TANK, ONCE (each has its staked tank under it): the holder partition's keys, the
- *  tanks the holder groups read and the plant's per-tank timers all walk this one list. */
+/** EVERY LIQUID TANK, ONCE: the holder partition's keys, the tanks the holder groups read and the
+ *  plant's per-tank timers all walk this one list. */
 export const LIQUID_TANKS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
+
+/** THE TANKS THAT STAKE — every liquid tank but Exchanges' (user, 2026-12-11: "there is no staked tank
+ *  required (they will not stake, like locked also won't stake)"): each has its staked tank and its
+ *  staking pipe. Exchanges holds liquid $DAG alone, outside the flow like Locked. */
+export type StakingTank = Exclude<LiquidTank, "exchanges">;
+export const STAKING_TANKS: readonly StakingTank[] = ["treasury", "stardust", "foundation", "bridge", "metagraphs", "community"];
 
 /** The team's four containers. THE BRIDGE IS THE TEAM'S (user, 2026-12-05: "The bridge is also owned by
  *  the team … add it to the right on their shelf" — his statement; the wallets themselves are DAGScan's

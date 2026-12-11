@@ -35,8 +35,7 @@ const W = 512 * SS, H = 64 * SS;
 
 /** A STAKED TANK'S LOCK (user, 2026-12-08: "lock icon too small, should be much more clear (perhaps even
  *  large and next to the container"): lucide's `lock`, the app's one glyph set, `size` world units square
- *  centred at (`x`, `y`, `z`), white ink tinted by the material like every sign. A heavier stroke on
- *  paper, as the words take a heavier weight there. */
+ *  centred at (`x`, `y`, `z`), white ink tinted by the material like every sign, at `LOCK_STROKE`. */
 export function makeLock(colors: SceneColors, x: number, y: number, z: number, size: number): THREE.Mesh {
   const c = document.createElement("canvas");
   c.width = c.height = LOCK_CANVAS;
@@ -50,11 +49,14 @@ export function makeLock(colors: SceneColors, x: number, y: number, z: number, s
   mesh.position.set(x, y, z);
   mesh.renderOrder = 4;
   const ctx = c.getContext("2d")!;
-  drawLock(ctx, LOCK_CANVAS * 0.08, LOCK_CANVAS / 2, LOCK_CANVAS * 0.84, isLightGround(colors) ? 2.4 : 2);
+  drawLock(ctx, LOCK_CANVAS * 0.08, LOCK_CANVAS / 2, LOCK_CANVAS * 0.84, isLightGround(colors) ? LOCK_STROKE.paper : LOCK_STROKE.dark);
   tex.needsUpdate = true;
   return mesh;
 }
 const LOCK_CANVAS = 128 * SS;
+/** THE LOCK'S STROKE, in lucide's 24-unit box (its own is 2): lighter than the glyph set's (user,
+ *  2026-12-11: "The locked icon is too thick/bold"), a little heavier on paper as the words are. */
+const LOCK_STROKE: Readonly<{ dark: number; paper: number }> = { dark: 1.4, paper: 1.7 };
 
 /** Lucide's `lock` (24-unit box, `stroke`-unit stroke), `px` square, its left at `x`, centred on `cy`. */
 function drawLock(ctx: CanvasRenderingContext2D, x: number, cy: number, px: number, stroke = 2): void {

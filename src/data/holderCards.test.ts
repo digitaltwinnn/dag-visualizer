@@ -71,7 +71,8 @@ describe("the holder cards' facts", () => {
   });
   it("a group's staked reading sums its staked tanks; Team's is its three containers'", () => {
     expect(groupStaked("team", R)).toEqual({ amount: 19e6, share: 19e6 / S.ledger });
-    expect(groupStaked("exchanges", R)).toEqual({ amount: 0, share: 0 });
+    expect(groupStaked("exchanges", R)).toBeUndefined(); // no staked tank (user, 2026-12-11)
+    expect(groupStaked("metagraphs", R)).toEqual({ amount: 0, share: 0 });
     expect(groupStaked("team", new Map())).toBeUndefined(); // off the stage
     const cold = partitionHolders(S, WALLETS.map((x) => ({ ...x, staked: null, accrued: null, unbonding: null })), true, { metagraphs: METAS });
     expect(groupStaked("team", tankReadings(S, cold))).toBeNull(); // not read yet

@@ -1,6 +1,6 @@
 import { MINT_CLASSES } from "@/src/data/supplyFacts";
 import { communityLine, type PartId, type PipeId } from "@/src/engine/domain/plantLayout";
-import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
+import type { HolderGroup, StakingTank } from "@/src/data/supplyFacts";
 import type { PlaceOf } from "@/src/data/supplyTransfers";
 import type { MetagraphWallet } from "@/src/data/holderGroups";
 import type { SnapshotExact } from "@/src/data/types";
@@ -108,7 +108,7 @@ export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyE
     if (exact.staking) out.push(...stakingEvents(exact.staking, ctx.placeOf));
     for (const p of exact.payouts ?? []) {
       const g = stakeGroup(ctx.placeOf, p.address);
-      if (p.amount > 0) out.push({ pipe: `payout.${g}`, amount: p.amount, part: `valve.${g}`, kind: "payout", source: p.address });
+      if (g && p.amount > 0) out.push({ pipe: `payout.${g}`, amount: p.amount, part: `valve.${g}`, kind: "payout", source: p.address });
     }
   }
   push("burn.header", exact.totalFee / DATUM + transfers, "deck");
@@ -116,31 +116,37 @@ export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyE
 }
 
 /** The staked tank a staking wallet counts in: its placement's own tank (a team wallet's container),
- *  an address the placement does not know being an unnamed wallet (Community). */
-const stakeGroup = (placeOf: PlaceOf, address: string): LiquidTank => placeOf(address)?.tank ?? "community";
+ *  an address the placement does not know being an unnamed wallet (Community). An EXCHANGE wallet's
+ *  staking event rides no pipe: Exchanges has no staked tank (`STAKING_TANKS`; user, 2026-12-11: "they
+ *  will not stake"), and a bead drawn on another holder's pipe would misplace it — the event is left out
+ *  of the plant (rule 10), its amount still the cards' (`HolderPartition.staked`). */
+const stakeGroup = (placeOf: PlaceOf, address: string): StakingTank | null => {
+  const tank = placeOf(address)?.tank ?? "community";
+  return tank === "exchanges" ? null : tank;
+};
 
 function stakingEvents(s: NonNullable<SnapshotExact["staking"]>, placeOf: PlaceOf): SupplyEvent[] {
   const out: SupplyEvent[] = [];
   const amountOk = (v: number) => Number.isFinite(v) && v > 0;
   for (const l of s.locks) {
     const g = stakeGroup(placeOf, l.source);
-    if (amountOk(l.amount)) out.push({ pipe: `lock.${g}`, amount: l.amount, part: `valve.${g}`, kind: "lock", source: l.source });
+    if (g && amountOk(l.amount)) out.push({ pipe: `lock.${g}`, amount: l.amount, part: `valve.${g}`, kind: "lock", source: l.source });
   }
   for (const l of s.collateral.locks) {
     const g = stakeGroup(placeOf, l.source);
-    if (amountOk(l.amount)) out.push({ pipe: `lock.${g}`, amount: l.amount, part: `valve.${g}`, kind: "collateral", source: l.source });
+    if (g && amountOk(l.amount)) out.push({ pipe: `lock.${g}`, amount: l.amount, part: `valve.${g}`, kind: "collateral", source: l.source });
   }
   for (const u of s.unlocks ?? []) {
     const g = stakeGroup(placeOf, u.source);
-    if (amountOk(u.amount)) out.push({ pipe: `payout.${g}`, amount: u.amount, part: `valve.${g}`, kind: "unlock", source: u.source });
+    if (g && amountOk(u.amount)) out.push({ pipe: `payout.${g}`, amount: u.amount, part: `valve.${g}`, kind: "unlock", source: u.source });
   }
   for (const d of s.delegations) {
     const g = stakeGroup(placeOf, d.source);
-    out.push({ pipe: `lock.${g}`, amount: 0, part: `valve.${g}`, kind: "delegation", node: d.node, source: d.source });
+    if (g) out.push({ pipe: `lock.${g}`, amount: 0, part: `valve.${g}`, kind: "delegation", node: d.node, source: d.source });
   }
   for (const w of s.withdrawals) {
     const g = stakeGroup(placeOf, w.source);
-    out.push({ pipe: `lock.${g}`, amount: 0, part: `stk.${g}`, kind: "withdrawal", source: w.source, stakeRef: w.stakeRef });
+    if (g) out.push({ pipe: `lock.${g}`, amount: 0, part: `stk.${g}`, kind: "withdrawal", source: w.source, stakeRef: w.stakeRef });
   }
   return out;
 }

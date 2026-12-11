@@ -23,7 +23,7 @@ describe("plantName — the plant's one home for its words", () => {
     expect(plantName("liq.community")).toBe("Community");
     expect(plantName("stk.foundation")).toBe("Team Foundation staked");
     expect(plantName("stk.community")).toBe("Community staked");
-    expect(plantName("valve.exchanges")).toBe("Exchanges staking");
+    expect(plantName("valve.metagraphs")).toBe("Metagraphs staking");
     expect(plantName("drop.protocol")).toBe("Mint to Treasury");
     expect(plantName("drop.stardust")).toBe("Mint to Stardust");
     expect(plantName("drop.validators")).toBe("Mint to validators");

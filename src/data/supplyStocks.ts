@@ -38,7 +38,7 @@
 // the planes may exceed the held ledger by that much, which is expected, not a mismatch, and nothing
 // clamps or flags it.
 import { familyOf, tailOf, type PlantId } from "@/src/engine/domain/plantLayout";
-import { LIQUID_TANKS, type LiquidTank } from "./supplyFacts";
+import { LIQUID_TANKS, STAKING_TANKS, type LiquidTank } from "./supplyFacts";
 import { compactDag, percentWords } from "@/src/util/format";
 
 export type SupplyStocks = {
@@ -130,16 +130,18 @@ export type HolderLevels = {
 export const READ_TANKS = ["liq.community", "stk.community", "locked"] as const satisfies readonly PlantId[];
 
 /** Every tank the holder groups read, in the plant's order: the seven liquid tanks, the staked tank
- *  under each, Locked. */
+ *  under each tank that stakes (`STAKING_TANKS` — Exchanges has none, user 2026-12-11; its wallets'
+ *  stake, if one ever lands, stays measured in `HolderPartition.staked.exchanges` and the Holders card
+ *  states it), Locked. */
 export const HOLDER_TANKS: readonly PlantId[] = [
   ...LIQUID_TANKS.map((t): PlantId => `liq.${t}`),
-  ...LIQUID_TANKS.map((t): PlantId => `stk.${t}`),
+  ...STAKING_TANKS.map((t): PlantId => `stk.${t}`),
   "locked",
 ];
 
 /** The tanks whose membership rests on DAGScan's labels alone: off the stage when the labels cannot
  *  be read (folded into Community, never drawn as a zero). */
-const LABEL_TANKS: ReadonlySet<PlantId> = new Set<PlantId>(["liq.exchanges", "liq.bridge", "liq.foundation", "stk.exchanges", "stk.bridge", "stk.foundation"]);
+const LABEL_TANKS: ReadonlySet<PlantId> = new Set<PlantId>(["liq.exchanges", "liq.bridge", "liq.foundation", "stk.bridge", "stk.foundation"]);
 
 /** One tank's reading: its amount in $DAG and its share of the LEDGER supply (0..1). `floor` marks a
  *  sum some of whose wallets were not read: it is "at least" that. `ceiling` marks a REMAINDER some of

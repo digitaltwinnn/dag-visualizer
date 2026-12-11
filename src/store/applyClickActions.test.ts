@@ -416,7 +416,7 @@ describe("plant action", () => {
   });
   it("a release drops both fields and the slot", () => {
     applyClickActions([{ kind: "plant", bracket: "exchanges", part: null }]);
-    applyClickActions([{ kind: "plant", bracket: "exchanges", part: "stk.exchanges" }]);
+    applyClickActions([{ kind: "plant", bracket: "community", part: "stk.community" }]);
     applyClickActions([{ kind: "plant", bracket: null, part: null }]);
     const st = useStore.getState();
     expect(st.plantBracket).toBeNull();

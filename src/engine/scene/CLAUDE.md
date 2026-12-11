@@ -928,7 +928,7 @@ words, so a ruling that moves a pipe gets a test that says so.
   it again like any other container"; it had left the scene on 2026-12-06 — as a tank on a shelf "it looks
   disconnected and off in the scene" — and from 2026-12-07 to 12-11 was the vitals' alone, "Vitals is
   enough"): its tank stands STACKED UNDER EXCHANGES' liquid tank, in the staked row's place, on the wide
-  plant (`STK_X`; user, the same evening, design option B reversed: "Exchanges & locked stacked (no frame,
+  plant (user, the same evening, design option B reversed: "Exchanges & locked stacked (no frame,
   they are also unrelated)" — it stood one column right of Exchanges, on the liquid row, that morning) and
   as the LAST ROW of the tall plant, on a flat slab like Exchanges' (`tankBase`), its contents frozen like a
   stake (it cannot move), its level the locked set's share and its tag the figure, its name a sign (wide,
@@ -936,11 +936,11 @@ words, so a ruling that moves a pipe gets a test that says so.
   (tall). No pipe, lock or bracket frame — but its shell picks, hovers (the hover card) and commits
   (`isPlantSubject`), the callout meets its rim as a group's liquid tank's, the holder rung frames it
   (`plantFit.holderFitBox`), and the Holders card and the explorer's row are its. The camera's fit box
-  spans it (`plantFit.plantFitBox`). **Exchanges' own staked tank is DISPLACED one pitch right** on the
-  staked row (it may stake, and stands only at a measured stake — today none): its staking pipe DOGLEGS to
-  it (down to the gap's middle, across, down; `placeWide`'s `valve`), the staked header's stub reaches it
-  there, and Exchanges' bracket frame spans its liquid level alone, so a stake that lands is never drawn
-  through Locked and a click under Locked's base never picks Exchanges.
+  spans it (`plantFit.plantFitBox`). **Exchanges has NO staked tank** (`STAKING_TANKS`;
+  user, 2026-12-11: "there is no staked tank required (they will not stake, like locked also won't stake)" —
+  for an hour it had one displaced a pitch right with a dogleg pipe): no staking pipe, no stub, no lock, its
+  bracket frame its liquid level alone on both plants; an exchange wallet's staking event rides no pipe
+  (`supplyEvents.stakeGroup`), and its measured stake, should one land, is the Holders card's line alone.
 - **THE FLOW IS FRAMED, THE TWO OUTSIDE IT ARE NOT** (user, 2026-12-11: "issues -> removed is a ecosystem
   so that gets the frame. Exchanges & locked stacked (no frame, they are also unrelated)" — of four design
   options in the brainstorming companion, B with the frame moved from the pair to the flow): ONE DOTTED,
@@ -950,8 +950,12 @@ words, so a ruling that moves a pipe gets a test that says so.
   layout data; `plantFit.outsideFlow` says what is left out: Exchanges' tanks and valve, Locked). The view
   draws it (`SupplyView`'s `_frameLine`, `FLOW_FRAME_LOOK`: a `LineDashedMaterial` in the words' ink,
   fading on the legend's alpha with the signs) and never picks or emphasises it: furniture. Exchanges
-  stands a pad past the frame's right edge (`LIQ_X.exchanges`, 16.6 — at 15.5 the edge met its tank); on
-  the phone the frame ends above Exchanges' row. The camera's fit box holds the frame.
+  stands well past the frame's right edge (`LIQ_X.exchanges`, 22.2 world — at 15.5 the edge met its tank, at
+  16.6 its slab still touched the line on screen, user: "it touches the line"); on the phone the frame ends
+  above Exchanges' row. The camera's fit box holds the frame. **On paper the line is carried by its ink**
+  (`frameInk` / `frameOp`, `FLOW_FRAME_LOOK.opPaper` / `inkPaper`; user: "the frame line in light mode is
+  too thin"): a GL line is one device pixel on every ground, so there it runs at full opacity, part-way from
+  the words' ink to the foreground.
 - **"Burn" is identifiers-only**: the protocol has no burn operation (`src/data/CLAUDE.md`, "The supply"),
   so nothing in the scene is a flame and the out terminal is "Removed".
 
@@ -1160,7 +1164,8 @@ that crosses the tier (`_relayPlant`).
     (perhaps even large and next to the container …)", then "a bit larger and placed more to the top of the
     container"): lucide's lock (`PlantSign.makeLock`, `PlantLayout.locks` / `lockSize`), its top
     `LOCK_MARK.top` under the rim and measured from the rim band, where Team's columns leave more room than
-    at the bases; on the phone the fee bundle stands clear of it (`TALL.rise0`). It ANSWERS ITS TANK ("dim/
+    at the bases, its stroke lighter than lucide's own (`PlantSign.LOCK_STROKE`; user, 2026-12-11: "too
+    thick/bold"); on the phone the fee bundle stands clear of it (`TALL.rise0`). It ANSWERS ITS TANK ("dim/
     highlight the lock icon as well"): it steps back with the vessel's presence and turns from the words'
     ink to the accent with its focus. **No row or column is named "Liquid" or "Staked", and no row rule is
     drawn** (user, 2026-12-08: "can you place the liquid/staked text elsewhere so we can zoom in the

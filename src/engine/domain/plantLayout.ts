@@ -2,24 +2,25 @@
  * The Supply view's plant, as pure layout: the tanks, the brackets that frame them, the pipes that
  * join them and the anchors a card or a bead reads. Two arrangements of one plant (`PlantArrangement`):
  * the WIDE plant is three levels stacked straight up on one z — the flow deck on top (Issued left,
- * Removed right), the liquid tanks under it, each staked tank directly beneath its liquid tank; the
- * TALL plant (a phone) is one row per container. Locked is one tank no pipe reaches (wide: under
- * Exchanges, in the staked row's place; tall: the last row). Each arrangement is a `Placement` (`placeWide`, `placeTall`) — where things stand and the routes that are its own — and ONE
+ * Removed right), the liquid tanks under it, each staked tank directly beneath its liquid tank (the
+ * tanks that stake, `STAKING_TANKS`: Exchanges has none); the TALL plant (a phone) is one row per
+ * container. Locked is one tank no pipe reaches (wide: under Exchanges, in the staked row's place;
+ * tall: the last row). Each arrangement is a `Placement` (`placeWide`, `placeTall`) — where things stand and the routes that are its own — and ONE
  * assembler (`assemblePlant`) builds the layout from either. Coordinates are plain tuples; the
  * distances are tuned live.
  * Consumed by the scene adapter, the selection table, the bead system and the holder groups.
  */
-import type { HolderGroup, LiquidTank, MintClass } from "@/src/data/supplyFacts";
+import { STAKING_TANKS, type HolderGroup, type LiquidTank, type MintClass, type StakingTank } from "@/src/data/supplyFacts";
 
 export type Vec3 = readonly [number, number, number];
 
 export type BracketId = "deck" | HolderGroup | "locked";
 export type PartId =
   | `liq.${LiquidTank}`
-  | `stk.${LiquidTank}`
+  | `stk.${StakingTank}`
   | `drop.${MintClass}`
   | `fee.${string}`
-  | `valve.${LiquidTank}`;
+  | `valve.${StakingTank}`;
 export type PlantId = BracketId | PartId;
 /** The deck's two terminals: where $DAG enters the plant (the mint) and where it leaves (the fees). */
 export type IoId = "io.in" | "io.out";
@@ -41,8 +42,8 @@ export type PipeId =
   | `drop.${MintClass}`
   | `fee.${string}`
   | "burn.header"
-  | `lock.${LiquidTank}`
-  | `payout.${LiquidTank}`;
+  | `lock.${StakingTank}`
+  | `payout.${StakingTank}`;
 
 export type TankSlot = {
   id: PlantId;
@@ -208,22 +209,22 @@ const DECK_Z = PLANT_Z;
 const WIDE_SHIFT = 4.2;
 const shifted = <K extends string>(xs: Record<K, number>): Record<K, number> =>
   Object.fromEntries(Object.entries<number>(xs).map(([k, v]) => [k, v + WIDE_SHIFT])) as Record<K, number>;
-const COL_X: Record<HolderGroup, number> = shifted({ team: -15, community: -0.5, metagraphs: 6.5, exchanges: 16.6 });
-// Exchanges stands a frame's pad past the flow's frame (`plantFit.FLOW_FRAME`), which ends past Removed's
-// words (16.6: at 15.5 the frame's edge met its tank).
+const COL_X: Record<HolderGroup, number> = shifted({ team: -15, community: -0.5, metagraphs: 6.5, exchanges: 18 });
+// Exchanges stands well past the flow's frame (`plantFit.FLOW_FRAME`), which ends past Removed's words:
+// at 15.5 the frame's edge met its tank, at 16.6 its slab still touched the line on screen (user,
+// 2026-12-11: "Move exchanges & locked to the right (it touches the line)").
 const LIQ_X: Record<LiquidTank, number> = shifted({
   treasury: -22.5, stardust: -17.5, foundation: -12.5, bridge: -7.5,
-  community: -0.5, metagraphs: 6.5, exchanges: 16.6,
+  community: -0.5, metagraphs: 6.5, exchanges: 18,
 });
 /** EXCHANGES AND LOCKED STAND STACKED (user, 2026-12-11, design option B reversed: "Exchanges & locked
  *  stacked (no frame, they are also unrelated)" — Locked had stood one column right of Exchanges, on the
  *  liquid row, since that morning): the two tanks no pipe reaches are one column, Exchanges' liquid tank
  *  over Locked in the STAKED ROW'S place, so the plant spends no second column on holders outside the
- *  flow. Exchanges' own staked tank — it may stake, and stands only at a measured stake — takes the place
- *  Locked gave up, one pitch right on the staked row (`STK_X`), its staking pipe doglegging to it, so a
- *  stake that lands can never be drawn through Locked. Every other staked tank stands under its liquid
- *  tank. */
-const STK_X: Record<LiquidTank, number> = { ...LIQ_X, exchanges: LIQ_X.exchanges + 5 };
+ *  flow. Exchanges has NO staked tank (`STAKING_TANKS`; user, the same evening: "there is no staked tank
+ *  required (they will not stake, like locked also won't stake)" — a displaced one with a dogleg pipe
+ *  stood for an hour), so nothing of its own competes for the place. Every staked tank stands under its
+ *  liquid tank. */
 // THE STAKING PIPE GOES DOWN FIRST (user, 2026-12-05: "move the mint a bit to the left, so that the
 // pipes for staking can go down first and stay under the 2nd shelf"): Issued stands left of Team's
 // columns and the delegators' drop is the header's FIRST, straight down outside the columns to the
@@ -317,7 +318,8 @@ export const PARTS_OF: Record<BracketId, readonly PartId[]> = {
     "stk.treasury", "stk.stardust", "stk.foundation", "stk.bridge",
     "valve.treasury", "valve.stardust", "valve.foundation", "valve.bridge",
   ],
-  exchanges: ["liq.exchanges", "stk.exchanges", "valve.exchanges"],
+  // Exchanges holds liquid $DAG alone: no staked tank, no valve (`STAKING_TANKS`).
+  exchanges: ["liq.exchanges"],
   metagraphs: ["liq.metagraphs", "stk.metagraphs", "valve.metagraphs"],
   community: ["liq.community", "stk.community", "valve.community"],
   locked: [],
@@ -378,7 +380,7 @@ export function pipeSubject(pipe: PipeId): PlantId {
   if (pipe === "mint.header" || pipe === "burn.header") return "deck";
   if (isCommunityLine(pipe)) return pipe.slice(0, -COMMUNITY_SUFFIX.length) as PlantId;
   const family = familyOf(pipe);
-  if (family === "lock" || family === "payout") return `valve.${tailOf(pipe) as LiquidTank}`;
+  if (family === "lock" || family === "payout") return `valve.${tailOf(pipe) as StakingTank}`;
   return pipe as PlantId;
 }
 
@@ -428,8 +430,7 @@ export function bracketOf(id: PartId): BracketId {
  *  them (the note above `COL_X`) — so their vessels are of another kind at a glance, the glass and the
  *  level rule the same. */
 export function tankBase(id: PlantId): "dish" | "slab" {
-  if (id === "locked") return "slab";
-  return !isBracketId(id) && (familyOf(id) === "liq" || familyOf(id) === "stk") && bracketOf(id) === "exchanges" ? "slab" : "dish";
+  return id === "liq.exchanges" || id === "locked" ? "slab" : "dish";
 }
 
 export function cardKindOf(id: PlantId): "vessel" | "flow" | "deck" {
@@ -470,7 +471,7 @@ export function cardPartsOf(bracket: BracketId, feeNets: readonly string[]): rea
  *  the container. Null for every id that is not a container. */
 export function containerStakeOf(id: PlantId): PlantId | null {
   if (isBracketId(id) || familyOf(id) !== "liq" || cardPartOf(id) == null) return null;
-  return `stk.${tailOf(id) as LiquidTank}`;
+  return `stk.${tailOf(id) as StakingTank}`;
 }
 
 /** THE TANKS A PIPE STARTS OR ENDS ON — what makes it one of a container's pipes (user, 2026-12-05:
@@ -483,12 +484,12 @@ export function pipeTanks(pipe: PipeId): readonly PartId[] {
   if (pipe === "mint.header") return MINT_CLASSES.flatMap((c) => pipeTanks(`drop.${c}`));
   if (pipe === "burn.header") return ["liq.community", "liq.metagraphs"];
   const family = familyOf(pipe), name = tailOf(pipe);
-  if (family === "lock" || family === "payout") return [`liq.${name as LiquidTank}`, `stk.${name as LiquidTank}`];
+  if (family === "lock" || family === "payout") return [`liq.${name as StakingTank}`, `stk.${name as StakingTank}`];
   if (family === "fee") return [pipe === "fee.transfers" || isCommunityLine(pipe) ? "liq.community" : "liq.metagraphs"];
   if (pipe === "drop.protocol") return ["liq.treasury"];
   if (pipe === "drop.stardust") return ["liq.stardust"];
   if (pipe === "drop.validators") return ["liq.community"];
-  return (Object.keys(LIQ_X) as LiquidTank[]).map((t): PartId => `stk.${t}`);
+  return STAKING_TANKS.map((t): PartId => `stk.${t}`);
 }
 
 /** THE TANK A BEAD'S RIDE ENDS IN, which lights as the bead enters it (user, 2026-12-06: "When a bead
@@ -499,7 +500,7 @@ export function pipeTanks(pipe: PipeId): readonly PartId[] {
 export function rideEnd(ride: RideId): PartId | null {
   const at = ride.indexOf(">");
   if (at >= 0) return ride.slice(at + 1) as PartId;
-  const family = familyOf(ride), name = tailOf(ride) as LiquidTank;
+  const family = familyOf(ride), name = tailOf(ride) as StakingTank;
   if (family === "lock") return `stk.${name}`;
   if (family === "payout") return `liq.${name}`;
   if (family === "drop" && ride !== "drop.delegators") return pipeTanks(ride as PipeId)[0] ?? null;
@@ -625,7 +626,7 @@ export function stubStands(piece: { serves: readonly PlantId[]; unless?: readonl
  *  there is no tank for it to lock into or pay out of. */
 export function valveTankOf(id: PlantId): PlantId | null {
   if (familyOf(id) !== "valve") return null;
-  return `stk.${tailOf(id) as LiquidTank}`;
+  return `stk.${tailOf(id) as StakingTank}`;
 }
 
 /** The most scale marks a tank carries. */
@@ -803,10 +804,10 @@ type MintDrop = { c: MintClass; at: Vec3; down: Vec3[]; end?: boolean };
  *  `stubsFirst`: the stubs are listed before the channel's pieces, else row by row — the order the scene
  *  builds their tubes in, kept as each arrangement has it. */
 type StakedChannel = {
-  rows: readonly LiquidTank[];
+  rows: readonly StakingTank[];
   start: Vec3;
-  junction: (t: LiquidTank) => Vec3;
-  end: (t: LiquidTank) => Vec3;
+  junction: (t: StakingTank) => Vec3;
+  end: (t: StakingTank) => Vec3;
   run: Vec3;
   branch: Vec3;
   meet?: Vec3;
@@ -846,7 +847,7 @@ type Placement = {
   /** The deck's two frames and its anchor. */
   deck: { in: { min: Vec3; max: Vec3 }; out: { min: Vec3; max: Vec3 }; at: Vec3 };
   /** A container's staking pipe (liquid to staked) and its valve anchor. */
-  valve: (t: LiquidTank) => { run: Vec3[]; at: Vec3 };
+  valve: (t: StakingTank) => { run: Vec3[]; at: Vec3 };
   signs: PlantLayout["signs"];
   label: (t: TankSlot) => Vec3;
   terminalLabel: (t: Terminal) => Vec3;
@@ -874,21 +875,24 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   const pieces: PlantLayout["pieces"] = [];
   const stubs: PlantLayout["stubs"] = [];
 
-  // Every liquid tank, then one staked tank for each: Team's four containers each have their own.
-  for (const plane of ["liquid", "staked"] as const) {
-    for (const t of all) {
-      const id: PlantId = plane === "liquid" ? `liq.${t}` : `stk.${t}`;
-      const { x, y } = P.tank(t, plane);
-      tanks.push({ id, x, y, z: PLANT_Z, w, h, d, plane });
-      anchors.set(id, [x, y + h, PLANT_Z]);
-    }
+  // Every liquid tank, then one staked tank for each tank that stakes (`STAKING_TANKS`: Team's four
+  // containers each have their own; Exchanges none).
+  for (const t of all) {
+    const { x, y } = P.tank(t, "liquid");
+    tanks.push({ id: `liq.${t}`, x, y, z: PLANT_Z, w, h, d, plane: "liquid" });
+    anchors.set(`liq.${t}`, [x, y + h, PLANT_Z]);
+  }
+  for (const t of STAKING_TANKS) {
+    const { x, y } = P.tank(t, "staked");
+    tanks.push({ id: `stk.${t}`, x, y, z: PLANT_Z, w, h, d, plane: "staked" });
+    anchors.set(`stk.${t}`, [x, y + h, PLANT_Z]);
   }
   // LOCKED IS ONE TANK NO PIPE REACHES (user, 2026-12-11: "Add locked container again, on the right next
   // to exchanges (no pipes)" — it left the scene on 2026-12-06, when as a tank on a shelf it read as a
   // disconnected holder; stacked under Exchanges the same evening, `STK_X`): the protocol's locked set
   // takes no mint, pays no fee and sends nothing, so it stands outside the flow with no pipe, no valve
   // and no staked tank, frozen like a stake (it cannot move) and on a slab like Exchanges' (`tankBase`:
-  // no pipe reaches either). A holder like any other
+  // no pipe reaches either; neither stakes). A holder like any other
   // (user, same day: "treat it again like any other container"): its tank picks, hovers and commits
   // (`isPlantSubject`), its card the Holders card, its row the explorer's.
   tanks.push({ id: "locked", x: P.locked.x, y: P.locked.y, z: PLANT_Z, w, h, d, plane: "locked" });
@@ -976,7 +980,7 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   // ONE STAKING PIPE PER CONTAINER (user, 2026-12-06: "use one pipe (it can just flow in two directions
   // if needed)"): an unstake rides it back (`reverse`).
   const reverse: PlantLayout["reverse"] = new Map();
-  for (const t of all) {
+  for (const t of STAKING_TANKS) {
     const v = P.valve(t);
     pipes.set(`lock.${t}`, v.run);
     reverse.set(`payout.${t}`, `lock.${t}`);
@@ -1017,7 +1021,7 @@ function placeWide(feeNets: readonly string[]): Placement {
   // valve runs), meeting the drop at its left end: the staking pipe goes down first (2026-12-05).
   const dx = DROP_X.delegators, hz = DECK_Z + STAKED_HEADER_DZ;
   // Each stub stands left of its column's middle, clear of the staking pipe (`STAKED_STUB_DX`).
-  const stubX = (t: LiquidTank) => STK_X[t] - STAKED_STUB_DX;
+  const stubX = (t: StakingTank) => LIQ_X[t] - STAKED_STUB_DX;
 
   // The deck's outflow. Every line RISES STRAIGHT into the collector (`feeCollectorAcross`, 2026-12-07)
   // — no lane, no bend: the networks' from the Metagraphs tank, the transfers' from Community's out
@@ -1048,8 +1052,8 @@ function placeWide(feeNets: readonly string[]): Placement {
   for (const g of GROUPS) {
     const cols = cardPartsOf(g, feeNets);
     if (cols.length) for (const c of cols) signs.push({ name: c, at: [LIQ_X[tailOf(c) as LiquidTank], signY, front], align: "center" });
-    // EXCHANGES' SIGN STANDS UNDER ITS OWN TANK'S TAG, between it and Locked (the stack, `STK_X`): under
-    // the staked row it would name Locked's tank.
+    // EXCHANGES' SIGN STANDS UNDER ITS OWN TANK'S TAG, between it and Locked (the stack): under the
+    // staked row it would name Locked's tank.
     else if (g === "exchanges") signs.push({ name: g, at: [LIQ_X.exchanges, signY + (LIQ_Y - STK_Y), front], align: "center" });
     else signs.push({ name: g, at: [LIQ_X[g as LiquidTank], signY, front], align: "center" });
   }
@@ -1057,11 +1061,11 @@ function placeWide(feeNets: readonly string[]): Placement {
 
   return {
     arrangement: "wide",
-    tank: (t, plane) => ({ x: plane === "liquid" ? LIQ_X[t] : STK_X[t], y: plane === "liquid" ? LIQ_Y : STK_Y }),
-    // Locked: the staked row's place under Exchanges (the stack, `STK_X`).
+    tank: (t, plane) => ({ x: LIQ_X[t], y: plane === "liquid" ? LIQ_Y : STK_Y }),
+    // Locked: the staked row's place under Exchanges (the stack).
     locked: { x: LIQ_X.exchanges, y: STK_Y },
-    // Each holder column's frame spans both of its levels — Exchanges' its liquid level alone, since
-    // Locked stands in its staked place (a slab under Locked's base would pick Exchanges).
+    // Each holder column's frame spans both of its levels — Exchanges' its liquid level alone: it has no
+    // staked tank, and Locked stands in that place (a slab under Locked's base would pick Exchanges).
     group: (g) => {
       const xs = g === "team" ? [LIQ_X.treasury, LIQ_X.bridge] : [COL_X[g], COL_X[g]];
       const floor = g === "exchanges" ? LIQ_Y : STK_Y;
@@ -1084,7 +1088,7 @@ function placeWide(feeNets: readonly string[]): Placement {
       ],
     },
     channel: {
-      rows: (Object.keys(LIQ_X) as LiquidTank[]).sort((a, b) => LIQ_X[a] - LIQ_X[b]),
+      rows: [...STAKING_TANKS].sort((a, b) => LIQ_X[a] - LIQ_X[b]),
       start: [dx, STAKED_HEADER_Y, hz],
       junction: (t) => [stubX(t), STAKED_HEADER_Y, hz],
       end: (t) => [stubX(t), STK_Y + h, hz],
@@ -1107,15 +1111,8 @@ function placeWide(feeNets: readonly string[]): Placement {
       out: { min: [LIQ_X.community, LIQ_Y + h, DECK_Z - 1.5], max: [xOut + r * 2 + 0.5, ioY + r, DECK_Z + 1.5] },
       at: [(xIn + xOut) / 2, ioY, DECK_Z],
     },
-    // ONE tube, straight down the column's middle (user, 2026-12-06: "center the in/out staking pipes")
-    // — Exchanges' DOGLEGS to its displaced staked tank (`STK_X`): down to the gap's middle, across, down.
-    valve: (t) => {
-      const midY = (STK_Y + h + LIQ_Y) / 2;
-      const run: Vec3[] = STK_X[t] === LIQ_X[t]
-        ? [[LIQ_X[t], LIQ_Y, PLANT_Z], [STK_X[t], STK_Y + h, PLANT_Z]]
-        : [[LIQ_X[t], LIQ_Y, PLANT_Z], [LIQ_X[t], midY, PLANT_Z], [STK_X[t], midY, PLANT_Z], [STK_X[t], STK_Y + h, PLANT_Z]];
-      return { run, at: [(LIQ_X[t] + STK_X[t]) / 2, midY, PLANT_Z] };
-    },
+    // ONE tube, straight down the column's middle (user, 2026-12-06: "center the in/out staking pipes").
+    valve: (t) => ({ run: [[LIQ_X[t], LIQ_Y, PLANT_Z], [LIQ_X[t], STK_Y + h, PLANT_Z]], at: [LIQ_X[t], (STK_Y + h + LIQ_Y) / 2, PLANT_Z] }),
     signs,
     // A tank's label hangs under the FRONT EDGE of its base (user, 2026-12-03); a terminal's clock under its port.
     label: baseFront,
@@ -1222,11 +1219,12 @@ function placeTall(feeNets: readonly string[]): Placement {
     tank: (t, plane) => ({ x: plane === "liquid" ? CL : CR, y: base[t] }),
     // Locked's row: in the liquid column, under Exchanges', nothing beside it.
     locked: { x: CL, y: base.locked },
-    // A group's frame spans its rows; Metagraphs' stops at its liquid tank, where the fee lines start.
+    // A group's frame spans its rows; Metagraphs' stops at its liquid tank, where the fee lines start,
+    // and Exchanges' too — it has no staked tank.
     group: (g) => {
       const rows = TALL_ROWS.filter((t) => bracketOf(`liq.${t}`) === g);
       const lo = base[rows[rows.length - 1]], hi = base[rows[0]] + h;
-      return { min: [xl - 0.5, lo - 0.5, Z - d / 2 - 0.5], max: [(g === "metagraphs" ? xr : sr) + 0.5, hi + 0.5, Z + d / 2 + 0.5], at: [TALL.off, lo, Z] };
+      return { min: [xl - 0.5, lo - 0.5, Z - d / 2 - 0.5], max: [(g === "metagraphs" || g === "exchanges" ? xr : sr) + 0.5, hi + 0.5, Z + d / 2 + 0.5], at: [TALL.off, lo, Z] };
     },
     mint: {
       from: [Lx, portY - r, Z], run: [0, -1, 0], branch: [1, 0, 0], headerFirst: false,
@@ -1235,7 +1233,7 @@ function placeTall(feeNets: readonly string[]): Placement {
     },
     // The channel is the delegators' drop carrying on down: it meets the first stub on its own way.
     channel: {
-      rows: TALL_ROWS,
+      rows: TALL_ROWS.filter((t): t is StakingTank => (STAKING_TANKS as readonly LiquidTank[]).includes(t)),
       start: [hx, stubY(TALL_ROWS[0]), hz],
       junction: (t) => [hx, stubY(t), hz],
       end: (t) => [stubEnd, stubY(t), hz],

@@ -3,7 +3,7 @@ import {
   FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, tankBase, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, nearPoint, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
-import { MINT_CLASSES } from "@/src/data/supplyFacts";
+import { MINT_CLASSES, STAKING_TANKS } from "@/src/data/supplyFacts";
 import { polyline } from "./polyline";
 
 /** The fees' collector as one span: its two wide pieces, meeting at its tee, from left to right. */
@@ -64,11 +64,10 @@ describe("plantLayout", () => {
       expect([l.x, l.z]).toEqual([s.x, s.z]);
       expect(l.y).toBeGreaterThanOrEqual(s.y + s.h + 2);
     }
-    // Locked stands in Exchanges' staked place, so Exchanges' own staked tank (it may stake) is displaced
-    // one pitch right on the staked row, clear of Locked.
-    const ex = slot("liq.exchanges"), se = slot("stk.exchanges"), lk = slot("locked");
-    expect([se.x, se.y, se.z]).toEqual([ex.x + 5, slot("stk.community").y, ex.z]);
-    expect(se.x - lk.x - lk.w * TANK_BASE.over).toBeGreaterThan(1);
+    // Exchanges has NO staked tank (it will not stake, user 2026-12-11): Locked stands in that place.
+    expect(L.tanks.some((t) => (t.id as string) === "stk.exchanges")).toBe(false);
+    const ex = slot("liq.exchanges"), lk = slot("locked");
+    expect([lk.x, lk.y, lk.z]).toEqual([ex.x, slot("stk.community").y, ex.z]);
     // Team's three containers each stand over their own staked tank.
     for (const t of ["treasury", "stardust", "foundation"] as const) {
       const l = slot(`liq.${t}`), s = slot(`stk.${t}`);
@@ -195,15 +194,17 @@ describe("plantLayout", () => {
       expect(bracketOf(`valve.${t}`)).toBe("team");
     }
   });
-  it("every liquid tank stands over its own staked tank (Exchanges' one pitch right of it), with one valve pair between them", () => {
+  it("every liquid tank that stakes stands over its own staked tank, with one valve pair between them; Exchanges has none", () => {
     const L = layoutPlant([]);
     const liquid = L.tanks.filter((t) => t.plane === "liquid");
     expect(liquid).toHaveLength(7);
+    expect(L.tanks.filter((t) => t.plane === "staked").map((t) => t.id).sort()).toEqual(STAKING_TANKS.map((t) => `stk.${t}`).sort());
     for (const t of liquid) {
       const name = t.id.slice(4);
+      if (name === "exchanges") { expect(L.pipes.has("lock.exchanges" as PipeId)).toBe(false); continue; }
       const stk = L.tanks.find((x) => x.id === `stk.${name}`)!;
       expect(stk.plane).toBe("staked");
-      expect(stk.x).toBe(name === "exchanges" ? t.x + 5 : t.x);
+      expect(stk.x).toBe(t.x);
       expect(L.pipes.has(`lock.${name}` as PipeId)).toBe(true);
       expect(L.pipes.has(`payout.${name}` as PipeId)).toBe(false);
       expect(L.reverse.get(`payout.${name}` as PipeId)).toBe(`lock.${name}`);
@@ -214,7 +215,7 @@ describe("plantLayout", () => {
       expect(cardPartOf(id)).toBe(id);
       expect(cardSubjectOf(id)).toBe(id);
     }
-    for (const [id, group] of [["liq.exchanges", "exchanges"], ["stk.exchanges", "exchanges"], ["valve.metagraphs", "metagraphs"], ["stk.community", "community"], ["liq.community", "community"]] as const) {
+    for (const [id, group] of [["liq.exchanges", "exchanges"], ["valve.metagraphs", "metagraphs"], ["stk.community", "community"], ["liq.community", "community"]] as const) {
       expect(cardPartOf(id)).toBeNull();
       expect(cardSubjectOf(id)).toBe(group);
     }
@@ -235,11 +236,11 @@ describe("plantLayout", () => {
   });
   it("bracketOf places every part in its bracket", () => {
     expect(bracketOf("liq.treasury")).toBe("team");
-    // Exchanges' two tanks stand on a slab, every other tank on the dish; a valve or a bracket is no tank.
+    // Exchanges' tank and Locked's stand on a slab, every other tank on the dish; a valve or a bracket is no tank.
     expect(tankBase("liq.exchanges")).toBe("slab");
-    expect(tankBase("stk.exchanges")).toBe("slab");
+    expect(tankBase("locked")).toBe("slab");
     for (const id of ["liq.treasury", "stk.community", "liq.metagraphs", "liq.bridge"] as const) expect(tankBase(id)).toBe("dish");
-    expect(tankBase("valve.exchanges")).toBe("dish");
+    expect(tankBase("valve.metagraphs")).toBe("dish");
     expect(tankBase("exchanges")).toBe("dish");
     expect(bracketOf("liq.exchanges")).toBe("exchanges");
     expect(bracketOf("stk.foundation")).toBe("team");
@@ -406,17 +407,8 @@ describe("plantLayout", () => {
       expect(L.pipes.has(`payout.${g}`)).toBe(false);
       expect(L.reverse.get(`payout.${g}`)).toBe(`lock.${g}`);
     }
-    // EXCHANGES' DOGLEGS to its displaced staked tank (Locked stands in its place, 2026-12-11): down to the
-    // gap's middle, across, down — every segment axis-aligned, from its liquid tank's x to its stake's.
-    const ex = L.pipes.get("lock.exchanges")!;
-    const liq = L.tanks.find((t) => t.id === "liq.exchanges")!, stk = L.tanks.find((t) => t.id === "stk.exchanges")!;
-    expect(ex).toHaveLength(4);
-    expect([ex[0][0], ex[3][0]]).toEqual([liq.x, stk.x]);
-    expect([ex[0][1], ex[3][1]]).toEqual([liq.y, stk.y + stk.h]);
-    for (let i = 1; i < ex.length; i++) expect(ex[i][0] === ex[i - 1][0] || ex[i][1] === ex[i - 1][1]).toBe(true);
-    expect(ex[1][1]).toBe(ex[2][1]);
-    expect(ex[1][1]).toBeGreaterThan(L.tanks.find((t) => t.id === "locked")!.y + TANK_SIZE.h);
-    expect(L.reverse.get("payout.exchanges")).toBe("lock.exchanges");
+    // Exchanges has no staking pipe: it will not stake (user, 2026-12-11).
+    expect([...L.pipes.keys()].some((p) => p.endsWith(".exchanges"))).toBe(false);
   });
   it("a fee line is its network; the transfers' line is the DAG's under a filter", () => {
     expect(feeNetOf("fee.dor")).toBe("dor");
@@ -571,12 +563,12 @@ describe("the id grammar: family.tail", () => {
 describe("tankOnStage", () => {
   it("a tank with no reading source is off the stage; one being read stands", () => {
     expect(tankOnStage("liq.exchanges", undefined)).toBe(false);
-    expect(tankOnStage("stk.exchanges", null)).toBe(true);
+    expect(tankOnStage("stk.metagraphs", null)).toBe(true);
     expect(tankOnStage("liq.exchanges", null)).toBe(true);
   });
   it("a staked tank at a measured zero leaves the stage; a liquid tank or Locked at zero keeps its plate", () => {
-    expect(tankOnStage("stk.exchanges", 0)).toBe(false);
-    expect(tankOnStage("stk.exchanges", 0.001)).toBe(true);
+    expect(tankOnStage("stk.metagraphs", 0)).toBe(false);
+    expect(tankOnStage("stk.metagraphs", 0.001)).toBe(true);
     expect(tankOnStage("liq.exchanges", 0)).toBe(true);
     expect(tankOnStage("locked", 0)).toBe(true);
   });
@@ -584,7 +576,7 @@ describe("tankOnStage", () => {
 
 describe("valveTankOf", () => {
   it("a valve pair serves its group's staked tank; nothing else is a valve", () => {
-    expect(valveTankOf("valve.exchanges")).toBe("stk.exchanges");
+    expect(valveTankOf("valve.metagraphs")).toBe("stk.metagraphs");
     expect(valveTankOf(pipeSubject("lock.bridge"))).toBe("stk.bridge");
     expect(valveTankOf(pipeSubject("payout.foundation"))).toBe("stk.foundation");
     for (const id of ["stk.foundation", "liq.bridge", "fee.dor", "team"] as PlantId[]) expect(valveTankOf(id)).toBeNull();
@@ -645,7 +637,8 @@ describe("a container's pipes", () => {
     expect(pipeLit("fee.transfers", "community")).toBe(true);
     expect(pipeLit("fee.dor", "community")).toBe(false);
     expect(pipeLit("drop.protocol", "exchanges")).toBe(false);
-    expect(pipeLit("drop.delegators", "exchanges")).toBe(true);
+    // Exchanges has no staked tank, so the delegators' drop is never its.
+    expect(pipeLit("drop.delegators", "exchanges")).toBe(false);
   });
 
   it("a container lights the pipes on its liquid tank and its stake, not its neighbours'", () => {
@@ -692,8 +685,8 @@ describe("a container's pipes", () => {
 
   it("a pipe on a tank that does not stand is not that subject's", () => {
     const noStake = (t: PartId) => !t.startsWith("stk.");
-    expect(pipeLit("drop.delegators", "exchanges", noStake)).toBe(false);
-    expect(pipeLit("lock.exchanges", "exchanges", noStake)).toBe(true);
+    expect(pipeLit("drop.delegators", "metagraphs", noStake)).toBe(false);
+    expect(pipeLit("lock.metagraphs", "metagraphs", noStake)).toBe(true);
     expect(pipeLit("drop.validators", "community", noStake)).toBe(true);
   });
 });
@@ -758,12 +751,13 @@ describe("the tall arrangement (a phone)", () => {
   it("Team's containers stand well apart: more than a tank's height and a third again between rows", () => {
     expect(slot(T, "liq.treasury").y - slot(T, "liq.stardust").y).toBeGreaterThan(TANK_SIZE.h * 1.4);
   });
-  it("one row per container: its liquid tank on the left, its staked tank beside it at the same height", () => {
+  it("one row per container: its liquid tank on the left, its staked tank (where it stakes) beside it at the same height", () => {
     for (const t of T.tanks.filter((x) => x.plane === "liquid")) {
+      expect(t.x).toBe(slot(T, "liq.treasury").x);
+      if (t.id === "liq.exchanges") { expect(T.tanks.some((x) => (x.id as string) === "stk.exchanges")).toBe(false); continue; }
       const s = slot(T, t.id.replace("liq.", "stk."));
       expect(s.y).toBe(t.y);
       expect(s.x - s.w / 2).toBeGreaterThan(t.x + t.w / 2);
-      expect(t.x).toBe(slot(T, "liq.treasury").x);
     }
     const rows = T.tanks.filter((x) => x.plane === "liquid").sort((a, b) => b.y - a.y).map((x) => x.id);
     expect(rows).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "liq.community", "liq.metagraphs", "liq.exchanges"]);
@@ -829,7 +823,7 @@ describe("the tall arrangement (a phone)", () => {
     expect(Math.max(...via.map((r) => r[0][1]))).toBeLessThan(T.pipes.get("lock.community")![0][1]);
   });
   it("a row has ONE level staking pipe between its tanks, and an unstake rides it back", () => {
-    for (const t of T.tanks.filter((x) => x.plane === "liquid")) {
+    for (const t of T.tanks.filter((x) => x.plane === "liquid" && x.id !== "liq.exchanges")) {
       const name = t.id.slice(4), s = slot(T, `stk.${name}`);
       const lock = T.pipes.get(`lock.${name}` as PipeId)!;
       expect(lock).toEqual([[t.x + t.w / 2, lock[0][1], t.z], [s.x - s.w / 2, lock[0][1], s.z]]);
@@ -999,12 +993,12 @@ describe("the deck's two sides", () => {
     }
     // Community takes the validators' drop in and pays the transfers' fees out: both circles.
     expect(litTerminals("community", ids)).toEqual({ in: true, out: true });
-    // Metagraphs pays fees and, with no stake standing, takes no mint; Exchanges neither. A staked tank
-    // that stands takes the delegators' drop, so Issued lights for it.
+    // Metagraphs pays fees and, with no stake standing, takes no mint; Exchanges neither — and it has no
+    // staked tank, so never. A staked tank that stands takes the delegators' drop, so Issued lights for it.
     const noStake = (t: PartId) => t.slice(0, 4) !== "stk.";
     expect(litTerminals("metagraphs", ids, noStake)).toEqual({ in: false, out: true });
-    expect(litTerminals("exchanges", ids, noStake)).toEqual({ in: false, out: false });
-    expect(litTerminals("exchanges", ids)).toEqual({ in: true, out: false });
+    expect(litTerminals("metagraphs", ids)).toEqual({ in: true, out: true });
+    expect(litTerminals("exchanges", ids)).toEqual({ in: false, out: false });
     // The deck's circles are its side rule's; no subject lights none.
     expect(litTerminals("deck", ids)).toEqual({ in: false, out: false });
     expect(litTerminals(null, ids)).toEqual({ in: false, out: false });
@@ -1031,7 +1025,7 @@ describe("the deck's two sides", () => {
   it("a staked tank's side lights its staked tank, the delegators' line into it and its one staking pipe, and nothing else", () => {
     expect(tankOfSubject("stk.community", "community", "staked")).toBe(true);
     expect(tankOfSubject("liq.community", "community", "staked")).toBe(false);
-    expect(tankOfSubject("stk.exchanges", "community", "staked")).toBe(false);
+    expect(tankOfSubject("stk.metagraphs", "community", "staked")).toBe(false);
     const lit = [...L.pipes.keys()].filter((p) => pipeLit(p, "community", () => true, "staked"));
     expect(lit.sort()).toEqual(["drop.delegators", "lock.community"]);
     // A staked tank off the stage lights no pipe.
