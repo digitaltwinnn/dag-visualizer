@@ -60,16 +60,17 @@ import { CalloutSync, type CalloutState } from "./CalloutSync";
 import { Picking } from "./Picking";
 import { TrendStackSync, type TrendStackState } from "./TrendStackSync";
 import { feeLineOfNet, holderOf, plantArrangement, type PlantArrangement, type PlantId } from "./domain/plantLayout";
-import { HOLDER_TANKS, tankReadings } from "@/src/data/supplyStocks";
+import { plantShares, plantUnbonding } from "@/src/data/plantReadings";
+import { tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
 import { payerlessNets, supplyEvents } from "@/src/data/supplyEvents";
 import { epochClock } from "@/src/data/supplyStaking";
 import { lastFeeAt, settledWindow } from "@/src/data/supplyWindow";
-import { sentPlacement, tankPlacement, unbondingFractions } from "@/src/data/holderCards";
+import { sentPlacement, tankPlacement } from "@/src/data/holderCards";
 import type { Unbonding } from "@/src/data/unbonding";
 import type { PlaceOf } from "@/src/data/supplyTransfers";
 import type { HolderPartition, MetagraphWallet } from "@/src/data/holderGroups";
-import { STAKING_TANKS, type HolderGroup, type LiquidTank, type StakingTank } from "@/src/data/supplyFacts";
+import type { HolderGroup } from "@/src/data/supplyFacts";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { fitDistance, focusDepth, stackPoses, windowCount } from "./domain/trendStack";
 import { stackRoster } from "@/src/data/trendScope";
@@ -731,7 +732,7 @@ export class Engine {
     this._plantArrangement = plantArrangement(breakpointOf(window.innerWidth));
     this.plant.setLayout(PLANT_FEE_NETS, this._plantArrangement);
     this.plant.setSceneColors(this._sceneColorMap);
-    this.plant.setLevels(Engine._plantShares(null));
+    this.plant.setLevels(plantShares(null));
 
     const engineSelf = this;
     // Bound ONCE (rule 5: nothing per frame). The host carries the stable view refs plus getters
@@ -1212,7 +1213,7 @@ export class Engine {
           // The deck's side is the hover's while the plant is hovered, else the commit's.
           // THE BOXED SUPPLY CARD LIGHTS EVERY CONTAINER, and only those (user, same day: "Likewise, supply
           // should (only) highlight all containers").
-          this.plant.setEmphasis(sel, st.hoverPlant ?? Engine._feeLineHover(st.hoverFilter), viewNetwork(st), st.hoverPlant != null ? st.hoverPlantSide : selSide, st.boxedCard === "supply" && sel == null);
+          this.plant.setEmphasis(sel, st.hoverPlant ?? (feeLineOfNet(st.hoverFilter, PLANT_FEE_NETS) as PlantId | null), viewNetwork(st), st.hoverPlant != null ? st.hoverPlantSide : selSide, st.boxedCard === "supply" && sel == null);
           if ((st.plantBracket !== prev.plantBracket || st.plantPart !== prev.plantPart) && VIEW_POLICIES[st.mode].show.supplyPlant) {
             this._resolveFocus();
           }
@@ -1406,16 +1407,16 @@ export class Engine {
     // THE SUPPLY STOCKS → the plant's levels. Event-time: a level moves only when a reading lands
     // (rule 10). Seeded from the singleton, which may already hold a reading this Engine missed.
     const onSupply = (supply: SupplyReading) => {
-      this.plant.setLevels(Engine._plantShares(supply), supply.stocks && supply.stocks.ledger > 0 ? supply.stocks.ledger : null, true);
+      this.plant.setLevels(plantShares(supply), supply.stocks && supply.stocks.ledger > 0 ? supply.stocks.ledger : null, true);
       this.plant.setReadings(tankReadings(supply.stocks ?? null, supply.holders ?? null));
       this._feePayers(supply);
-      this.plant.setUnbonding(Engine._plantUnbonding(supply, net?.unstakes() ?? null));
+      this.plant.setUnbonding(plantUnbonding(supply, net?.unstakes() ?? null));
     };
     net?.on("supply", onSupply);
     this.unsub.push(() => net?.off("supply", onSupply));
     // THE UNBONDING QUEUE → each staked tank's unbonding compartment (event-time: the queue landed).
     const onUnstakes = (queue: Unbonding[]) => {
-      this.plant.setUnbonding(Engine._plantUnbonding(net?.supply() ?? null, queue));
+      this.plant.setUnbonding(plantUnbonding(net?.supply() ?? null, queue));
     };
     net?.on("unstakes", onUnstakes);
     this.unsub.push(() => net?.off("unstakes", onUnstakes));
@@ -3115,42 +3116,6 @@ export class Engine {
     this.plant.setPayerless(payerlessNets(PLANT_FEE_NETS, this._metaWallets));
   }
 
-  /** A hovered NETWORK's fee line, for the plant's hover — the one rule the filter's lit line reads
-   *  (`feeLineOfNet`). */
-  private static _feeLineHover(net: string | null): PlantId | null {
-    return feeLineOfNet(net, PLANT_FEE_NETS) as PlantId | null;
-  }
-
-  // ---- the plant's readouts ---------------------------------------------------------------------
-  /** The read tanks' shares of the ledger supply, for `SupplyView.setLevels` — the one reading
-   *  (`tankReadings`) the HUD's readouts state as numbers. Event-time. */
-  private static _plantShares(supply: SupplyReading | null): Map<PlantId, number | null> {
-    const out = new Map<PlantId, number | null>();
-    // A remainder the readings drove below zero has no level to draw: its shell stands, as unread.
-    for (const [id, r] of tankReadings(supply?.stocks ?? null, supply?.holders ?? null)) {
-      // BEFORE ANY READING no staked tank stands — Community's included (user, 2026-12-08: Foundation's
-      // staked tank "enters later than the rest, another implementation issue"): the unread fallback
-      // stood Community's as a shell from boot while every other staked tank waited for the reading,
-      // so the row arrived in two parts. Whether a staked tank stands is a reading's to say, for all
-      // of them alike.
-      if (!supply && id.slice(0, 4) === "stk.") continue;
-      out.set(id, r && !r.disagree ? r.share : null);
-    }
-    // A VESSEL IS FURNITURE (user, 2026-12-08: "does not need to wait on any data"): until the holders
-    // are read, every liquid tank stands as its empty shell, acquiring (rule 10). A staked tank stands
-    // only once a reading says it holds something, and falls in then.
-    if (!supply?.holders) for (const id of HOLDER_TANKS) if (id.slice(0, 4) === "liq." && !out.has(id)) out.set(id, null);
-    return out;
-  }
-  /** Each staked tank's unbonding share of its fill, for `SupplyView.setUnbonding` (`unbondingFractions`:
-   *  a named group's from its wallets, Community's from the queue). Event-time. No holders reading: none. */
-  private static _plantUnbonding(supply: SupplyReading | null, queue: readonly Unbonding[] | null): Map<PlantId, number | null> {
-    const out = new Map<PlantId, number | null>();
-    const h = supply?.holders;
-    if (!h) return out;
-    for (const [g, f] of Object.entries(unbondingFractions(h, queue)) as [LiquidTank, number | null][]) if ((STAKING_TANKS as readonly LiquidTank[]).includes(g)) out.set(`stk.${g as StakingTank}`, f);
-    return out;
-  }
   /** THE CANVAS'S BOX ON THE PAGE, for the DOM placed over it late in the frame (the plant's hover card,
    *  the braid hint). The canvas is fixed at the viewport's corner and sized to it
    *  (`.scene-canvas`), so its box moves only when the window resizes — the same assumption the camera's

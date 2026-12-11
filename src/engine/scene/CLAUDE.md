@@ -913,7 +913,7 @@ words, so a ruling that moves a pipe gets a test that says so.
   a value nobody measured, and the scale marks move only then too. An event wakes a valve or pulses an
   outline and never moves a level.
 - ⚠️ **Which tanks stand is a reading's to say.** Before any reading no staked tank stands, Community's
-  included (`Engine._plantShares`, user 2026-12-08). Without the holder groups only Community and
+  included (`plantReadings.plantShares`, user 2026-12-08). Without the holder groups only Community and
   Community staked have a reading source, and without DAGScan's labels the label-borne tanks fold into
   Community and leave the stage (`SupplyView`'s header).
 - **A bead is one EVENT, never an amount** (user, 2026-12-03). `release(events)` puts ONE uniform bead per
