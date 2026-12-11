@@ -94,7 +94,7 @@ export const PLANT_LOOK: Readonly<{
   // `rideLightPaper`: ON PAPER A TUBE A BEAD RIDES GIVES UP this share of its body and rim (user,
   // 2026-12-11: "On light mode, the beads are difficult to see because the tubes are dark; can when a bead
   // animates can we lighten the pipes a bit and make the beads vibrant color?"), eased in and out with the
-  // emphasis rate, so the vivid bead (`BEAD_LOOK.vividPaper`) runs through pale glass. The header its bead
+  // emphasis rate, so the vivid bead (`BEAD_LOOK.vividSatPaper` / `vividLightPaper`) runs through pale glass. The header its bead
   // runs along lightens with it (`plantLayout.rideHeader`). Dark keeps its tubes: there a bead is light.
 };
 

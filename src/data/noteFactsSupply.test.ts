@@ -108,16 +108,12 @@ describe("supplyNoteFacts", () => {
     h.locked = { noKey: null, frozen: 79 };
     expect(supplyNoteFacts(input({ holders: h }))!.facts.map((f) => f.label)).not.toContain("Locked share of the supply");
   });
-  it("states the fees as a floor, with the hours read, only when an hour was not read", () => {
+  it("states the fees as a floor only when an hour was not read, and never the hours read", () => {
     const whole = supplyNoteFacts(input())!.facts.map((f) => f.label);
-    expect(whole).not.toContain("Hours whose fees were read");
     expect(whole.some((l) => l.includes("at least"))).toBe(false);
     const short = supplyNoteFacts(input({ month: { ...MONTH, measured: 700 } }))!;
-    expect(lines(short.facts)).toEqual(expect.arrayContaining([
-      "Hours whose fees were read: 700",
-      "Hours in the span: 720",
-      "$DAG removed in fees in the last 30 days, at least: 3.05",
-    ]));
+    expect(lines(short.facts)).toContain("$DAG removed in fees in the last 30 days, at least: 3.05");
+    expect(short.facts.some((f) => /^Hours/.test(f.label))).toBe(false);
   });
   it("is null with no stocks reading, no ledger or no 30-day reading", () => {
     expect(supplyNoteFacts(input({ stocks: null }))).toBeNull();

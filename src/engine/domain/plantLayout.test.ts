@@ -1028,12 +1028,20 @@ describe("the deck's two sides", () => {
     for (const pipe of L.pipes.keys()) {
       const side = pipeSide(pipe);
       const want = pipe === "mint.header" || pipe === "burn.header" ? null : side === "in" ? "mint.header" : side === "out" ? "burn.header" : null;
-      expect(rideHeader(pipe), pipe).toBe(want);
+      expect(rideHeader(pipe, L.beadPaths), pipe).toBe(want);
       if (want) expect(L.pipes.has(want), want).toBe(true);
     }
-    expect(rideHeader("drop.delegators")).toBe("mint.header");
-    expect(rideHeader("fee.transfers")).toBe("burn.header");
-    expect(rideHeader("lock.community")).toBeNull();
+    expect(rideHeader("drop.delegators", L.beadPaths)).toBe("mint.header");
+    expect(rideHeader("fee.transfers", L.beadPaths)).toBe("burn.header");
+    expect(rideHeader("lock.community", L.beadPaths)).toBeNull();
+  });
+  it("on the tall plant the delegators' beads leave Issued on their own, so they pale no header", () => {
+    const T = layoutPlant(["dor"], "tall");
+    // Their path is the drop's own pipe, never one that starts along the header.
+    expect(T.beadPaths.has("drop.delegators")).toBe(false);
+    expect(rideHeader("drop.delegators", T.beadPaths)).toBeNull();
+    for (const c of ["protocol", "stardust", "validators"] as const) expect(rideHeader(`drop.${c}`, T.beadPaths), c).toBe("mint.header");
+    expect(rideHeader("fee.transfers", T.beadPaths)).toBe("burn.header");
   });
   it("a subject lights the circles its lit pipes reach: a line its own end, a holder each side it touches", () => {
     const ids = [...L.pipes.keys()];

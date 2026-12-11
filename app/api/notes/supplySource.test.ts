@@ -117,6 +117,21 @@ describe("the Supply note's source", () => {
     const check = checkNote(note, out.facts, out.names, { maxSentences: 3, minWords: 6 });
     expect(check.ok ? [] : check.reasons).toEqual([]);
   });
+  // THE FLOOR STAYS IN THE FIRST SENTENCE (review, 2026-12-11): with some hours' fees unread the fees are a
+  // floor, and a note that said which hours in a sentence of its own was a fourth the cap rejects.
+  it("asks the fees' floor as \"at least\" inside the 30 days' sentence, and a note so worded passes at the cap", async () => {
+    expect(PROMPTS.supply.question).toMatch(/removed at least M \$DAG in fees" in that first sentence; never say which hours were read/);
+    const partial = { ...MONTH, measured: 700 };
+    const out = (await factsFor("supply", "all", "hours", NOW, reads({ supply: async () => ({ stocks: STOCKS, holders: HOLDERS, month: partial }) })))!;
+    const t = (label: RegExp) => out.facts.find((f) => label.test(f.label))!.text;
+    const note =
+      `Over the last 30 days the network issued ${t(/^\$DAG issued in/)} $DAG and removed at least ${t(/^\$DAG removed/)} $DAG in fees, a net inflation of ${t(/^Net inflation/)} a year. ` +
+      `The supply stands at ${t(/^The supply/)} $DAG: ${t(/^Liquid/)} liquid, ${t(/^Staked/)} staked and ${t(/^Locked/)} locked. ` +
+      `The community holds ${t(/^Community/)} of the supply and the labelled exchanges hold ${t(/^Exchanges/)}.`;
+    expect(sentences(note)).toHaveLength(3);
+    const check = checkNote(note, out.facts, out.names, { maxSentences: 3, minWords: 6 });
+    expect(check.ok ? [] : check.reasons).toEqual([]);
+  });
   it("asks for fees, never a burn", () => {
     expect(PROMPTS.supply.system(SUPPLY_WHOLE)).toContain("Subject: the $DAG supply.");
     expect(PROMPTS.supply.question).toMatch(/never write burn or burned/);

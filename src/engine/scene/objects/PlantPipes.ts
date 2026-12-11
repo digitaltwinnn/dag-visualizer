@@ -139,7 +139,7 @@ export class PlantPipes<E> {
   build(L: PlantLayout, endOf: (ride: RideId) => E | null): void {
     this._layout = L;
     for (const [id, path] of L.pipes) this._buildPipe(id, path, endOf);
-    for (const p of this.pipes) { const h = rideHeader(p.pipe); p.through = h ? this.pipeBy.get(h) ?? null : null; }
+    for (const p of this.pipes) { const h = rideHeader(p.pipe, L.beadPaths); p.through = h ? this.pipeBy.get(h) ?? null : null; }
   }
 
   /** Draw a pipe or take it off the stage (its tubes; its proxies leave the view's pick list with it).

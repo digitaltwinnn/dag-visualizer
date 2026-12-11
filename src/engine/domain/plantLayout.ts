@@ -553,10 +553,12 @@ export function pipeSide(pipe: PipeId): DeckSide | null {
   return family === "drop" ? "in" : family === "fee" ? "out" : null;
 }
 /** THE HEADER A BEAD ON THIS PIPE ALSO RUNS IN: a mint drop's bead leaves Issued along the mint header, a
- *  fee line's runs the collector into Removed (`beadPaths`), so a bead lightens both tubes on paper
- *  (`PLANT_LOOK.rideLightPaper`). Null for a valve run and for a header itself. */
-export function rideHeader(pipe: PipeId): PipeId | null {
-  if (pipe === "mint.header" || pipe === "burn.header") return null;
+ *  fee line's runs the collector into Removed, so a bead lightens both tubes on paper
+ *  (`PLANT_LOOK.rideLightPaper`). Only where the layout's bead path for the pipe says so (`beadPaths`): on
+ *  the tall plant the delegators' drop leaves Issued on its own, never along the header (review,
+ *  2026-12-11). Null for a valve run, a header itself and a pipe whose beads ride it alone. */
+export function rideHeader(pipe: PipeId, beadPaths: ReadonlyMap<PipeId, unknown>): PipeId | null {
+  if (pipe === "mint.header" || pipe === "burn.header" || !beadPaths.has(pipe)) return null;
   const side = pipeSide(pipe);
   return side === "in" ? "mint.header" : side === "out" ? "burn.header" : null;
 }

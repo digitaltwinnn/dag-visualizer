@@ -113,9 +113,6 @@ import type { SceneView } from "./SceneView";
 /** Where the stage light stands over its tank: above, and toward the resting camera's side. */
 const SPOT_NORMAL = new THREE.Vector3(0.2, 0.82, 0.54).normalize();
 const _spotPos = new THREE.Vector3();
-/** A round part's segments: enough that the rim is a circle at the resting pose. */
-
-
 
 /** A layout's terminal by id, with no closure: the callout asks it every frame. */
 function terminalOf(L: PlantLayout, id: Terminal["id"]): Terminal | null {
@@ -904,8 +901,11 @@ export class SupplyView implements SceneView {
     // paler glass, `PLANT_LOOK.rideLightPaper`).
     for (const p of this._pipework.pipes) { p.riding = false; if (p.valve) p.live = false; }
     this._flow.forEachLive(this._markLive);
+    // Only paper pales a ridden tube (`rideLight`): on dark the ride stays at 0 and never counts as
+    // motion, so a bead entering or leaving a tube does not rewrite every material (review, 2026-12-11).
+    const ridesShow = this._G.rideLight > 0;
     for (const p of this._pipework.pipes) {
-      const rideT = p.riding ? 1 : 0;
+      const rideT = p.riding && ridesShow ? 1 : 0;
       if (p.ride !== rideT) {
         p.ride = easeToward(p.ride, rideT, k);
         moving = true;

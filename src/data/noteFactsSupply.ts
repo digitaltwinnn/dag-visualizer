@@ -63,13 +63,10 @@ export function supplyNoteFacts(input: SupplyNoteInput): { facts: Fact[]; names:
   // THE LAST 30 DAYS: issued and its split, removed in fees, the net inflation. Who paid the fees is the
   // card's, not the note's (user, 2026-12-11: "the 1st bullet is much too long; keep it simple, skip who
   // removed the fees"), so no fee line is a fact.
-  // Fees over hours not all read are a floor, and their labels say so.
-  const floor = m.measured < m.hours;
-  const atLeast = floor ? ", at least" : "";
-  if (floor) {
-    facts.push(fact("Hours whose fees were read", m.measured, "count"));
-    facts.push(fact("Hours in the span", m.hours, "count"));
-  }
+  // Fees over hours not all read are a floor, and their label says so. The hours read are the card's, not
+  // the note's (review, 2026-12-11): the gate reads "N hours" as a duration, never as these counts, so a
+  // note that named them failed, and a sentence of their own was a fourth the cap rejects.
+  const atLeast = m.measured < m.hours ? ", at least" : "";
   facts.push(dag("$DAG issued in the last 30 days", issued));
   const by = monthIssuedBy(issued);
   for (const c of MINT_CLASSES) facts.push(dag(`$DAG issued to ${MINT_TO[c]} in the last 30 days`, by[c]));
