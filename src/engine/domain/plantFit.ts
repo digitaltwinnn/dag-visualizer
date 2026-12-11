@@ -36,9 +36,9 @@ export function portWords(at: Vec3, arrangement: PlantArrangement): { nameY: num
   return { nameY, clockY, clockH, top };
 }
 
-/** Is this tank, sign or pipe OUTSIDE THE FLOW — Exchanges' or Locked's? The two holders no pipe reaches
- *  (user, 2026-12-11: "issues -> removed is a ecosystem so that gets the frame. Exchanges & locked
- *  stacked (no frame, they are also unrelated)"). */
+/** Is this tank, sign or pipe OUTSIDE THE FLOW — the stack's (the Bridge's, Exchanges', Locked)? The
+ *  holders no pipe reaches (user, 2026-12-11: "issues -> removed is a ecosystem so that gets the frame.
+ *  Exchanges & locked stacked (no frame, they are also unrelated)"; the Bridge joined them that evening). */
 export function outsideFlow(id: PlantId | PartId): boolean {
   return inStack(id);
 }
@@ -58,7 +58,7 @@ function gather(): { take: (x: number, y: number, z: number) => void; box: () =>
 /** THE FLOW'S FRAME (user, 2026-12-11, design option B reversed): the box round everything the mint and the
  *  fees touch — Issued and Removed with their words, every pipe, the tanks they reach on their bases, those
  *  tanks' tags, locks and signs, and on a phone their names beside them — `FLOW_FRAME.pad` outside it, so
- *  the dotted boundary the view draws round the ecosystem leaves Exchanges and Locked outside. Layout
+ *  the dotted boundary the view draws round the ecosystem leaves the stack outside. Layout
  *  data, like every box here. Null for a layout with no tank in the flow. */
 export function flowFrameBox(L: PlantLayout): FitBox | null {
   const g = gather();
@@ -86,8 +86,8 @@ export function flowFrameBox(L: PlantLayout): FitBox | null {
     g.take(sg.at[0] - FLOW_FRAME.signHalf, sg.at[1] - SIGN_H / 2, sg.at[2]);
     g.take(sg.at[0] + FLOW_FRAME.signHalf, sg.at[1] + SIGN_H / 2, sg.at[2]);
   }
-  // Every pipe is the flow's but Exchanges' staking pipe and the pieces, stubs and tees that serve its
-  // staked tank alone.
+  // Every pipe is the flow's (no pipe reaches the stack); the guard stays for a piece, stub or tee that
+  // would serve a stack tank alone.
   const ownRun = (serves: readonly PlantId[] | undefined) => !serves || serves.some((id) => !outsideFlow(id));
   for (const [id, run] of L.pipes) if (!outsideFlow(pipeSubject(id))) for (const p of run) g.take(p[0], p[1], p[2]);
   for (const s of [...L.stubs, ...L.pieces]) if (ownRun(s.serves)) for (const p of s.run) g.take(p[0], p[1], p[2]);

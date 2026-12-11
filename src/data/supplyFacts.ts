@@ -1,5 +1,5 @@
 // The protocol's supply constants: the mint, its split, the team wallets the protocol itself names
-// and the locked set. Static facts, no I/O. The three vocabulary unions below are the supply
+// and the locked set. Static facts, no I/O. The vocabulary unions below are the supply
 // view's one home; `domain/` imports them as types.
 
 /** The mint: 2% a year of the current supply. */

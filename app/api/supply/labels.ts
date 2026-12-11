@@ -43,6 +43,7 @@ export type WalletLabel = { address: string; label: string };
 /** One labels read: the labelled wallets and, when the pages stated it, the holder count. */
 export type LabelRead = { labels: WalletLabel[]; holders: HolderCount | null };
 
+const isAddress = (v: unknown): v is string => typeof v === "string" && /^DAG[A-Za-z0-9]{30,60}$/.test(v);
 type Page = { matchCount: number | null; count: HolderCount | null; holders: { address?: unknown; label?: unknown; frozen?: unknown }[] };
 
 const whole = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
@@ -75,7 +76,10 @@ export async function fetchLabels(getJson: GetJson, host: string = DAGSCAN_API):
   }));
   const byAddress = new Map<string, string>();
   for (const h of pages.flat()) {
-    if (typeof h.address !== "string" || typeof h.label !== "string" || !h.label.trim()) continue;
+    // A label's address is put into first-party URLs (the balance and stake reads), so only a DAG
+    // address shape passes (review 2026-12-11) — a third party's string with a `/` or `?` could
+    // otherwise redirect a read to another path on the host.
+    if (!isAddress(h.address) || typeof h.label !== "string" || !h.label.trim()) continue;
     if (h.frozen === true || locked.has(h.address)) continue;
     const had = byAddress.get(h.address);
     if (had == null) byAddress.set(h.address, h.label.trim());

@@ -1,12 +1,13 @@
 import type { BlockRead } from "@/src/engine/domain/blockBraid";
 import { LOCKED_ADDRESSES, type HolderGroup, type LiquidTank } from "@/src/data/supplyFacts";
 
-// THE TRANSFER BUS'S ACCOUNTING (2026-12-03): every $DAG transfer in a global snapshot, classified by
-// its sender's and receiver's holder group. Pure; amounts in $DAG (a block transfer's amount already is).
-//  - Different groups: a CROSSING between the two TANKS — it runs as beads on the bus.
+// THE TRANSFERS' ACCOUNTING (2026-12-03; the transfer BUS it fed left the plant on 2026-12-05 — the
+// classification now feeds the RAW records and the cards): every $DAG transfer in a global snapshot,
+// classified by its sender's and receiver's holder group. Pure; amounts in $DAG (a block transfer's amount already is).
+//  - Different groups: a CROSSING between the two TANKS — counted, drawn nowhere.
 //  - The same group (Treasury → Stardust is the team's own): draws nothing, counts as MOVED WITHIN that
 //    group — "one within a bracket moves no bracket's total".
-//  - A receiver in the locked set belongs to no group: counted in `toLocked`, never on the bus. A
+//  - A receiver in the locked set belongs to no group: counted in `toLocked`, never a crossing. A
 //    locked SENDER cannot happen (the protocol rejects it) and is ignored.
 //  - An address the placement does not know is an unnamed wallet: Community. A zero amount is nothing.
 // Without a placement (the holders reading has not landed) nothing here can be said: callers pass none

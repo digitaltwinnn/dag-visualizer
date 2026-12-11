@@ -963,7 +963,7 @@ words, so a ruling that moves a pipe gets a test that says so.
   stands well past the frame's right edge (`LIQ_X.exchanges`, 22.2 world — at 15.5 the edge met its tank, at
   16.6 its slab still touched the line on screen, user: "it touches the line"); on the phone the frame ends
   above the Bridge's row, the stack's first. The camera's fit box holds the frame. **On paper the line is carried by its ink**
-  (`frameInk` / `frameOp`, `FLOW_FRAME_LOOK.opPaper` / `inkPaper`; user: "the frame line in light mode is
+  (`frameInk`, and the view's cached `_light` for `FLOW_FRAME_LOOK.opPaper` / `inkPaper`; user: "the frame line in light mode is
   too thin"): a GL line is one device pixel on every ground, so there it runs at full opacity, part-way from
   the words' ink to the foreground.
 - **"Burn" is identifiers-only**: the protocol has no burn operation (`src/data/CLAUDE.md`, "The supply"),

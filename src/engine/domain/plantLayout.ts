@@ -205,8 +205,8 @@ const DECK_Z = PLANT_Z;
  *  Community. EXCHANGES STANDS PAST REMOVED (same day: it should "sit somewhere else, so it does not
  *  visually imply that its affected by either mints or fees"): the deck — Issued, the mint header, the
  *  fee lanes, Removed — spans only the holders the mint pays or whose fees leave, and Exchanges, which
- *  takes no mint and pays no network fee, stands right of Removed with no pipe over it. It keeps a column
- *  of its own (it holds liquid $DAG and may stake). */
+ *  takes no mint and pays no network fee, stands right of Removed with no pipe over it, in the STACK with
+ *  the Bridge over it and Locked under it (2026-12-11; none of the three stakes, `STAKING_TANKS`). */
 /** THE WIDE PLANT STANDS ON ITS AXIS (user, 2026-12-06): the frontal pose keeps x = 0, so every x below
  *  is read off these tables and one shift centres the whole plant between the rails. */
 const WIDE_SHIFT = 4.2;
@@ -846,7 +846,9 @@ type Placement = {
    *  row (tall) — user, 2026-12-11. */
   locked: { x: number; y: number };
   /** A group's frame round its tanks, and its anchor. */
-  group: (g: HolderGroup) => { min: Vec3; max: Vec3; at: Vec3 };
+  /** A group's anchor (on every arrangement), and its pick frame — null for a group with no tank to
+   *  frame in this arrangement (its tanks pick). */
+  group: (g: HolderGroup) => { at: Vec3; frame: { min: Vec3; max: Vec3 } | null };
   /** THE MINT HEADER, from Issued (`from`) along `run`, its drops leaving it along `branch`, in the
    *  order they are drawn. `headerFirst`: the header is listed before its drops (the scene builds the
    *  pipes in this order). `own`: the delegators' drop, where it is a pipe of its own rather than one of
@@ -908,7 +910,7 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   }
   // LOCKED IS ONE TANK NO PIPE REACHES (user, 2026-12-11: "Add locked container again, on the right next
   // to exchanges (no pipes)" — it left the scene on 2026-12-06, when as a tank on a shelf it read as a
-  // disconnected holder; stacked under Exchanges the same evening, `STK_X`): the protocol's locked set
+  // disconnected holder; stacked under Exchanges the same evening, the stack's bottom): the protocol's locked set
   // takes no mint, pays no fee and sends nothing, so it stands outside the flow with no pipe, no valve
   // and no staked tank, frozen like a stake (it cannot move) and on a slab like Exchanges' (`tankBase`:
   // no pipe reaches either; neither stakes). A holder like any other
@@ -918,8 +920,8 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   anchors.set("locked", [P.locked.x, P.locked.y + h, PLANT_Z]);
   const brackets: BracketFrame[] = [];
   for (const g of GROUPS) {
-    const { min, max, at } = P.group(g);
-    brackets.push({ id: g, min, max });
+    const { at, frame } = P.group(g);
+    if (frame) brackets.push({ id: g, min: frame.min, max: frame.max });
     anchors.set(g, at);
   }
 
@@ -1058,7 +1060,9 @@ function placeWide(feeNets: readonly string[]): Placement {
     return [com[0] + FEE_COM_OFF + FEE_COM_SPREAD * k, com[1], com[2]];
   };
   const comXs = ["transfers", ...feeNets].map((net) => comPort(net)[0]), metXs = fromMet.map((net) => metPort(net)[0]);
-  const xOut = Math.max(...metXs) + ACROSS_OUT;
+  // With no fee network at all (a test's plant; the app always lays the catalog's) the collector
+  // starts over the Metagraphs tank, so the deck's out box stays finite.
+  const xOut = Math.max(met[0], ...metXs) + ACROSS_OUT;
   const mf = feeCollectorAcross([...comXs, ...metXs], ioY, xOut, DECK_Z);
 
   // The signs: each column's name under its staked tags, on its tanks. Team's columns are its
@@ -1096,9 +1100,11 @@ function placeWide(feeNets: readonly string[]): Placement {
       const xs = g === "team" ? [LIQ_X.treasury, LIQ_X.foundation] : [COL_X[g], COL_X[g]];
       const floor = g === "exchanges" ? LIQ_Y : STK_Y;
       return {
-        min: [xs[0] - w / 2 - 0.5, floor - 0.5, PLANT_Z - d / 2 - 0.5],
-        max: [xs[1] + w / 2 + 0.5, LIQ_Y + h + 0.5, PLANT_Z + d / 2 + 0.5],
         at: [(xs[0] + xs[1]) / 2, floor, PLANT_Z],
+        frame: {
+          min: [xs[0] - w / 2 - 0.5, floor - 0.5, PLANT_Z - d / 2 - 0.5],
+          max: [xs[1] + w / 2 + 0.5, LIQ_Y + h + 0.5, PLANT_Z + d / 2 + 0.5],
+        },
       };
     },
     // THE HEADER RUNS RIGHT TO ITS LAST DROP, AND EVERY DROP GOES STRAIGHT DOWN (user, 2026-12-04: "why
@@ -1249,9 +1255,15 @@ function placeTall(feeNets: readonly string[]): Placement {
     // and Exchanges' too — it has no staked tank. Team's spans its three rows in the flow; the Bridge's
     // row stands with the stack's (its own tank picks).
     group: (g) => {
-      const rows = TALL_ROWS.filter((t) => bracketOf(`liq.${t}`) === g && !inStack(`liq.${t}`));
-      const lo = base[rows[rows.length - 1]], hi = base[rows[0]] + h;
-      return { min: [xl - 0.5, lo - 0.5, Z - d / 2 - 0.5], max: [(g === "metagraphs" || g === "exchanges" ? xr : sr) + 0.5, hi + 0.5, Z + d / 2 + 0.5], at: [TALL.off, lo, Z] };
+      const all = TALL_ROWS.filter((t) => bracketOf(`liq.${t}`) === g), rows = all.filter((t) => !inStack(`liq.${t}`));
+      // A group whose every tank stands in the stack (Exchanges, since the Bridge joined it) has no row
+      // to frame: its anchor is its tank's base and it gets no bracket — the tank picks (review
+      // 2026-12-11: an empty filter made a NaN box).
+      const lo = base[(rows.length ? rows : all)[(rows.length ? rows : all).length - 1]];
+      const at: Vec3 = [TALL.off, lo, Z];
+      if (rows.length === 0) return { at, frame: null };
+      const hi = base[rows[0]] + h;
+      return { at, frame: { min: [xl - 0.5, lo - 0.5, Z - d / 2 - 0.5], max: [(g === "metagraphs" ? xr : sr) + 0.5, hi + 0.5, Z + d / 2 + 0.5] } };
     },
     mint: {
       from: [Lx, portY - r, Z], run: [0, -1, 0], branch: [1, 0, 0], headerFirst: false,

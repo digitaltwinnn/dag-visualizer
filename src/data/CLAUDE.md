@@ -376,7 +376,7 @@ The Supply view's reads, each a pure module with its colocated test (the server 
 - **Events** (`supplyEvents.ts`): what a global's exact read releases on the plant's pipes — the mint on
   the header and its drops, each listed network's snapshot fees on its fee line (`feesByLine`; an unlisted chain's
   fee rides NO line since 2026-12-10 — the plant lays none, user: "its not active" — and counts only in the burn
-  header's whole burn and `monthRemoved`), the transfers' fees, each crossing on the bus (`transferSource`), the staking events
+  header's whole burn and `monthRemoved`), the transfers' fees, each crossing's source group (`transferSource` — for the RAW records; the bus it rode left the plant on 2026-12-05), the staking events
   (locks, collateral, delegations, withdrawals, and up the payout valve each UNLOCK — the snapshot's
   `TokenUnlock` — and each unstake's reward payment, `exact.payouts`), the burn on the burn header. Fees are paid by the
   network's owner wallet and credited to NO address (read in Tessellation v3.6.2, 2026-12-03:
@@ -385,8 +385,8 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   amount and fee from the source and credits only the amount). Total supply is a sum over balances,
   token locks and stake rewards (`AddressService.calculateTotalSupply`), so a fee lowers it by the
   fee. There is no burn wallet and no burn operation: "burned" here means exactly that debit.
-- **Transfers** (`supplyTransfers.ts`, `classifyTransfers`): a transfer between two groups CROSSES (a bus
-  event); inside one group it is "moved within" and draws nothing; into a locked wallet it is `toLocked`;
+- **Transfers** (`supplyTransfers.ts`, `classifyTransfers`): a transfer between two groups CROSSES (counted
+  for the records and the cards; nothing in the plant draws it since 2026-12-05); inside one group it is "moved within"; into a locked wallet it is `toLocked`;
   with no placement nothing is classified, never a Community guess.
 - **Staking** (`supplyStaking.ts`; `unbonding.ts`): the live window's epochs and their measured length,
   which time Issued's epoch clock (the window's per-group staking lines left the Holders card with

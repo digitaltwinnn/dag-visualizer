@@ -67,6 +67,8 @@ export class BeadPool {
   private readonly _tc = new THREE.Color();
   private readonly _cap: number;
   private _colors: SceneColors | null = null;
+  /** The ground, decided once per `setColors` (the hoist rule: never per bead per frame). */
+  private _paper = false;
   /** Slots written by this frame's visit (1) — the rest under the high mark are zero-scaled. */
   private readonly _lit: Uint8Array;
   private _hi = 0;
@@ -131,8 +133,7 @@ export class BeadPool {
       this._scale.setScalar(BEAD_LOOK.radius);
       this._m.compose(this._pos, this._quat, this._scale);
       this.mesh.setMatrixAt(slot, this._m);
-      const paper = this._colors != null && isLightGround(this._colors);
-      if (paper) this._col.lerp(this._fg, BEAD_LOOK.deepPaper);
+      if (this._paper) this._col.lerp(this._fg, BEAD_LOOK.deepPaper);
       if (this._colors) inkMix(this._col, presence, this._colors);
       this.mesh.setColorAt(slot, this._col);
       // Its trail: marks back along the same path, each smaller and fainter; none before the start.
@@ -147,7 +148,7 @@ export class BeadPool {
         this._m.compose(this._pos, this._quat, this._scale);
         this.trail.setMatrixAt(at, this._m);
         this._tc.copy(this._trailCol);
-        if (paper) {
+        if (this._paper) {
           // Deep at the bead, the pipe's own colour at the tail; the pipe's emphasis over both.
           this._tc.lerp(this._fg, BEAD_LOOK.deepPaper * Math.pow(BEAD_LOOK.trailOp * f, BEAD_LOOK.trailCurvePaper));
           inkMix(this._tc, presence, this._colors!);
@@ -195,6 +196,7 @@ export class BeadPool {
    *  paper (`inkMix`), and the blend stays normal — a bead is a solid mark on both grounds. */
   setColors(c: SceneColors): void {
     this._colors = c;
+    this._paper = isLightGround(c);
     this._fg.setHex(c.fg);
   }
 

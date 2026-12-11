@@ -378,7 +378,8 @@ export function sentPlacement(h: HolderPartition, netName: (netId: string) => st
   return (address) => by.get(address) ?? null;
 }
 
-/** Where an address sits for the TRANSFER BUS: its group and liquid tank, from the same partition and
+/** Where an address sits for the transfers' classification (the RAW records and the fee lines' `fromGroup`;
+ *  the transfer bus itself left the plant on 2026-12-05): its group and liquid tank, from the same partition and
  *  the same rule as `sentPlacement` (`groupOf`, through the one `placeOf`), without the names. An
  *  address the partition does not hold (an unnamed wallet, or a locked one) is null; the caller's
  *  rule says what that means (`supplyTransfers`: Community; Locked has its own list).

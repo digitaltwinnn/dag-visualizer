@@ -130,7 +130,7 @@ export type HolderLevels = {
 export const READ_TANKS = ["liq.community", "stk.community", "locked"] as const satisfies readonly PlantId[];
 
 /** Every tank the holder groups read, in the plant's order: the seven liquid tanks, the staked tank
- *  under each tank that stakes (`STAKING_TANKS` — Exchanges has none, user 2026-12-11; its wallets'
+ *  under each tank that stakes (`STAKING_TANKS` — Exchanges and the Bridge have none, user 2026-12-11; its wallets'
  *  stake, if one ever lands, stays measured in `HolderPartition.staked.exchanges` and the Holders card
  *  states it), Locked. */
 export const HOLDER_TANKS: readonly PlantId[] = [

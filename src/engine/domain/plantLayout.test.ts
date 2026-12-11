@@ -88,6 +88,23 @@ describe("plantLayout", () => {
     for (const b of ["deck", "team", "exchanges", "metagraphs", "community"] as const) expect(PARTS_OF[b]).not.toContain("locked");
     expect(PARTS_OF.locked).toEqual([]);
   });
+  it("every box, anchor, slot and word is FINITE on both arrangements, with and without fee lines (review 2026-12-11: an emptied row filter made the tall plant's Exchanges bracket NaN)", () => {
+    const fin = (v: readonly number[]) => v.every((n) => Number.isFinite(n));
+    for (const arrangement of ["wide", "tall"] as const) for (const nets of [[], ["dor", "ded"]]) {
+      const L = layoutPlant(nets, arrangement);
+      for (const b of L.brackets) { expect(fin(b.min)).toBe(true); expect(fin(b.max)).toBe(true); }
+      for (const [, a] of L.anchors) expect(fin(a)).toBe(true);
+      for (const t of L.tanks) expect(fin([t.x, t.y, t.z, t.w, t.h, t.d])).toBe(true);
+      for (const [, run] of L.pipes) for (const p of run) expect(fin(p)).toBe(true);
+      for (const sg of L.signs) expect(fin(sg.at)).toBe(true);
+      for (const [, at] of L.tags) expect(fin(at)).toBe(true);
+      for (const [, at] of L.locks) expect(fin(at)).toBe(true);
+      // A group every tank of which stands in the stack keeps its anchor (its tank's base) and gets no
+      // pick frame (Exchanges on the phone); the wide plant frames its slab.
+      expect(L.anchors.has("exchanges")).toBe(true);
+      expect(L.brackets.some((b) => b.id === "exchanges")).toBe(arrangement === "wide");
+    }
+  });
   it("every metagraph's fee line rises from the Metagraphs tank", () => {
     const L = layoutPlant(["dor", "ded"]);
     // Each from its OWN port on the tank's top: the lines stand apart at the tank and meet only at the Output.
