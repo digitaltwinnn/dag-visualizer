@@ -303,11 +303,15 @@ export class PlantPipes<E> {
     }
     for (const c of cut) {
       const cm = vesselGlass(this._keyDir);
-      // A WIDE piece is a fitting's width: the fee collector.
-      const tube = this._pieceTube(c.run, cm, c.wide ? TEE.r : PLANT_LOOK.tubeR, c.capped, c.elbowed);
-      // A pipe drawn in pieces picks by them (the collector is not on the pipe's own path).
-      const proxy = this._proxy(c.run[0], c.run[c.run.length - 1], id, id === "deck" ? pipeSide(pipe) ?? undefined : undefined) ?? undefined;
-      this.pieces.push({ serves: c.serves, tube, mat: cm, of: pipe, lit: true, always: true, proxy, run: c.run });
+      // A BEND piece is an elbow fitting round its corner (a draw tube's); a FLUSH one stops at both its
+      // points, between two elbows; a WIDE one is a fitting's width (the fee collector, a draw tube's run).
+      const tube = c.bend ? this._elbow(c.run, cm)
+        : c.flush ? this._tube(new THREE.Vector3(...c.run[0]), new THREE.Vector3(...c.run[1]), cm, PLANT_LOOK.tubeR, false, false) // event-time
+        : this._pieceTube(c.run, cm, c.wide ? TEE.r : PLANT_LOOK.tubeR, c.capped, c.elbowed);
+      // A pipe drawn in pieces picks by them (the collector is not on the pipe's own path); an elbow by
+      // the straight pieces either side of it.
+      const proxy = c.bend ? undefined : this._proxy(c.run[0], c.run[c.run.length - 1], id, id === "deck" ? pipeSide(pipe) ?? undefined : undefined) ?? undefined;
+      this.pieces.push({ serves: c.serves, lines: c.lines, tube, mat: cm, of: pipe, lit: true, always: true, proxy, run: c.run });
     }
     const proxies: THREE.Mesh[] = [];
     // A header carries its deck side, a valve pipe its own (`valve`: the run and its two tanks).

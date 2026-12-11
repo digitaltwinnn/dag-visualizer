@@ -84,8 +84,11 @@ export type PlantLayout = {
    *  a piece carries the mint of every drop beyond it, so under a container the header is lit from
    *  Input to that container's drop and no further. The pieces always stand. `wide`: a fitting's width
    *  (the fees' collector); `capped`: its far end (one not on a fitting) is closed; `elbowed`: its first
-   *  end meets an elbow fitting, so it stays open there, capped or not. */
-  pieces: { pipe: PipeId; serves: PlantId[]; run: Vec3[]; wide?: boolean; capped?: boolean; elbowed?: boolean }[];
+   *  end meets an elbow fitting, so it stays open there, capped or not. `flush`: both ends stop AT their
+   *  points (a run between two elbows); `bend`: the run is an elbow's way, `[a, corner, b]`, drawn as an
+   *  elbow fitting. `lines`: the fee lines whose beads ride it — under a fee line it lights only for
+   *  those (a draw tube carries its own tank's lines, not every line the collector does). */
+  pieces: { pipe: PipeId; serves: PlantId[]; run: Vec3[]; wide?: boolean; capped?: boolean; elbowed?: boolean; flush?: boolean; bend?: boolean; lines?: PipeId[] }[];
   /** The Issued and Removed terminals' centres: one height, each over its pipe. */
   terminals: Terminal[];
   /** A PIPE RIDDEN BACKWARDS ALONG ANOTHER'S TUBE (user, 2026-12-06: "Instead of the in/out pipes for
@@ -266,14 +269,28 @@ const DROP_X: Record<MintClass, number> = shifted({ protocol: -22.5, stardust: -
 const COLLECT_UP = 3.2, NECK_UP = 1.0;
 /** How far off its centre a tank's top takes an inflow (left) or gives an outflow (right), × its width. */
 const PORT_SIDE = 0.25;
-/** The fee lines' risers stand `FEE_DY` apart, closer only where that many will not fit inside
- *  `FEE_RISE` either side of their tank's centre (user, 2026-12-06: at 0.22 apart neighbouring
- *  risers' glass overlapped); the tall plant's lanes stack `FEE_DY` apart about their row's middle. */
-const FEE_DY = 0.32, FEE_RISE = 1.6;
-/** A payer-less network's port on Community: how far right of the out port their middle stands, and
- *  how far either side of it they spread — inside the tank's top, and every riser clear of the elbow
- *  the transfers' riser turns into the collector through (`ELBOW_REACH` and a tube's width). */
-const FEE_COM_OFF = 0.6, FEE_COM_SPREAD = 0.14;
+/** The fee lines' risers stand `FEE_DY` apart, closer only where that many will not fit between their
+ *  draw tube and their tank's far edge, and never closer than `FEE_MIN` (user, 2026-12-06: at 0.22
+ *  apart neighbouring risers' glass overlapped); the tall plant's lanes stack `FEE_DY` apart about
+ *  their row's middle. */
+const FEE_DY = 0.32, FEE_MIN = 0.29;
+/** Community's transfers riser: how far right of the tank's centre it stands on the draw tube's run. */
+const COM_RISER = 0.35;
+/** A payer-less network's port on Community: how far right of the transfers' riser their middle
+ *  stands, and how far either side of it they spread — on the draw tube's run, every riser clear of the
+ *  elbow the transfers' riser turns into the collector through (`ELBOW_REACH` and a tube's width) and
+ *  of the elbow the draw tube turns along the run through. */
+const FEE_COM_OFF = 0.54, FEE_COM_SPREAD = 0.09;
+/** THE DRAW TUBES (user, 2026-12-11: "should the ends of the tube that mints show different than the
+ *  start of those that remove?" → "yes, build the draw tubes"): a mint line ENDS at its tank's rim — it
+ *  pours in — and a fee line STARTS at the tank's bottom — it draws out. Each outlet tank (Metagraphs,
+ *  Community) holds ONE draw tube from just above its floor (`foot`) straight up beside its right wall,
+ *  `dx` right of its centre in the plant's plane — clear of the scale marks and their figures on the
+ *  front, which reach ~1.2 right (on the back wall, perspective pulled the tube onto them). Over the rim
+ *  it turns through an elbow into a level RUN `over` above the rim, which runs left over the tank and
+ *  carries the risers (Metagraphs': every network's, the run a fitting wide; Community's: the transfers'
+ *  line, the run its own pipe). `clear`: the first riser past the elbow's leg. */
+export const DRAW = { dx: 1.5, foot: 0.3, over: 0.5, clear: 0.15 } as const;
 
 /** EVERY FITTING'S RADIUS (world units): a tee's and an elbow's sleeve, and the fee collector's. */
 export const FITTING_R = 0.16;
@@ -879,7 +896,7 @@ type Placement = {
    *  Community, from Community's side — the drawn pipe, and the way its bead rides on into Removed; the
    *  collector's pieces, its tee where it has one, and `neck`, the `burn.header` pipe. */
   fees: {
-    line: (net: string, viaCommunity: boolean) => { pipe: Vec3[]; ride: Vec3[] };
+    line: (net: string, viaCommunity: boolean) => { pipe: Vec3[]; ride: Vec3[]; at?: Vec3 };
     pieces: PlantLayout["pieces"];
     tee?: PlantLayout["tees"][number];
     neck: Vec3[];
@@ -1004,12 +1021,12 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   for (const net of feeNets) {
     const own = fees.line(net, false);
     line(`fee.${net}`, own);
-    anchors.set(`fee.${net}`, own.pipe[0]);
+    anchors.set(`fee.${net}`, own.at ?? own.pipe[0]);
     line(communityLine(`fee.${net}`), fees.line(net, true));
   }
   const transfers = fees.line("transfers", true);
   line("fee.transfers", transfers);
-  anchors.set("fee.transfers", transfers.pipe[0]);
+  anchors.set("fee.transfers", transfers.at ?? transfers.pipe[0]);
   pipes.set("burn.header", fees.neck);
 
   const terminals: Terminal[] = [{ id: "io.in", at: P.terminals.in }, { id: "io.out", at: P.terminals.out }];
@@ -1036,6 +1053,25 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   };
 }
 
+/** A WIDE TANK'S DRAW TUBE (`DRAW`), the tank's centre at `cx` on the liquid row: `way`, its bead's way
+ *  from the tube's foot straight up beside the tank's right wall and out over the rim to the run (`x`,
+ *  `y`: where the tube meets the run); `pieces(lo, lines)`, the same way drawn as the collector's pieces
+ *  — the tube, its elbow, and the run a fitting wide on left to `lo`, capped there — lit with the
+ *  Metagraphs tank and the fee `lines` that ride it. */
+function drawTube(cx: number) {
+  const x = cx + DRAW.dx, y = LIQ_Y + TANK_SIZE.h + DRAW.over, e = ELBOW_REACH, Z = PLANT_Z;
+  const way: Vec3[] = [[x, LIQ_Y + DRAW.foot, Z], [x, y, Z]];
+  const pieces = (lo: number, lines: PipeId[]): PlantLayout["pieces"] => {
+    const serves: PlantId[] = ["liq.metagraphs"];
+    return [
+      { pipe: "burn.header", serves, lines, run: [way[0], [x, y - e, Z]], flush: true },
+      { pipe: "burn.header", serves, lines, run: [[x, y - e, Z], [x, y, Z], [x - e, y, Z]], bend: true },
+      { pipe: "burn.header", serves, lines, run: [[x - e, y, Z], [lo, y, Z]], wide: true, capped: true, elbowed: true },
+    ];
+  };
+  return { x, y, way, pieces };
+}
+
 /** THE WIDE ARRANGEMENT: three levels stacked straight up on one z — the flow deck on top, the liquid
  *  tanks under it, each staked tank directly beneath its liquid tank. */
 function placeWide(feeNets: readonly string[]): Placement {
@@ -1050,29 +1086,33 @@ function placeWide(feeNets: readonly string[]): Placement {
   const onHeader = (x: number): Vec3 => [x, ioY, DECK_Z];
   // COMMUNITY'S IN AND OUT STAND APART (user, 2026-12-04: its output "should not start from same
   // place as input"): the validators' drop lands on the LEFT of the tank's top, its fee lines leave
-  // from the RIGHT.
+  // by its draw tube on the RIGHT.
   const comTop = liqTop("community");
-  const comIn: Vec3 = [comTop[0] - w * PORT_SIDE, comTop[1], comTop[2]], comOut: Vec3 = [comTop[0] + w * PORT_SIDE, comTop[1], comTop[2]];
+  const comIn: Vec3 = [comTop[0] - w * PORT_SIDE, comTop[1], comTop[2]];
   // The delegators' channel is the STAKED ROW'S HEADER, just behind the plant's plane (clear of the
   // valve runs), meeting the drop at its left end: the staking pipe goes down first (2026-12-05).
   const dx = DROP_X.delegators, hz = DECK_Z + STAKED_HEADER_DZ;
   // Each stub stands left of its column's middle, clear of the staking pipe (`STAKED_STUB_DX`).
   const stubX = (t: StakingTank) => LIQ_X[t] - STAKED_STUB_DX;
 
-  // The deck's outflow. Every line RISES STRAIGHT into the collector (`feeCollectorAcross`, 2026-12-07)
-  // — no lane, no bend: the networks' from the Metagraphs tank, the transfers' from Community's out
-  // port, a payer-less network's variant right of it.
+  // The deck's outflow. Every line is DRAWN from its tank's bottom (`DRAW`, 2026-12-11) and RISES
+  // STRAIGHT into the collector (`feeCollectorAcross`, 2026-12-07): the networks' from the Metagraphs
+  // tank's run, the transfers' from Community's, a payer-less network's variant right of it on that run.
   const fromMet = feeNets;
-  const met = liqTop("metagraphs"), com = comOut;
+  const met = liqTop("metagraphs"), metDraw = drawTube(LIQ_X.metagraphs), comDraw = drawTube(LIQ_X.community);
   const n = fromMet.length;
-  const pitch = n > 1 ? Math.min(FEE_DY, (2 * FEE_RISE) / (n - 1)) : 0;
-  const metPort = (net: string): Vec3 => [met[0] + pitch * ((n - 1) / 2 - fromMet.indexOf(net)), met[1], met[2]];
-  // Community's ports stand on its out side: the transfers' on the out port itself, a payer-less
-  // network's right of it in Metagraphs' own order.
+  // The networks' risers stand on the Metagraphs run, the first `DRAW.clear` past the draw tube's elbow
+  // and each next one left of it, as far as the tank's left edge allows (never closer than `FEE_MIN`).
+  const metFirst = metDraw.x - ELBOW_REACH - DRAW.clear;
+  const pitch = n > 1 ? Math.max(FEE_MIN, Math.min(FEE_DY, (metFirst - (met[0] - w / 2)) / (n - 1))) : 0;
+  const metPort = (net: string): Vec3 => [metFirst - pitch * fromMet.indexOf(net), metDraw.y, PLANT_Z];
+  // Community's ports stand on its run: the transfers' at `COM_RISER`, a payer-less network's right of
+  // it in Metagraphs' own order.
+  const comX = LIQ_X.community + COM_RISER;
   const comPort = (net: string): Vec3 => {
-    if (net === "transfers") return [...com];
+    if (net === "transfers") return [comX, comDraw.y, PLANT_Z];
     const k = n > 1 ? 1 - (2 * fromMet.indexOf(net)) / (n - 1) : 0;
-    return [com[0] + FEE_COM_OFF + FEE_COM_SPREAD * k, com[1], com[2]];
+    return [comX + FEE_COM_OFF + FEE_COM_SPREAD * k, comDraw.y, PLANT_Z];
   };
   const comXs = ["transfers", ...feeNets].map((net) => comPort(net)[0]), metXs = fromMet.map((net) => metPort(net)[0]);
   // With no fee network at all (a test's plant; the app always lays the catalog's) the collector
@@ -1145,15 +1185,24 @@ function placeWide(feeNets: readonly string[]): Placement {
       run: [1, 0, 0], branch: [0, -1, 0], meet: [0, 0, Math.sign(DECK_Z - hz) || 1], stubsFirst: true,
     },
     fees: {
+      // A bead rides up its tank's draw tube, along the run to its riser and up it into the collector.
+      // The transfers' line DRAWS its own way — its draw tube and run are its pipe; every other line's
+      // pipe is its riser, standing on the run (the Metagraphs run is pieces, below; a payer-less
+      // variant's riser stands on the transfers' run).
       line: (net, viaCommunity) => {
         const from = viaCommunity ? comPort(net) : metPort(net);
+        const draw = viaCommunity ? comDraw.way : metDraw.way;
+        const riser: Vec3[] = from[0] === mf.lo ? mf.first(from[0]) : [mf.lane(from[0])];
         return {
-          pipe: [[...from], ...(from[0] === mf.lo ? mf.first(from[0]) : [mf.lane(from[0])])],
-          ride: [[...from], ...mf.tail(from[0])],
+          pipe: net === "transfers" ? [...draw, [...from], ...riser] : [[...from], ...riser],
+          ride: [...draw, [...from], ...mf.tail(from[0])],
+          at: from,
         };
       },
-      // The `burn.header` pipe is the collector, on into Removed (its piece).
-      pieces: mf.pieces, neck: mf.neck,
+      // The `burn.header` pipe is the collector, on into Removed (its piece), and the Metagraphs tank's
+      // draw tube and run, which every network's line rides.
+      pieces: [...mf.pieces, ...(n > 0 ? metDraw.pieces(Math.min(...metXs) - FITTING_R, fromMet.map((net): PipeId => `fee.${net}`)) : [])],
+      neck: mf.neck,
     },
     terminals: { in: [xIn - r, ioY, DECK_Z], out: [xOut + r, ioY, DECK_Z] },
     deck: {

@@ -130,6 +130,21 @@ describe("plantEmphasis — the pieces", () => {
     plant({ subject: "community", side: "staked", pieces: [sleeve] });
     expect(sleeve.lit).toBe(true);
   });
+  it("a draw tube lights under its own lines alone, with its tank, and with the deck's out side (`lines`)", () => {
+    const draw = (): EmphasisPiece => ({ of: "burn.header", serves: ["liq.metagraphs"], lines: ["fee.dor", "fee.ded"], lit: false });
+    const lit = (o: Parameters<typeof plant>[0]) => { const d = draw(); plant({ ...o, pieces: [d] }); return d.lit; };
+    // A line it carries lights it; the transfers' line, which shares the collector but not this tube, does not.
+    expect(lit({ subject: "fee.dor" })).toBe(true);
+    expect(lit({ subject: "fee.transfers" })).toBe(false);
+    // Its tank and the deck's out side light it; the in side does not.
+    expect(lit({ subject: "metagraphs" })).toBe(true);
+    expect(lit({ subject: "deck", side: "out" })).toBe(true);
+    expect(lit({ subject: "deck", side: "in" })).toBe(false);
+    // The collector itself (no `lines`) lights under every fee line, the transfers' too.
+    const col: EmphasisPiece = { of: "burn.header", serves: ["liq.community", "liq.metagraphs"], lit: false };
+    plant({ subject: "fee.transfers", pieces: [col] });
+    expect(col.lit).toBe(true);
+  });
   it("a tee lights with a lit piece whose run meets it, wearing that piece's look", () => {
     const run: EmphasisPiece = { of: "mint.header", serves: ["liq.stardust"], run: [[0, 0, 0], [1, 0, 0]], lit: false };
     const tee: EmphasisPiece = { of: "burn.header", serves: [], at: [1, 0, 0], lit: false };
