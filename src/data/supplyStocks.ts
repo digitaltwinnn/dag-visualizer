@@ -141,7 +141,7 @@ export const HOLDER_TANKS: readonly PlantId[] = [
 
 /** The tanks whose membership rests on DAGScan's labels alone: off the stage when the labels cannot
  *  be read (folded into Community, never drawn as a zero). */
-const LABEL_TANKS: ReadonlySet<PlantId> = new Set<PlantId>(["liq.exchanges", "liq.bridge", "liq.foundation", "stk.bridge", "stk.foundation"]);
+const LABEL_TANKS: ReadonlySet<PlantId> = new Set<PlantId>(["liq.exchanges", "liq.bridge", "liq.foundation", "stk.foundation"]);
 
 /** One tank's reading: its amount in $DAG and its share of the LEDGER supply (0..1). `floor` marks a
  *  sum some of whose wallets were not read: it is "at least" that. `ceiling` marks a REMAINDER some of

@@ -53,7 +53,17 @@ describe("plantFitBox — the plant's box for the camera", () => {
     // The flow's frame pads the plant's left, bottom and top (2026-12-11); the wide plant's right end is
     // Exchanges' slab, the tall plant's lowest row Locked's.
     near(plantFitBox(layoutPlant(["dor", "ded"], "wide")), [-28.25, -5.71, -1.925], [24.125, 23.725, 1.925]);
-    near(plantFitBox(layoutPlant(["dor", "ded"], "tall")), [-12.125, -0.28, -1.925], [13.5, 70.875, 1.925]);
+    near(plantFitBox(layoutPlant(["dor", "ded"], "tall")), [-12.125, -0.28, -1.925], [13.5, 72.075, 1.925]);
+  });
+  it("wide: the stack — the Bridge, Exchanges, Locked — stands inside the frame's height (user, 2026-12-11)", () => {
+    const L = layoutPlant(["dor", "ded"], "wide");
+    const f = flowFrameBox(L)!;
+    for (const id of ["liq.bridge", "liq.exchanges", "locked"] as const) {
+      const t = L.tanks.find((x) => x.id === id)!;
+      expect(t.y - TANK_BASE.h).toBeGreaterThanOrEqual(f.min[1]);
+      expect(t.y + t.h).toBeLessThanOrEqual(f.max[1]);
+      expect(t.x - t.w / 2).toBeGreaterThan(f.max[0]);
+    }
   });
   it("is null for a layout with no tank", () => {
     expect(plantFitBox({ ...layoutPlant([]), tanks: [] })).toBeNull();
@@ -61,9 +71,9 @@ describe("plantFitBox — the plant's box for the camera", () => {
 });
 
 describe("flowFrameBox — the dotted boundary round the ecosystem (user, 2026-12-11: 'issues -> removed is a ecosystem so that gets the frame')", () => {
-  it("outsideFlow: Exchanges' tanks and valve, and Locked; nothing else", () => {
-    for (const id of ["exchanges", "liq.exchanges", "locked"] as const) expect(outsideFlow(id)).toBe(true);
-    for (const id of ["deck", "team", "community", "metagraphs", "liq.treasury", "stk.community", "valve.bridge", "drop.protocol", "fee.dor", "fee.transfers"] as const) expect(outsideFlow(id)).toBe(false);
+  it("outsideFlow: the stack — Exchanges, the Bridge's tank and Locked; nothing else", () => {
+    for (const id of ["exchanges", "liq.exchanges", "liq.bridge", "locked"] as const) expect(outsideFlow(id)).toBe(true);
+    for (const id of ["deck", "team", "community", "metagraphs", "liq.treasury", "stk.community", "valve.foundation", "drop.protocol", "fee.dor", "fee.transfers"] as const) expect(outsideFlow(id)).toBe(false);
     expect(outsideFlow(pipeSubject("mint.header"))).toBe(false);
   });
   for (const a of ARR) {

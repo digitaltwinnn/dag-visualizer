@@ -3,9 +3,9 @@
  * join them and the anchors a card or a bead reads. Two arrangements of one plant (`PlantArrangement`):
  * the WIDE plant is three levels stacked straight up on one z — the flow deck on top (Issued left,
  * Removed right), the liquid tanks under it, each staked tank directly beneath its liquid tank (the
- * tanks that stake, `STAKING_TANKS`: Exchanges has none); the TALL plant (a phone) is one row per
- * container. Locked is one tank no pipe reaches (wide: under Exchanges, in the staked row's place;
- * tall: the last row). Each arrangement is a `Placement` (`placeWide`, `placeTall`) — where things stand and the routes that are its own — and ONE
+ * tanks that stake, `STAKING_TANKS`: Exchanges and the Bridge have none); the TALL plant (a phone) is
+ * one row per container. The tanks no pipe reaches — the Bridge, Exchanges, Locked (`STACK`) — stand
+ * outside the flow (wide: one column right of the flow's frame, stacked; tall: the last rows). Each arrangement is a `Placement` (`placeWide`, `placeTall`) — where things stand and the routes that are its own — and ONE
  * assembler (`assemblePlant`) builds the layout from either. Coordinates are plain tuples; the
  * distances are tuned live.
  * Consumed by the scene adapter, the selection table, the bead system and the holder groups.
@@ -191,10 +191,13 @@ const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators"
 // came down 0.6 more so the liquid row's tags stand clear of that header (2026-12-08).
 const LIQ_Y = 8, STK_Y = -1.6, PLANT_Z = 0, DECK_Y = 16;
 const DECK_Z = PLANT_Z;
-/** THE COLUMNS' ORDER: Team (Treasury, Stardust, Team Foundation, Bridge), Community, Metagraphs —
- *  then, past Removed, Exchanges. THE BRIDGE IS TEAM'S FOURTH CONTAINER (user, 2026-12-05: "The bridge
- *  is also owned by the team? I think we should add it to the right on their shelf" — "yes moveit"):
- *  it stands at the right end of Team's columns, under the mint header with no drop of its own.
+/** THE COLUMNS' ORDER: Team (Treasury, Stardust, Team Foundation), Community, Metagraphs — then, past
+ *  Removed, the STACK. THE BRIDGE IS TEAM'S FOURTH CONTAINER (user, 2026-12-05: "The bridge is also owned
+ *  by the team? I think we should add it to the right on their shelf" — "yes moveit"), and it stood at the
+ *  right end of Team's columns, under the mint header with no drop of its own, until 2026-12-11 (user:
+ *  "move 'bridge' to the right as well (not an active tokenomics participant), on top of exchanges"): it
+ *  takes no mint, pays no fee and stakes nothing, so it is Team's in every card and row and stands
+ *  OUTSIDE THE FLOW in the scene, the stack's top tank.
  *  COMMUNITY STANDS LEFT OF METAGRAPHS (user, 2026-12-04): the Metagraphs tank, where every network's
  *  fee line starts, is the one next to Removed, so the fee stack rises beside its terminal and only the
  *  transfers' line and the validators' drop reach Community. THE HOLDERS THE MINT PAYS STAND NEXT TO
@@ -214,17 +217,29 @@ const COL_X: Record<HolderGroup, number> = shifted({ team: -15, community: -0.5,
 // at 15.5 the frame's edge met its tank, at 16.6 its slab still touched the line on screen (user,
 // 2026-12-11: "Move exchanges & locked to the right (it touches the line)").
 const LIQ_X: Record<LiquidTank, number> = shifted({
-  treasury: -22.5, stardust: -17.5, foundation: -12.5, bridge: -7.5,
-  community: -0.5, metagraphs: 6.5, exchanges: 18,
+  treasury: -22.5, stardust: -17.5, foundation: -12.5,
+  community: -0.5, metagraphs: 6.5, exchanges: 18, bridge: 18,
 });
-/** EXCHANGES AND LOCKED STAND STACKED (user, 2026-12-11, design option B reversed: "Exchanges & locked
- *  stacked (no frame, they are also unrelated)" — Locked had stood one column right of Exchanges, on the
- *  liquid row, since that morning): the two tanks no pipe reaches are one column, Exchanges' liquid tank
- *  over Locked in the STAKED ROW'S place, so the plant spends no second column on holders outside the
- *  flow. Exchanges has NO staked tank (`STAKING_TANKS`; user, the same evening: "there is no staked tank
- *  required (they will not stake, like locked also won't stake)" — a displaced one with a dogleg pipe
- *  stood for an hour), so nothing of its own competes for the place. Every staked tank stands under its
- *  liquid tank. */
+/** THE STACK — THE TANKS NO PIPE REACHES, ONE COLUMN RIGHT OF THE FLOW'S FRAME, top to bottom (user,
+ *  2026-12-11, design option B reversed: "Exchanges & locked stacked (no frame, they are also unrelated)"
+ *  — Locked had stood one column right of Exchanges, on the liquid row, that morning; then "move 'bridge'
+ *  to the right as well (not an active tokenomics participant), on top of exchanges? The height of the 3
+ *  stacked containers should be within the height of the square dotted box"): the Bridge on top,
+ *  Exchanges, Locked in the STAKED ROW'S place, at the plant's own row pitch (`LIQ_Y − STK_Y`), so the
+ *  Bridge's rim stands under the frame's top edge (measured: rim 22.6, the frame's inner top 22.8) and
+ *  the plant spends no second column on holders outside the flow. None of them has a staked tank
+ *  (`STAKING_TANKS`; user, the same evening: "there is no staked tank required (they will not stake, like
+ *  locked also won't stake)" — a displaced one with a dogleg pipe stood for an hour), so nothing of
+ *  their own competes for the places. Every staked tank stands under its liquid tank. */
+export const STACK = ["bridge", "exchanges", "locked"] as const;
+export type StackTank = (typeof STACK)[number];
+/** Is this plant id, or a part, one of the stack's — a tank no pipe reaches, outside the flow? */
+export function inStack(id: PlantId | PartId): boolean {
+  if (id === "locked" || id === "exchanges") return true;
+  if (isBracketId(id)) return false;
+  return bracketOf(id) === "exchanges" || tailOf(id) === "bridge";
+}
+const stackY = (row: StackTank): number => STK_Y + (STACK.length - 1 - STACK.indexOf(row)) * (LIQ_Y - STK_Y);
 // THE STAKING PIPE GOES DOWN FIRST (user, 2026-12-05: "move the mint a bit to the left, so that the
 // pipes for staking can go down first and stay under the 2nd shelf"): Issued stands left of Team's
 // columns and the delegators' drop is the header's FIRST, straight down outside the columns to the
@@ -313,10 +328,11 @@ export const PARTS_OF: Record<BracketId, readonly PartId[]> = {
   deck: MINT_CLASSES.map((c): PartId => `drop.${c}`),
   // EACH CONTAINER HAS ITS OWN STAKED TANK AND VALVE PAIR (user, 2026-12-04: "split it into three
   // staked tanks" — one shared Team tank lit Treasury with a stake that is Team Foundation's).
+  // The Bridge is Team's, and holds liquid $DAG alone: no staked tank, no valve (`STAKING_TANKS`).
   team: [
     "liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge",
-    "stk.treasury", "stk.stardust", "stk.foundation", "stk.bridge",
-    "valve.treasury", "valve.stardust", "valve.foundation", "valve.bridge",
+    "stk.treasury", "stk.stardust", "stk.foundation",
+    "valve.treasury", "valve.stardust", "valve.foundation",
   ],
   // Exchanges holds liquid $DAG alone: no staked tank, no valve (`STAKING_TANKS`).
   exchanges: ["liq.exchanges"],
@@ -430,7 +446,9 @@ export function bracketOf(id: PartId): BracketId {
  *  them (the note above `COL_X`) — so their vessels are of another kind at a glance, the glass and the
  *  level rule the same. */
 export function tankBase(id: PlantId): "dish" | "slab" {
-  return id === "liq.exchanges" || id === "locked" ? "slab" : "dish";
+  // The stack's TANKS stand on a slab (the Bridge's, Exchanges', Locked — a holder that IS its tank); the
+  // Exchanges bracket is in the stack too but is no tank, so it answers the dish like every other non-tank.
+  return id === "locked" || (inStack(id) && !isBracketId(id)) ? "slab" : "dish";
 }
 
 export function cardKindOf(id: PlantId): "vessel" | "flow" | "deck" {
@@ -471,7 +489,8 @@ export function cardPartsOf(bracket: BracketId, feeNets: readonly string[]): rea
  *  the container. Null for every id that is not a container. */
 export function containerStakeOf(id: PlantId): PlantId | null {
   if (isBracketId(id) || familyOf(id) !== "liq" || cardPartOf(id) == null) return null;
-  return `stk.${tailOf(id) as StakingTank}`;
+  const t = tailOf(id) as LiquidTank;
+  return (STAKING_TANKS as readonly LiquidTank[]).includes(t) ? `stk.${t as StakingTank}` : null;
 }
 
 /** THE TANKS A PIPE STARTS OR ENDS ON — what makes it one of a container's pipes (user, 2026-12-05:
@@ -875,8 +894,8 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   const pieces: PlantLayout["pieces"] = [];
   const stubs: PlantLayout["stubs"] = [];
 
-  // Every liquid tank, then one staked tank for each tank that stakes (`STAKING_TANKS`: Team's four
-  // containers each have their own; Exchanges none).
+  // Every liquid tank, then one staked tank for each tank that stakes (`STAKING_TANKS`: Team's three
+  // containers in the flow each have their own; the Bridge and Exchanges none).
   for (const t of all) {
     const { x, y } = P.tank(t, "liquid");
     tanks.push({ id: `liq.${t}`, x, y, z: PLANT_Z, w, h, d, plane: "liquid" });
@@ -1049,25 +1068,32 @@ function placeWide(feeNets: readonly string[]): Placement {
   const front = PLANT_Z + (w / 2) * TANK_BASE.over;
   const signY = STK_Y - TANK_BASE.h - TAG.gap - TAG.h - SIGN_PLACE.drop;
   const signs: PlantLayout["signs"] = [];
+  // A STACKED TANK'S SIGN STANDS UNDER ITS OWN TAG, between it and the tank below (the Bridge's over
+  // Exchanges, Exchanges' over Locked, Locked's at the signs' row): under the staked row it would name
+  // Locked's tank.
+  const stackSignY = (row: StackTank) => signY + (stackY(row) - STK_Y);
   for (const g of GROUPS) {
     const cols = cardPartsOf(g, feeNets);
-    if (cols.length) for (const c of cols) signs.push({ name: c, at: [LIQ_X[tailOf(c) as LiquidTank], signY, front], align: "center" });
-    // EXCHANGES' SIGN STANDS UNDER ITS OWN TANK'S TAG, between it and Locked (the stack): under the
-    // staked row it would name Locked's tank.
-    else if (g === "exchanges") signs.push({ name: g, at: [LIQ_X.exchanges, signY + (LIQ_Y - STK_Y), front], align: "center" });
+    if (cols.length) for (const c of cols) {
+      const t = tailOf(c) as LiquidTank;
+      signs.push({ name: c, at: [LIQ_X[t], t === "bridge" ? stackSignY("bridge") : signY, front], align: "center" });
+    }
+    else if (g === "exchanges") signs.push({ name: g, at: [LIQ_X.exchanges, stackSignY("exchanges"), front], align: "center" });
     else signs.push({ name: g, at: [LIQ_X[g as LiquidTank], signY, front], align: "center" });
   }
-  signs.push({ name: "locked", at: [LIQ_X.exchanges, signY, front], align: "center" });
+  signs.push({ name: "locked", at: [LIQ_X.exchanges, stackSignY("locked"), front], align: "center" });
 
   return {
     arrangement: "wide",
-    tank: (t, plane) => ({ x: LIQ_X[t], y: plane === "liquid" ? LIQ_Y : STK_Y }),
+    // The Bridge stands at the stack's top (`stackY`), over Exchanges; every other liquid tank on its row.
+    tank: (t, plane) => ({ x: LIQ_X[t], y: t === "bridge" ? stackY("bridge") : plane === "liquid" ? LIQ_Y : STK_Y }),
     // Locked: the staked row's place under Exchanges (the stack).
-    locked: { x: LIQ_X.exchanges, y: STK_Y },
+    locked: { x: LIQ_X.exchanges, y: stackY("locked") },
     // Each holder column's frame spans both of its levels — Exchanges' its liquid level alone: it has no
     // staked tank, and Locked stands in that place (a slab under Locked's base would pick Exchanges).
+    // Team's frame spans its three columns in the flow; the Bridge stands in the stack (its own tank picks).
     group: (g) => {
-      const xs = g === "team" ? [LIQ_X.treasury, LIQ_X.bridge] : [COL_X[g], COL_X[g]];
+      const xs = g === "team" ? [LIQ_X.treasury, LIQ_X.foundation] : [COL_X[g], COL_X[g]];
       const floor = g === "exchanges" ? LIQ_Y : STK_Y;
       return {
         min: [xs[0] - w / 2 - 0.5, floor - 0.5, PLANT_Z - d / 2 - 0.5],
@@ -1135,8 +1161,8 @@ const TALL = {
   feeFloor: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 2.4,
   portUp: 1.7, label: 0.5,
 } as const;
-/** The rows, top to bottom. */
-const TALL_ROWS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "bridge", "community", "metagraphs", "exchanges"];
+/** The rows, top to bottom: the flow's, then the stack's (the Bridge, Exchanges; Locked follows). */
+const TALL_ROWS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "community", "metagraphs", "bridge", "exchanges"];
 
 /** THE TALL ARRANGEMENT (user, 2026-12-05, option B): one row per container, its liquid tank left and
  *  its staked tank right, joined by its staking pipe. Issued stands top left and Removed top right, on
@@ -1220,9 +1246,10 @@ function placeTall(feeNets: readonly string[]): Placement {
     // Locked's row: in the liquid column, under Exchanges', nothing beside it.
     locked: { x: CL, y: base.locked },
     // A group's frame spans its rows; Metagraphs' stops at its liquid tank, where the fee lines start,
-    // and Exchanges' too — it has no staked tank.
+    // and Exchanges' too — it has no staked tank. Team's spans its three rows in the flow; the Bridge's
+    // row stands with the stack's (its own tank picks).
     group: (g) => {
-      const rows = TALL_ROWS.filter((t) => bracketOf(`liq.${t}`) === g);
+      const rows = TALL_ROWS.filter((t) => bracketOf(`liq.${t}`) === g && !inStack(`liq.${t}`));
       const lo = base[rows[rows.length - 1]], hi = base[rows[0]] + h;
       return { min: [xl - 0.5, lo - 0.5, Z - d / 2 - 0.5], max: [(g === "metagraphs" || g === "exchanges" ? xr : sr) + 0.5, hi + 0.5, Z + d / 2 + 0.5], at: [TALL.off, lo, Z] };
     },

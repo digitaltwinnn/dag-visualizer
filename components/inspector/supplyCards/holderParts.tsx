@@ -101,8 +101,8 @@ export function MetagraphTable({ rows, total, bare = false }: { rows: readonly M
 export const LABEL_CREDITED: ReadonlySet<string> = new Set([
   "team", "exchanges", "community",
   "liq.foundation", "liq.exchanges", "liq.bridge", "liq.community",
-  "stk.foundation", "stk.bridge", "stk.community",
-  "valve.foundation", "valve.bridge", "valve.community",
+  "stk.foundation", "stk.community",
+  "valve.foundation", "valve.community",
 ]);
 
 /** DAGScan's site as a link, written as its website (user, 2026-12-07: "provide a link to dagscan instead

@@ -46,7 +46,7 @@ const stars = <NodeStars count={3} />;
 
 /** The parts that rest on DAGScan's labels alone: with the labels unavailable they are off the stage,
  *  and their cards say why. */
-const LABEL_BORNE: ReadonlySet<string> = new Set(["exchanges", "liq.foundation", "liq.exchanges", "liq.bridge", "stk.bridge", "stk.foundation"]);
+const LABEL_BORNE: ReadonlySet<string> = new Set(["exchanges", "liq.foundation", "liq.exchanges", "liq.bridge", "stk.foundation"]);
 /** A wallet pass older than the stocks by more than this is dated on the card. */
 const HOLDERS_STALE_MS = 90_000;
 

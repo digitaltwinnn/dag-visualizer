@@ -936,25 +936,33 @@ words, so a ruling that moves a pipe gets a test that says so.
   (tall). No pipe, lock or bracket frame — but its shell picks, hovers (the hover card) and commits
   (`isPlantSubject`), the callout meets its rim as a group's liquid tank's, the holder rung frames it
   (`plantFit.holderFitBox`), and the Holders card and the explorer's row are its. The camera's fit box
-  spans it (`plantFit.plantFitBox`). **Exchanges has NO staked tank** (`STAKING_TANKS`;
+  spans it (`plantFit.plantFitBox`). **Exchanges and the Bridge have NO staked tank** (`STAKING_TANKS`;
   user, 2026-12-11: "there is no staked tank required (they will not stake, like locked also won't stake)" —
-  for an hour it had one displaced a pitch right with a dogleg pipe): no staking pipe, no stub, no lock, its
-  bracket frame its liquid level alone on both plants; an exchange wallet's staking event rides no pipe
+  for an hour Exchanges had one displaced a pitch right with a dogleg pipe): no staking pipe, no stub, no lock,
+  their bracket frame the liquid level alone on both plants; an exchange or bridge wallet's staking event rides no pipe
   (`supplyEvents.stakeGroup`), and its measured stake is the Holders card's alone — its Staked side and section stand always, "Nothing staked" at zero (user, 2026-12-11; `components/CLAUDE.md`).
+  **THE STACK is the Bridge, Exchanges, Locked — one column at Exchanges' x, the row pitch apart, inside the
+  frame's height** (`plantLayout.STACK` / `inStack`; user, 2026-12-11 evening: "move 'bridge' to the right as well
+  (not an active tokenomics participant), on top of exchanges? The height of the 3 stacked containers should be
+  within the height of the square dotted box"): the Bridge takes no mint, pays no fee and stakes nothing, so its
+  tank — Team's in the cards still, `holderOf` — left Team's columns for the top of the stack, its rim under the
+  frame's inner top at the existing pitch (no pitch change was needed), its sign between it and Exchanges; the
+  tall plant lists the stack's rows after the flow's, one group gap more (`TALL_ROWS`), and `FOCI.supplyTall`
+  moved with the taller plant.
 - **THE FLOW IS FRAMED, THE TWO OUTSIDE IT ARE NOT** (user, 2026-12-11: "issues -> removed is a ecosystem
   so that gets the frame. Exchanges & locked stacked (no frame, they are also unrelated)" — of four design
   options in the brainstorming companion, B with the frame moved from the pair to the flow): ONE DOTTED,
   axis-aligned rectangle in the plant's plane round everything the mint and the fees touch — Issued and
   Removed with their words, every pipe, the tanks they reach on their bases, those tanks' tags, locks and
   signs, on a phone their names beside them — `FLOW_FRAME.pad` outside them (`plantFit.flowFrameBox`,
-  layout data; `plantFit.outsideFlow` says what is left out: Exchanges' tanks and valve, Locked). The view
+  layout data; `plantFit.outsideFlow` says what is left out: the stack, `inStack`). The view
   draws it (`SupplyView`'s `_frameLine`, `FLOW_FRAME_LOOK`: a `LineDashedMaterial` in the words' ink,
   fading on the legend's alpha with the signs — a five-point `Line`, its first corner repeated, never a `LineLoop`:
   a loop's closing edge takes dash distances running from the whole perimeter back to 0 and draws near-solid,
   user 2026-12-11: "left dotted line looks different") and never picks or emphasises it: furniture. Exchanges
   stands well past the frame's right edge (`LIQ_X.exchanges`, 22.2 world — at 15.5 the edge met its tank, at
   16.6 its slab still touched the line on screen, user: "it touches the line"); on the phone the frame ends
-  above Exchanges' row. The camera's fit box holds the frame. **On paper the line is carried by its ink**
+  above the Bridge's row, the stack's first. The camera's fit box holds the frame. **On paper the line is carried by its ink**
   (`frameInk` / `frameOp`, `FLOW_FRAME_LOOK.opPaper` / `inkPaper`; user: "the frame line in light mode is
   too thin"): a GL line is one device pixel on every ground, so there it runs at full opacity, part-way from
   the words' ink to the foreground.
@@ -973,13 +981,14 @@ that crosses the tier (`_relayPlant`).
   perfectly horizontal or vertical"): every layout segment is horizontal or vertical, and both cameras rest
   level (The camera, below). Nothing executes this; audit a new route on both plants.
 - **The wide plant** stands three levels on one z: the deck on top, each liquid tank directly over its own
-  staked tank (Team's containers each have one — user, 2026-12-04). Its columns: Team — Treasury, Stardust,
-  Team Foundation and **Bridge**, Team's fourth container (user, 2026-12-05: "The bridge is also owned by
-  the team"), under the mint header with no drop of its own — then Community, LEFT of Metagraphs so the fee
-  risers stand beside Removed (2026-12-04), then **Exchanges, past Removed with no pipe over it** (user,
-  2026-12-05: it should "sit somewhere else, so it does not visually imply that its affected by either
-  mints or fees"), past the flow's frame too, **Locked stacked under it** in the staked row's place
-  (2026-12-11).
+  staked tank (Team's containers in the flow each have one — user, 2026-12-04). Its columns: Team — Treasury,
+  Stardust and Team Foundation (the **Bridge**, Team's fourth container in the cards — user, 2026-12-05: "The
+  bridge is also owned by the team" — stood at Team's right end under the mint header with no drop of its own
+  until 2026-12-11, when it joined the stack) — then Community, LEFT of Metagraphs so the fee
+  risers stand beside Removed (2026-12-04), then **the stack, past Removed with no pipe over it** (user,
+  2026-12-05, of Exchanges: it should "sit somewhere else, so it does not visually imply that its affected by either
+  mints or fees"), past the flow's frame too: the Bridge over **Exchanges** over **Locked**, Locked in the
+  staked row's place and the Bridge one pitch over the liquid row (2026-12-11).
 - **The wide plant flows ACROSS** (user, 2026-12-07: "I still prefer the horizontal issued -> removed flow
   … (phone is fine vertically)"). Issued and Removed stand on ONE line `COLLECT_UP` over the deck, high
   enough that the fee risers run long enough for their beads to read. The mint header leaves Issued's side;
@@ -996,8 +1005,9 @@ that crosses the tier (`_relayPlant`).
   (user, 2026-12-07: "transfer fees needs a curved element"; `elbowed`); a payer-less network's Community
   variant stands `FEE_COM_OFF` clear of it.
 - **The tall plant** is one ROW per container (user, 2026-12-05, option B): liquid tank left, staked tank
-  right, one level staking pipe between; Issued top left and Removed top right, level; Locked the last row,
-  in the liquid column, nothing between it and the rows above but the groups' gap (2026-12-11). The mint header runs
+  right, one level staking pipe between; Issued top left and Removed top right, level; the stack's rows last —
+  the Bridge, Exchanges, then Locked, all in the liquid column with no staked tank — nothing between them and
+  the flow's rows but the groups' gap (2026-12-11). The mint header runs
   down outside the liquid column and each drop turns into its tank's side; the delegators' drop leaves
   Issued sideways and runs down a CHANNEL behind the plane just left of the staked column, a stub into each
   staked tank. Every network's fee line runs level from the Metagraphs tank's side straight across its row
@@ -1032,9 +1042,9 @@ that crosses the tier (`_relayPlant`).
 
 - **Every tank is one round GLASS VESSEL** (design round 1, user 2026-12-03: "glass and liquid"): an open
   cylinder in `TANK_SIZE` on a lit-metal base with a rim band — a round DISH, except the tanks NO PIPE
-  REACHES, Exchanges' and Locked's, which stand on a flat square SLAB (`plantLayout.tankBase`; user,
+  REACHES, the stack's (the Bridge's, Exchanges' and Locked), which stand on a flat square SLAB (`plantLayout.tankBase`; user,
   2026-12-10, of Exchanges: "can we make this visually more distinct?" → "go for a flat slab base, distance
-  is ok already"; Locked took the same base when it returned, 2026-12-11).
+  is ok already"; Locked took the same base when it returned, and the Bridge when it joined the stack, 2026-12-11).
   The dish paints BEFORE the fill and the glass (render order 0; nothing in a vessel writes depth, so paint
   order is depth — painted last it stood in front of the liquid once the focus lit its trim, user 2026-12-10).
   The glass is `vesselGlass` — unlit, a

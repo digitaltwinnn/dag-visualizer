@@ -3,7 +3,7 @@
 // is read off `plantLayout`'s own places and the words' measured sizes, never a rendered transform. The camera
 // fits them (`cameraRig.plantFit`); the ports build their signs at `portWords`'s heights, so the box and the
 // drawn words can never disagree.
-import { IO_PORT, TANK_BASE, bracketOf, isBracketId, pipeSubject, tankOfSubject, type PartId, type PlantArrangement, type PlantId, type PlantLayout, type Vec3 } from "./plantLayout";
+import { IO_PORT, TANK_BASE, inStack, pipeSubject, tankOfSubject, type PartId, type PlantArrangement, type PlantId, type PlantLayout, type Vec3 } from "./plantLayout";
 
 /** THE CIRCLES' WORDS: the name's sign height and its gap over the port (`signH`, `signGap`), the clock's
  *  sign height (`clockH`, `clockHTall` on a phone) and its gap over the name (`clockOver`). A sign's
@@ -40,7 +40,7 @@ export function portWords(at: Vec3, arrangement: PlantArrangement): { nameY: num
  *  (user, 2026-12-11: "issues -> removed is a ecosystem so that gets the frame. Exchanges & locked
  *  stacked (no frame, they are also unrelated)"). */
 export function outsideFlow(id: PlantId | PartId): boolean {
-  return id === "locked" || id === "exchanges" || (!isBracketId(id) && bracketOf(id) === "exchanges");
+  return inStack(id);
 }
 
 /** A box gatherer: the running min/max, and `box()` once anything was taken (null for nothing). */

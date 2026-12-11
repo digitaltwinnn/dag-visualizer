@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, tankBase, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, nearPoint, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX,
+  FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, tankBase, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, nearPoint, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX, inStack,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 import { MINT_CLASSES, STAKING_TANKS } from "@/src/data/supplyFacts";
@@ -56,18 +56,23 @@ describe("plantLayout", () => {
     expect(y("liq.community")).toBeGreaterThan(y("stk.community"));
     expect(z("stk.community")).toBe(z("liq.community"));
   });
-  it("a bracket's liquid tank stands directly above its staked tank, clear of it — Exchanges' stake one pitch right, past Locked (2026-12-11)", () => {
+  it("a bracket's liquid tank stands directly above its staked tank, clear of it; the stack — the Bridge over Exchanges over Locked — one column at the row pitch (2026-12-11)", () => {
     const L = layoutPlant([]);
     const slot = (id: string) => L.tanks.find((t) => t.id === id)!;
-    for (const g of ["bridge", "metagraphs", "community"] as const) {
+    for (const g of ["metagraphs", "community"] as const) {
       const l = slot(`liq.${g}`), s = slot(`stk.${g}`);
       expect([l.x, l.z]).toEqual([s.x, s.z]);
       expect(l.y).toBeGreaterThanOrEqual(s.y + s.h + 2);
     }
-    // Exchanges has NO staked tank (it will not stake, user 2026-12-11): Locked stands in that place.
-    expect(L.tanks.some((t) => (t.id as string) === "stk.exchanges")).toBe(false);
-    const ex = slot("liq.exchanges"), lk = slot("locked");
+    // Exchanges and the Bridge have NO staked tank (they will not stake, user 2026-12-11): Locked stands
+    // in Exchanges' staked place, and the Bridge one pitch OVER Exchanges, the stack's top.
+    for (const id of ["stk.exchanges", "stk.bridge"]) expect(L.tanks.some((t) => (t.id as string) === id)).toBe(false);
+    const ex = slot("liq.exchanges"), lk = slot("locked"), br = slot("liq.bridge");
     expect([lk.x, lk.y, lk.z]).toEqual([ex.x, slot("stk.community").y, ex.z]);
+    expect([br.x, br.z]).toEqual([ex.x, ex.z]);
+    expect(br.y).toBeCloseTo(ex.y + (ex.y - lk.y), 9);
+    for (const id of ["bridge", "exchanges", "locked"] as const) expect(inStack(id === "locked" ? id : `liq.${id}`)).toBe(true);
+    for (const id of ["liq.treasury", "stk.community", "valve.foundation", "team", "deck", "fee.dor"] as const) expect(inStack(id)).toBe(false);
     // Team's three containers each stand over their own staked tank.
     for (const t of ["treasury", "stardust", "foundation"] as const) {
       const l = slot(`liq.${t}`), s = slot(`stk.${t}`);
@@ -77,7 +82,8 @@ describe("plantLayout", () => {
     expect(L.tanks.some((t) => (t.id as string) === "stk.team")).toBe(false);
   });
   it("each holder bracket spans its liquid tank(s) and its staked tank; Locked is in none", () => {
-    expect(PARTS_OF.team).toEqual(expect.arrayContaining(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "stk.treasury", "stk.stardust", "stk.foundation", "stk.bridge", "valve.treasury", "valve.stardust", "valve.foundation", "valve.bridge"]));
+    expect(PARTS_OF.team).toEqual(expect.arrayContaining(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "stk.treasury", "stk.stardust", "stk.foundation", "valve.treasury", "valve.stardust", "valve.foundation"]));
+    expect(PARTS_OF.team).toHaveLength(10);
     expect(PARTS_OF.metagraphs).toEqual(expect.arrayContaining(["liq.metagraphs", "stk.metagraphs", "valve.metagraphs"]));
     for (const b of ["deck", "team", "exchanges", "metagraphs", "community"] as const) expect(PARTS_OF[b]).not.toContain("locked");
     expect(PARTS_OF.locked).toEqual([]);
@@ -194,14 +200,14 @@ describe("plantLayout", () => {
       expect(bracketOf(`valve.${t}`)).toBe("team");
     }
   });
-  it("every liquid tank that stakes stands over its own staked tank, with one valve pair between them; Exchanges has none", () => {
+  it("every liquid tank that stakes stands over its own staked tank, with one valve pair between them; Exchanges and the Bridge have none", () => {
     const L = layoutPlant([]);
     const liquid = L.tanks.filter((t) => t.plane === "liquid");
     expect(liquid).toHaveLength(7);
     expect(L.tanks.filter((t) => t.plane === "staked").map((t) => t.id).sort()).toEqual(STAKING_TANKS.map((t) => `stk.${t}`).sort());
     for (const t of liquid) {
       const name = t.id.slice(4);
-      if (name === "exchanges") { expect(L.pipes.has("lock.exchanges" as PipeId)).toBe(false); continue; }
+      if (name === "exchanges" || name === "bridge") { expect(L.pipes.has(`lock.${name}` as PipeId)).toBe(false); continue; }
       const stk = L.tanks.find((x) => x.id === `stk.${name}`)!;
       expect(stk.plane).toBe("staked");
       expect(stk.x).toBe(t.x);
@@ -224,27 +230,27 @@ describe("plantLayout", () => {
       expect(cardSubjectOf(b)).toBe(b);
     }
     expect(cardPartsOf("team", [])).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge"]);
-    // The Bridge is Team's fourth container: its staked tank and valve open its card.
-    expect(cardSubjectOf("valve.bridge")).toBe("liq.bridge");
+    // Team Foundation is a container: its staked tank and valve open its card.
+    expect(cardSubjectOf("valve.foundation")).toBe("liq.foundation");
     expect(cardPartsOf("exchanges", [])).toEqual([]);
     expect(cardPartsOf("deck", ["a"])).toEqual([...partsOf("deck", ["a"])]);
   });
   it("a container's stake stands in its own staked tank", () => {
     expect(containerStakeOf("liq.treasury")).toBe("stk.treasury");
     expect(containerStakeOf("liq.foundation")).toBe("stk.foundation");
-    for (const id of ["liq.exchanges", "stk.foundation", "team", "fee.ded"] as const) expect(containerStakeOf(id)).toBeNull();
+    // The Bridge is a container with no staked tank (2026-12-11).
+    for (const id of ["liq.exchanges", "liq.bridge", "stk.foundation", "team", "fee.ded"] as const) expect(containerStakeOf(id)).toBeNull();
   });
   it("bracketOf places every part in its bracket", () => {
     expect(bracketOf("liq.treasury")).toBe("team");
-    // Exchanges' tank and Locked's stand on a slab, every other tank on the dish; a valve or a bracket is no tank.
-    expect(tankBase("liq.exchanges")).toBe("slab");
-    expect(tankBase("locked")).toBe("slab");
-    for (const id of ["liq.treasury", "stk.community", "liq.metagraphs", "liq.bridge"] as const) expect(tankBase(id)).toBe("dish");
+    // The stack's tanks — the Bridge's, Exchanges' and Locked — stand on a slab, every other tank on the dish; a valve or a bracket is no tank.
+    for (const id of ["liq.bridge", "liq.exchanges", "locked"] as const) expect(tankBase(id)).toBe("slab");
+    for (const id of ["liq.treasury", "stk.community", "liq.metagraphs", "liq.foundation"] as const) expect(tankBase(id)).toBe("dish");
     expect(tankBase("valve.metagraphs")).toBe("dish");
     expect(tankBase("exchanges")).toBe("dish");
     expect(bracketOf("liq.exchanges")).toBe("exchanges");
     expect(bracketOf("stk.foundation")).toBe("team");
-    expect(bracketOf("valve.bridge")).toBe("team");
+    expect(bracketOf("liq.bridge")).toBe("team");
     expect(bracketOf("drop.validators")).toBe("deck");
     expect(bracketOf("fee.ded")).toBe("deck");
     for (const b of Object.keys(PARTS_OF) as BracketId[]) for (const p of PARTS_OF[b]) expect(bracketOf(p as PartId)).toBe(b);
@@ -263,11 +269,12 @@ describe("plantLayout", () => {
       expect("shelves" in L).toBe(false);
       expect("posts" in L).toBe(false);
     }
-    // The groups stay apart by their columns' spacing: no two groups' bases in a row come within a gap.
+    // The groups stay apart by their columns' spacing: no two groups' bases in a row come within a gap
+    // (the stack's tanks stand on different rows).
     const L = layoutPlant([]);
     const rb = (TANK_SIZE.w / 2) * TANK_BASE.over;
     for (const a of L.tanks) for (const o of L.tanks) {
-      if (a.plane !== o.plane || bracketOf(a.id as PartId) === bracketOf(o.id as PartId)) continue;
+      if (a.plane !== o.plane || a.y !== o.y || bracketOf(a.id as PartId) === bracketOf(o.id as PartId)) continue;
       expect(Math.abs(a.x - o.x) - 2 * rb).toBeGreaterThan(1);
     }
   });
@@ -399,7 +406,7 @@ describe("plantLayout", () => {
   });
   it("a column has ONE staking pipe, straight down its middle, and an unstake rides it back up", () => {
     const L = layoutPlant([]);
-    for (const g of ["treasury", "stardust", "foundation", "bridge", "metagraphs", "community"] as const) {
+    for (const g of STAKING_TANKS) {
       const lock = L.pipes.get(`lock.${g}`)!;
       expect(lock).toHaveLength(2);
       expect(lock[0][0]).toBe(lock[1][0]);
@@ -407,8 +414,8 @@ describe("plantLayout", () => {
       expect(L.pipes.has(`payout.${g}`)).toBe(false);
       expect(L.reverse.get(`payout.${g}`)).toBe(`lock.${g}`);
     }
-    // Exchanges has no staking pipe: it will not stake (user, 2026-12-11).
-    expect([...L.pipes.keys()].some((p) => p.endsWith(".exchanges"))).toBe(false);
+    // Exchanges and the Bridge have no staking pipe: they will not stake (user, 2026-12-11).
+    expect([...L.pipes.keys()].some((p) => p.endsWith(".exchanges") || p.endsWith(".bridge"))).toBe(false);
   });
   it("a fee line is its network; the transfers' line is the DAG's under a filter", () => {
     expect(feeNetOf("fee.dor")).toBe("dor");
@@ -447,7 +454,7 @@ describe("plantLayout", () => {
     expect(pipeSubject("mint.header")).toBe("deck");
     expect(pipeSubject("burn.header")).toBe("deck");
     expect(pipeSubject("lock.treasury")).toBe("valve.treasury");
-    expect(pipeSubject("payout.bridge")).toBe("valve.bridge");
+    expect(pipeSubject("payout.foundation")).toBe("valve.foundation");
     expect(pipeSubject("drop.delegators")).toBe("drop.delegators");
     expect(pipeSubject("fee.dor")).toBe("fee.dor");
   });
@@ -526,12 +533,12 @@ describe("plantLayout", () => {
     for (const b of Object.keys(PARTS_OF) as BracketId[]) expect(isBracketId(b)).toBe(true);
     for (const id of ["deck", "team", "exchanges", "metagraphs", "community", "locked"] as const) expect(isBracketId(id)).toBe(true);
     expect(isBracketId("bridge" as PlantId)).toBe(false);
-    for (const id of ["liq.treasury", "stk.treasury", "drop.protocol", "fee.dor", "fee.transfers", "valve.bridge"] as const) expect(isBracketId(id)).toBe(false);
+    for (const id of ["liq.treasury", "stk.treasury", "drop.protocol", "fee.dor", "fee.transfers", "valve.foundation"] as const) expect(isBracketId(id)).toBe(false);
   });
   it("Team is no holder, nor Locked: every id is a subject but theirs (2026-12-07)", () => {
     expect(isPlantSubject("team")).toBe(false);
     // Locked is a holder again (2026-12-11: "treat it again like any other container").
-    for (const id of ["deck", "exchanges", "community", "metagraphs", "locked", "liq.treasury", "stk.bridge", "fee.dor"] as const) expect(isPlantSubject(id)).toBe(true);
+    for (const id of ["deck", "exchanges", "community", "metagraphs", "locked", "liq.treasury", "liq.bridge", "stk.foundation", "fee.dor"] as const) expect(isPlantSubject(id)).toBe(true);
   });
   it("holderOf: a container, else a group or Locked (2026-12-11) — never the deck or its lines, never Team alone", () => {
     expect(holderOf("team", "liq.foundation")).toBe("liq.foundation");
@@ -577,7 +584,7 @@ describe("tankOnStage", () => {
 describe("valveTankOf", () => {
   it("a valve pair serves its group's staked tank; nothing else is a valve", () => {
     expect(valveTankOf("valve.metagraphs")).toBe("stk.metagraphs");
-    expect(valveTankOf(pipeSubject("lock.bridge"))).toBe("stk.bridge");
+    expect(valveTankOf(pipeSubject("lock.treasury"))).toBe("stk.treasury");
     expect(valveTankOf(pipeSubject("payout.foundation"))).toBe("stk.foundation");
     for (const id of ["stk.foundation", "liq.bridge", "fee.dor", "team"] as PlantId[]) expect(valveTankOf(id)).toBeNull();
   });
@@ -617,7 +624,7 @@ describe("a container's pipes", () => {
     expect(pipeTanks("fee.dor")).toEqual(["liq.metagraphs"]);
     expect(pipeTanks("fee.transfers")).toEqual(["liq.community"]);
     expect(pipeTanks(communityLine("fee.dor"))).toEqual(["liq.community"]);
-    expect(pipeTanks("lock.bridge")).toEqual(["liq.bridge", "stk.bridge"]);
+    expect(pipeTanks("lock.foundation")).toEqual(["liq.foundation", "stk.foundation"]);
     expect(pipeTanks("payout.treasury")).toEqual(["liq.treasury", "stk.treasury"]);
     expect(pipeTanks("burn.header")).toEqual(["liq.community", "liq.metagraphs"]);
     expect(pipeTanks("mint.header")).toContain("liq.treasury");
@@ -656,7 +663,7 @@ describe("a container's pipes", () => {
     expect(pipeLit(communityLine("fee.dor"), "fee.dor")).toBe(true);
     expect(pipeLit("fee.transfers", "fee.dor")).toBe(false);
     expect(pipeLit("drop.protocol", "deck")).toBe(true);
-    expect(pipeLit("lock.bridge", "deck")).toBe(false);
+    expect(pipeLit("lock.foundation", "deck")).toBe(false);
   });
 
   it("tankOfSubject: a group's tanks, a container's liquid tank and its stake", () => {
@@ -695,14 +702,14 @@ describe("the columns' order and the mint header's pieces", () => {
   const L = layoutPlant(["dor"]);
   const x = (id: string) => L.tanks.find((t: TankSlot) => t.id === id)!.x;
 
-  it("the order: Team with the Bridge at its right end, Community, Metagraphs, then Exchanges past Output with no pipe over it", () => {
-    expect(x("liq.foundation")).toBeLessThan(x("liq.bridge"));
-    expect(x("liq.bridge")).toBeLessThan(x("liq.community"));
+  it("the order: Team's three, Community, Metagraphs, then the stack past Output with no pipe over it — the Bridge on Exchanges' column", () => {
+    expect(x("liq.stardust")).toBeLessThan(x("liq.foundation"));
+    expect(x("liq.foundation")).toBeLessThan(x("liq.community"));
     expect(x("liq.community")).toBeLessThan(x("liq.metagraphs"));
     expect(x("liq.metagraphs")).toBeLessThan(x("liq.exchanges"));
-    // The Bridge takes no mint: no drop comes down over it.
-    for (const [id, path] of L.pipes) if (/^drop\./.test(id)) for (const pt of path) if (pt[1] < 15) expect(Math.abs(pt[0] - x("liq.bridge"))).toBeGreaterThan(TANK_SIZE.w / 2);
-    // Output's port ends left of the Exchanges tank, and no deck pipe reaches past it.
+    // The Bridge takes no mint and pays no fee (2026-12-11): it stands in the stack, over Exchanges.
+    expect(x("liq.bridge")).toBe(x("liq.exchanges"));
+    // Output's port ends left of the stack, and no deck pipe reaches past it.
     const out = L.terminals.find((t) => t.id === "io.out")!;
     const edge = x("liq.exchanges") - TANK_SIZE.w / 2;
     expect(out.at[0] + IO_PORT.r).toBeLessThan(edge);
@@ -754,13 +761,14 @@ describe("the tall arrangement (a phone)", () => {
   it("one row per container: its liquid tank on the left, its staked tank (where it stakes) beside it at the same height", () => {
     for (const t of T.tanks.filter((x) => x.plane === "liquid")) {
       expect(t.x).toBe(slot(T, "liq.treasury").x);
-      if (t.id === "liq.exchanges") { expect(T.tanks.some((x) => (x.id as string) === "stk.exchanges")).toBe(false); continue; }
+      if (t.id === "liq.exchanges" || t.id === "liq.bridge") { expect(T.tanks.some((x) => (x.id as string) === t.id.replace("liq.", "stk."))).toBe(false); continue; }
       const s = slot(T, t.id.replace("liq.", "stk."));
       expect(s.y).toBe(t.y);
       expect(s.x - s.w / 2).toBeGreaterThan(t.x + t.w / 2);
     }
     const rows = T.tanks.filter((x) => x.plane === "liquid").sort((a, b) => b.y - a.y).map((x) => x.id);
-    expect(rows).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "liq.community", "liq.metagraphs", "liq.exchanges"]);
+    // The flow's rows, then the stack's: the Bridge, Exchanges (Locked last — its own test).
+    expect(rows).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.community", "liq.metagraphs", "liq.bridge", "liq.exchanges"]);
     // No row overlaps the next, and the lowest row stands on the floor.
     const ys = [...new Set(T.tanks.map((t) => t.y))].sort((a, b) => a - b);
     for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBeGreaterThan(TANK_SIZE.h + TANK_BASE.h);
@@ -823,7 +831,7 @@ describe("the tall arrangement (a phone)", () => {
     expect(Math.max(...via.map((r) => r[0][1]))).toBeLessThan(T.pipes.get("lock.community")![0][1]);
   });
   it("a row has ONE level staking pipe between its tanks, and an unstake rides it back", () => {
-    for (const t of T.tanks.filter((x) => x.plane === "liquid" && x.id !== "liq.exchanges")) {
+    for (const t of T.tanks.filter((x) => x.plane === "liquid" && !inStack(x.id))) {
       const name = t.id.slice(4), s = slot(T, `stk.${name}`);
       const lock = T.pipes.get(`lock.${name}` as PipeId)!;
       expect(lock).toEqual([[t.x + t.w / 2, lock[0][1], t.z], [s.x - s.w / 2, lock[0][1], s.z]]);
@@ -892,8 +900,9 @@ describe("the tall arrangement (a phone)", () => {
     for (const s of W.signs) {
       const liq = s.name === "locked" ? "locked" : s.name.startsWith("liq.") ? s.name : `liq.${s.name}`;
       const own = W.tanks.find((t) => t.id === liq)!;
-      // Exchanges' sign hangs under its OWN tank's tag (Locked stands under it); every other under the staked row's.
-      expect(s.at[1]).toBeCloseTo((s.name === "exchanges" ? own.y - TANK_BASE.h : floor) - TAG.gap - TAG.h - SIGN_PLACE.drop);
+      // A stacked tank's sign hangs under its OWN tank's tag (the Bridge's over Exchanges, Exchanges' over
+      // Locked); every other under the staked row's.
+      expect(s.at[1]).toBeCloseTo((s.name === "exchanges" || s.name === "liq.bridge" ? own.y - TANK_BASE.h : floor) - TAG.gap - TAG.h - SIGN_PLACE.drop);
       expect(s.at[0]).toBe(own.x);
     }
     for (const t of W.tanks) expect(W.labels.get(t.id)![1]).toBe(t.y - TANK_BASE.h);
@@ -1177,12 +1186,13 @@ describe("the plant's arrival order", () => {
   it("wide: columns land left to right, each column's staked tank before its liquid tank", () => {
     const L = layoutPlant(["dor"], "wide");
     const s = entryStarts(L.tanks, "wide");
-    // In one column the staked tank lands first, then Locked (the staked row's place), then the liquid tank.
+    // In one column the staked tank lands first, or Locked (the staked row's place), then the liquid
+    // tank(s) — the stack's Bridge and Exchanges together, after Locked.
     const rank = (t: { plane: string }) => (t.plane === "staked" ? -1 : t.plane === "liquid" ? 1 : 0);
     const byX = [...L.tanks].sort((a, b) => a.x - b.x || rank(a) - rank(b));
     for (let i = 1; i < byX.length; i++) expect(s.get(byX[i].id)!).toBeGreaterThanOrEqual(s.get(byX[i - 1].id)!);
     for (const t of L.tanks) {
-      const pair = L.tanks.find((u) => u !== t && Math.abs(u.x - t.x) < 0.01);
+      const pair = L.tanks.find((u) => u !== t && u.plane !== "liquid" && Math.abs(u.x - t.x) < 0.01);
       if (pair && t.plane === "liquid") expect(s.get(t.id)! - s.get(pair.id)!).toBeCloseTo(PLANT_ENTRY_STAG / 2);
     }
     expect(Math.min(...s.values())).toBe(0);

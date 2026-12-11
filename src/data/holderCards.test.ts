@@ -78,7 +78,7 @@ describe("the holder cards' facts", () => {
     expect(groupStaked("team", tankReadings(S, cold))).toBeNull(); // not read yet
   });
   it("a bracket's tanks are its vessel parts on both planes", () => {
-    expect(bracketTanks("team")).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "stk.treasury", "stk.stardust", "stk.foundation", "stk.bridge"]);
+    expect(bracketTanks("team")).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge", "stk.treasury", "stk.stardust", "stk.foundation"]);
     expect(bracketTanks("deck")).toEqual([]);
   });
   it("a tank lists its wallets largest first, a team wallet by the protocol's name", () => {

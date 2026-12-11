@@ -1,4 +1,4 @@
-import { MINT_CLASSES } from "@/src/data/supplyFacts";
+import { MINT_CLASSES, STAKING_TANKS } from "@/src/data/supplyFacts";
 import { communityLine, type PartId, type PipeId } from "@/src/engine/domain/plantLayout";
 import type { HolderGroup, StakingTank } from "@/src/data/supplyFacts";
 import type { PlaceOf } from "@/src/data/supplyTransfers";
@@ -116,13 +116,13 @@ export function supplyEvents(exact: SnapshotExact, ctx: SupplyEventCtx): SupplyE
 }
 
 /** The staked tank a staking wallet counts in: its placement's own tank (a team wallet's container),
- *  an address the placement does not know being an unnamed wallet (Community). An EXCHANGE wallet's
- *  staking event rides no pipe: Exchanges has no staked tank (`STAKING_TANKS`; user, 2026-12-11: "they
- *  will not stake"), and a bead drawn on another holder's pipe would misplace it — the event is left out
+ *  an address the placement does not know being an unnamed wallet (Community). An EXCHANGE or BRIDGE
+ *  wallet's staking event rides no pipe: neither has a staked tank (`STAKING_TANKS`; user, 2026-12-11:
+ *  "they will not stake"), and a bead drawn on another holder's pipe would misplace it — the event is left out
  *  of the plant (rule 10), its amount still the cards' (`HolderPartition.staked`). */
 const stakeGroup = (placeOf: PlaceOf, address: string): StakingTank | null => {
   const tank = placeOf(address)?.tank ?? "community";
-  return tank === "exchanges" ? null : tank;
+  return (STAKING_TANKS as readonly string[]).includes(tank) ? (tank as StakingTank) : null;
 };
 
 function stakingEvents(s: NonNullable<SnapshotExact["staking"]>, placeOf: PlaceOf): SupplyEvent[] {

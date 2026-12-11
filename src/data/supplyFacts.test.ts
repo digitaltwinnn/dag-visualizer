@@ -27,8 +27,8 @@ describe("supplyFacts", () => {
   it("lists every liquid tank once: Team's four containers and the three groups", () => {
     expect(new Set(LIQUID_TANKS).size).toBe(LIQUID_TANKS.length);
     expect([...LIQUID_TANKS].sort()).toEqual(["bridge", "community", "exchanges", "foundation", "metagraphs", "stardust", "treasury"]);
-    // Every liquid tank but Exchanges' stakes (user, 2026-12-11: "they will not stake, like locked also won't stake").
-    expect([...STAKING_TANKS].sort()).toEqual(["bridge", "community", "foundation", "metagraphs", "stardust", "treasury"]);
+    // Every liquid tank but Exchanges' and the Bridge's stakes (user, 2026-12-11: "they will not stake, like locked also won't stake"; the Bridge "not an active tokenomics participant").
+    expect([...STAKING_TANKS].sort()).toEqual(["community", "foundation", "metagraphs", "stardust", "treasury"]);
   });
   it("mints ≈166 $DAG per epoch at 4.04B", () => {
     expect(MINT_PER_EPOCH).toBeCloseTo(0.02 / 485_502, 15);

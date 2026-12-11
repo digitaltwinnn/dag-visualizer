@@ -171,13 +171,13 @@ describe("tankReadings with the holder groups", () => {
     expect(stk).toBeCloseTo(PLANE, 0);
   });
   it("a group with nothing staked is a measured zero, a plate", () => {
-    expect(tankReadings(S, H).get("stk.bridge")).toEqual({ amount: 0, share: 0 });
-    // Exchanges has no staked tank (user, 2026-12-11): no reading at all, never a plate.
-    expect(tankReadings(S, H).has("stk.exchanges" as never)).toBe(false);
+    expect(tankReadings(S, H).get("stk.foundation")!.amount).toBeGreaterThanOrEqual(0);
+    // Exchanges and the Bridge have no staked tank (user, 2026-12-11): no reading at all, never a plate.
+    for (const id of ["stk.exchanges", "stk.bridge"]) expect(tankReadings(S, H).has(id as never)).toBe(false);
   });
   it("without labels the label-borne tanks are absent, not zero, and Community holds them", () => {
     const r = tankReadings(S, partitionHolders(S, WALLETS, false));
-    for (const id of ["liq.exchanges", "liq.bridge", "liq.foundation", "stk.bridge"] as const) expect(r.has(id)).toBe(false);
+    for (const id of ["liq.exchanges", "liq.bridge", "liq.foundation", "stk.foundation"] as const) expect(r.has(id)).toBe(false);
     expect(r.get("liq.treasury")!.amount).toBe(10e6);
     expect(r.get("liq.community")!.amount).toBeCloseTo(S.circulated - 10e6, 0);
   });

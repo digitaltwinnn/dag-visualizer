@@ -11,11 +11,11 @@ const collect = (f: BeadFlow) => {
 describe("BeadFlow", () => {
   it("one speed, one pitch on every pipe", () => {
     const f = new BeadFlow(16, 0.5, 2);
-    f.release("lock.bridge", 2, 10);
+    f.release("lock.foundation", 2, 10);
     f.release("mint.header", 2, 20);
     f.step(1);
     const by = (p: string) => collect(f).filter((b) => b.pipe === p).sort((a, b) => b.t - a.t);
-    const a = by("lock.bridge"), b = by("mint.header");
+    const a = by("lock.foundation"), b = by("mint.header");
     expect(a[0].t * 10).toBeCloseTo(2, 10); // same distance travelled
     expect(b[0].t * 20).toBeCloseTo(2, 10);
     expect(a[0].t * 10 - a[1].t * 10).toBeCloseTo(0.5, 10); // one pitch apart
@@ -23,7 +23,7 @@ describe("BeadFlow", () => {
   });
   it("a train's head leads and followers stay behind the entry until their turn", () => {
     const f = new BeadFlow(16, 0.5, 2);
-    f.release("lock.bridge", 3, 10);
+    f.release("lock.foundation", 3, 10);
     expect(f.live).toBe(3);
     expect(collect(f)).toHaveLength(1); // only the head has entered
     f.step(0.25);
@@ -31,8 +31,8 @@ describe("BeadFlow", () => {
   });
   it("a release behind a train still entering queues up behind it", () => {
     const f = new BeadFlow(16, 0.5, 2);
-    f.release("lock.bridge", 2, 10);
-    f.release("lock.bridge", 1, 10);
+    f.release("lock.foundation", 2, 10);
+    f.release("lock.foundation", 1, 10);
     f.step(0.5);
     const ts = collect(f).map((b) => b.t * 10).sort((a, b) => b - a);
     expect(ts[0] - ts[1]).toBeCloseTo(0.5, 10);
@@ -41,7 +41,7 @@ describe("BeadFlow", () => {
   });
   it("t stays in [0, 1) and a bead frees its slot on arrival", () => {
     const f = new BeadFlow(4, 0.5, 2);
-    f.release("lock.bridge", 1, 1);
+    f.release("lock.foundation", 1, 1);
     f.step(0.4);
     expect(collect(f)[0].t).toBeCloseTo(0.8, 10);
     f.step(0.2);
@@ -50,7 +50,7 @@ describe("BeadFlow", () => {
   });
   it("a burst beyond the pool queues and drains in order, never dropping", () => {
     const f = new BeadFlow(8, 0.5, 2);
-    f.release("lock.bridge", 13, 10);
+    f.release("lock.foundation", 13, 10);
     f.release("mint.header", 13, 10);
     expect(f.live + f.queued).toBe(13 + 13);
     expect(f.live).toBe(8);
@@ -71,8 +71,8 @@ describe("BeadFlow", () => {
   });
   it("a segment runs between its two parameters, forwards or backwards, and frees its slot", () => {
     const f = new BeadFlow(8, 0.5, 2);
-    f.release("lock.bridge", 1, 10, 0.2, 0.6); // 4 world units forward
-    f.release("lock.bridge", 1, 10, 0.9, 0.5); // 4 world units back
+    f.release("lock.foundation", 1, 10, 0.2, 0.6); // 4 world units forward
+    f.release("lock.foundation", 1, 10, 0.9, 0.5); // 4 world units back
     f.step(0.5); // 1 unit
     const ts = collect(f).map((b) => b.t).sort((a, b) => a - b);
     expect(ts[0]).toBeCloseTo(0.3, 10);
@@ -82,7 +82,7 @@ describe("BeadFlow", () => {
   });
   it("pitch spacing holds on a segment, in world distance", () => {
     const f = new BeadFlow(8, 0.5, 2);
-    f.release("lock.bridge", 3, 10, 0.8, 0.2);
+    f.release("lock.foundation", 3, 10, 0.8, 0.2);
     f.step(1);
     const ts = collect(f).map((b) => b.t).sort((a, b) => a - b); // running backwards: the head has the least t
     expect(ts).toHaveLength(3);
@@ -91,9 +91,9 @@ describe("BeadFlow", () => {
   });
   it("trains on disjoint segments of one pipe enter together; on the same segment they queue a pitch apart", () => {
     const f = new BeadFlow(16, 0.5, 2);
-    f.release("lock.bridge", 2, 10, 0.0, 0.3);
-    f.release("lock.bridge", 2, 10, 0.6, 1.0); // another lane: no delay behind the first
-    f.release("lock.bridge", 1, 10, 0.0, 0.3); // same lane as the first: behind its two beads
+    f.release("lock.foundation", 2, 10, 0.0, 0.3);
+    f.release("lock.foundation", 2, 10, 0.6, 1.0); // another lane: no delay behind the first
+    f.release("lock.foundation", 1, 10, 0.0, 0.3); // same lane as the first: behind its two beads
     expect(collect(f)).toHaveLength(2); // the two heads have entered
     f.step(0.25);
     expect(collect(f)).toHaveLength(4); // each lane's second bead, together
@@ -105,20 +105,20 @@ describe("BeadFlow", () => {
   });
   it("a zero-length segment releases nothing", () => {
     const f = new BeadFlow(4, 0.5, 2);
-    f.release("lock.bridge", 5, 10, 0.4, 0.4);
+    f.release("lock.foundation", 5, 10, 0.4, 0.4);
     expect(f.live + f.queued).toBe(0);
   });
   it("releases nothing for a count below 1, a non-number or a non-positive path", () => {
     const f = new BeadFlow(4, 0.5, 2);
-    f.release("lock.bridge", 0.9, 10);
-    f.release("lock.bridge", Number.NaN, 10);
-    f.release("lock.bridge", 5, 0);
-    f.release("lock.bridge", 5, -3);
+    f.release("lock.foundation", 0.9, 10);
+    f.release("lock.foundation", Number.NaN, 10);
+    f.release("lock.foundation", 5, 0);
+    f.release("lock.foundation", 5, -3);
     expect(f.live + f.queued).toBe(0);
   });
   it("step(0) changes nothing", () => {
     const f = new BeadFlow(4, 0.5, 2);
-    f.release("lock.bridge", 2, 10);
+    f.release("lock.foundation", 2, 10);
     f.step(0.1);
     const before = JSON.stringify(collect(f));
     f.step(0);
@@ -126,21 +126,21 @@ describe("BeadFlow", () => {
   });
   it("a very large dt cannot skip a bead past the end without freeing its slot", () => {
     const f = new BeadFlow(2, 0.5, 2);
-    f.release("lock.bridge", 111, 10); // 3 beads, pool of 2
+    f.release("lock.foundation", 111, 10); // 3 beads, pool of 2
     f.step(1e6);
     expect(f.live).toBe(0);
     expect(f.queued).toBe(0);
-    f.release("lock.bridge", 1, 10);
+    f.release("lock.foundation", 1, 10);
     expect(f.live).toBe(1); // the pool is whole again
   });
   it("clear drops every live and queued bead and resets pipe spacing", () => {
     const f = new BeadFlow(2, 0.5, 2);
-    f.release("lock.bridge", 3, 10);
+    f.release("lock.foundation", 3, 10);
     expect(f.live + f.queued).toBe(3);
     f.clear();
     expect(f.live + f.queued).toBe(0);
     expect(collect(f)).toEqual([]);
-    f.release("lock.bridge", 1, 10);
+    f.release("lock.foundation", 1, 10);
     expect(collect(f)).toHaveLength(1); // enters at once, not after the old train's spacing
   });
   it("step allocates nothing: buffers keep identity and the ring grows only in release", () => {
@@ -149,7 +149,7 @@ describe("BeadFlow", () => {
     const keys = ["active", "dist", "slotLen", "slotPipe", "free", "pPipe", "pEntry"];
     const before = keys.map((k) => p[k]);
     const ringLen = (p.pPipe as Int32Array).length;
-    f.release("lock.bridge", 13, 10);
+    f.release("lock.foundation", 13, 10);
     expect((p.pPipe as Int32Array).length).toBeGreaterThanOrEqual(ringLen);
     const grown = (p.pPipe as Int32Array).length;
     const pipes = (p.pipeIds as string[]).length;
@@ -160,7 +160,7 @@ describe("BeadFlow", () => {
   });
   it("the ring grows in release when a burst exceeds it", () => {
     const f = new BeadFlow(2, 0.5, 2);
-    f.release("lock.bridge", 80, 10); // well past the ring's 16
+    f.release("lock.foundation", 80, 10); // well past the ring's 16
     const total = f.live + f.queued;
     expect(total).toBe(80);
     for (let i = 0; i < 2000; i++) f.step(0.1);
@@ -183,7 +183,7 @@ describe("the fee trip", () => {
   });
   it("re-paces a flow in flight", () => {
     const f = new BeadFlow(16, 0.5, 2);
-    f.release("lock.bridge", 1, 10);
+    f.release("lock.foundation", 1, 10);
     f.step(1);
     f.setPace(1, 4);
     f.step(1);

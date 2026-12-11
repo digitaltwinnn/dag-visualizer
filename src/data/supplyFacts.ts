@@ -37,11 +37,12 @@ export type LiquidTank =
  *  plant's per-tank timers all walk this one list. */
 export const LIQUID_TANKS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "exchanges", "bridge", "metagraphs", "community"];
 
-/** THE TANKS THAT STAKE — every liquid tank but Exchanges' (user, 2026-12-11: "there is no staked tank
- *  required (they will not stake, like locked also won't stake)"): each has its staked tank and its
- *  staking pipe. Exchanges holds liquid $DAG alone, outside the flow like Locked. */
-export type StakingTank = Exclude<LiquidTank, "exchanges">;
-export const STAKING_TANKS: readonly StakingTank[] = ["treasury", "stardust", "foundation", "bridge", "metagraphs", "community"];
+/** THE TANKS THAT STAKE — every liquid tank but Exchanges' and the Bridge's (user, 2026-12-11: "there is
+ *  no staked tank required (they will not stake, like locked also won't stake)"; the Bridge the same
+ *  evening: "not an active tokenomics participant"): each has its staked tank and its staking pipe.
+ *  Exchanges and the Bridge hold liquid $DAG alone, outside the flow like Locked. */
+export type StakingTank = Exclude<LiquidTank, "exchanges" | "bridge">;
+export const STAKING_TANKS: readonly StakingTank[] = ["treasury", "stardust", "foundation", "metagraphs", "community"];
 
 /** The team's four containers. THE BRIDGE IS THE TEAM'S (user, 2026-12-05: "The bridge is also owned by
  *  the team … add it to the right on their shelf" — his statement; the wallets themselves are DAGScan's
