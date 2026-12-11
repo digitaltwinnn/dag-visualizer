@@ -85,7 +85,7 @@ import { LAID, PlantEntry, tankEntry } from "../../domain/plantEntry";
 import { sloshCam, sloshKick, sloshOmega, sloshStep } from "../../domain/plantSlosh";
 import { LAY_TOL, layAt, layPhases, segmentsNear } from "../../domain/pipeLay";
 import { pointAt } from "../../domain/polyline";
-import { EASE_EPS, easeUnit, plantEmphasis, type PlantUnit } from "../../domain/plantEmphasis";
+import { easeToward, easeUnit, plantEmphasis, type PlantUnit } from "../../domain/plantEmphasis";
 import { signHeight, flowFrameBox, holderFitBox, plantFitBox, type FitBox } from "../../domain/plantFit";
 import {
   FILM_MIN, IO_PORT, rideEnd, entryStarts, containerStakeOf, bracketOf, tankBase, tailOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, stubStands, tankOnStage, valveTankOf,
@@ -1026,16 +1026,14 @@ export class SupplyView implements SceneView {
     for (const p of this._pipework.pipes) {
       const rideT = p.riding ? 1 : 0;
       if (p.ride !== rideT) {
-        p.ride += (rideT - p.ride) * k;
-        if (Math.abs(rideT - p.ride) < EASE_EPS) p.ride = rideT;
+        p.ride = easeToward(p.ride, rideT, k);
         moving = true;
       }
       if (!p.valve) continue;
       if (p.hold > 0) p.hold = Math.max(0, p.hold - dt);
       p.wakeT = p.live || p.hold > 0 ? 1 : 0;
       if (p.wake !== p.wakeT) {
-        p.wake += (p.wakeT - p.wake) * k;
-        if (Math.abs(p.wakeT - p.wake) < EASE_EPS) p.wake = p.wakeT;
+        p.wake = easeToward(p.wake, p.wakeT, k);
         moving = true;
       }
     }

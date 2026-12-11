@@ -182,8 +182,3 @@ export function BridgeChains() {
     </FactGroup>
   );
 }
-
-/** One plain sentence under a card's facts. */
-export function Note({ children }: { children: ReactNode }) {
-  return <p className="m-0 mt-2 text-body leading-snug text-foreground-dim">{children}</p>;
-}

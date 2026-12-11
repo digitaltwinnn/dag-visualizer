@@ -26,9 +26,8 @@ import { inkMix, isLightGround, type SceneColors } from "../../sceneColors";
 import { joinBloom } from "../SceneContext";
 
 /** THE BEADS' LOOK — the pool and the motion (`capacity`, `pitch` and `speed` in world units and
- *  seconds, one for every pipe), every bead's `radius`, the beads'
- *  `opacity`, and `frost`: how far the delegators' beads are lifted from the structural ink toward
- *  the paler end of the ground (white on dark, the page on paper). Phase 1's first values, tuned live. */
+ *  seconds, one for every pipe), every bead's `radius` and `opacity`, its trail, and on paper its vivid
+ *  hue (below). Phase 1's first values, tuned live. */
 export const BEAD_LOOK: Readonly<{
   capacity: number; pitch: number; speed: number; radius: number; opacity: number;
   trail: number; trailStep: number; trailOp: number; trailCurvePaper: number; vividSatPaper: number; vividLightPaper: number;

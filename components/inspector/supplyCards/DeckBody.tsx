@@ -9,7 +9,7 @@ import { NodeStars } from "@/components/state/StateAtoms";
 import { cn } from "@/lib/utils";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantRowName } from "@/src/data/plantNames";
-import type { MintClass } from "@/src/data/supplyFacts";
+import { MINT_CLASSES, MINT_CLASS_NAME } from "@/src/data/supplyFacts";
 import { monthEpochs, monthFeeLines, monthInflation, monthIssued, monthIssuedBy, monthRemoved, type MonthRead } from "@/src/data/supplyMonth";
 import { inflationPercent, paceDays, secondsPerEpoch } from "@/src/data/supplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
@@ -35,12 +35,6 @@ import { compactDag, dagAmount, percentWords } from "@/src/util/format";
 // hours the store did not fully read make the fees a floor, said with the count read; a measured zero
 // is stated.
 
-const CLASSES: readonly { cls: MintClass; to: string }[] = [
-  { cls: "protocol", to: "Treasury" },
-  { cls: "stardust", to: "Stardust" },
-  { cls: "validators", to: "Validators" },
-  { cls: "delegators", to: "Delegators" },
-];
 const signed = (v: number): string => `${v > 0 ? "+" : v < 0 ? "−" : ""}${compactDag(Math.abs(v))}`;
 
 /** The fees by fee line, as the plant draws them: each listed fee network on its own line, the
@@ -70,7 +64,7 @@ export default function DeckBody() {
   const floor = m.measured < m.hours;
   const net = issued - removed;
   const by = monthIssuedBy(issued);
-  const mintRows = CLASSES.map((c) => ({ id: c.cls, label: c.to, hue: "var(--primary)", n: by[c.cls] })).sort((a, b) => b.n - a.n);
+  const mintRows = MINT_CLASSES.map((c) => ({ id: c, label: MINT_CLASS_NAME[c], hue: "var(--primary)", n: by[c] })).sort((a, b) => b.n - a.n);
   const burnRows = feeRows(m);
   const spe = secondsPerEpoch(m);
   const inflation = monthInflation(m, ledger);

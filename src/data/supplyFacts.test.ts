@@ -5,6 +5,8 @@ import {
   STAKING_TANKS,
   LOCKED_ADDRESSES,
   MINT_CLASSES,
+  MINT_CLASS_NAME,
+  TEAM_TANKS,
   MINT_PER_EPOCH,
   MINT_RATE,
   MINT_SPLIT,
@@ -23,6 +25,11 @@ describe("supplyFacts", () => {
     expect(Object.values(MINT_SPLIT).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12);
     expect(MINT_CLASSES).toEqual(["protocol", "stardust", "validators", "delegators"]);
     expect([...MINT_CLASSES].sort()).toEqual(Object.keys(MINT_SPLIT).sort());
+    expect(MINT_CLASSES.map((c) => MINT_CLASS_NAME[c])).toEqual(["Treasury", "Stardust", "Validators", "Delegators"]);
+  });
+  it("Team's four containers are liquid tanks, the Bridge among them", () => {
+    expect(TEAM_TANKS).toEqual(["treasury", "stardust", "foundation", "bridge"]);
+    for (const t of TEAM_TANKS) expect(LIQUID_TANKS).toContain(t);
   });
   it("lists every liquid tank once: Team's four containers and the three groups", () => {
     expect(new Set(LIQUID_TANKS).size).toBe(LIQUID_TANKS.length);
