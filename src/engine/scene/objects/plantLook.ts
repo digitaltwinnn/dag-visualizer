@@ -37,7 +37,9 @@ export const PLANT_LOOK: Readonly<{
   inkTint: number; inkTintPaper: number; pipeTint: number;
 }> = {
   glassBody: 0.01, glassRim: 0.18, glassBodyPaper: 0.03, glassRimPaper: 0.5, glassPow: 3,
-  glint: 0.6, glintPaper: 0.8, gloss: 260,
+  // The glint on dark halved (user, 2026-12-11, of the review's "the glint reads as a white rod down every
+  // vessel, the brightest thing in an empty tank"): 0.6 to 0.3. Paper's is a pale stroke on a pale page.
+  glint: 0.3, glintPaper: 0.8, gloss: 260,
   rindFrozen: 0.75, rindPow: 3,
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
@@ -94,7 +96,7 @@ export const PLANT_LOOK: Readonly<{
   // `rideLightPaper`: ON PAPER A TUBE A BEAD RIDES GIVES UP this share of its body and rim (user,
   // 2026-12-11: "On light mode, the beads are difficult to see because the tubes are dark; can when a bead
   // animates can we lighten the pipes a bit and make the beads vibrant color?"), eased in and out with the
-  // emphasis rate, so the vivid bead (`BEAD_LOOK.vividSatPaper` / `vividLightPaper`) runs through pale glass. The header its bead
+  // emphasis rate, so the bead, solid in the scene's own colour, runs through pale glass. The header its bead
   // runs along lightens with it (`plantLayout.rideHeader`). Dark keeps its tubes: there a bead is light.
 };
 

@@ -15,9 +15,9 @@
 // sphere from wherever the beads were on the first raycast (`scene/instancedBounds.test.ts`).
 //
 // Beads glow: the mesh is in the selective-bloom set (`joinBloom`) — colour in a plant is for what
-// moves, and the beads are what moves. On paper they are ink instead: VIVID — their colour at full
-// saturation and a set lightness (`BEAD_LOOK.vividSatPaper` / `vividLightPaper`) — running through a tube
-// that pales while they ride it (`PLANT_LOOK.rideLightPaper`), their trail fading into the pipe's colour.
+// moves, and the beads are what moves. On paper they are ink instead: the scene's own colour, solid —
+// the pipes' cyan, a fee bead its network's — running through a tube that pales while they ride it
+// (`PLANT_LOOK.rideLightPaper`), their trail in the pipe's colour.
 
 import * as THREE from "three";
 import type { BeadFlow } from "../../domain/beads";
@@ -27,30 +27,23 @@ import { joinBloom } from "../SceneContext";
 import { uploadInstances } from "./rangedUpload";
 
 /** THE BEADS' LOOK — the pool and the motion (`capacity`, `pitch` and `speed` in world units and
- *  seconds, one for every pipe), every bead's `radius` and `opacity`, its trail, and on paper its vivid
- *  hue (below). Phase 1's first values, tuned live. */
+ *  seconds, one for every pipe), every bead's `radius` and `opacity`, and its trail. Phase 1's first
+ *  values, tuned live. */
 export const BEAD_LOOK: Readonly<{
   capacity: number; pitch: number; speed: number; radius: number; opacity: number;
-  trail: number; trailStep: number; trailOp: number; trailCurvePaper: number; vividSatPaper: number; vividLightPaper: number;
+  trail: number; trailStep: number; trailOp: number;
 }> = {
   capacity: 512, pitch: 0.7, speed: 8, radius: 0.12, opacity: 1,
   // THE TRAIL (user, 2026-12-06: "Give each bead a trail based on the metagraph color"): `trail`
   // fading marks behind each bead, `trailStep` apart (world units), in its PIPE's colour — a fee
   // line's network hue, the structure ink elsewhere — the first at `trailOp` of the bead's presence.
+  // ON PAPER A BEAD IS THE SCENE'S OWN COLOUR (user, 2026-12-11: "Beads on paper, cyan still too bright
+  // and not like the rest of the scene cyan colors"). It was made VIVID that morning — its hue at a set
+  // HSL saturation and lightness, a cyan of its own — so the beads would read in the dark tubes; the
+  // tube now pales while a bead rides it (`PLANT_LOOK.rideLightPaper`), and a solid mark in the pipes'
+  // own colour reads against the pale glass. Its trail wears the pipe's colour at full presence on
+  // paper (a fade there is a lerp toward the page, which went pastel), the marks shrinking behind it.
   trail: 18, trailStep: 0.09, trailOp: 1,
-  // ON PAPER THE TRAIL HOLDS ITS HUE (user, 2026-12-08: the beads "need to be vibrant"): a fade is a
-  // lerp toward the page in linear light, so a linear one went pastel a few marks behind the bead.
-  // Paper takes the fade through this power (under 1 keeps more ink); the marks still shrink.
-  trailCurvePaper: 0.5,
-  // ON PAPER A BEAD IS VIVID (user, 2026-12-11: "On light mode, the beads are difficult to see because the
-  // tubes are dark; … make the beads vibrant color"). It was the accent taken 40% toward the foreground
-  // ink (2026-12-08: "lighter than the pipe fill instead of darker/vivid color"), a dark teal in a teal
-  // tube. Now the bead and its trail's head keep their hue at `vividSatPaper` saturation and
-  // `vividLightPaper` lightness (HSL) — a clear cyan, a fee trail's network hue as clear — and the tube
-  // it rides pales under it (`PLANT_LOOK.rideLightPaper`). The trail fades back into its PIPE'S OWN
-  // colour, never toward the page (`trailCurvePaper` shapes that fade).
-  // 2026-12-11, "the bead front in light mode is too bright": 1 / 0.4 toned to 0.75 / 0.36.
-  vividSatPaper: 0.75, vividLightPaper: 0.36,
 };
 
 /** A pipe's point at `t` (0..1 along its length) into `out`, in the plant's frame. */
@@ -84,9 +77,6 @@ export class BeadPool {
   private readonly _m = new THREE.Matrix4();
   private readonly _zero = new THREE.Matrix4().makeScale(0, 0, 0);
   private readonly _col = new THREE.Color();
-  /** The vivid head of a paper trail (scratch), and the HSL scratch `_vivid` reads through. */
-  private readonly _tv = new THREE.Color();
-  private readonly _hsl = { h: 0, s: 0, l: 0 };
   // The frame's inputs, read by the bound visitor.
   private _path: BeadPath | null = null;
   private _tint: BeadTint | null = null;
@@ -138,11 +128,9 @@ export class BeadPool {
       this._scale.setScalar(BEAD_LOOK.radius);
       this._m.compose(this._pos, this._quat, this._scale);
       this.mesh.setMatrixAt(slot, this._m);
-      if (this._paper) this._vivid(this._col);
       if (this._colors) inkMix(this._col, presence, this._colors);
       this.mesh.setColorAt(slot, this._col);
-      // Its trail: marks back along the same path, each smaller and fainter; none before the start.
-      if (this._paper) this._vivid(this._tv.copy(this._trailCol));
+      // Its trail: marks back along the same path, each smaller and (on dark) fainter; none before the start.
       const K = BEAD_LOOK.trail, len = this._len!(pipe);
       for (let k = 0; k < K; k++) {
         const at = slot * K + k;
@@ -154,11 +142,8 @@ export class BeadPool {
         this._m.compose(this._pos, this._quat, this._scale);
         this.trail.setMatrixAt(at, this._m);
         this._tc.copy(this._trailCol);
-        if (this._paper) {
-          // Vivid at the bead, the pipe's own colour at the tail; the pipe's emphasis over both.
-          this._tc.lerp(this._tv, Math.pow(BEAD_LOOK.trailOp * f, BEAD_LOOK.trailCurvePaper));
-          inkMix(this._tc, presence, this._colors!);
-        } else if (this._colors) inkMix(this._tc, presence * BEAD_LOOK.trailOp * f, this._colors);
+        // Paper: the pipe's own colour under the pipe's emphasis; dark: fading toward the bead's tail.
+        if (this._colors) inkMix(this._tc, this._paper ? presence : presence * BEAD_LOOK.trailOp * f, this._colors);
         this.trail.setColorAt(at, this._tc);
       }
       this._lit[slot] = 1;
@@ -199,13 +184,6 @@ export class BeadPool {
   setColors(c: SceneColors): void {
     this._colors = c;
     this._paper = isLightGround(c);
-  }
-
-  /** A colour made VIVID in place (paper's beads): its hue kept, at `BEAD_LOOK.vividSatPaper` saturation
-   *  and `vividLightPaper` lightness. Allocation-free. */
-  private _vivid(c: THREE.Color): void {
-    c.getHSL(this._hsl);
-    c.setHSL(this._hsl.h, BEAD_LOOK.vividSatPaper, BEAD_LOOK.vividLightPaper);
   }
 
   dispose(): void {
