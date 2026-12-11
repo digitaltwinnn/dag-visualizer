@@ -11,11 +11,11 @@ import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { plantRowName } from "@/src/data/plantNames";
 import { MINT_CLASSES, MINT_CLASS_NAME } from "@/src/data/supplyFacts";
 import { monthEpochs, monthFeeLines, monthInflation, monthIssued, monthIssuedBy, monthRemoved, type MonthRead } from "@/src/data/supplyMonth";
-import { inflationPercent, paceDays, secondsPerEpoch } from "@/src/data/supplyWindow";
+import { inflationFigure, paceDays, secondsPerEpoch } from "@/src/data/supplyWindow";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { tailOf, type PipeId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { identityHudCss } from "@/src/palette/identity";
-import { compactDag, dagAmount, percentWords } from "@/src/util/format";
+import { compactDag, dagAmount } from "@/src/util/format";
 
 // THE ISSUED AND REMOVED CARD (2026-12-02; ONE card, user 2026-12-04; design 2B, user 2026-12-07; the
 // LAST 30 DAYS, user, same day: "if we know exact across 30 days, use that instead of saying 'since…' x
@@ -34,6 +34,15 @@ import { compactDag, dagAmount, percentWords } from "@/src/util/format";
 // Rule 10: until the reading and the ledger have landed the card is acquiring (the stars), never a 0;
 // hours the store did not fully read make the fees a floor, said with the count read; a measured zero
 // is stated.
+
+/** A share of the supply to two significant figures, "0.18%" / "0.00029%": a 30-day issue and its fees
+ *  are a small and a very small share, and a fixed digit count would state the fees as 0. */
+function supplyShare(v: number): string {
+  const p = v * 100;
+  if (p === 0) return "0%";
+  const digits = Math.max(0, 1 - Math.floor(Math.log10(Math.abs(p))));
+  return `${p < 0 ? "−" : ""}${Math.abs(p).toFixed(digits).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "")}%`;
+}
 
 const signed = (v: number): string => `${v > 0 ? "+" : v < 0 ? "−" : ""}${compactDag(Math.abs(v))}`;
 
@@ -104,14 +113,24 @@ export default function DeckBody() {
             )}
           </TabsContent>
           <TabsContent value="net">
-            <FactGroup>
-              {/* Words, not arithmetic (user, 2026-12-10: "Find better labels for the arithmetic text" —
-                  was "Issued − removed", "Removed ÷ issued"): what the 30 days added to the supply, and
-                  what the fees took back as a share of what was issued. */}
-              <Fact label="Added to supply">{dagAmount(net)}</Fact>
-              <Fact label="Removed by fees">{issued > 0 ? `${percentWords(removed / issued, { digits: 2 })} of issued` : <Empty why="Nothing issued" />}</Fact>
-              <Fact label="Inflation">{inflation != null ? inflationPercent(inflation) : <Empty why="Not read yet" />}</Fact>
-            </FactGroup>
+            {/* ONE BASIS, THE SUPPLY'S (user, 2026-12-11: the tab was "a bit of a mix (M total, % and
+                total %)" — an amount the tab's own figure already said, a share of what was issued, a
+                yearly rate): what the 30 days issued, what the fees removed and what the supply grew, each
+                a share of the ledger supply, then the year at this pace — the card's own inflation. */}
+            {ledger != null && ledger > 0 ? (
+              <>
+                <FactGroup>
+                  <Fact label="Issued">{`${supplyShare(issued / ledger)} of supply`}</Fact>
+                  <Fact label="Removed by fees">{`${floor ? "at least " : ""}${supplyShare(removed / ledger)} of supply`}</Fact>
+                  <Fact label="Supply grew">{`${floor ? "at most " : ""}${supplyShare(net / ledger)}`}</Fact>
+                </FactGroup>
+                <FactGroup className="mt-2 pt-2 border-t border-border">
+                  <Fact label="At this pace, a year">{inflation != null ? inflationFigure(inflation) : <Empty why="Not read yet" />}</Fact>
+                </FactGroup>
+              </>
+            ) : (
+              <Empty why="Not read yet" />
+            )}
           </TabsContent>
         </div>
       </Tabs>
