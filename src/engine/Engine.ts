@@ -2185,8 +2185,7 @@ export class Engine {
     // When we navigate holders, focus the camera on the container"): the plant's own fit, over the
     // holder's standing tanks (`SupplyView.holderBox`, layout data) at `HOLDER_FIT` of the band — the
     // same level camera and heading, so stepping holder to holder slides along the plant. The deck, a
-    // line and a holder with nothing on the stage (Locked) answer false and fall through to the plant's
-    // pose. On a PHONE the tall plant's level camera frames the holder's ROW (user, 2026-12-08: "On
+    // line and a holder with nothing on the stage answer false and fall through to the plant's pose. On a PHONE the tall plant's level camera frames the holder's ROW (user, 2026-12-08: "On
     // phone mode, the camera does not zoom on the container when a holder is selected"): no rise, on
     // `FOCI.supplyTall`'s heading, at `HOLDER_FIT_TALL`; the phone has no callout to make room for.
     supplyHolder: () => {

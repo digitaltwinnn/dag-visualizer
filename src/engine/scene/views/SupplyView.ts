@@ -16,8 +16,8 @@
 // band, at the top of the block, is halfway back to liquid (it is thawing). A bracket draws nothing
 // of its own: its column, its names under it and an invisible pick slab are the bracket. LOCKED IS ONE
 // TANK NO PIPE REACHES (user, 2026-12-11: "on the right next to exchanges (no pipes)"; out of the scene
-// 2026-12-06 → 12-11): frozen like a stake, on a slab, a READING — its level and its tag — that answers no
-// pointer (`isPlantSubject`: no card, no commit; the vitals state its figure).
+// 2026-12-06 → 12-11): frozen like a stake, on a slab, and A HOLDER LIKE ANY OTHER (user, same day:
+// "treat it again like any other container") — its shell picks, hovers and commits as a group's tank does.
 //
 // PLAIN LIGHT, FROZEN MATERIAL (round 1's lighting; user 2026-12-03: "simple lights and it's the
 // material (not all, just the staked ones) that should look frozen"). The plant's rig row is neutral.
@@ -537,7 +537,8 @@ export class SupplyView implements SceneView {
    *  pieces', the circles. */
   private _syncPickables(): void {
     this._pickables.length = 0;
-    // A tank that is no subject (Locked) is a reading: it answers no pointer, like Team's slab.
+    // Only a subject's tank answers the pointer (`isPlantSubject`: every tank's does; Team's slab is the
+    // one plant piece that does not).
     for (const t of this._tanks) if (t.shown && isPlantSubject(t.id)) this._pickables.push(t.shell);
     for (const f of this._frames) if (isPlantSubject(f.id)) this._pickables.push(f.slab);
     for (const p of this._pipework.pipes) if (p.on) for (const x of p.proxies) this._pickables.push(x);
@@ -785,8 +786,8 @@ export class SupplyView implements SceneView {
     if (isBracketId(id) && id !== "deck") {
       let found = false;
       for (const t of this._tanks) {
-        if (!t.shown || t.bracket !== id || t.slot.plane !== "liquid") continue;
-        if (found && t.slot.x <= v.x) continue; // the group's rightmost liquid tank
+        if (!t.shown || t.bracket !== id || t.slot.plane === "staked") continue;
+        if (found && t.slot.x <= v.x) continue; // the group's rightmost liquid tank (Locked's one tank)
         found = this._rimSide(t, v) || found;
       }
       if (!found) return false;

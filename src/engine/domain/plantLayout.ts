@@ -326,14 +326,14 @@ export function isBracketId(id: PlantId): id is BracketId {
 /** IS THIS ID A SUBJECT OF ITS OWN — one a click commits, a hover previews and a card holds? Every id
  *  but Team's bracket: TEAM IS NO HOLDER (user, 2026-12-07: "holders (=each individual container, no
  *  'team' grouping at all)") — its four containers are, each its own. The scene leaves Team's slab
- *  out of the pick list and the table answers its id with nothing. NOR IS LOCKED (user, 2026-12-07:
- *  "No holder card for protocol (nothing to show on screen). Vitals is enough"): the protocol's locked
- *  set has no row, no card and no commit — the vitals' Supply cell states it. Its tank (back in the
- *  scene 2026-12-11) is a READING: its level and tag, answering no pointer. */
-export const isPlantSubject = (id: PlantId): boolean => id !== "team" && id !== "locked";
+ *  out of the pick list and the table answers its id with nothing. LOCKED IS A HOLDER LIKE ANY OTHER
+ *  (user, 2026-12-11: "hover card, and also holders card, treat it again like any other container" —
+ *  from 2026-12-07 to then it was the vitals' alone, "No holder card for protocol"): its one tank picks,
+ *  hovers and commits as a group's does, and its card is the Holders card. */
+export const isPlantSubject = (id: PlantId): boolean => id !== "team";
 
 /** THE HOLDER THE RAIL'S HOLDERS CARD STANDS ON, read off the committed pair: a container (Team's part)
- *  else a group — never Locked or the deck, whose card is its own slot and whose lines are read there. */
+ *  else a group or Locked — never the deck, whose card is its own slot and whose lines are read there. */
 export function holderOf(bracket: BracketId | null, part: PartId | null): PlantId | null {
   if (bracket == null || bracket === "deck") return null;
   return part ?? (isPlantSubject(bracket) ? bracket : null);
@@ -880,8 +880,9 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   // to exchanges (no pipes)" — it left the scene on 2026-12-06, when as a tank on a shelf it read as a
   // disconnected holder): the protocol's locked set takes no mint, pays no fee and sends nothing, so it
   // stands past the holders with no pipe, no valve and no staked tank, frozen like a stake (it cannot
-  // move) and on a slab like Exchanges' (`tankBase`: no pipe reaches either). A reading, never a subject
-  // (`isPlantSubject`).
+  // move) and on a slab like Exchanges' (`tankBase`: no pipe reaches either). A holder like any other
+  // (user, same day: "treat it again like any other container"): its tank picks, hovers and commits
+  // (`isPlantSubject`), its card the Holders card, its row the explorer's.
   tanks.push({ id: "locked", x: P.locked.x, y: P.locked.y, z: PLANT_Z, w, h, d, plane: "locked" });
   anchors.set("locked", [P.locked.x, P.locked.y + h, PLANT_Z]);
   const brackets: BracketFrame[] = [];

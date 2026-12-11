@@ -93,6 +93,7 @@ export function supplyNoteFacts(input: SupplyNoteInput): { facts: Fact[]; names:
   if (input.holders) {
     for (const row of supplyHolderRows(PLANT_FEE_NETS, tankReadings(stocks, input.holders))) {
       if (row.share == null || row.floor || row.ceiling || !(row.share > 0)) continue; // an empty holder is no news
+      if (row.id === "locked") continue; // a holder's row since 2026-12-11, but the cut above already states it once
       const name = plantName(row.id, netName);
       holders.push(name);
       facts.push(shareFact(`${name} share of the supply`, row.share));

@@ -923,15 +923,17 @@ words, so a ruling that moves a pipe gets a test that says so.
 - **The plant draws NO transfers between groups** (user, 2026-12-05: "focus on the mint / fees, it logical
   that it can move between groups no need to show it"; a transfer bus was built and removed). The cards
   state them.
-- **Locked is ONE TANK NO PIPE REACHES, and a READING only** (user, 2026-12-11: "Add locked container again,
-  on the right next to exchanges (no pipes)"; it had left the scene on 2026-12-06 — as a tank on a shelf "it
-  looks disconnected and off in the scene" — and from 2026-12-07 was the vitals' alone, "Vitals is enough"):
-  its tank stands right of Exchanges on the liquid row of the wide plant (`LOCKED_X`) and as the LAST ROW of
-  the tall plant, on a flat slab like Exchanges' (`tankBase`), its contents frozen like a stake (it cannot
-  move), its level the locked set's share and its tag the figure, its name a sign (wide) or the phone's DOM
-  word (tall). No pipe, lock, bracket frame, row, card, hover or commit: `isPlantSubject` still answers
-  false, so it is never a pick target (`SupplyView._syncPickables`) and the holder rung falls through to the
-  plant's pose. The camera's fit box spans it (`plantFit.plantFitBox`).
+- **Locked is ONE TANK NO PIPE REACHES, and a HOLDER like any other** (user, 2026-12-11: "Add locked
+  container again, on the right next to exchanges (no pipes)", then "hover card, and also holders card, treat
+  it again like any other container"; it had left the scene on 2026-12-06 — as a tank on a shelf "it looks
+  disconnected and off in the scene" — and from 2026-12-07 to 12-11 was the vitals' alone, "Vitals is
+  enough"): its tank stands right of Exchanges on the liquid row of the wide plant (`LOCKED_X`) and as the
+  LAST ROW of the tall plant, on a flat slab like Exchanges' (`tankBase`), its contents frozen like a stake
+  (it cannot move), its level the locked set's share and its tag the figure, its name a sign (wide) or the
+  phone's DOM word (tall). No pipe, lock or bracket frame — but its shell picks, hovers (the hover card) and
+  commits (`isPlantSubject`), the callout meets its rim as a group's liquid tank's, the holder rung frames
+  it (`plantFit.holderFitBox`), and the Holders card and the explorer's row are its. The camera's fit box
+  spans it (`plantFit.plantFitBox`).
 - **"Burn" is identifiers-only**: the protocol has no burn operation (`src/data/CLAUDE.md`, "The supply"),
   so nothing in the scene is a flame and the out terminal is "Removed".
 

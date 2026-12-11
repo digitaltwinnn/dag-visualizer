@@ -715,9 +715,9 @@ describe("one list per level — the rail steps the explorer's own lists", () =>
     expect(childStep("supply", s)).toBeNull();
     expect(flat).not.toContain("team");
     expect(flat).not.toContain("deck");
-    // Locked has no card: it is no step (review A-m6).
-    expect(flat).not.toContain("locked");
-    expect(siblingSet("bracket", plant({ plantBracket: "exchanges" }))!.items.map((i) => i.key)).not.toContain("locked");
+    // Locked is a holder (2026-12-11): a step like any group's.
+    expect(flat).toContain("locked");
+    expect(siblingSet("bracket", plant({ plantBracket: "exchanges" }))!.items.map((i) => i.key)).toContain("locked");
     // The deck is no holder: its card carries no pager, nor does a line held under it.
     expect(siblingSet("bracket", plant({ plantBracket: "deck" }))).toBeNull();
     expect(siblingSet("bracket", plant({ plantBracket: "deck", plantPart: "fee.n1" }))).toBeNull();

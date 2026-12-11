@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { partitionHolders, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { bySize, communityStake, mintShareOf, groupStaked, bracketHoldings, bracketTanks, exchangeRows, feePayerFacts, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
+import { STRANDED_NAME, bySize, communityStake, mintShareOf, groupStaked, bracketHoldings, bracketTanks, exchangeRows, feePayerFacts, lockedWallets, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
+import { LOCKED_ADDRESSES, STRANDED_STARDUST } from "./supplyFacts";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 
 const S: SupplyStocks = { ledger: 4.04e9, delegated: 1.0e9, excess: 0.084e9, ledgerAt: 0, total: 3.956e9, circulated: 2.9247e9, at: 0 };
@@ -38,8 +39,19 @@ describe("the holder cards' facts", () => {
     expect(team.share).toBeCloseTo(488e6 / S.ledger, 12);
     expect(bracketHoldings("team", tankReadings(null, H))).toBeNull();
     expect(bracketHoldings("exchanges", tankReadings(S, partitionHolders(S, WALLETS, false)))).toBeNull(); // folded: off the stage
-    // Locked is no holder (`isPlantSubject`): it owns no tank, so it has no holdings.
-    expect(bracketHoldings("locked", R)).toBeNull();
+    // Locked (a holder since 2026-12-11): its one tank's reading is what it owns, none of it spendable.
+    expect(bracketHoldings("locked", R)).toBeNull(); // the fixture reads no locked wallet
+    const lockedR = tankReadings(S, partitionHolders(S, [...WALLETS, ...LOCKED_ADDRESSES.map((a) => w(a, null, a === STRANDED_STARDUST ? 40e6 : 5e6, null))], true, { metagraphs: METAS }));
+    const lk = bracketHoldings("locked", lockedR)!;
+    expect(lk.owns.amount).toBe(70e6);
+    expect(lk.canSpend).toEqual({ amount: 0, floor: false, ceiling: false });
+    expect(lk.share).toBe(lockedR.get("locked")!.share);
+    // Its wallets, largest first: the stranded Stardust address named, the frozen six bare.
+    const lw = lockedWallets(partitionHolders(S, [...WALLETS, ...LOCKED_ADDRESSES.map((a) => w(a, null, a === STRANDED_STARDUST ? 40e6 : 5e6, null))], true));
+    expect(lw).toHaveLength(LOCKED_ADDRESSES.length);
+    expect(lw[0]).toEqual({ address: STRANDED_STARDUST, name: STRANDED_NAME, balance: 40e6 });
+    expect(lw.slice(1).every((x) => x.name === null && x.balance === 5e6)).toBe(true);
+    expect(lockedWallets(H)).toEqual([]);
     expect(bracketHoldings("deck", R)).toBeNull();
   });
   it("a staked tank not read leaves Can spend whole and Owns and the share a floor of what was read", () => {

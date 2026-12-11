@@ -8,7 +8,7 @@
 // stage and has no figure (null), never a 0.
 import { PARTS_OF, cardKindOf, familyOf, tailOf, type BracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 import { exchangeName, feeDiscount, groupOf, queueOfGroup, type HolderPartition, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { MINT_SPLIT, TEAM_WALLETS, type HolderGroup, type LiquidTank } from "./supplyFacts";
+import { LOCKED_ADDRESSES, MINT_SPLIT, STRANDED_STARDUST, TEAM_WALLETS, type HolderGroup, type LiquidTank } from "./supplyFacts";
 import type { TankReading } from "./supplyStocks";
 import { unbondingTotals, type Unbonding } from "./unbonding";
 
@@ -19,8 +19,9 @@ type Readings = ReadonlyMap<PlantId, TankReading | null>;
 export type Figure = { amount: number; floor: boolean; ceiling: boolean };
 
 const liquidOf = (id: PlantId) => familyOf(id) === "liq";
-/** A bracket's tanks (its vessel parts); the deck holds flows, never a tank. */
-export const bracketTanks = (b: BracketId): readonly PlantId[] => (b === "deck" ? [] : PARTS_OF[b].filter((id) => cardKindOf(id) === "vessel"));
+/** A bracket's tanks (its vessel parts); the deck holds flows, never a tank. LOCKED'S tank is the
+ *  bracket's own id (one tank, no parts — `plantLayout`'s locked plane). */
+export const bracketTanks = (b: BracketId): readonly PlantId[] => (b === "deck" ? [] : b === "locked" ? ["locked"] : PARTS_OF[b].filter((id) => cardKindOf(id) === "vessel"));
 
 /** A bracket's holdings: CAN SPEND (its liquid tanks), OWNS (those and its staked tank) and its SHARE of the ledger supply (what it owns). Rule 10:
  *    · a liquid tank not read (or none on the stage) leaves the bracket without a reading: null;
@@ -30,6 +31,16 @@ export const bracketTanks = (b: BracketId): readonly PlantId[] => (b === "deck" 
 export type Holdings = { owns: Figure; canSpend: Figure; share: number };
 
 export function bracketHoldings(bracket: BracketId, readings: Readings): Holdings | null {
+  // LOCKED (a holder since 2026-12-11, user: "treat it again like any other container"): one tank, its
+  // reading the locked set's own balances. The protocol refuses every transaction from its addresses
+  // (`addresses.locked`, tessellation v3.6.2), so it can spend NOTHING — a fact by construction, not a
+  // reading — and owns the whole of it; a reading that disagrees is no holding (`plantFigure` says so).
+  if (bracket === "locked") {
+    const r = readings.get("locked");
+    if (!r || r.disagree) return null;
+    const owns: Figure = { amount: r.amount, floor: r.floor === true, ceiling: r.ceiling === true };
+    return { owns, canSpend: { amount: 0, floor: false, ceiling: false }, share: r.share };
+  }
   const tanks = bracketTanks(bracket);
   const canSpend: Figure = { amount: 0, floor: false, ceiling: false };
   let share = 0, primary = 0;
@@ -87,7 +98,7 @@ export function bySize<R extends { balance: number | null }>(rows: readonly R[])
 export type MintShare = { share: number; parts: readonly { as: string; share: number }[] };
 /** Community's share is two of the split's classes, each stated (user, 2026-12-10: "45% of each mint,
  *  as validators and delegators: show how much % for each type"). */
-export function mintShareOf(holder: HolderGroup | LiquidTank): MintShare | null {
+export function mintShareOf(holder: HolderGroup | LiquidTank | "locked"): MintShare | null {
   switch (holder) {
     case "treasury": return { share: MINT_SPLIT.protocol, parts: [] };
     case "stardust": return { share: MINT_SPLIT.stardust, parts: [] };
@@ -106,6 +117,19 @@ export function tankWallets(h: HolderPartition, tank: LiquidTank): WalletRow[] {
     .filter((w) => place(w)?.tank === tank)
     .map((w) => ({ address: w.address, name: TEAM_NAME.get(w.address) ?? w.label, balance: w.liquid })));
 }
+
+/** THE LOCKED SET'S WALLETS, largest first — Locked's own list (2026-12-11, the Holders card and the
+ *  explorer's second level): the stranded Stardust address named as such (`STRANDED_STARDUST`), the six
+ *  the protocol freezes by DAGScan's label where it has one, else bare. Every wallet of the list, read
+ *  or not (an unread balance is its row's dash). */
+export function lockedWallets(h: HolderPartition): WalletRow[] {
+  const locked = new Set(LOCKED_ADDRESSES);
+  return bySize(h.wallets
+    .filter((w) => locked.has(w.address))
+    .map((w) => ({ address: w.address, name: w.address === STRANDED_STARDUST ? STRANDED_NAME : (h.labelsOk ? w.label : null), balance: w.liquid })));
+}
+/** What the stranded Stardust address is called on the card (the protocol's own description). */
+export const STRANDED_NAME = "Stranded Stardust address";
 
 /** One row of a labelled breakdown: a name, its balance over the wallets read, how many wallets it
  *  holds and how many of them were not read (then the balance is a floor). */

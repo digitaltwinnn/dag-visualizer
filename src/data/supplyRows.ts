@@ -9,7 +9,7 @@
 // stage and adds nothing; a liquid tank not read leaves the bracket without a share; a staked tank not
 // read leaves it a FLOOR of the tanks read; a floor or a ceiling on any tank carries into the sum.
 import { containerStakeOf, familyOf, isPlantSubject, tailOf, type BracketId, type PartId, type PlantId } from "@/src/engine/domain/plantLayout";
-import { bracketHoldings, exchangeRows, metagraphRows, tankWallets } from "./holderCards";
+import { bracketHoldings, exchangeRows, lockedWallets, metagraphRows, tankWallets } from "./holderCards";
 import { communityAddresses, type HolderPartition } from "./holderGroups";
 import { PLANT_BRACKETS, plantPartsLevel } from "./ladderLevels";
 import type { LiquidTank } from "./supplyFacts";
@@ -52,12 +52,12 @@ export function containerShare(id: PartId, readings: Readings): BoundShare | nul
 
 /** THE EXPLORER'S LIST OF SUBJECTS (user, 2026-12-07: "do the same for the explorer" — the plant names Team's
  *  containers, not "Team"): the holders, a group with containers of its own (Team) SPELLED AS THEM,
- *  each with its liquid and its stake; every other group one row (Locked is no subject, so no row). The same ids the rail's
+ *  each with its liquid and its stake; every other group one row, Locked one row (a holder again since 2026-12-11). The same ids the rail's
  *  ghost and pager step, flattened. SORTED HIGH TO LOW (user, same day: "Sort the
  *  explorer and vitals from high to low") by share; a row with no reading (no share) goes last, and
  *  ties and unread rows keep plant order. Under a committed holder the explorer opens `insideRows`. */
 export function supplyHolderRows(feeNets: readonly string[], readings: Readings): PlantRow[] {
-  // Only a subject is a row: Team is spelled as its containers, and Locked is none (`isPlantSubject`).
+  // Only a subject is a row: Team is spelled as its containers (`isPlantSubject`).
   const rows = PLANT_BRACKETS.flatMap((b) => {
     const parts = plantPartsLevel(b, feeNets);
     return parts.length ? parts.map((p) => row(p, containerShare(p, readings))) : isPlantSubject(b) ? [row(b, bracketShare(b, readings))] : [];
@@ -74,7 +74,7 @@ export type InsideRow = { key: string; name: string; mono?: true; tag?: string; 
  *  Exchanges by exchange (`exchangeRows`, how many wallets each; a wallet not read makes its exchange a
  *  floor), Metagraphs by wallet (`metagraphRows`: its network and what it does there), and Community its
  *  Liquid and its Staked (`readings`, the one source), its addresses counted beside the liquid since its
- *  30,000 addresses cannot be listed. READING ROWS, never subjects: nothing here commits, pairs or pages,
+ *  30,000 addresses cannot be listed, Locked by wallet (`lockedWallets`, 2026-12-11). READING ROWS, never subjects: nothing here commits, pairs or pages,
  *  so `ladderLevels` lists nothing for this level. Null until the holder pass has landed (rule 10: no
  *  wallet is known, so no row is drawn, never an empty list), and null for an id that is no holder. */
 export function insideRows(holder: PlantId, holders: HolderPartition | null, readings: Readings, netName: (netId: string) => string): InsideRow[] | null {
@@ -97,6 +97,8 @@ export function insideRows(holder: PlantId, holders: HolderPartition | null, rea
         { key: "staked", name: "Staked", ...amountOf(readings.get("stk.community")) },
       ];
     }
+    case "locked":
+      return lockedWallets(holders).map((w) => ({ key: w.address, name: w.name ?? w.address, ...(w.name ? {} : { mono: true as const }), amount: w.balance }));
     default: {
       if (!isPlantSubject(holder) || familyOf(holder) !== "liq") return null;
       const tank = tailOf(holder) as LiquidTank;

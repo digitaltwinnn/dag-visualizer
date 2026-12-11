@@ -81,8 +81,8 @@ export function holderFitBox(L: PlantLayout, holder: PlantId, shown: (id: PlantI
       max[1] = Math.max(max[1], s.y + s.h);
     }
     if (!own) continue;
-    // The phone's names stand beside the liquid tank, to its left: the frame keeps them.
-    min[0] = Math.min(min[0], s.x - rb - (tall && s.plane === "liquid" ? FIT_WORDS.nameTall : 0)); min[2] = Math.min(min[2], s.z - rb);
+    // The phone's names stand beside the liquid tank (and Locked's), to its left: the frame keeps them.
+    min[0] = Math.min(min[0], s.x - rb - (tall && s.plane !== "staked" ? FIT_WORDS.nameTall : 0)); min[2] = Math.min(min[2], s.z - rb);
     max[0] = Math.max(max[0], s.x + rb); max[2] = Math.max(max[2], s.z + rb);
     n++;
   }

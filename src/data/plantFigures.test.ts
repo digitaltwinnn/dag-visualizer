@@ -25,6 +25,9 @@ describe("a plant subject's figures", () => {
   });
   it("is null while a reading has not landed, says when readings disagree, and is undefined where there is no balance", () => {
     expect(plantFigure("locked", tankReadings(null))).toBeNull();
+    // Locked is one tank (2026-12-11): its amount and share, or the readings' disagreement.
+    expect(plantFigure("locked", of([["locked", { amount: 70, share: 0.07 }]]))).toEqual({ text: "70 $DAG", chip: "7.0%" });
+    expect(plantFigure("locked", of([["locked", { amount: 70, share: 0.07, disagree: true }]]))).toEqual({ text: "readings disagree" });
     expect(plantFigure("liq.community", of([["liq.community", { amount: 5, share: 0.5, disagree: true }]]))).toEqual({ text: "readings disagree" });
     expect(plantFigure("team", read)).toBeNull();
     for (const id of ["deck", "valve.community", "fee.transfers"] as PlantId[]) expect(plantFigure(id, read)).toBeUndefined();

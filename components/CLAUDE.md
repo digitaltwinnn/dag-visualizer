@@ -2576,8 +2576,7 @@ the stake lines are not). No next payouts and no live window's staking (user, sa
 section entirely (users can go to dagscan.io which provides much better insights, my focus is on 3d viz)"). A section with nothing
 to hold is left out; DAGScan is named ONCE, at the card's foot, as its website ("Source dagscan.io",
 `SourceCredit` — "just once at the bottom"; no credit inside a section); the explaining sentences left the card. Team is no subject (`isPlantSubject`: its slab picks nothing, its id commits nothing),
-nor is Locked (user, 2026-12-07: "No holder card for protocol (nothing to show on screen). Vitals is
-enough" — no explorer row, no card; the vitals' Supply cell states it), a container's re-click releases, and the card's × releases the plant. **A mint or fee
+and Locked IS one (user, 2026-12-11: "hover card, and also holders card, treat it again like any other container" — from 2026-12-07 to then it was the vitals' alone, "No holder card for protocol"): its card leads with "No share of the mint", its split bar is one LOCKED part (its addresses can neither spend nor stake), its list the locked set's seven wallets (`holderCards.lockedWallets`: the stranded Stardust address named, the frozen six by DAGScan's label or bare), and the explorer's second level lists the same; a container's re-click releases, and the card's × releases the plant. **A mint or fee
 line opens Issued and removed** (user: "Open Issued and removed"): it commits under the deck, the scene
 lights it, and the card is unchanged — a line adds NO section (user, 2026-12-10: "its not the whole story
 that one tube so it should not be shown inside that card", "similar info is also already in the tabs"; a

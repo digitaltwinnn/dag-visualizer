@@ -22,6 +22,14 @@ export type PlantFigure = { text: string; chip?: string };
 export function plantFigure(id: PlantId, readings: Readings, container = false): PlantFigure | null | undefined {
   if (isBracketId(id)) {
     if (id === "deck") return undefined;
+    // Locked is ONE tank (2026-12-11): its reading, as a tank states it — amount and share, or the
+    // readings' disagreement.
+    if (id === "locked") {
+      if (!readings.has(id)) return undefined;
+      const r = readings.get(id);
+      if (!r) return null;
+      return r.disagree ? { text: DISAGREE_WORDS } : { text: boundWords(r, dagAmount(r.amount)), chip: sharePercent(r.share) };
+    }
     const h = bracketHoldings(id, readings);
     return h ? { text: `Owns ${boundWords(h.owns, dagAmount(h.owns.amount))}`, chip: sharePercent(h.share) } : null;
   }

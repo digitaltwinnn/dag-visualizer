@@ -7,7 +7,7 @@ import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { CommunityStakeSection } from "@/components/inspector/supplyCards/StakingParts";
 import { BridgeChains, LABEL_CREDITED, LabelTable, SourceCredit, SplitBar, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
-import { bracketHoldings, bracketTanks, groupStaked, exchangeRows, metagraphRows, mintShareOf, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type StakeFacts, type Unread } from "@/src/data/holderCards";
+import { bracketHoldings, bracketTanks, groupStaked, exchangeRows, lockedWallets, metagraphRows, mintShareOf, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type StakeFacts, type Unread } from "@/src/data/holderCards";
 import { communityAddresses, type HolderPartition } from "@/src/data/holderGroups";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import { DISAGREE_WORDS, boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
@@ -16,8 +16,9 @@ import { dagAmount, percentWords } from "@/src/util/format";
 
 // THE HOLDERS CARD'S BODY (2026-12-02; design 3A, user 2026-12-07, in the brainstorming companion — "clean
 // information, no large texts, and nice visual … consistency with other view cards and re-use"). One
-// body for any holder the plant commits: a group (Exchanges, Metagraphs, Community) or one of Team's
-// containers (Treasury, Stardust Collective, Team Foundation, Bridge). What it OWNS is the head's chip
+// body for any holder the plant commits: a group (Exchanges, Metagraphs, Community), one of Team's
+// containers (Treasury, Stardust Collective, Team Foundation, Bridge) or Locked (a holder again since
+// 2026-12-11, user: "treat it again like any other container"). What it OWNS is the head's chip
 // (`HolderAmount`, beside the title — user, 2026-12-07: "next to the title mention the amount"). Then:
 //   · its SHARE of the supply, and the holding cut into Liquid and Staked as ONE SPLIT BAR with its
 //     legend — the plant's two levels, read as one row, the same for every holder;
@@ -106,7 +107,23 @@ function containerHolding(id: PlantId, readings: Readings, holders: HolderPartit
   };
 }
 
+/** LOCKED'S holding: one tank, the locked set's own balances, none of it spendable (the protocol refuses
+ *  every transaction from its addresses) — so the split bar is one LOCKED part, and no Staked side. */
+function lockedHolding(readings: Readings, holders: HolderPartition | null, absent: ReactNode): Holding {
+  const listed = readings.has("locked");
+  const r = readings.get("locked") ?? null;
+  const reading = (say: (r: TankReading) => ReactNode): ReactNode => (!listed ? absent : r ? say(r) : stars);
+  return {
+    owns: reading((x) => (x.disagree ? DISAGREE_WORDS : boundWords(x, dagAmount(x.amount)))),
+    share: reading((x) => (x.disagree ? <Empty why="The readings disagree" /> : boundWords(x, sharePercent(x.share)))),
+    liquid: { amount: r && !r.disagree ? r.amount : null, words: reading((x) => (x.disagree ? DISAGREE_WORDS : boundWords(x, dagAmount(x.amount)))) },
+    staked: { amount: null, words: null },
+    unread: holders && listed ? unreadOf(holders, "locked") : null,
+  };
+}
+
 function holdingOf(id: PlantId, readings: Readings, holders: HolderPartition | null, absent: ReactNode): Holding {
+  if (id === "locked") return lockedHolding(readings, holders, absent);
   return HOLDER_GROUPS.has(id) ? groupHolding(id as HolderGroup, readings, holders, absent) : containerHolding(id, readings, holders, absent);
 }
 
@@ -131,7 +148,7 @@ export function HolderAmount({ id }: { id: PlantId }) {
 /** The share of the supply, then the split bar and its legend (Liquid, Staked); a side not read draws no
  *  segment. THE SAME FOR EVERY HOLDER (user, 2026-12-10: "share of supply should be re-used, same for all
  *  holders card"): no holder adds a fact here — Community's addresses stand in its Liquid section. */
-function HoldingTop({ h }: { h: Holding }) {
+function HoldingTop({ h, first = "Liquid" }: { h: Holding; first?: string }) {
   const words = unreadWordsOf(h.unread);
   return (
     <>
@@ -140,7 +157,7 @@ function HoldingTop({ h }: { h: Holding }) {
       </FactGroup>
       <SplitBar
         parts={[
-          { label: "Liquid", amount: h.liquid.amount, words: h.liquid.words },
+          { label: first, amount: h.liquid.amount, words: h.liquid.words },
           ...(h.staked.words != null ? [{ label: "Staked", amount: h.staked.amount ?? 0, words: h.staked.words }] : []),
         ]}
       />
@@ -190,16 +207,19 @@ export default function VesselBody({ id }: { id: PlantId }) {
   const credit = holders?.labelsOk === true && LABEL_CREDITED.has(id);
   const absent = absentWords(id, supply);
   const h = holdingOf(id, readings, holders, absent);
+  // LOCKED is one tank with no stake (its addresses can neither spend nor stake): its split bar is the
+  // one "Locked" part, its list the locked set's wallets, and no Staked section follows.
+  const locked = id === "locked";
   const group = HOLDER_GROUPS.has(id) ? (id as HolderGroup) : null;
-  const tank = group ? null : (tailOf(id) as LiquidTank);
-  const listed = group ? bracketTanks(group).some((t) => readings.has(t)) : readings.has(id);
+  const tank = group || locked ? null : (tailOf(id) as LiquidTank);
+  const listed = locked ? readings.has(id) : group ? bracketTanks(group).some((t) => readings.has(t)) : readings.has(id);
 
   // THE HOLDER'S OWN LIST, under its own heading.
-  const own = ownTable(group, tank, holders, listed, h.liquid.amount != null ? dagAmount(h.liquid.amount) : undefined);
+  const own = ownTable(group, tank, holders, listed, h.liquid.amount != null ? dagAmount(h.liquid.amount) : undefined, locked);
   // STAKING: a group's staked tank, or a container's own wallets' stake.
   const plate = group ? plateOf(group, readings) : undefined;
   const ownStake = tank ? containerStakeOf(id) : null;
-  const staking = group ? plate !== undefined : ownStake != null;
+  const staking = locked ? false : group ? plate !== undefined : ownStake != null;
 
   const walletsAt = holders?.holdersAt ?? null;
   const dated = walletsAt != null && supply != null && supply.stocks.at - walletsAt > HOLDERS_STALE_MS;
@@ -208,8 +228,8 @@ export default function VesselBody({ id }: { id: PlantId }) {
       {/* THE MINT LEADS (user, 2026-12-10: "Move 'receives x % of each mint' as the 1st section. If it
           does not receive a mint, mention that instead"): what this holder is paid of each mint, or that
           it is paid nothing — `holderCards.mintShareOf`. */}
-      <MintReceipt holder={group ?? tank!} />
-      <HoldingTop h={h} />
+      <MintReceipt holder={locked ? "locked" : group ?? tank!} />
+      <HoldingTop h={h} first={locked ? "Locked" : "Liquid"} />
       {/* STACKED, NO TABS (user, 2026-12-07, over the counted tabs: Transfers "remove the tab", and the
           list and the staking "are unrelated to be both tabs next to each other"): the holder's own list
           under its own heading, then its staking. */}
@@ -250,9 +270,15 @@ export default function VesselBody({ id }: { id: PlantId }) {
  *  two sections are the split bar's two words), listing what makes it up: Exchanges by exchange, Metagraphs
  *  by network, a container's wallets ("at least" when a balance was not read). Null where it holds none. */
 function ownTable(
-  group: HolderGroup | null, tank: LiquidTank | null, holders: HolderPartition | null, listed: boolean, total: ReactNode,
+  group: HolderGroup | null, tank: LiquidTank | null, holders: HolderPartition | null, listed: boolean, total: ReactNode, locked = false,
 ): ReactNode {
   if (!holders || !listed) return null;
+  // Locked's wallets, under the split bar's own word (the stranded Stardust address named, the frozen
+  // six by DAGScan's label where it has one).
+  if (locked) {
+    const rows = lockedWallets(holders);
+    return rows.length ? <WalletTable rows={rows} label="Locked" total={total} /> : null;
+  }
   if (group === "exchanges") {
     if (!holders.labelsOk) return null;
     const rows = exchangeRows(holders);
@@ -277,7 +303,7 @@ function ownTable(
 }
 
 /** What a holder receives of each mint, first on its card: its share as the protocol splits it, or none. */
-function MintReceipt({ holder }: { holder: HolderGroup | LiquidTank }) {
+function MintReceipt({ holder }: { holder: HolderGroup | LiquidTank | "locked" }) {
   const m = mintShareOf(holder);
   return (
     <FactGroup className="mb-2.5">
