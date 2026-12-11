@@ -5,12 +5,12 @@
  * Removed right), the liquid tanks under it, each staked tank directly beneath its liquid tank (the
  * tanks that stake, `STAKING_TANKS`: Exchanges and the Bridge have none); the TALL plant (a phone) is
  * one row per container. The tanks no pipe reaches — the Bridge, Exchanges, Locked (`STACK`) — stand
- * outside the flow (wide: one column right of the flow's frame, stacked; tall: the last rows). Each arrangement is a `Placement` (`placeWide`, `placeTall`) — where things stand and the routes that are its own — and ONE
+ * outside the flow (wide: one column right of the flow's frame, stacked; tall: one row side by side under the flow's). Each arrangement is a `Placement` (`placeWide`, `placeTall`) — where things stand and the routes that are its own — and ONE
  * assembler (`assemblePlant`) builds the layout from either. Coordinates are plain tuples; the
  * distances are tuned live.
  * Consumed by the scene adapter, the selection table, the bead system and the holder groups.
  */
-import { STAKING_TANKS, type HolderGroup, type LiquidTank, type MintClass, type StakingTank } from "@/src/data/supplyFacts";
+import { MINT_CLASSES, STAKING_TANKS, TEAM_TANKS, type HolderGroup, type LiquidTank, type MintClass, type StakingTank } from "@/src/data/supplyFacts";
 
 export type Vec3 = readonly [number, number, number];
 
@@ -27,8 +27,6 @@ export type IoId = "io.in" | "io.out";
 /** A terminal's PORT: a round glass port `r` in radius, facing the front, touching its pipe's end. */
 export const IO_PORT = { r: 1.25 } as const;
 export type Terminal = { id: IoId; at: Vec3 };
-/** Everything that carries a label in the scene: the plant's subjects and the two terminals. */
-export type LabelId = PlantId | IoId;
 /** A VESSEL'S BASE: the disc it stands on, `h` deep under the tank's base line and `over` × the
  *  vessel's radius wide. NOTHING STANDS UNDER IT (user, 2026-12-07: "Do we really need the plates and
  *  backwall? It looks distracting at times" — the pads, the uprights and the panes between them went):
@@ -63,6 +61,13 @@ export type PlantLayout = {
    *  each header segment serves every tank beyond it, away from the drop. A piece is drawn while any
    *  tank it `serves` is on the stage (`tankOnStage`). Drawn as part of `pipe`; no bead rides one. */
   stubs: { pipe: PipeId; serves: PlantId[]; run: Vec3[] }[];
+  /** THE INLETS' FUNNELS (`FUNNEL`): where a mint line pours into its tank from above, a funnel stands in
+   *  the tank's mouth, `at` the line's end on the rim, standing with the tank it `serves` (wide plant
+   *  only: the phone's lines meet the tanks' sides). */
+  funnels: { pipe: PipeId; serves: PlantId[]; at: Vec3 }[];
+  /** THE OUTLETS' COLLARS (`INTAKE`): where a fee line opens inside its tank, a short thicker section of
+   *  its own tube at `at`, running up the line (wide plant only, beside the funnels). */
+  intakes: { pipe: PipeId; at: Vec3 }[];
   /** THE PATH A PIPE'S BEADS RIDE, where it is longer than the pipe drawn (user, 2026-12-05: "the
    *  mint element does not traverse these corners"): a mint drop's bead leaves the Input terminal,
    *  runs the header and turns down its own drop; a fee line's bead runs its lane and on through the
@@ -102,10 +107,7 @@ export type PlantLayout = {
    *  view draws the text; it never works a place out for itself. No row or column is NAMED "Liquid" /
    *  "Staked" (user, 2026-12-08, on the phone, then "same for normal mode?"): the liquid reads as liquid
    *  and every staked tank's tag wears the lock. */
-  signs: { name: HolderGroup | PartId | "locked"; at: Vec3; align: "center" }[];
-  /** WHERE EACH TANK'S AND TERMINAL'S LABEL STANDS (the DOM words, `PlantLabels`): under the base's
-   *  front edge in the wide plant, beside the tank in the tall one. */
-  labels: Map<LabelId, Vec3>;
+  signs: PlantSign[];
   /** WHERE EACH TANK'S PANEL HANGS: the top centre of its tag under the base's front edge (`TAG`), and
    *  how tall the tags are in this arrangement (`tagH`). */
   tags: Map<PlantId, Vec3>;
@@ -119,6 +121,19 @@ export type PlantLayout = {
   tagType: number;
 };
 
+/** ONE SIGN: whose name it is (`plantSceneName` draws it), where it stands, and the edge its words are set
+ *  against — centred under a column's tags, or, on a phone, against `at` on its right, beside the tank. */
+export type PlantSign = { name: HolderGroup | PartId | "locked"; at: Vec3; align: "center" | "right"; bare?: SignBare };
+/** WHERE A WIDE COLUMN'S SIGN STANDS WHILE ITS STAKED TANK IS OFF THE STAGE (user, 2026-12-11: Treasury's
+ *  and Stardust's names stood under the empty staked row, far from their tanks): `tank`, the column's
+ *  staked tank (`tankOnStage` says whether it stands), and `at`, the place right under the staked row's
+ *  header, the nearest to its liquid tag the line leaves room for. The view moves the sign when the shown
+ *  set changes; the camera's fit and the frame keep `at`, the lower place, so neither moves with it. */
+export type SignBare = { tank: PlantId; at: Vec3 };
+/** The tank a sign names: a container's own id, Locked, or a group's liquid tank. */
+export const signTank = (name: PlantSign["name"]): PlantId =>
+  ((GROUPS as readonly string[]).includes(name) ? `liq.${name}` : name) as PlantId;
+
 /** THE PLANT HAS TWO ARRANGEMENTS OF ONE PLANT (user, 2026-12-05: "a more vertical option, would look
  *  better on phone" — "can you re-use a lot of code so that only the positions essentially are
  *  separated"): `wide` is the three stacked levels, `tall` one ROW per container — its liquid tank on
@@ -127,8 +142,9 @@ export type PlantLayout = {
 export type PlantArrangement = "wide" | "tall";
 /** The arrangement a screen tier takes: the tall plant on a phone, the wide one everywhere else. */
 export const plantArrangement = (tier: "phone" | "tablet" | "desktop"): PlantArrangement => (tier === "phone" ? "tall" : "wide");
-/** How far under the lowest tag a column's sign stands (its middle). */
-export const SIGN_PLACE = { drop: 1.0 } as const;
+/** How far under the lowest tag a column's sign stands (its middle), and how far under the staked row's
+ *  header a column's sign stands (its middle) while its staked tank is off the stage (`SignBare`). */
+export const SIGN_PLACE = { drop: 1.0, bare: 0.5 } as const;
 /** EACH TANK'S PANEL (user, 2026-12-06: "add a front panel to each place to show the amount +
  *  percentage in 3d scene? Phone and normal mode" — on the base's front): a tag hanging from the
  *  front edge of the tank's base, `h` tall (world), as wide as the tank. The column signs stand under it.
@@ -172,16 +188,9 @@ const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "community", "metag
  *  where to place if middle section is taken, e.g. at 20% and 80%"): at its MIDDLE, and where the
  *  middle is taken, at `low` or `high`. On the phone a face is a tank's side and the fractions are of
  *  its height (the staking pipe on the middle, a staked stub high, Community's fee lines low, a mint
- *  drop — alone on its side — on the middle); in the wide plant the staked stub enters the top `low`
- *  across, left of the staking pipe on the middle. */
+ *  drop — alone on its side — on the middle); in the wide plant a staking pipe stands `high` across its
+ *  tanks, so the stub over their middle never hides it (`VALVE_AT`). */
 export const SIDE_PORT = { low: 0.2, mid: 0.5, high: 0.8 } as const;
-/** How far left of its column's middle the staked row's stub enters a wide staked tank's top (user,
- *  2026-12-08: "move the entry point a bit to the left so that it does not overlap with the pipe
- *  connecting to its liquid container" — the staking pipe stands on the column's middle): `SIDE_PORT`'s
- *  `low` across the top. Inside the rim at the header's depth (`STAKED_HEADER_DZ`). */
-export const STAKED_STUB_DX = (SIDE_PORT.mid - SIDE_PORT.low) * TANK_SIZE.w;
-const TEAM_TANKS = ["treasury", "stardust", "foundation", "bridge"] as const;
-const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
 // One z for every plane. THE PLANT DRAWS NO TRANSFERS BETWEEN GROUPS (user, 2026-12-05: "remove the
 // transfer bus, focus on the mint / fees, it logical that it can move between groups no need to show
@@ -212,13 +221,16 @@ const DECK_Z = PLANT_Z;
 const WIDE_SHIFT = 4.2;
 const shifted = <K extends string>(xs: Record<K, number>): Record<K, number> =>
   Object.fromEntries(Object.entries<number>(xs).map(([k, v]) => [k, v + WIDE_SHIFT])) as Record<K, number>;
-const COL_X: Record<HolderGroup, number> = shifted({ team: -15, community: -0.5, metagraphs: 6.5, exchanges: 18 });
+const COL_X: Record<HolderGroup, number> = shifted({ team: -15, community: -0.5, metagraphs: 6.5, exchanges: 19.4 });
 // Exchanges stands well past the flow's frame (`plantFit.FLOW_FRAME`), which ends past Removed's words:
 // at 15.5 the frame's edge met its tank, at 16.6 its slab still touched the line on screen (user,
-// 2026-12-11: "Move exchanges & locked to the right (it touches the line)").
+// 2026-12-11: "Move exchanges & locked to the right (it touches the line)"), and at 18 again once the
+// clocks grew a size and the frame with them (user, the same evening: "right containers are touching the
+// dotted square again") — so 19.4: the clock's growth (`plantFit.FIT_WORDS.clockHalf`) added back, and a
+// clear gap past the slab's near corner, which perspective carries toward the line.
 const LIQ_X: Record<LiquidTank, number> = shifted({
   treasury: -22.5, stardust: -17.5, foundation: -12.5,
-  community: -0.5, metagraphs: 6.5, exchanges: 18, bridge: 18,
+  community: -0.5, metagraphs: 6.5, exchanges: 19.4, bridge: 19.4,
 });
 /** THE STACK — THE TANKS NO PIPE REACHES, ONE COLUMN RIGHT OF THE FLOW'S FRAME, top to bottom (user,
  *  2026-12-11, design option B reversed: "Exchanges & locked stacked (no frame, they are also unrelated)"
@@ -264,6 +276,22 @@ const FEE_DY = 0.32, FEE_RISE = 1.6;
  *  how far either side of it they spread — inside the tank's top, and every riser clear of the elbow
  *  the transfers' riser turns into the collector through (`ELBOW_REACH` and a tube's width). */
 const FEE_COM_OFF = 0.6, FEE_COM_SPREAD = 0.14;
+/** IN AND OUT READ APART AT THE TANK (user, 2026-12-11: "just make the output tubes go in a bit deeper
+ *  than the input tubes and give those inputs a funnel of some sorts"): on the wide plant a mint line
+ *  POURS IN through a FUNNEL standing over its tank's mouth — `r` its mouth's radius, `h` its height,
+ *  its neck `up` clear over the rim, its neck a fitting's width, in the pipe's plain glass (user, same
+ *  evening: "a bit more subtle … sit above it", then "funnel overlaps with pipes; both transparent so that
+ *  looks messy. The pipe and funnel should sit clearly above the container"): the line ENDS at the
+ *  funnel's mouth (`POUR` over the rim), so no glass stands inside other glass, and its bead falls on
+ *  through the funnel to the rim. A fee line STARTS `FEE_DIP` under the rim, so its bead rises out of the
+ *  tank. */
+export const FUNNEL = { r: 0.24, h: 0.3, up: 0.14 } as const;
+/** How far over its tank's rim a funnelled mint line ends: the funnel's mouth. */
+export const POUR = FUNNEL.up + FUNNEL.h;
+/** A FEE LINE'S OPEN END WEARS A COLLAR (user, 2026-12-11: "give the outer of the output pipes a subtle
+  *  rim / thick section?"): `len` of its tube from where it opens inside the tank, a fitting's radius (`FITTING_R`). */
+export const INTAKE = { r: 0.16, len: 0.14 } as const;
+export const FEE_DIP = 0.8;
 
 /** EVERY FITTING'S RADIUS (world units): a tee's and an elbow's sleeve, and the fee collector's. */
 export const FITTING_R = 0.16;
@@ -321,8 +349,16 @@ const ACROSS_IN = 1.0;
 /** The least clear width either side of the collector's tee before a riser may stand (world units):
  *  the tee's through sleeve and a tube's radius, with air. */
 const TEE_CLEAR = 0.75;
-/** How far behind the plant's plane the staked row's header runs (clear of the valve runs). */
+/** How far behind the plant's plane the phone's staked channel runs (clear of the valve runs). */
 const STAKED_HEADER_DZ = -0.9;
+/** THE WIDE PLANT'S STAKING PIPES STAND AT THE BACK of their columns, OFF-CENTRE (user, 2026-12-11:
+ *  "bottom row, let the mint tube go over the center of the containers and push the staking tubes to the
+ *  back (this avoids the extra bend)", then "put the staking tube off-centre so it does not overlap"): the
+ *  staked row's header runs IN the plane over the tanks' middles, each stub drops into its tank's middle
+ *  through its funnel as the top row's do, and the delegators' drop turns straight into the header with no
+ *  jog back; the staking pipe stands `dz` behind the plane and `SIDE_PORT.high` across the tanks (`dx`
+ *  right of their middle), so the stub never stands in front of it. Inside both rims. */
+export const VALVE_AT = { dx: (SIDE_PORT.high - SIDE_PORT.mid) * TANK_SIZE.w, dz: -0.9 } as const;
 
 export const PARTS_OF: Record<BracketId, readonly PartId[]> = {
   deck: MINT_CLASSES.map((c): PartId => `drop.${c}`),
@@ -551,6 +587,16 @@ export function pipeSide(pipe: PipeId): DeckSide | null {
   if (pipe === "burn.header") return "out";
   const family = familyOf(pipe);
   return family === "drop" ? "in" : family === "fee" ? "out" : null;
+}
+/** THE HEADER A BEAD ON THIS PIPE ALSO RUNS IN: a mint drop's bead leaves Issued along the mint header, a
+ *  fee line's runs the collector into Removed, so a bead lightens both tubes on paper
+ *  (`PLANT_LOOK.rideLightPaper`). Only where the layout's bead path for the pipe says so (`beadPaths`): on
+ *  the tall plant the delegators' drop leaves Issued on its own, never along the header (review,
+ *  2026-12-11). Null for a valve run, a header itself and a pipe whose beads ride it alone. */
+export function rideHeader(pipe: PipeId, beadPaths: ReadonlyMap<PipeId, unknown>): PipeId | null {
+  if (pipe === "mint.header" || pipe === "burn.header" || !beadPaths.has(pipe)) return null;
+  const side = pipeSide(pipe);
+  return side === "in" ? "mint.header" : side === "out" ? "burn.header" : null;
 }
 /** THE CIRCLES A SUBJECT REACHES (user, 2026-12-07, of a line: "light the terminal too"; 2026-12-08:
  *  "When you highlight the pipe and container, also highlight the circle(s) it connects to"): a side's
@@ -840,6 +886,8 @@ type StakedChannel = {
  *  column. The assembler is the one copy of how a placement becomes the layout. */
 type Placement = {
   arrangement: PlantArrangement;
+  /** The mint lines pour in from above (`FUNNEL`): the wide plant's do, the phone's meet the sides. */
+  funnelled: boolean;
   /** A tank's base centre: every tank stands on the plant's one z. */
   tank: (t: LiquidTank, plane: "liquid" | "staked") => { x: number; y: number };
   /** LOCKED'S base centre, on the plant's one z: stacked under Exchanges' liquid tank (wide), the last
@@ -870,8 +918,6 @@ type Placement = {
   /** A container's staking pipe (liquid to staked) and its valve anchor. */
   valve: (t: StakingTank) => { run: Vec3[]; at: Vec3 };
   signs: PlantLayout["signs"];
-  label: (t: TankSlot) => Vec3;
-  terminalLabel: (t: Terminal) => Vec3;
   /** The tags' size, their figures' (`TAG`), and how far under the base's front edge they hang. */
   tag: { h: number; w: number; type: number; gap: number };
   lock: { size: number; gap: number };
@@ -895,6 +941,8 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   const tees: PlantLayout["tees"] = [];
   const pieces: PlantLayout["pieces"] = [];
   const stubs: PlantLayout["stubs"] = [];
+  const funnels: PlantLayout["funnels"] = [];
+  const intakes: PlantLayout["intakes"] = [];
 
   // Every liquid tank, then one staked tank for each tank that stakes (`STAKING_TANKS`: Team's three
   // containers in the flow each have their own; the Bridge and Exchanges none).
@@ -934,7 +982,9 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   if (mint.headerFirst) pipes.set("mint.header", header);
   for (const q of mint.drops) {
     pipes.set(`drop.${q.c}`, q.end ? [headEnd, q.at, ...q.down] : [q.at, ...q.down]);
-    beadPaths.set(`drop.${q.c}`, [mint.from, q.at, ...q.down]);
+    // A funnelled line's bead falls on through its funnel to the rim.
+    const end = q.down.at(-1)!, rim: Vec3[] = P.funnelled && q.c !== "delegators" ? [[end[0], end[1] - POUR, end[2]]] : [];
+    beadPaths.set(`drop.${q.c}`, [mint.from, q.at, ...q.down, ...rim]);
     if (!q.end) tees.push({ pipe: `drop.${q.c}`, at: q.at, run: mint.run, branch: mint.branch });
   }
   if (!mint.headerFirst) pipes.set("mint.header", header);
@@ -948,6 +998,8 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
     from = at;
   });
   for (const c of MINT_CLASSES) anchors.set(`drop.${c}`, pipes.get(`drop.${c}`)!.at(-1)!);
+  // A mint line that pours into its tank from above ends in a funnel in the tank's mouth.
+  if (P.funnelled) for (const q of mint.drops) if (q.c !== "delegators") funnels.push({ pipe: `drop.${q.c}`, serves: [...pipeTanks(`drop.${q.c}`)], at: q.down.at(-1)! });
 
   // THE DELEGATORS' CHANNEL. The reward is the staked tanks', so a bead PARTS where the tube does (user,
   // 2026-12-05): one ride per staked tank, the drop's own way and on along the channel into that tank
@@ -958,7 +1010,7 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   const branches: PlantLayout["branches"] = new Map();
   branches.set("drop.delegators", ch.rows.map((t) => ({
     ride: `drop.delegators>stk.${t}` as RideId, to: `stk.${t}` as PartId,
-    path: [...ride, ...(samePoint(ride.at(-1)!, ch.junction(t)) ? [] : [ch.junction(t)]), ch.end(t)],
+    path: [...ride, ...(samePoint(ride.at(-1)!, ch.junction(t)) ? [] : [ch.junction(t)]), ch.end(t), ...(P.funnelled ? [[ch.end(t)[0], ch.end(t)[1] - POUR, ch.end(t)[2]] as Vec3] : [])],
   })));
   const segment = (i: number) => {
     const a = i === 0 ? ch.start : ch.junction(ch.rows[i - 1]), b = ch.junction(ch.rows[i]);
@@ -966,6 +1018,7 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   };
   ch.rows.forEach((t, i) => {
     stubs.push({ pipe: "drop.delegators", serves: [`stk.${t}`], run: [ch.junction(t), ch.end(t)] });
+    if (P.funnelled) funnels.push({ pipe: "drop.delegators", serves: [`stk.${t}`], at: ch.end(t) });
     tees.push({ pipe: "drop.delegators", at: ch.junction(t), run: ch.run, branch: ch.branch, serves: [`stk.${t}`] });
     if (!ch.stubsFirst) segment(i);
   });
@@ -993,6 +1046,8 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   line("fee.transfers", transfers);
   anchors.set("fee.transfers", transfers.pipe[0]);
   pipes.set("burn.header", fees.neck);
+  // Every fee line's open end inside its tank wears its collar, where its mint lines wear funnels.
+  if (P.funnelled) for (const [id, run] of pipes) if (familyOf(id) === "fee") intakes.push({ pipe: id, at: run[0] });
 
   const terminals: Terminal[] = [{ id: "io.in", at: P.terminals.in }, { id: "io.out", at: P.terminals.out }];
   brackets.push({ id: "deck", side: "in", ...P.deck.in }, { id: "deck", side: "out", ...P.deck.out });
@@ -1008,16 +1063,13 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
     anchors.set(`valve.${t}`, v.at);
   }
 
-  const labels: PlantLayout["labels"] = new Map();
-  for (const t of tanks) labels.set(t.id, P.label(t));
-  for (const t of terminals) labels.set(t.id, P.terminalLabel(t));
   const { tag, lock } = P;
   return {
-    arrangement: P.arrangement, signs: P.signs, labels, reverse,
+    arrangement: P.arrangement, signs: P.signs, reverse,
     tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = baseFront(t); return [t.id, [at[0], at[1] - tag.gap, at[2]]]; })),
     tagH: tag.h, tagW: tag.w, tagType: tag.type,
     locks: locksOf(tanks, lock.size, lock.gap), lockSize: lock.size,
-    tanks, brackets, pipes, beadPaths, branches, tees, stubs, pieces, terminals, anchors,
+    tanks, brackets, pipes, beadPaths, branches, tees, stubs, funnels, intakes, pieces, terminals, anchors,
   };
 }
 
@@ -1026,6 +1078,8 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
 function placeWide(feeNets: readonly string[]): Placement {
   const { w, h, d } = TANK_SIZE, r = IO_PORT.r;
   const liqTop = (t: LiquidTank): Vec3 => [LIQ_X[t], LIQ_Y + h, PLANT_Z];
+  // A mint line ends at its funnel's mouth, `POUR` over the rim.
+  const pourAt = (p: Vec3): Vec3 => [p[0], p[1] + POUR, p[2]];
   // ISSUED AND REMOVED STAND ON ONE LINE, AND THE FLOW RUNS ACROSS (user, 2026-12-07: "I still prefer
   // the horizontal issued -> removed flow where the pipes exit/enter horizontally"): the mint header and
   // the fees' collector run on one line `COLLECT_UP` over `DECK_Y`; the header leaves Issued's right
@@ -1037,18 +1091,20 @@ function placeWide(feeNets: readonly string[]): Placement {
   // place as input"): the validators' drop lands on the LEFT of the tank's top, its fee lines leave
   // from the RIGHT.
   const comTop = liqTop("community");
-  const comIn: Vec3 = [comTop[0] - w * PORT_SIDE, comTop[1], comTop[2]], comOut: Vec3 = [comTop[0] + w * PORT_SIDE, comTop[1], comTop[2]];
-  // The delegators' channel is the STAKED ROW'S HEADER, just behind the plant's plane (clear of the
-  // valve runs), meeting the drop at its left end: the staking pipe goes down first (2026-12-05).
-  const dx = DROP_X.delegators, hz = DECK_Z + STAKED_HEADER_DZ;
-  // Each stub stands left of its column's middle, clear of the staking pipe (`STAKED_STUB_DX`).
-  const stubX = (t: StakingTank) => LIQ_X[t] - STAKED_STUB_DX;
+  // A fee line starts `FEE_DIP` under the rim (`FUNNEL`'s note): it draws from inside the tank.
+  const comIn: Vec3 = [comTop[0] - w * PORT_SIDE, comTop[1], comTop[2]], comOut: Vec3 = [comTop[0] + w * PORT_SIDE, comTop[1] - FEE_DIP, comTop[2]];
+  // The delegators' channel is the STAKED ROW'S HEADER, in the plant's plane over the staked tanks'
+  // middles (`VALVE_AT`: the staking pipes stand behind it, off-centre): the delegators' drop goes down first
+  // (2026-12-05) and turns into it, the header its own pipe carrying on to the first stub's tee.
+  const dx = DROP_X.delegators;
+  const rows = [...STAKING_TANKS].sort((a, b) => LIQ_X[a] - LIQ_X[b]);
+  const junction = (t: StakingTank): Vec3 => [LIQ_X[t], STAKED_HEADER_Y, DECK_Z];
 
   // The deck's outflow. Every line RISES STRAIGHT into the collector (`feeCollectorAcross`, 2026-12-07)
   // — no lane, no bend: the networks' from the Metagraphs tank, the transfers' from Community's out
   // port, a payer-less network's variant right of it.
   const fromMet = feeNets;
-  const met = liqTop("metagraphs"), com = comOut;
+  const met: Vec3 = [LIQ_X.metagraphs, LIQ_Y + h - FEE_DIP, PLANT_Z], com = comOut;
   const n = fromMet.length;
   const pitch = n > 1 ? Math.min(FEE_DY, (2 * FEE_RISE) / (n - 1)) : 0;
   const metPort = (net: string): Vec3 => [met[0] + pitch * ((n - 1) / 2 - fromMet.indexOf(net)), met[1], met[2]];
@@ -1076,19 +1132,22 @@ function placeWide(feeNets: readonly string[]): Placement {
   // Exchanges, Exchanges' over Locked, Locked's at the signs' row): under the staked row it would name
   // Locked's tank.
   const stackSignY = (row: StackTank) => signY + (stackY(row) - STK_Y);
+  // A column whose staked tank is off the stage takes its sign up under the staked row's header.
+  const bareOf = (t: LiquidTank): SignBare | undefined =>
+    (STAKING_TANKS as readonly LiquidTank[]).includes(t) ? { tank: `stk.${t as StakingTank}`, at: [LIQ_X[t], STAKED_HEADER_Y - SIGN_PLACE.bare, front] } : undefined;
   for (const g of GROUPS) {
     const cols = cardPartsOf(g, feeNets);
     if (cols.length) for (const c of cols) {
       const t = tailOf(c) as LiquidTank;
-      signs.push({ name: c, at: [LIQ_X[t], t === "bridge" ? stackSignY("bridge") : signY, front], align: "center" });
+      signs.push(t === "bridge" ? { name: c, at: [LIQ_X[t], stackSignY("bridge"), front], align: "center" } : { name: c, at: [LIQ_X[t], signY, front], align: "center", bare: bareOf(t) });
     }
     else if (g === "exchanges") signs.push({ name: g, at: [LIQ_X.exchanges, stackSignY("exchanges"), front], align: "center" });
-    else signs.push({ name: g, at: [LIQ_X[g as LiquidTank], signY, front], align: "center" });
+    else signs.push({ name: g, at: [LIQ_X[g as LiquidTank], signY, front], align: "center", bare: bareOf(g as LiquidTank) });
   }
   signs.push({ name: "locked", at: [LIQ_X.exchanges, stackSignY("locked"), front], align: "center" });
 
   return {
-    arrangement: "wide",
+    arrangement: "wide", funnelled: true,
     // The Bridge stands at the stack's top (`stackY`), over Exchanges; every other liquid tank on its row.
     tank: (t, plane) => ({ x: LIQ_X[t], y: t === "bridge" ? stackY("bridge") : plane === "liquid" ? LIQ_Y : STK_Y }),
     // Locked: the staked row's place under Exchanges (the stack).
@@ -1113,18 +1172,16 @@ function placeWide(feeNets: readonly string[]): Placement {
     mint: {
       from: onHeader(xIn), run: [1, 0, 0], branch: [0, -1, 0], headerFirst: true,
       drops: [
-        { c: "protocol", at: onHeader(DROP_X.protocol), down: [liqTop("treasury")] },
-        { c: "stardust", at: onHeader(DROP_X.stardust), down: [liqTop("stardust")] },
-        { c: "validators", at: onHeader(comIn[0]), down: [comIn], end: true },
-        { c: "delegators", at: onHeader(dx), down: [[dx, STAKED_HEADER_Y, DECK_Z], [dx, STAKED_HEADER_Y, hz]] },
+        { c: "protocol", at: onHeader(DROP_X.protocol), down: [pourAt(liqTop("treasury"))] },
+        { c: "stardust", at: onHeader(DROP_X.stardust), down: [pourAt(liqTop("stardust"))] },
+        { c: "validators", at: onHeader(comIn[0]), down: [pourAt(comIn)], end: true },
+        { c: "delegators", at: onHeader(dx), down: [[dx, STAKED_HEADER_Y, DECK_Z], junction(rows[0])] },
       ],
     },
     channel: {
-      rows: [...STAKING_TANKS].sort((a, b) => LIQ_X[a] - LIQ_X[b]),
-      start: [dx, STAKED_HEADER_Y, hz],
-      junction: (t) => [stubX(t), STAKED_HEADER_Y, hz],
-      end: (t) => [stubX(t), STK_Y + h, hz],
-      run: [1, 0, 0], branch: [0, -1, 0], meet: [0, 0, Math.sign(DECK_Z - hz) || 1], stubsFirst: true,
+      rows, start: junction(rows[0]), junction,
+      end: (t) => pourAt([LIQ_X[t], STK_Y + h, DECK_Z]),
+      run: [1, 0, 0], branch: [0, -1, 0], stubsFirst: true,
     },
     fees: {
       line: (net, viaCommunity) => {
@@ -1144,11 +1201,11 @@ function placeWide(feeNets: readonly string[]): Placement {
       at: [(xIn + xOut) / 2, ioY, DECK_Z],
     },
     // ONE tube, straight down the column's middle (user, 2026-12-06: "center the in/out staking pipes").
-    valve: (t) => ({ run: [[LIQ_X[t], LIQ_Y, PLANT_Z], [LIQ_X[t], STK_Y + h, PLANT_Z]], at: [LIQ_X[t], (STK_Y + h + LIQ_Y) / 2, PLANT_Z] }),
+    valve: (t) => {
+      const x = LIQ_X[t] + VALVE_AT.dx, z = PLANT_Z + VALVE_AT.dz;
+      return { run: [[x, LIQ_Y, z], [x, STK_Y + h, z]], at: [x, (STK_Y + h + LIQ_Y) / 2, z] };
+    },
     signs,
-    // A tank's label hangs under the FRONT EDGE of its base (user, 2026-12-03); a terminal's clock under its port.
-    label: baseFront,
-    terminalLabel: (t) => [t.at[0], t.at[1] - r, t.at[2]],
     tag: { h: TAG.h, w: 1, type: 1, gap: TAG.gap },
     lock: { size: LOCK_MARK.size, gap: LOCK_MARK.gap },
   };
@@ -1165,10 +1222,19 @@ function placeWide(feeNets: readonly string[]): Placement {
 const TALL = {
   S: 4.4, off: 0.1, pitch: 7.8, gap: 1.2, stub: 1.15,
   feeFloor: 0.3, feeStep: 0.2, feeX0: 0.4, feeDX: 0.22, riseDX: 0.4, rise0: 2.4,
-  portUp: 1.7, label: 0.5,
+  portUp: 1.7, label: 0.5, stackDX: 6, drop: 1.25, stackGap: 2,
 } as const;
-/** The rows, top to bottom: the flow's, then the stack's (the Bridge, Exchanges; Locked follows). */
-const TALL_ROWS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "community", "metagraphs", "bridge", "exchanges"];
+/** The flow's rows, top to bottom. THE STACK IS ONE ROW UNDER THEM (user, 2026-12-11: "On phone, put the
+ *  bridge, exchange and locked containers next to eachother"): the Bridge, Exchanges and Locked side by
+ *  side on the floor, `stackDX` apart about the columns' middle, each named under its tag. */
+const TALL_ROWS: readonly LiquidTank[] = ["treasury", "stardust", "foundation", "community", "metagraphs"];
+const stackX = (t: StackTank): number => TALL.off + (STACK.indexOf(t) - 1) * TALL.stackDX;
+/** A liquid tank's sign, the wide plant's name for it: a Team container by its own id, every other tank by
+ *  its group's. */
+const signName = (t: LiquidTank): PlantSign["name"] => {
+  const g = bracketOf(`liq.${t}`);
+  return g === "team" ? `liq.${t}` : (g as HolderGroup);
+};
 
 /** THE TALL ARRANGEMENT (user, 2026-12-05, option B): one row per container, its liquid tank left and
  *  its staked tank right, joined by its staking pipe. Issued stands top left and Removed top right, on
@@ -1191,17 +1257,19 @@ function placeTall(feeNets: readonly string[]): Placement {
   // up into Removed. The tee stands as the wide plant's does (user, 2026-12-07: "do it like you do it
   // for normal mode"), BETWEEN Community's riser (the transfers', the last lane) and Metagraphs', with
   // `TEE_CLEAR` either side; the networks' risers keep one pitch, so the bundle has no gap inside it.
+  const front = Z + (w / 2) * TANK_BASE.over;
   const lanes = feeNets.length + 1, com = lanes - 1;
   const riseX = (rank: number) => sr + TALL.rise0 + TALL.riseDX * (lanes - 1 - rank) + (rank < com ? 2 * TEE_CLEAR - TALL.riseDX : 0);
   const riseMax = riseX(0);
   const Rx = (riseX(com) + riseX(com - 1)) / 2;
-  // Row bases, from the floor up: the lowest row — Locked's, the last (2026-12-11) — stands on it, then
-  // a pitch per row, and a gap more where the group changes.
+  // Row bases, from the floor up: the stack's row stands on it, then the flow's rows a pitch apart, a
+  // gap more where the group changes, and `stackGap` over the stack, so the flow's frame clears its rims.
   const base = {} as Record<LiquidTank | "locked", number>;
+  for (const t of STACK) base[t] = 0;
   let y = 0, below: BracketId | null = null;
-  for (const t of [...TALL_ROWS, "locked" as const].reverse()) {
-    const g: BracketId = t === "locked" ? "locked" : bracketOf(`liq.${t}`);
-    if (below != null) y += TALL.pitch + (g !== below ? TALL.gap : 0);
+  for (const t of [...TALL_ROWS].reverse()) {
+    const g: BracketId = bracketOf(`liq.${t}`);
+    y += TALL.pitch + (below == null ? TALL.stackGap : g !== below ? TALL.gap : 0);
     base[t] = y;
     below = g;
   }
@@ -1247,21 +1315,17 @@ function placeTall(feeNets: readonly string[]): Placement {
   };
 
   return {
-    arrangement: "tall",
-    tank: (t, plane) => ({ x: plane === "liquid" ? CL : CR, y: base[t] }),
-    // Locked's row: in the liquid column, under Exchanges', nothing beside it.
-    locked: { x: CL, y: base.locked },
-    // A group's frame spans its rows; Metagraphs' stops at its liquid tank, where the fee lines start,
-    // and Exchanges' too — it has no staked tank. Team's spans its three rows in the flow; the Bridge's
-    // row stands with the stack's (its own tank picks).
+    arrangement: "tall", funnelled: false,
+    tank: (t, plane) => ({ x: inStack(`liq.${t}`) ? stackX(t as StackTank) : plane === "liquid" ? CL : CR, y: base[t] }),
+    locked: { x: stackX("locked"), y: base.locked },
+    // A group's frame spans its rows; Metagraphs' stops at its liquid tank, where the fee lines start.
+    // Team's spans its three rows in the flow; the Bridge stands in the stack's row (its own tank picks).
     group: (g) => {
-      const all = TALL_ROWS.filter((t) => bracketOf(`liq.${t}`) === g), rows = all.filter((t) => !inStack(`liq.${t}`));
-      // A group whose every tank stands in the stack (Exchanges, since the Bridge joined it) has no row
-      // to frame: its anchor is its tank's base and it gets no bracket — the tank picks (review
-      // 2026-12-11: an empty filter made a NaN box).
-      const lo = base[(rows.length ? rows : all)[(rows.length ? rows : all).length - 1]];
-      const at: Vec3 = [TALL.off, lo, Z];
-      if (rows.length === 0) return { at, frame: null };
+      const rows = TALL_ROWS.filter((t) => bracketOf(`liq.${t}`) === g);
+      // A group with no row in the flow (Exchanges) has nothing to frame: its anchor is its tank's base
+      // and it gets no bracket — the tank picks (review 2026-12-11: an empty filter made a NaN box).
+      if (rows.length === 0) return { at: [stackX(g as StackTank), base[g as StackTank], Z], frame: null };
+      const lo = base[rows[rows.length - 1]], at: Vec3 = [TALL.off, lo, Z];
       const hi = base[rows[0]] + h;
       return { at, frame: { min: [xl - 0.5, lo - 0.5, Z - d / 2 - 0.5], max: [(g === "metagraphs" ? xr : sr) + 0.5, hi + 0.5, Z + d / 2 + 0.5] } };
     },
@@ -1301,15 +1365,19 @@ function placeTall(feeNets: readonly string[]): Placement {
     },
     // NO COLUMN HEADS (user, 2026-12-08: "can you place the liquid/staked text elsewhere so we can zoom
     // in the starting position a bit more? The staked icon is very small" → the lock on the staked
-    // tags): the columns' words and their rules went, and the circles came down onto the tanks
-    // (`portUp`). A tank's words stand beside it, outside the headers.
-    signs: [],
-    label: (t) => [t.plane === "staked" ? riseMax + TALL.label : Lx - TALL.label, t.y + h / 2, Z],
-    // Removed's clock stands BESIDE it on the right, as Issued's does on the left: its pipe comes in
-    // from below (2026-12-07), so nothing may stand under it.
-    terminalLabel: (t) => (t.id === "io.in" ? [t.at[0] - r - TALL.label, t.at[1], t.at[2]] : [t.at[0] + r + TALL.label, t.at[1], t.at[2]]),
+    // tags): the circles came down onto the tanks (`portUp`). THE NAMES ARE IN THE SCENE (user,
+    // 2026-12-11: "Put the container labels in the 3d scene"; DOM over the canvas until then): a flow
+    // row's name beside its liquid tank, set against `TALL.label` left of the mint's drops, a stack
+    // tank's centred under its tag — the wide plant's place for it.
+    signs: [
+      ...TALL_ROWS.map((t): PlantSign => ({ name: signName(t), at: [Lx - TALL.label, base[t] + h / 2, front], align: "right" })),
+      ...STACK.map((t): PlantSign => ({
+        name: t === "locked" ? "locked" : signName(t), align: "center",
+        at: [stackX(t), base[t] - TANK_BASE.h - TAG.gapTall - TAG.hTall - TALL.drop, front],
+      })),
+    ],
     // Every tank's tag, its figures a size up and hung clear of the base (`TAG`'s tall values); the rows
-    // stand far enough apart for it (`TALL.pitch`). Beside the tank only its name stands (`PlantLabels`).
+    // stand far enough apart for it (`TALL.pitch`). Beside the tank only its name stands.
     tag: { h: TAG.hTall, w: TAG.wTall, type: TAG.typeTall, gap: TAG.gapTall },
     lock: { size: LOCK_MARK.sizeTall, gap: LOCK_MARK.gapTall },
   };

@@ -156,19 +156,18 @@ export function plantEmphasis<T extends PlantUnit, P extends EmphasisPipe>(u: Em
 /** Settled-enough for an eased emphasis value: below it the value snaps and the frame can skip. */
 export const EASE_EPS = 0.002;
 
+/** One eased step of `v` toward `t` at the rate `k`, snapping to `t` within `EASE_EPS` — every eased
+ *  value the plant holds (a unit's presence and focus, a tube's ride, a valve's wake). */
+export function easeToward(v: number, t: number, k: number): number {
+  const n = v + (t - v) * k;
+  return Math.abs(t - n) < EASE_EPS ? t : n;
+}
+
 /** One unit's eased step toward its targets at the shared rate `k` (`emphasisK`); true while it is still
  *  moving. Allocation-free (rule 5). */
 export function easeUnit(u: PlantUnit, k: number): boolean {
-  let moving = false;
-  if (u.presence !== u.presenceT) {
-    u.presence += (u.presenceT - u.presence) * k;
-    if (Math.abs(u.presenceT - u.presence) < EASE_EPS) u.presence = u.presenceT;
-    moving = true;
-  }
-  if (u.focus !== u.focusT) {
-    u.focus += (u.focusT - u.focus) * k;
-    if (Math.abs(u.focusT - u.focus) < EASE_EPS) u.focus = u.focusT;
-    moving = true;
-  }
+  const moving = u.presence !== u.presenceT || u.focus !== u.focusT;
+  if (u.presence !== u.presenceT) u.presence = easeToward(u.presence, u.presenceT, k);
+  if (u.focus !== u.focusT) u.focus = easeToward(u.focus, u.focusT, k);
   return moving;
 }

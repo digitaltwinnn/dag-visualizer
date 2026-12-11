@@ -49,14 +49,14 @@ import { blockReadOf } from "@/src/data/blockReads";
 import { getBlockWindow, onBlockWindow } from "@/src/data/pastWindow";
 import { REGISTER_MEASURES, dataUpdatesOf } from "@/src/data/ledgerMeasure";
 import { carriesData } from "@/src/engine/domain/dataMark";
-import { calloutSubject, plantCalloutSubject, type CalloutSubject } from "@/src/engine/domain/calloutSubjects";
+import { calloutSubject, plantCalloutSubject, plantSubjectKey, type CalloutSubject } from "@/src/engine/domain/calloutSubjects";
 import { REGISTER_ICONS } from "@/components/icons";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
 import { blockLead } from "@/components/inspector/blockLead";
 import { identityHudCss } from "@/src/palette/identity";
 import { displayNetwork } from "@/src/data/unlisted";
 import { coLocatedNetworks, filterAccent, isAnchorSettling, ledgerAnchor, metagraphById } from "@/src/data/network";
-import { fmtKB, fmtShareKB, midHash, shortBlockHash, dagAmount } from "@/src/util/format";
+import { plural, fmtKB, fmtShareKB, midHash, shortBlockHash, dagAmount } from "@/src/util/format";
 import { iconForPick } from "@/components/icons";
 import { SceneMark, type SceneMarkSpec } from "@/components/SceneMark";
 import Odometer from "@/components/Odometer";
@@ -618,9 +618,9 @@ export default function SceneCallout() {
                 const nb = rows.reduce((n, r) => n + (carriesData(r) ? r.dataBlocks! : 0), 0);
                 // A row the decoder could not read makes the count unknown: no chip, never a short one.
                 const known = dataUpdatesOf(rows) != null;
-                const chip = known ? `${nb} data ${nb === 1 ? "block" : "blocks"}` : undefined;
+                const chip = known ? `${nb} data ${plural(nb, "block")}` : undefined;
                 return mine
-                  ? { ident: { text: mine.ticker || mine.name, hue: filterAccent(net) }, text: `${rows.length} metagraph ${rows.length === 1 ? "snapshot" : "snapshots"}`, chip }
+                  ? { ident: { text: mine.ticker || mine.name, hue: filterAccent(net) }, text: `${rows.length} metagraph ${plural(rows.length, "snapshot")}`, chip }
                   : { text: anchoredText(exact.channels, total), chip };
               })()
             : typeof total !== "number"
@@ -630,7 +630,7 @@ export default function SceneCallout() {
                   ident: { text: mine.ticker || mine.name, hue: filterAccent(net) },
                   // NAMED BY KIND (user, 2026-11-03: "5 snapshots -> can we say 5 metagraph snapshots?"):
                   // what a global snapshot holds are metagraph snapshots, the notes' and the vitals' word.
-                  text: `${share ?? 0} of ${total} metagraph ${total === 1 ? "snapshot" : "snapshots"}`,
+                  text: `${share ?? 0} of ${total} metagraph ${plural(total, "snapshot")}`,
                   chip: mineKB != null && exact ? fmtShareKB(mineKB, exact.totalSizeKB) : undefined,
                 }
               : {
@@ -648,7 +648,7 @@ export default function SceneCallout() {
                         : !resolving
                           ? "Read failed"
                           : undefined,
-                  chip: total !== 0 && exact && !resolving ? `${total} ${total === 1 ? "snapshot" : "snapshots"}` : undefined,
+                  chip: total !== 0 && exact && !resolving ? `${total} ${plural(total, "snapshot")}` : undefined,
                 },
       };
     };
@@ -699,7 +699,7 @@ export default function SceneCallout() {
       if (!dataBlock) return null;
       const hue = identityHudCss(dataBlock.snap.metaId);
       const b = dataBlockRow?.[dataBlock.index] ?? null;
-      const updatesChip = b && !b.unread ? `${b.updates.toLocaleString()} ${b.updates === 1 ? "update" : "updates"}` : undefined;
+      const updatesChip = b && !b.unread ? `${b.updates.toLocaleString()} ${plural(b.updates, "update")}` : undefined;
       return {
         // The live-lane key rule (msModel): while following the subject is THE LIVE DATA BLOCK (the live
         // snapshot's first, 2026-11-08), so a new tick re-points the label; a pick is a new subject.
@@ -716,7 +716,7 @@ export default function SceneCallout() {
         mark: { icon: REGISTER_ICONS.data, hue },
         // An UNREAD block (the decoder could not read it) states no count: its `updates` is a 0 that
         // means nothing (rule 10; the data review's M3).
-        lead: b ? { text: b.unread ? "Its updates could not be read" : `Carried ${b.updates.toLocaleString()} ${b.updates === 1 ? "update" : "updates"}, signed by ${b.signers.toLocaleString()}` } : undefined,
+        lead: b ? { text: b.unread ? "Its updates could not be read" : `Carried ${b.updates.toLocaleString()} ${plural(b.updates, "update")}, signed by ${b.signers.toLocaleString()}` } : undefined,
       };
     };
     // WHICH SUBJECT THE VIEW LABELS — `domain/calloutSubjects`, the ONE chain CalloutSync anchors by
@@ -746,7 +746,7 @@ export default function SceneCallout() {
     // The box leads, and a fold keeps the committed subject's label (`plantCalloutSubject`, every view's rule).
     const id = plantCalloutSubject(boxedCard, plantBracket === "deck" ? "deck" : holderOf(plantBracket, plantPart));
     if (id) {
-      const head = { key: `plant|${id}`, eyebrow: plantKind(id), title: plantName(id), ring: UNOWNED_HUE, mark: { icon: iconForPlant(id), hue: UNOWNED_HUE } };
+      const head = { key: plantSubjectKey(id), eyebrow: plantKind(id), title: plantName(id), ring: UNOWNED_HUE, mark: { icon: iconForPlant(id), hue: UNOWNED_HUE } };
       if (id === "deck") {
         // Issued and removed: the card's own title, the net inflation, and under it what the last 30
         // days issued and removed (`supplyMonth`, the card's own reading); reading until it lands.
@@ -789,7 +789,7 @@ export default function SceneCallout() {
 /** The global label's sentence, the same in both registers that draw it: who anchored. */
 function anchoredText(channels: number, total: number | undefined): string {
   if (total === 0) return "No metagraph anchored";
-  return `${channels} ${channels === 1 ? "metagraph" : "metagraphs"} anchored`;
+  return `${channels} ${plural(channels, "metagraph")} anchored`;
 }
 
 /** The callout geometry the stylesheet reads, written once from the TS constants. */

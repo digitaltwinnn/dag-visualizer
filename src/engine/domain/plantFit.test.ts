@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIT_WORDS, FLOW_FRAME, PORT_WORDS, SIGN_H, flowFrameBox, holderFitBox, outsideFlow, plantFitBox, portWords, type FitBox } from "./plantFit";
+import { FIT_WORDS, FLOW_FRAME, PORT_WORDS, SIGN_H, flowFrameBox, signHeight, holderFitBox, outsideFlow, plantFitBox, portWords, type FitBox } from "./plantFit";
 import { IO_PORT, TANK_BASE, layoutPlant, pipeSubject, type PlantArrangement, type PlantId } from "./plantLayout";
 
 const ARR: PlantArrangement[] = ["wide", "tall"];
@@ -37,8 +37,8 @@ describe("plantFitBox — the plant's box for the camera", () => {
         expect(inside(b, t.x + rb, t.y + t.h, t.z + rb)).toBe(true);
       }
       for (const t of L.terminals) {
-        expect(inside(b, t.at[0] - FIT_WORDS.clockHalf, t.at[1] - IO_PORT.r, t.at[2])).toBe(true);
-        expect(inside(b, t.at[0] + FIT_WORDS.clockHalf, portWords(t.at, a).top, t.at[2])).toBe(true);
+        expect(inside(b, t.at[0] - FIT_WORDS.clockHalf * portWords(t.at, a).clockH, t.at[1] - IO_PORT.r, t.at[2])).toBe(true);
+        expect(inside(b, t.at[0] + FIT_WORDS.clockHalf * portWords(t.at, a).clockH, portWords(t.at, a).top, t.at[2])).toBe(true);
       }
       for (const sg of L.signs) expect(inside(b, sg.at[0], sg.at[1] - SIGN_H / 4, sg.at[2])).toBe(true);
     });
@@ -50,10 +50,14 @@ describe("plantFitBox — the plant's box for the camera", () => {
         expect(b!.max[i]).toBeCloseTo(max[i], 6);
       }
     };
-    // The flow's frame pads the plant's left, bottom and top (2026-12-11); the wide plant's right end is
-    // Exchanges' slab, the tall plant's lowest row Locked's.
-    near(plantFitBox(layoutPlant(["dor", "ded"], "wide")), [-28.25, -5.71, -1.925], [24.125, 23.725, 1.925]);
-    near(plantFitBox(layoutPlant(["dor", "ded"], "tall")), [-12.125, -0.28, -1.925], [13.5, 72.075, 1.925]);
+    // The flow's frame pads the plant's left, bottom and top (2026-12-11; the top 0.45 higher wide, 0.3 tall,
+    // with the circles' names clear of them and the clocks a size up, the same day — the clock's half-width scales with
+    // its height, so the wide frame's left edge and the tall plant's right edge moved out with it, and the stack 1.4 right,
+    // clear of the grown frame); the wide plant's right end is
+    // Exchanges' slab; the tall plant's lowest words are the stack row's names, its left edge the frame
+    // round the flow's names.
+    near(plantFitBox(layoutPlant(["dor", "ded"], "wide")), [-28.85, -5.71, -1.925], [25.525, 24.175, 1.925]);
+    near(plantFitBox(layoutPlant(["dor", "ded"], "tall")), [-15, -4.055, -1.925], [14.5, 55.175, 1.925]);
   });
   it("wide: the stack — the Bridge, Exchanges, Locked — stands inside the frame's height (user, 2026-12-11)", () => {
     const L = layoutPlant(["dor", "ded"], "wide");
@@ -93,8 +97,8 @@ describe("flowFrameBox — the dotted boundary round the ecosystem (user, 2026-1
         if (lock) expect(strictly(lock[0] + L.lockSize / 2, lock[1])).toBe(true);
       }
       for (const t of L.terminals) {
-        expect(strictly(t.at[0] - FIT_WORDS.clockHalf, t.at[1] - IO_PORT.r)).toBe(true);
-        expect(strictly(t.at[0] + FIT_WORDS.clockHalf, portWords(t.at, a).top)).toBe(true);
+        expect(strictly(t.at[0] - FIT_WORDS.clockHalf * portWords(t.at, a).clockH, t.at[1] - IO_PORT.r)).toBe(true);
+        expect(strictly(t.at[0] + FIT_WORDS.clockHalf * portWords(t.at, a).clockH, portWords(t.at, a).top)).toBe(true);
       }
       for (const sg of L.signs) if (!outsideFlow(sg.name)) expect(strictly(sg.at[0], sg.at[1] - SIGN_H / 2)).toBe(true);
       for (const [id, run] of L.pipes) if (!outsideFlow(pipeSubject(id))) for (const p of run) expect(strictly(p[0], p[1])).toBe(true);
@@ -153,15 +157,26 @@ describe("holderFitBox — a holder's box for the camera", () => {
     const shown = (id: PlantId) => id !== "stk.treasury";
     expect(holderFitBox(L, "liq.treasury", shown)!.max[1]).toBe(holderFitBox(L, "liq.treasury", all)!.max[1]);
   });
-  it("tall: one row, its name beside the liquid tank kept, the staked column across whether its tank stands", () => {
+  it("tall: one row up, the plant's whole width across — every holder at one zoom, names and all", () => {
     const L = layoutPlant(["dor"], "tall");
-    const liq = L.tanks.find((t) => t.id === "liq.treasury")!;
     const full = holderFitBox(L, "liq.treasury", all)!;
     const bare = holderFitBox(L, "liq.treasury", (id) => id !== "stk.treasury")!;
-    expect(full.min[0]).toBeCloseTo(liq.x - (liq.w / 2) * TANK_BASE.over - FIT_WORDS.nameTall);
-    expect(bare.max[0]).toBe(full.max[0]);
+    // Across: the flow's names, set against their right edges, reach the furthest left.
+    const name = L.signs.find((s) => s.name === "liq.treasury")!;
+    expect(full.min[0]).toBeCloseTo(name.at[0] - FIT_WORDS.nameTall);
+    for (const h of ["community", "locked", "exchanges", "liq.bridge"] as const) {
+      const b = holderFitBox(L, h, all)!;
+      expect([b.min[0], b.max[0]]).toEqual([full.min[0], full.max[0]]);
+    }
+    expect([bare.min[0], bare.max[0]]).toEqual([full.min[0], full.max[0]]);
     // Down to its hanging tag.
-    const tag = L.tags.get("liq.treasury");
-    if (tag) expect(full.min[1]).toBeLessThanOrEqual(tag[1] - L.tagH);
+    const tag = L.tags.get("liq.treasury")!;
+    expect(full.min[1]).toBeLessThanOrEqual(tag[1] - L.tagH);
+    // A stack tank's row reaches down to its name under its tag, at the phone's sign size.
+    const lk = L.signs.find((s) => s.name === "locked")!;
+    expect(holderFitBox(L, "locked", all)!.min[1]).toBeCloseTo(lk.at[1] - signHeight("tall") / 4);
+    expect(signHeight("wide")).toBe(SIGN_H);
+    expect(holderFitBox(L, "locked", (id) => id !== "locked")).toBeNull();
   });
+
 });

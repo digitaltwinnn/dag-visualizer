@@ -64,3 +64,16 @@ export function calloutSubject(i: CalloutSubjectInput): CalloutSubject {
 export function plantCalloutSubject(boxedCard: string | null, committed: PlantId | null): PlantId | null {
   return boxedCard === "deck" ? "deck" : committed;
 }
+
+// THE PLANT SUBJECT'S KEY: the label writes its subject's identity to `data-subject` and the projector
+// reads it back (the Snapshots view's rule — the words and the point are one decision). One home for
+// both halves, so the writer's prefix and the reader's parse cannot drift.
+const PLANT_KEY = "plant|";
+/** The `data-subject` key of a plant subject. */
+export function plantSubjectKey(id: PlantId): string {
+  return PLANT_KEY + id;
+}
+/** The plant subject a `data-subject` key names, or null for any other key (another view's subject). */
+export function plantOfSubjectKey(key: string | null): PlantId | null {
+  return key != null && key.startsWith(PLANT_KEY) ? (key.slice(PLANT_KEY.length) as PlantId) : null;
+}

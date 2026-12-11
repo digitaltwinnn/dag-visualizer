@@ -1,4 +1,3 @@
-import type { PlantId } from "@/src/engine/domain/plantLayout";
 import { compactDag } from "@/src/util/format";
 import type { HolderPartition } from "./holderGroups";
 import { PLANT_FEE_NETS } from "./ladderLevels";
@@ -6,7 +5,7 @@ import { fact } from "./noteFacts";
 import type { Fact, NoteLead } from "./noteTypes";
 import { plantName } from "./plantNames";
 import { MINT_CLASSES, type MintClass } from "./supplyFacts";
-import { monthFeeLines, monthInflation, monthIssued, monthIssuedBy, monthRemoved, type MonthRead } from "./supplyMonth";
+import { monthInflation, monthIssued, monthIssuedBy, monthRemoved, type MonthRead } from "./supplyMonth";
 import { supplyHolderRows } from "./supplyRows";
 import { lockedHoldings, sharePercent, stockPlanes, tankReadings, type SupplyStocks } from "./supplyStocks";
 import { inflationFigure } from "./supplyWindow";
@@ -61,20 +60,17 @@ export function supplyNoteFacts(input: SupplyNoteInput): { facts: Fact[]; names:
   const netName = (id: string) => input.names[id] ?? id;
 
   const facts: Fact[] = [];
-  // THE LAST 30 DAYS: issued and its split, removed by fee line, the net inflation.
-  // Fees over hours not all read are a floor, and their labels say so.
-  const floor = m.measured < m.hours;
-  const atLeast = floor ? ", at least" : "";
-  if (floor) {
-    facts.push(fact("Hours whose fees were read", m.measured, "count"));
-    facts.push(fact("Hours in the span", m.hours, "count"));
-  }
+  // THE LAST 30 DAYS: issued and its split, removed in fees, the net inflation. Who paid the fees is the
+  // card's, not the note's (user, 2026-12-11: "the 1st bullet is much too long; keep it simple, skip who
+  // removed the fees"), so no fee line is a fact.
+  // Fees over hours not all read are a floor, and their label says so. The hours read are the card's, not
+  // the note's (review, 2026-12-11): the gate reads "N hours" as a duration, never as these counts, so a
+  // note that named them failed, and a sentence of their own was a fourth the cap rejects.
+  const atLeast = m.measured < m.hours ? ", at least" : "";
   facts.push(dag("$DAG issued in the last 30 days", issued));
   const by = monthIssuedBy(issued);
   for (const c of MINT_CLASSES) facts.push(dag(`$DAG issued to ${MINT_TO[c]} in the last 30 days`, by[c]));
   facts.push(dag(`$DAG removed in fees in the last 30 days${atLeast}`, monthRemoved(m)));
-  const lines = [...monthFeeLines(m, PLANT_FEE_NETS)].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
-  for (const [id, amount] of lines) facts.push(dag(`${plantName(id as PlantId, netName)} in the last 30 days, in $DAG${atLeast}`, amount));
   const inflation = monthInflation(m, stocks.ledger);
   if (inflation != null) facts.push(shareFact("Net inflation a year, from the last 30 days", inflation, inflationFigure(inflation)));
 

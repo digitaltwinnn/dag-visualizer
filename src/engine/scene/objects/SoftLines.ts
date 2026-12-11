@@ -19,6 +19,7 @@
 // uniform, the drawing buffer's size, is refreshed in `onBeforeRender` from a reused vector (rule 5).
 import * as THREE from "three";
 import { glowBlend, type SceneColors } from "../../sceneColors";
+import { uploadFirst } from "./rangedUpload";
 
 /** The line's half width in DEVICE pixels — the distance at which its alpha reaches 0. */
 export const SOFT_LINE_HALF_PX = 1;
@@ -141,17 +142,11 @@ export class SoftLines {
     this._count = Math.min(n, this._max);
     const V = this._count * 4;
     if (V > 0 && positions) {
-      this._a.clearUpdateRanges();
-      this._a.addUpdateRange(0, V * 3);
-      this._a.needsUpdate = true;
-      this._b.clearUpdateRanges();
-      this._b.addUpdateRange(0, V * 3);
-      this._b.needsUpdate = true;
+      uploadFirst(this._a, V);
+      uploadFirst(this._b, V);
     }
     if (V > 0 && colors) {
-      this._col.clearUpdateRanges();
-      this._col.addUpdateRange(0, V * 4);
-      this._col.needsUpdate = true;
+      uploadFirst(this._col, V);
     }
     this._geo.setDrawRange(0, this._count * 6);
   }

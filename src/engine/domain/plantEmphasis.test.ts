@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EASE_EPS, easeUnit, plantEmphasis, type EmphasisInput, type EmphasisPiece, type EmphasisPipe, type EmphasisPort, type PlantUnit } from "./plantEmphasis";
+import { EASE_EPS, easeToward, easeUnit, plantEmphasis, type EmphasisInput, type EmphasisPiece, type EmphasisPipe, type EmphasisPort, type PlantUnit } from "./plantEmphasis";
 import { FOCUS_ROWS } from "./dimModel";
 import {
   bracketOf, feeNetOf, isBracketId, layoutPlant, pipeLit, pipeSubject, tankOfSubject,
@@ -151,6 +151,15 @@ describe("plantEmphasis — the filter's line", () => {
   });
   it("under All nothing does", () => {
     for (const p of plant().pipes) expect(p.filterMul).toBe(1);
+  });
+});
+
+describe("easeToward — the plant's one eased step", () => {
+  it("moves k of the way toward its target, and lands on it within EASE_EPS", () => {
+    expect(easeToward(0, 1, 0.25)).toBeCloseTo(0.25, 12);
+    expect(easeToward(1, 0, 0.5)).toBeCloseTo(0.5, 12);
+    expect(easeToward(1 - EASE_EPS, 1, 0.1)).toBe(1);
+    expect(easeToward(1, 1, 0.3)).toBe(1);
   });
 });
 

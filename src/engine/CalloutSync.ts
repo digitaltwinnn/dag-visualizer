@@ -9,13 +9,12 @@ import { R as GEO_R, LAND_H, latLonToVec3 } from "./domain/geoLayout";
 import { ledgerLens } from "@/src/data/ledgerStory";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
 import { glideMix } from "./domain/calloutGlide";
-import type { CalloutSubject } from "./domain/calloutSubjects";
+import { plantOfSubjectKey, type CalloutSubject } from "./domain/calloutSubjects";
 import type { SceneCtx } from "./scene/SceneContext";
 import type { Globe } from "./scene/Globe";
 import type { LedgerView } from "./scene/views/LedgerView";
 import type { HyperView } from "./scene/views/HyperView";
 import type { SupplyView } from "./scene/views/SupplyView";
-import type { PlantId } from "./domain/plantLayout";
 
 // THE SUBJECT CALLOUT'S PER-FRAME PLACEMENT, lifted out of Engine.ts (2026-08-31).
 //
@@ -49,6 +48,17 @@ export interface CalloutState {
   sceneCoverB: number;
 }
 
+/** The canvas's box on the page, px. */
+export type CanvasBox = { readonly left: number; readonly top: number; readonly width: number; readonly height: number };
+
+/** Set or clear a boolean `data-*` flag, writing only on a change (a DOM write per frame is a style
+ *  recalc per frame). */
+function setFlag(el: HTMLElement, name: string, on: boolean): void {
+  if ((el.dataset[name] != null) === on) return;
+  if (on) el.dataset[name] = "";
+  else delete el.dataset[name];
+}
+
 /** The engine-side values the anchors need. Bound once — these are stable object refs plus
  *  getters for the handful of things that change per frame. */
 export interface CalloutHost {
@@ -73,6 +83,9 @@ export interface CalloutHost {
    *  off for the arrival wait (user, 2026-09-11: the HUD⇄Scene switch "always redrew" it). */
   sameSubjectFlight(): boolean;
   calloutAllowed(): boolean;
+  /** The canvas's box on the page — the Engine's, measured once per resize: a
+   *  `getBoundingClientRect` per frame forced a layout and allocated a DOMRect (rule 5). */
+  canvasRect(): CanvasBox;
   /** The focused metagraph's hyper group, or null (unlisted/unknown — an honest absence). */
   dofMeta(): { group: THREE.Object3D } | null;
 }
@@ -162,6 +175,10 @@ export class CalloutSync {
       (!this.h.flyingNow() || this.h.sameSubjectFlight());
     const phone = breakpointOf(window.innerWidth) === "phone";
     const v = this._calloutV;
+    // THE SUPPLY PLANT ANCHORS WHAT THE LABEL NAMES — the Snapshots view's rule: the component decides
+    // the subject from the boxed card and writes its key to `data-subject` (`plantSubjectKey`); this
+    // reads it once a frame, so the words and the point are one decision.
+    const plant = this._plant = this.h.mode === "supply" ? plantOfSubjectKey(subj) : null;
     const on =
       allowed &&
       (this.h.mode === "geo"
@@ -169,12 +186,12 @@ export class CalloutSync {
         : this.h.mode === "ledger"
           ? this._ledgerCalloutAnchor(v)
           : this.h.mode === "supply"
-            ? this._plantCalloutAnchor(subj, v)
+            ? plant != null && this.h.plant.calloutAnchor(plant, v)
             : this._hyperCalloutAnchor(v)) &&
       // The global snapshot's label HANGS below its bar where the strip has room (design A,
       // 2026-10-03: standing up from the floor it covered the ribbons); Issued and removed CROWNS
       // the line between its two circles (`SupplyView.calloutCrowns`); every other subject stands.
-      this._placeCallout(el, v, this.h.mode === "ledger" && this._subject === "global", phone, this.h.mode === "supply" && this._plantCalloutCrowns(subj));
+      this._placeCallout(el, v, this.h.mode === "ledger" && this._subject === "global", phone, plant != null && this.h.plant.calloutCrowns(plant));
     // The multi-leader fans from the panel's corner, so a phone (no panel) draws none.
     // A glide the label is hidden through (the commit's flight began a frame after the change) ends,
     // and the label draws in fresh where it reappears.
@@ -190,18 +207,8 @@ export class CalloutSync {
     if (el.dataset.on !== flag) el.dataset.on = flag;
   }
 
-  /** THE SUPPLY PLANT ANCHORS WHAT THE LABEL NAMES — the Snapshots view's rule: the component decides
-   *  the subject from the boxed card and writes it to `data-subject` as `plant|<id>`; this reads it, so
-   *  the words and the point are one decision. */
-  private _plantCalloutAnchor(subj: string | null, v: THREE.Vector3): boolean {
-    if (subj == null || subj.slice(0, 6) !== "plant|") return false;
-    return this.h.plant.calloutAnchor(subj.slice(6) as PlantId, v);
-  }
-
-  /** Whether the plant subject the label names stands centred over its anchor (`calloutCrowns`). */
-  private _plantCalloutCrowns(subj: string | null): boolean {
-    return subj != null && subj.slice(0, 6) === "plant|" && this.h.plant.calloutCrowns(subj.slice(6) as PlantId);
-  }
+  /** The plant subject this frame's label names (`plantOfSubjectKey`), null outside the plant. */
+  private _plant: ReturnType<typeof plantOfSubjectKey> = null;
 
   // The glide's state: the subject identity last seen, and when the running glide began (−1: none).
   // It starts from `_placedX/_placedY`, the anchor as last drawn.
@@ -222,7 +229,7 @@ export class CalloutSync {
   // from the same point with the same flips. Fields, not a returned object (rule 5).
   private _placedX = 0;
   private _placedY = 0;
-  private _placedRect: DOMRect | null = null;
+  private _placedRect: CanvasBox | null = null;
   private _placedFlip = false;
   private _placedDrop = false;
   private _placedCrown = false;
@@ -233,7 +240,7 @@ export class CalloutSync {
     v.applyMatrix4(this.h.ctx.camera.matrixWorldInverse); // world → view (camera looks −z)
     if (v.z > -0.1) return false; // behind (or grazing) the camera plane
     v.applyMatrix4(this.h.ctx.camera.projectionMatrix); // view → NDC (w-divide included)
-    const r = this.h.ctx.renderer.domElement.getBoundingClientRect();
+    const r = this.h.canvasRect();
     let x = r.left + (v.x * 0.5 + 0.5) * r.width;
     let y = r.top + (-v.y * 0.5 + 0.5) * r.height;
     // GLIDING: the label stands between where it was and its subject's anchor this frame (the target
@@ -258,9 +265,9 @@ export class CalloutSync {
     // slid them away.
     const chrome = this.h.chrome.read();
     const bandL = Math.max(r.left + this.st.sceneCoverL, chrome.railL);
-    const bandR = Math.min(r.right - this.st.sceneCoverR, chrome.railR);
+    const bandR = Math.min(r.left + r.width - this.st.sceneCoverR, chrome.railR);
     if (phone) return this._placePhone(el, x, y, r, bandL, bandR);
-    if (el.dataset.phone != null) delete el.dataset.phone;
+    setFlag(el, "phone", false);
     // THE GLOBAL SNAPSHOT'S LABEL HANGS (`calloutHangs`, with its test): below-left of the bar,
     // on the standing label's own diagonal turned half a circle, where the strip under the floor
     // has room for it. Where it has not, the label stands as every callout does.
@@ -286,22 +293,10 @@ export class CalloutSync {
       drop = p.drop;
     }
     el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-    if ((el.dataset.flip != null) !== flip) {
-      if (flip) el.dataset.flip = "";
-      else delete el.dataset.flip;
-    }
-    if ((el.dataset.drop != null) !== drop) {
-      if (drop) el.dataset.drop = "";
-      else delete el.dataset.drop;
-    }
-    if ((el.dataset.hang != null) !== hang) {
-      if (hang) el.dataset.hang = "";
-      else delete el.dataset.hang;
-    }
-    if ((el.dataset.crown != null) !== crown) {
-      if (crown) el.dataset.crown = "";
-      else delete el.dataset.crown;
-    }
+    setFlag(el, "flip", flip);
+    setFlag(el, "drop", drop);
+    setFlag(el, "hang", hang);
+    setFlag(el, "crown", crown);
     this._placedEl = el;
     this._placedX = x;
     this._placedY = y;
@@ -324,20 +319,17 @@ export class CalloutSync {
   }
   /** The phone's placement: the anchor where the subject is and the name beside it, between the
    *  command bar and the dock or open sheet. */
-  private _placePhone(el: HTMLElement, x: number, y: number, r: DOMRect, bandL: number, bandR: number): boolean {
+  private _placePhone(el: HTMLElement, x: number, y: number, r: CanvasBox, bandL: number, bandR: number): boolean {
     this._measurePanel(el);
     if (!this._ppW) return false;
     const bottom = this._phoneBottom() - this.st.sceneCoverB;
     const p = calloutPhoneName(x, y, bandL, bandR, Math.max(r.top, this._freeTop()), bottom, this._ppW);
     if (!p.show) return false;
     el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-    if (el.dataset.phone == null) el.dataset.phone = "";
-    if (el.dataset.hang != null) delete el.dataset.hang;
-    if (el.dataset.drop != null) delete el.dataset.drop;
-    if ((el.dataset.flip != null) !== p.flip) {
-      if (p.flip) el.dataset.flip = "";
-      else delete el.dataset.flip;
-    }
+    setFlag(el, "phone", true);
+    setFlag(el, "hang", false);
+    setFlag(el, "drop", false);
+    setFlag(el, "flip", p.flip);
     // The room on its side: a longer name truncates there rather than running off the screen.
     const room = `${Math.round(p.room)}px`;
     if (el.style.getPropertyValue("--co-name-max") !== room) el.style.setProperty("--co-name-max", room);
@@ -393,11 +385,11 @@ export class CalloutSync {
   private _mlegHost: HTMLElement | null = null;
   private _mlegs: { g: SVGGElement; line: SVGLineElement; ring: SVGCircleElement }[] = [];
   private _mlegShown = 0;
-  private _syncCalloutMulti(el: HTMLElement, ax: number, ay: number, r: DOMRect | null, flip: boolean, drop: boolean, crown: boolean): void {
+  private _syncCalloutMulti(el: HTMLElement, ax: number, ay: number, r: CanvasBox | null, flip: boolean, drop: boolean, crown: boolean): void {
     // Hyper's node reaches its other layer beads; the Supply plant's subject its other parts
     // (`SupplyView.calloutLegs`: Removed for Issued and removed, a holder's staked tank).
     const hyper = this.h.mode === "hyper" && this._calloutNodeAnchor;
-    const plantId = this.h.mode === "supply" && this._subjKey != null && this._subjKey.slice(0, 6) === "plant|" ? (this._subjKey.slice(6) as PlantId) : null;
+    const plantId = this._plant;
     const want = r != null && (hyper || plantId != null);
     if (!want && this._mlegShown === 0 && this._mlegHost === el) return;
     if (this._mlegHost !== el) {

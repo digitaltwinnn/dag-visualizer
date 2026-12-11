@@ -70,6 +70,18 @@ export class CameraDirector {
     this.h = host;
   }
 
+  // Counts the pose flights that were taken (a held one is not), so the Engine can tell whether a
+  // resolve flew and read that flight's destination (`destDistance`) — the resting distance the
+  // card glass measures the camera against (`domain/glassFirm`).
+  private _seq = 0;
+  get seq(): number {
+    return this._seq;
+  }
+  /** The last taken flight's destination distance, camera to target, every lever composed in. */
+  get destDistance(): number {
+    return this._tween.toPos.distanceTo(this._tween.toTgt);
+  }
+
   /** True while a pose flight is running — the render loop's dim rides this. */
   get flying(): boolean {
     return this._tween.active;
@@ -144,9 +156,9 @@ export class CameraDirector {
     tw.t = 0;
     tw.dur = same ? NUDGE_DUR : FLIGHT_DUR;
     tw.active = true;
-    // The HUD yields while this flight runs (store.cameraFlying — see its comment): a commit made
-    // from a card is a request to LOOK at what was committed, so the cards step back out of the
-    // way exactly as they do under a direct drag. NOT during a view transition: that choreography
+    this._seq++;
+    // `store.cameraFlying` marks this flight (see its comment; the HUD dimmed on it until 2026-12-11).
+    // NOT during a view transition: that choreography
     // is already the 3.9s answer to the user's gesture, and a 1.4s dim inside it reads as a blink.
     // And NOT for a nudge — UNLESS the structure moves (user, 2026-09-02: "click a provider and
     // swipe it: the camera moves but the HUD does not fade"). The no-dim-on-nudge rule reasons

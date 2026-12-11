@@ -3,6 +3,7 @@ import type { SubmittersWindow } from "@/app/api/submitters/assemble";
 import { SUBMITTERS, submitterLabel, type SubmitterKind } from "@/src/data/submitters";
 import { cardNetwork } from "@/src/engine/domain/trendStack";
 import { submitterHudCss } from "@/src/palette/submitterHue";
+import { plural } from "@/src/util/format";
 
 // THE DATA SUBMITTERS CARD'S PURE HALF (History, 2026-11-27): which card the slot draws for the
 // network the deck stands on, the span it asks the read route for, and the chart it draws — the
@@ -36,7 +37,7 @@ export function noSubmitterLine(network: string): string {
  *  `estimate` (Dor's HyperLogLog counts, R19 — `SubmittersWindow.estimate`) says "about", so an
  *  estimate is never shown as exact (rule 10); one block's own ids are exact and pass false. */
 export function countWords(n: number, kind: SubmitterKind, estimate: boolean): string {
-  const noun = kind === "organisation" ? (n === 1 ? "organisation" : "organisations") : n === 1 ? "device" : "devices";
+  const noun = kind === "organisation" ? plural(n, "organisation") : plural(n, "device");
   return `${estimate ? "about " : ""}${n.toLocaleString()} ${noun}`;
 }
 

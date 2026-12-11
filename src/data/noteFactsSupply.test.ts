@@ -56,7 +56,7 @@ const input = (over: Partial<SupplyNoteInput> = {}): SupplyNoteInput => ({
 const lines = (facts: { label: string; text: string }[]) => facts.map((f) => `${f.label}: ${f.text}`);
 
 describe("supplyNoteFacts", () => {
-  it("states the 30 days' issue and its split, the fees by line, the net inflation, the cut and each holder's whole share", () => {
+  it("states the 30 days' issue and its split, the fees removed (never who paid them), the net inflation, the cut and each holder's whole share", () => {
     const out = supplyNoteFacts(input())!;
     expect(lines(out.facts)).toEqual([
       "$DAG issued in the last 30 days: 7.11",
@@ -65,9 +65,6 @@ describe("supplyNoteFacts", () => {
       "$DAG issued to validators in the last 30 days: 0.96",
       "$DAG issued to delegators in the last 30 days: 2.24",
       "$DAG removed in fees in the last 30 days: 3.05",
-      "Dor Technologies fees in the last 30 days, in $DAG: 2",
-      "Digital Evidence fees in the last 30 days, in $DAG: 0.8",
-      "Transfer fees in the last 30 days, in $DAG: 0.05",
       "Net inflation a year, from the last 30 days: 1.2%",
       "The supply, in $DAG: 4K",
       "Liquid share of the supply: 72.5%",
@@ -111,17 +108,12 @@ describe("supplyNoteFacts", () => {
     h.locked = { noKey: null, frozen: 79 };
     expect(supplyNoteFacts(input({ holders: h }))!.facts.map((f) => f.label)).not.toContain("Locked share of the supply");
   });
-  it("states the fees as a floor, with the hours read, only when an hour was not read", () => {
+  it("states the fees as a floor only when an hour was not read, and never the hours read", () => {
     const whole = supplyNoteFacts(input())!.facts.map((f) => f.label);
-    expect(whole).not.toContain("Hours whose fees were read");
     expect(whole.some((l) => l.includes("at least"))).toBe(false);
     const short = supplyNoteFacts(input({ month: { ...MONTH, measured: 700 } }))!;
-    expect(lines(short.facts)).toEqual(expect.arrayContaining([
-      "Hours whose fees were read: 700",
-      "Hours in the span: 720",
-      "$DAG removed in fees in the last 30 days, at least: 3.05",
-      "Dor Technologies fees in the last 30 days, in $DAG, at least: 2",
-    ]));
+    expect(lines(short.facts)).toContain("$DAG removed in fees in the last 30 days, at least: 3.05");
+    expect(short.facts.some((f) => /^Hours/.test(f.label))).toBe(false);
   });
   it("is null with no stocks reading, no ledger or no 30-day reading", () => {
     expect(supplyNoteFacts(input({ stocks: null }))).toBeNull();

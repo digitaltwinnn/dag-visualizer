@@ -1,7 +1,7 @@
 import { bucketAt } from "@/src/data/trendWindow";
 import { roleKeyLabel } from "@/src/data/composition";
 import type { TrendMetric } from "@/src/store/store";
-import { compactDag } from "@/src/util/format";
+import { plural, compactDag } from "@/src/util/format";
 
 // THE PER-NETWORK SERIES MATHS — one home (2026-09-18, the 3D trends view). What a per-network
 // chart draws for a metric used to live inside `components/docs/TrendsDoc.tsx` as three panel
@@ -706,7 +706,7 @@ export function anchorSeries(id: string, series: Readonly<Record<string, (number
 
 /** The Moment lead's second clause, beside the creation spacing: "and anchored {n} times". */
 export function anchorClause(n: number): { before: string; after: string } {
-  return { before: "and anchored", after: n === 1 ? "time" : "times" };
+  return { before: "and anchored", after: plural(n, "time") };
 }
 
 /** What a History card says it is showing: the measure's name with its unit, in one phrase.

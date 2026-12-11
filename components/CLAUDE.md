@@ -575,10 +575,9 @@ row and the open lane in `CARD_TAB_PANEL`, the schema and signer tables framed a
 (`CARD_TABLE`, `TABLE_ROW`, `TABLE_HEAD`). Its JSON well scrolls sideways only — `overscroll-y-auto`
 over `.slim-scroll`'s `contain`, which held the vertical wheel and kept the pane from scrolling.
 
-**The phone's tour hand-over opens the Explore sheet after the dock bar** (2026-11-23,
-`HANDOVER_SHEET_AT_MS`): 700 ms after the tour ends, once the bar has faded back in, on a 1.2 s even
-grow; the phone's pulses wait for the grown sheet. Opened at once it grew out of a half-faded bar
-through the end's heavy frames.
+**The phone's tour hand-over opens no sheet** (user, 2026-12-11: "After intro, don't open the bottom
+section on the phone"; it opened the Explore sheet from 2026-11-03): the phone lands on the live view
+with its dock closed, and the hand-over pulses the dock bar alone.
 
 **The phone's cleared stage** (`PhoneSceneYield` in `RailShade.tsx`, `html[data-scene-deep]` in
 globals.css; user, 2026-11-23: the phone has no scene mode, so "if the bottom section is collapsed,
@@ -2578,8 +2577,10 @@ the card's own "Labels: unavailable" fact when the labels are down, where the fo
 Community's (user, 2026-12-07: "don't repeat the same visual … as for addresses": the holding's Liquid/Staked split bar is `SplitBar`,
 the stake lines are not). No next payouts and no live window's staking (user, same day: "Remove the 'next to unstake'
 section entirely (users can go to dagscan.io which provides much better insights, my focus is on 3d viz)"). A section with nothing
-to hold is left out; DAGScan is named ONCE, at the card's foot, as its website ("Source dagscan.io",
-`SourceCredit` — "just once at the bottom"; no credit inside a section); the explaining sentences left the card. Team is no subject (`isPlantSubject`: its slab picks nothing, its id commits nothing),
+to hold is left out; the card's SOURCE is its last fact, on EVERY card, right-aligned (user, 2026-12-11:
+the foot's "Source dagscan.io" was "tiny" and on the labelled cards only — `HolderSourceFact`, its rule
+`holderCards.holderSources`: Tessellation for the team list and the locked set, dagscan.io for the labels,
+"Snapshot records" for the metagraphs' wallets; no credit inside a section); the explaining sentences left the card. Team is no subject (`isPlantSubject`: its slab picks nothing, its id commits nothing),
 and Locked IS one (user, 2026-12-11: "hover card, and also holders card, treat it again like any other container" — from 2026-12-07 to then it was the vitals' alone, "No holder card for protocol"): its card leads with "No share of the mint", its split bar is one LOCKED part (its addresses can neither spend nor stake), its list the locked set's seven wallets (`holderCards.lockedWallets`: the stranded Stardust address named, the frozen six by DAGScan's label or bare), and the explorer's second level lists the same; a container's re-click releases, and the card's × releases the plant. **A mint or fee
 line opens Issued and removed** (user: "Open Issued and removed"): it commits under the deck, the scene
 lights it, and the card is unchanged — a line adds NO section (user, 2026-12-10: "its not the whole story
@@ -2611,9 +2612,10 @@ not all land is a floor — "at least" — and a remainder that still holds unre
 it says "Labels unavailable". A remainder driven below zero says "readings disagree". A measured zero is
 a statement ("Nothing staked", "Nothing burned since <time>"), never an omission.
 
-**Credits.** Every group or queue derived from DAGScan carries its source on its card — "Labels:
-DAGScan" and "Queue: DAGScan" (`supplyCards/holderParts`' `LABEL_CREDITED`); Community's staked tank and
-valve carry the labels credit because Community is defined by what the labels did not name.
+**Credits.** Every Holders card names what placed its wallets as its Source fact (`holderCards.holderSources`,
+2026-12-11); Community names DAGScan because Community is defined by what the labels did not name. A
+metagraph wallet's row names its ROLE in the snapshot record, "Owner" or "Staking" — never "pays its fees"
+(user, same day: a network that seals no snapshot, NDT, pays nothing).
 
 **The explorer** (`SupplyExplore.tsx`, a description for the one `Explorer`): the holders, Team
 spelled as its containers, SORTED HIGH TO LOW (user, 2026-12-07: "Sort the explorer and vitals from high
@@ -2628,8 +2630,8 @@ ladder has no rung under a holder, so they commit nothing, pair with nothing and
 `ladderLevels` lists nothing for the level; a wallet not read has no figure and no bar, a floor says
 "at least" in the tag. The crumbs release the holder (`plantClearActions`).
 
-**The band** (`vitals/SupplyCells.tsx`) holds four cells — SUPPLY, INFLATION, MINTED and FEES (user,
-2026-12-07). INFLATION (over FEES ÷ MINT: "show inflation … (data must be accurate, no approximation).
+**The band** (`vitals/SupplyCells.tsx`) holds four cells — INFLATION, MINTED, FEES and SUPPLY (user,
+2026-12-11: "Inflation as 1st vitals, supply as last"; Supply led from 2026-12-07). INFLATION (over FEES ÷ MINT: "show inflation … (data must be accurate, no approximation).
 Otherwise, just a large number") is the Issued and removed card's `monthInflation` as the large figure
 (`inflationFigure`) with "a year" beside it (user, same day: "to avoid confusion", "not under but next to
 it"), and "Based on last 30-day issuance" under them. NO TRENDLINE: the store keeps past fees but no

@@ -14,7 +14,7 @@ import { subjectPairing, useHoverRelease } from "@/components/useSubjectPairing"
 import useSubmitters from "@/components/useSubmitters";
 import { dataBlockHoverKey } from "@/src/data/types";
 import { SIGNER_GROUPS, metagraphById } from "@/src/data/network";
-import { fmtKB, midHash, shortBlockHash } from "@/src/util/format";
+import { plural, fmtKB, midHash, shortBlockHash } from "@/src/util/format";
 import { identityHudCss } from "@/src/palette/identity";
 import { submitterHudCss } from "@/src/palette/submitterHue";
 import { DED_ID, SUBMITTERS, submitterLabel } from "@/src/data/submitters";
@@ -103,7 +103,7 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
             <span className="truncate font-mono tabular-nums">{b ? shortBlockHash(b.digest) : `${index + 1}`}</span>
           </span>
         }
-        aside={b && !b.unread ? <QualifierChip className="tabular-nums">{b.updates.toLocaleString()} {b.updates === 1 ? "update" : "updates"}</QualifierChip> : undefined}
+        aside={b && !b.unread ? <QualifierChip className="tabular-nums">{b.updates.toLocaleString()} {plural(b.updates, "update")}</QualifierChip> : undefined}
         titleKey={`${snap.metaId}:${snap.ordinal}:${index}`}
         onClose={onClose}
         collapsed={collapsed}
@@ -117,7 +117,7 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
                 // so its updates, kinds and signers are unknown — said once, with no count.
                 "The decoder could not read this block's updates"
               : b
-              ? `Carried ${b.updates.toLocaleString()} ${b.updates === 1 ? "update" : "updates"} for ${unit}, signed by ${b.signers.toLocaleString()} ${b.signers === 1 ? "validator" : "validators"}`
+              ? `Carried ${b.updates.toLocaleString()} ${plural(b.updates, "update")} for ${unit}, signed by ${b.signers.toLocaleString()} ${plural(b.signers, "validator")}`
               : exact
                 ? "This snapshot's read names no such block"
                 : missed
@@ -210,7 +210,7 @@ export default function DataBlockPane({ onClose, collapsed, onToggle }: { onClos
             <FactGroup>
               {!b.unread && kind === "device" && b.submitters && (
                 <Fact label="Checked in by">
-                  {b.submitters.length.toLocaleString()} {b.submitters.length === 1 ? "device" : "devices"}
+                  {b.submitters.length.toLocaleString()} {plural(b.submitters.length, "device")}
                 </Fact>
               )}
               {!b.unread && (

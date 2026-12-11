@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_REGISTER } from "./viewPolicy";
-import { BRIEFING_COVER, BRIEFING_LAND_MAX_MS, BRIEFING_NO_MOTION_MS, BRIEFING_PACE, BRIEFING_RELEASE_MS, BRIEFING_SETTLE_MS, BRIEFING_STOPS, BRIEFING_TYPE_SLOW, BRIEFING_WORDS_OUT_MS, HANDOVER_MS, HANDOVER_SHEET_AT_MS, HANDOVER_SHEET_GROW_MS,LINE_MAX, SCENE_WAIT_MS, STOP_MS, briefsOn, handoverHand, handoverPulses, hasLanded, liftSettling, mayAdvance, nextStop, prevStop, stopRegister } from "./briefing";
+import { BRIEFING_COVER, BRIEFING_LAND_MAX_MS, BRIEFING_NO_MOTION_MS, BRIEFING_PACE, BRIEFING_RELEASE_MS, BRIEFING_SETTLE_MS, BRIEFING_STOPS, BRIEFING_TYPE_SLOW, BRIEFING_WORDS_OUT_MS, HANDOVER_MS, LINE_MAX, SCENE_WAIT_MS, STOP_MS, briefsOn, handoverHand, handoverPulses, hasLanded, liftSettling, mayAdvance, nextStop, prevStop, stopRegister } from "./briefing";
 
 const on = { pathname: "/", seen: false };
 
@@ -163,9 +163,10 @@ describe("the lift letting go", () => {
 
 
 describe("the hand-over", () => {
-  it("pulses the desktop's three surfaces, then the phone's two, half a second apart, after the caption", () => {
+  it("pulses the desktop's three surfaces half a second apart after the caption, and the phone's dock alone (no sheet opens, 2026-12-11)", () => {
     expect(handoverPulses(false).map((p) => p.target)).toEqual(["explore", "rail", "band"]);
-    expect(handoverPulses(true).map((p) => p.target)).toEqual(["sheet", "dock"]);
+    expect(handoverPulses(true).map((p) => p.target)).toEqual(["dock"]);
+    expect(handoverPulses(true)[0]!.atMs).toBe(handoverPulses(false)[0]!.atMs);
     const at = handoverPulses(false).map((p) => p.atMs);
     expect(at[0]).toBeGreaterThan(0);
     expect(at[1]! - at[0]!).toBe(500);
@@ -184,17 +185,5 @@ describe("the hand-over", () => {
 describe("the tour's typing", () => {
   it("runs 15% slower than a note's", () => {
     expect(BRIEFING_TYPE_SLOW).toBe(1.15);
-  });
-});
-
-describe("the hand-over's sheet grow", () => {
-  it("is slower than the dock's usual 550 ms entry and ends inside the hand-over", () => {
-    expect(HANDOVER_SHEET_GROW_MS).toBeGreaterThan(550);
-    expect(HANDOVER_SHEET_AT_MS + HANDOVER_SHEET_GROW_MS).toBeLessThan(HANDOVER_MS);
-  });
-
-  it("opens once the dock bar has faded in, and the sheet pulses only once it has grown", () => {
-    expect(HANDOVER_SHEET_AT_MS).toBeGreaterThanOrEqual(700);
-    expect(handoverPulses(true)[0]!.atMs).toBeGreaterThanOrEqual(HANDOVER_SHEET_AT_MS + HANDOVER_SHEET_GROW_MS);
   });
 });

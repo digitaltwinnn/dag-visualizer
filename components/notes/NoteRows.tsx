@@ -19,6 +19,7 @@ import { changeActions, changeHover, staysOnCard } from "./noteChangeTarget";
 import NoteKindCoin from "./NoteKindCoin";
 import NoteText from "./NoteText";
 import { NOTE_KIND_WORD, daysByDate } from "./noteDays";
+import { plural } from "@/src/util/format";
 
 // A NOTE'S ROWS: the notable days and changes under its text, on the top card's foot and under a
 // subject card's note alike (user, 2026-11-02: "explicit as addition to the overall text").
@@ -190,7 +191,7 @@ function NoteRows({ word, kinds, onCard, children }: { word: string; kinds: read
         }
         glyph={<ChevronDown className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-180")} />}
       >
-        {kinds.length} notable {word}{kinds.length === 1 ? "" : "s"}
+        {kinds.length} notable {plural(kinds.length, word)}
       </Door>
       {open && (
         <div id={panel} className={LAST_ROW}>

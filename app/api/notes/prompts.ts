@@ -2,6 +2,7 @@ import type { ChangeBrief, NoteLead, NoteView, NotableDay } from "@/src/data/not
 import { DAY_WORDS, WEEK_WORDS } from "@/src/data/noteChanges";
 import { utcDayKey } from "@/src/util/localTime";
 import type { NoteSpan, SubjectKind } from "./keys";
+import { plural } from "@/src/util/format";
 
 // THE PROMPTS OF AI NOTES — one home for what the model is told and how its answer is read back.
 // The voice is the About page's (`components/aboutCopy.ts`): plain, present tense, nodes not
@@ -185,7 +186,7 @@ export const PROMPTS: Record<NoteView, { question: string; questions?: KindQuest
   // no earlier figure. "Removed in fees", never "burn" (the protocol has no burn operation: a fee is
   // debited and credited to no one).
   supply: {
-    question: "What came into and left the $DAG supply over the last 30 days, how much is there and where does it sit? This note does not lead with what changed, whatever the rules above say: the facts hold no earlier figure, so never say anything rose or fell. First the 30 days, as \"Over the last 30 days the network issued N $DAG and M $DAG was removed in fees, a net inflation of X% a year\", the net inflation exactly as its fact writes it, a minus sign included. Then, in one sentence, the two fee lines that removed the most, each with its amount. Then the supply and how it is cut, as \"The supply stands at N $DAG: X% liquid, Y% staked and Z% locked\". Then who holds it: the two holders with the largest shares, each with its share as the facts give it, as \"<holder> holds X% of the supply\"; say nothing about holders when the facts give none. Two holders are sets of wallets, not one owner, and the note says so in its words: Metagraphs is the listed networks' own wallets, so write \"the metagraphs' wallets hold X%\"; Exchanges is the wallets DAGScan labels as exchanges, so write \"the labelled exchanges hold X%\". Write every amount and every percentage exactly as its fact writes it, letter and decimals included. A fee is paid and removed from the supply, never burned: never write burn or burned. Only when the facts say how many hours' fees were read, say the fees are at least their figures and cover those hours.",
+    question: "What came into and left the $DAG supply over the last 30 days, how much is there and where does it sit? This note does not lead with what changed, whatever the rules above say: the facts hold no earlier figure, so never say anything rose or fell. Three sentences, no more. First the 30 days, in ONE short sentence, as \"Over the last 30 days the network issued N $DAG and removed M $DAG in fees, a net inflation of Z% a year\", the net inflation exactly as its fact writes it, a minus sign included; never say who paid the fees. Then the supply and how it is cut, as \"The supply stands at N $DAG: X% liquid, Y% staked and Z% locked\". Then who holds it: the two holders with the largest shares, each with its share as the facts give it, as \"<holder> holds X% of the supply\"; say nothing about holders when the facts give none. Two holders are sets of wallets, not one owner, and the note says so in its words: Metagraphs is the listed networks' own wallets, so write \"the metagraphs' wallets hold X%\"; Exchanges is the wallets DAGScan labels as exchanges, so write \"the labelled exchanges hold X%\". Write every amount and every percentage exactly as its fact writes it, letter and decimals included. A fee is paid and removed from the supply, never burned: never write burn or burned. Only when the fees' fact says \"at least\", write \"removed at least M $DAG in fees\" in that first sentence; never say which hours were read.",
     system: (subjectLabel) => `${VOICE}\n\nSubject: ${subjectLabel}.\nQuestion: ${PROMPTS.supply.question}`,
   },
   trend: {
@@ -232,7 +233,7 @@ export function spanWords(view: NoteView, span: NoteSpan, spanFrom: number, span
   // The Supply note reads the last 30 days, the Issued and removed card's span.
   if (view === "supply") return PILL_WORDS["30d"]!;
   // The data note's window is the chamber's: a few minutes, measured when the note was written.
-  if (view === "data") { const min = Math.max(1, Math.round((spanTo - spanFrom) / 60_000)); return `the last ${min} ${min === 1 ? "minute" : "minutes"}`; }
+  if (view === "data") { const min = Math.max(1, Math.round((spanTo - spanFrom) / 60_000)); return `the last ${min} ${plural(min, "minute")}`; }
   if (span in PILL_WORDS) return PILL_WORDS[span]!;
   const a = utcDay(spanFrom);
   const b = utcDay(Math.max(spanFrom, spanTo - 1));

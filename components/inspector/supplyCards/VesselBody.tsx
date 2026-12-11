@@ -1,18 +1,18 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Empty, Fact, FactGroup, SectionLabel } from "@/components/inspector/parts";
+import { Empty, Fact, FactGroup, Foot, SectionLabel } from "@/components/inspector/parts";
 import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { CommunityStakeSection } from "@/components/inspector/supplyCards/StakingParts";
-import { BridgeChains, LABEL_CREDITED, LabelTable, SourceCredit, SplitBar, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
-import { bracketHoldings, bracketTanks, groupStaked, exchangeRows, lockedWallets, metagraphRows, mintShareOf, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type StakeFacts, type Unread } from "@/src/data/holderCards";
+import { BridgeChains, HolderSourceFact, LabelTable, SplitBar, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
+import { bracketHoldings, bracketTanks, groupStaked, exchangeRows, holderSources, lockedWallets, metagraphRows, mintShareOf, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type StakeFacts, type Unread } from "@/src/data/holderCards";
 import { communityAddresses, type HolderPartition } from "@/src/data/holderGroups";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import { DISAGREE_WORDS, boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
 import { tailOf, type PlantId } from "@/src/engine/domain/plantLayout";
-import { dagAmount, percentWords } from "@/src/util/format";
+import { plural, dagAmount, percentWords } from "@/src/util/format";
 
 // THE HOLDERS CARD'S BODY (2026-12-02; design 3A, user 2026-12-07, in the brainstorming companion — "clean
 // information, no large texts, and nice visual … consistency with other view cards and re-use"). One
@@ -32,7 +32,8 @@ import { dagAmount, percentWords } from "@/src/util/format";
 //     the split bar's words (user, 2026-12-10). STAKED STANDS ON EVERY CARD (user, 2026-12-11: "Always show
 //     staked section in the holders card, just use the 0 option"): a holder with no staked tank — Exchanges,
 //     Locked — states its wallets' measured stake, or a zero, as "Nothing staked";
-//   · DAGScan named ONCE, at the foot, as its website (`SourceCredit` — "just once at the bottom").
+//   · its SOURCE as the last fact, on every card (`HolderSourceFact`, user 2026-12-11: the foot's DAGScan
+//     credit was "tiny" and on some cards only): what placed its wallets, right-aligned.
 // Every amount comes from `tankReadings`, the one reading the plant's levels, labels and explorer rows
 // are drawn from, and every breakdown from the one partition (`src/data/holderCards.ts`), so the card
 // and the scene can never disagree. Rule 10, in four states: a reading not landed is the stars; a tank
@@ -162,7 +163,7 @@ export function HolderAmount({ id }: { id: PlantId }) {
 /** The share of the supply, then the split bar and its legend (Liquid, Staked); a side not read draws no
  *  segment. THE SAME FOR EVERY HOLDER (user, 2026-12-10: "share of supply should be re-used, same for all
  *  holders card"): no holder adds a fact here — Community's addresses stand in its Liquid section. */
-function HoldingTop({ h, first = "Liquid" }: { h: Holding; first?: string }) {
+function HoldingTop({ h, first = "Liquid", liquidStated }: { h: Holding; first?: string; liquidStated: boolean }) {
   const words = unreadWordsOf(h.unread);
   return (
     <>
@@ -171,8 +172,9 @@ function HoldingTop({ h, first = "Liquid" }: { h: Holding; first?: string }) {
       </FactGroup>
       <SplitBar
         parts={[
-          { label: first, amount: h.liquid.amount, words: h.liquid.words },
-          ...(h.staked.words != null ? [{ label: "Staked", amount: h.staked.amount ?? 0, words: h.staked.words }] : []),
+          // An amount the card heads a section with is not said again here; a side not read keeps its words.
+          { label: first, amount: h.liquid.amount, words: h.liquid.words, stated: liquidStated && h.liquid.amount != null },
+          ...(h.staked.words != null ? [{ label: "Staked", amount: h.staked.amount ?? 0, words: h.staked.words, stated: h.staked.amount != null }] : []),
         ]}
       />
       {words && (
@@ -210,7 +212,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
   const supply = useSupplyStocks("Vessel card");
   const holders = supply?.holders ?? null;
   const readings = tankReadings(supply?.stocks ?? null, holders);
-  const credit = holders?.labelsOk === true && LABEL_CREDITED.has(id);
+  const sources = holderSources(id, holders?.labelsOk === true);
   const absent = absentWords(id, supply);
   const h = holdingOf(id, readings, holders, absent);
   // LOCKED is one tank with no stake (its addresses can neither spend nor stake): its split bar is the
@@ -231,11 +233,13 @@ export default function VesselBody({ id }: { id: PlantId }) {
   const dated = walletsAt != null && supply != null && supply.stocks.at - walletsAt > HOLDERS_STALE_MS;
   return (
     <>
-      {/* THE MINT LEADS (user, 2026-12-10: "Move 'receives x % of each mint' as the 1st section. If it
-          does not receive a mint, mention that instead"): what this holder is paid of each mint, or that
-          it is paid nothing — `holderCards.mintShareOf`. */}
+      {/* THE SHARE LEADS, THE MINT IS THE FIRST SECTION (user, 2026-12-11, over the separators: the share
+          bar floated between Receives and Liquid with no heading — it is the card's lead, the summary of
+          the Liquid and Staked sections below; 2026-12-10: "Move 'receives x % of each mint' as the 1st
+          section. If it does not receive a mint, mention that instead"): what this holder is paid of each
+          mint, or that it is paid nothing — `holderCards.mintShareOf`. */}
+      <HoldingTop h={h} first={locked ? "Locked" : "Liquid"} liquidStated={own != null} />
       <MintReceipt holder={locked ? "locked" : group ?? tank!} />
-      <HoldingTop h={h} first={locked ? "Locked" : "Liquid"} />
       {/* STACKED, NO TABS (user, 2026-12-07, over the counted tabs: Transfers "remove the tab", and the
           list and the staking "are unrelated to be both tabs next to each other"): the holder's own list
           under its own heading, then its staking. */}
@@ -259,12 +263,14 @@ export default function VesselBody({ id }: { id: PlantId }) {
           <div className="mt-1.5">{locked ? NOTHING_STAKED : stake && <StakeSection s={stake} />}</div>
         </>
       )}
-      {dated && (
-        <FactGroup className="mt-2.5">
-          <Fact label="Wallets read"><Stamp ms={walletsAt} /></Fact>
-        </FactGroup>
+      {/* THE REFERENCES ARE THE FOOT (user, 2026-12-11: "Source" read as a Staked row): below one
+          hairline, as every card's reference values. */}
+      {(dated || sources.length > 0) && (
+        <Foot>
+          {dated && <Fact label="Wallets read"><Stamp ms={walletsAt} /></Fact>}
+          <HolderSourceFact sources={sources} />
+        </Foot>
       )}
-      {credit && <SourceCredit />}
     </>
   );
 }
@@ -306,15 +312,29 @@ function ownTable(
   );
 }
 
-/** What a holder receives of each mint, first on its card: its share as the protocol splits it, or none. */
+/** What a holder receives of each mint, first on its card: its share as the protocol splits it, or none.
+ *  A share paid to two classes is a BREAKDOWN, in the card's own section shape (user, 2026-12-11: "add a
+ *  separator between receives and as validators / delegators and present those as a breakdown of the
+ *  total; its unclear they are related"): the heading states the whole share over its hairline, the
+ *  classes stand under it as the Liquid and Staked sections' parts do — each stated (user, 2026-12-10:
+ *  "show how much % for each type"). */
 function MintReceipt({ holder }: { holder: HolderGroup | LiquidTank | "locked" }) {
   const m = mintShareOf(holder);
+  const whole = m ? `${percentWords(m.share, { digits: 0 })} of each mint` : "No share of the mint";
+  if (!m?.parts.length) {
+    return (
+      <FactGroup className="mt-3">
+        <Fact label="Receives">{whole}</Fact>
+      </FactGroup>
+    );
+  }
   return (
-    <FactGroup className="mb-2.5">
-      <Fact label="Receives">{m ? `${percentWords(m.share, { digits: 0 })} of each mint` : "No share of the mint"}</Fact>
-      {/* A share paid to two classes states each (user, 2026-12-10: "show how much % for each type"). */}
-      {m?.parts.map((p) => <Fact key={p.as} label={`As ${p.as}`}>{percentWords(p.share, { trim: true })}</Fact>)}
-    </FactGroup>
+    <div className="mt-4">
+      <SectionLabel label="Receives" total={whole} />
+      <FactGroup className="mt-1.5">
+        {m.parts.map((p) => <Fact key={p.as} label={p.as.charAt(0).toUpperCase() + p.as.slice(1)}>{percentWords(p.share, { trim: true })}</Fact>)}
+      </FactGroup>
+    </div>
   );
 }
 
@@ -327,7 +347,7 @@ function CommunityStakeFacts({ holders }: { holders: HolderPartition }) {
   return (
     <FactGroup>
       {holders.stakedMismatch != null && <Fact label="Readings disagree by">{dagAmount(holders.stakedMismatch)}</Fact>}
-      {unread > 0 && <Fact label="Stake not read">{`${unread.toLocaleString()} ${unread === 1 ? "wallet" : "wallets"}, counted here`}</Fact>}
+      {unread > 0 && <Fact label="Stake not read">{`${unread.toLocaleString()} ${plural(unread, "wallet")}, counted here`}</Fact>}
     </FactGroup>
   );
 }
