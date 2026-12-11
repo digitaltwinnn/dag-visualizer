@@ -233,12 +233,14 @@ export class PlantPipes<E> {
 
   /** A straight piece of pipe, STOPPED AT EVERY FITTING it meets (`trimAtTees`): the glass is
    *  see-through, so a pipe inside a tee's sleeve showed through it. */
-  private _pieceTube(run: readonly Vec3[], mat: THREE.Material, R: number = PLANT_LOOK.tubeR, capped = false, elbowed = false): THREE.Mesh {
+  private _pieceTube(run: readonly Vec3[], mat: THREE.Material, R: number = PLANT_LOOK.tubeR, capped = false, elbowed = false, funnelled = false): THREE.Mesh {
     const c = trimAtTees(run[0], run[1], this._layout?.tees ?? [], TEE.run, TEE.branch);
     const a = new THREE.Vector3(...c.a), b = new THREE.Vector3(...c.b); // event-time
     // A CAPPED piece ends AT its end, closed by a disc of the same glass, a child so it stands, fades
-    // and lights with the tube; an end cut at a fitting stays open inside the sleeve.
-    const tube = this._tube(a, b, mat, R, !capped && !c.cutA, !capped && !c.cutB);
+    // and lights with the tube; an end cut at a fitting stays open inside the sleeve. A FUNNELLED piece
+    // (a staked stub) ends flush at its funnel's mouth: overrun, it stood a radius down inside the funnel
+    // (user, 2026-12-11: "the bottom tube still goes a bit into the funnel").
+    const tube = this._tube(a, b, mat, R, !capped && !c.cutA, !capped && !c.cutB && !funnelled);
     if (capped) {
       const len = a.distanceTo(b);
       // An ELBOWED first end meets an elbow fitting (the wide collector's start): open there.
@@ -379,7 +381,9 @@ export class PlantPipes<E> {
     for (const st of this._layout?.stubs ?? []) {
       if (st.pipe !== pipe) continue;
       const sm = vesselGlass(this._keyDir);
-      const tube = this._pieceTube(st.run, sm);
+      const end = st.run[st.run.length - 1];
+      const funnelled = (this._layout?.funnels ?? []).some((f) => f.pipe === pipe && f.at[0] === end[0] && f.at[1] === end[1] && f.at[2] === end[2]);
+      const tube = this._pieceTube(st.run, sm, PLANT_LOOK.tubeR, false, false, funnelled);
       tube.visible = false;
       // The whole line picks as its pipe (user, 2026-12-06: the mint-to-staking line "has no hover
       // effect" along the staked row's header): a piece's proxy is in the pick list while it stands.
