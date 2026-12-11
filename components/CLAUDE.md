@@ -2577,8 +2577,10 @@ the card's own "Labels: unavailable" fact when the labels are down, where the fo
 Community's (user, 2026-12-07: "don't repeat the same visual … as for addresses": the holding's Liquid/Staked split bar is `SplitBar`,
 the stake lines are not). No next payouts and no live window's staking (user, same day: "Remove the 'next to unstake'
 section entirely (users can go to dagscan.io which provides much better insights, my focus is on 3d viz)"). A section with nothing
-to hold is left out; DAGScan is named ONCE, at the card's foot, as its website ("Source dagscan.io",
-`SourceCredit` — "just once at the bottom"; no credit inside a section); the explaining sentences left the card. Team is no subject (`isPlantSubject`: its slab picks nothing, its id commits nothing),
+to hold is left out; the card's SOURCE is its last fact, on EVERY card, right-aligned (user, 2026-12-11:
+the foot's "Source dagscan.io" was "tiny" and on the labelled cards only — `HolderSourceFact`, its rule
+`holderCards.holderSources`: Tessellation for the team list and the locked set, dagscan.io for the labels,
+"Snapshot records" for the metagraphs' wallets; no credit inside a section); the explaining sentences left the card. Team is no subject (`isPlantSubject`: its slab picks nothing, its id commits nothing),
 and Locked IS one (user, 2026-12-11: "hover card, and also holders card, treat it again like any other container" — from 2026-12-07 to then it was the vitals' alone, "No holder card for protocol"): its card leads with "No share of the mint", its split bar is one LOCKED part (its addresses can neither spend nor stake), its list the locked set's seven wallets (`holderCards.lockedWallets`: the stranded Stardust address named, the frozen six by DAGScan's label or bare), and the explorer's second level lists the same; a container's re-click releases, and the card's × releases the plant. **A mint or fee
 line opens Issued and removed** (user: "Open Issued and removed"): it commits under the deck, the scene
 lights it, and the card is unchanged — a line adds NO section (user, 2026-12-10: "its not the whole story
@@ -2610,9 +2612,10 @@ not all land is a floor — "at least" — and a remainder that still holds unre
 it says "Labels unavailable". A remainder driven below zero says "readings disagree". A measured zero is
 a statement ("Nothing staked", "Nothing burned since <time>"), never an omission.
 
-**Credits.** Every group or queue derived from DAGScan carries its source on its card — "Labels:
-DAGScan" and "Queue: DAGScan" (`supplyCards/holderParts`' `LABEL_CREDITED`); Community's staked tank and
-valve carry the labels credit because Community is defined by what the labels did not name.
+**Credits.** Every Holders card names what placed its wallets as its Source fact (`holderCards.holderSources`,
+2026-12-11); Community names DAGScan because Community is defined by what the labels did not name. A
+metagraph wallet's row names its ROLE in the snapshot record, "Owner" or "Staking" — never "pays its fees"
+(user, same day: a network that seals no snapshot, NDT, pays nothing).
 
 **The explorer** (`SupplyExplore.tsx`, a description for the one `Explorer`): the holders, Team
 spelled as its containers, SORTED HIGH TO LOW (user, 2026-12-07: "Sort the explorer and vitals from high

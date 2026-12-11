@@ -416,3 +416,20 @@ export function feePayerFacts(h: HolderPartition, netId: string): FeePayerFacts 
     staking: stakingAddress == null ? null : { address: stakingAddress, balance, discount: balance == null ? null : feeDiscount(balance) },
   };
 }
+
+/** WHAT PLACES A HOLDER'S WALLETS, the Holders card's Source (user, 2026-12-11: the source "should also be
+ *  in every holders card"): the protocol's own lists (`tessellation` — the team list, the locked set),
+ *  DAGScan's labels (`dagscan` — Exchanges, the Bridge, Team Foundation, the Treasury's distribution
+ *  wallets, and Community, the remainder whose address count is DAGScan's), and the listed metagraphs'
+ *  own snapshot records (`records`, each network's owner and staking wallet). A label is a source only
+ *  while the labels were read (`labelsOk`); untrusted, the labelled groups fold into Community and the
+ *  card names no DAGScan. Every balance is Constellation's own block explorer's, on every card. */
+export type HolderSource = "tessellation" | "dagscan" | "records";
+export function holderSources(id: PlantId, labelsOk: boolean): HolderSource[] {
+  const name = familyOf(id) === "liq" || familyOf(id) === "stk" ? tailOf(id) : id;
+  const out: HolderSource[] = [];
+  if (name === "treasury" || name === "stardust" || name === "locked") out.push("tessellation");
+  if (name === "metagraphs") out.push("records");
+  if (labelsOk && (name === "treasury" || name === "foundation" || name === "bridge" || name === "exchanges" || name === "community")) out.push("dagscan");
+  return out;
+}

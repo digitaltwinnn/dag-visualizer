@@ -2,11 +2,11 @@
 
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
-import { CARD_TABLE, CUT_ROW, Empty, Fact, FactGroup, Foot, FootRow, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth, shareWords } from "@/components/inspector/parts";
+import { CARD_TABLE, CUT_ROW, Empty, Fact, FactGroup, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth, shareWords } from "@/components/inspector/parts";
 import { networkMark } from "@/components/explorer/nodeRow";
 import { cn } from "@/lib/utils";
-import type { Figure, LabelRow, MetagraphRow, WalletRow } from "@/src/data/holderCards";
-import { BRIDGE_CHAINS, DAGSCAN_SITE } from "@/src/engine/config";
+import type { Figure, HolderSource, LabelRow, MetagraphRow, WalletRow } from "@/src/data/holderCards";
+import { BRIDGE_CHAINS, DAGSCAN_SITE, TESSELLATION_SOURCE } from "@/src/engine/config";
 import { compactDag, midHash, dagAmount } from "@/src/util/format";
 
 // THE HOLDER CARDS' PARTS (2026-12-02): the tables and the credit the Vessel card's holder sections
@@ -67,14 +67,18 @@ export function LabelTable({ rows, label = "Liquid", total, name, bare = false }
 const offWords = (d: number) => `${shareWords(d, 1) ?? "0%"} off`;
 
 /** The Metagraphs card's wallets: each wallet the Metagraphs tank sums, once, with its network and
- *  what it does there — the owner "pays its fees", the staking wallet earns the discount its balance
- *  sets — so the rows add up to the tank. */
+ *  its ROLE in that network's snapshot record — "Owner", or "Staking" with the fee discount its balance
+ *  sets — so the rows add up to the tank. THE RECORD'S OWN WORD (user, 2026-12-11, on "pays its fees":
+ *  "the metagraph address can be different from the paying address, also NDT … has no nodes and no
+ *  snapshots so it is not 'paying its fees' because it does not have to"): the protocol debits a
+ *  snapshot's fee from the owner address, but a network that seals no snapshot pays nothing, so the row
+ *  names the role and claims no payment. */
 export function MetagraphTable({ rows, total, bare = false }: { rows: readonly MetagraphRow[]; total?: ReactNode; bare?: boolean }) {
   if (!rows.length) return null;
   const role = (r: MetagraphRow): string => {
     const words: string[] = [];
-    if (r.roles.includes("owner")) words.push("pays its fees");
-    if (r.roles.includes("staking")) words.push(r.discount == null ? "staking" : `staking, ${offWords(r.discount)}`);
+    if (r.roles.includes("owner")) words.push("Owner");
+    if (r.roles.includes("staking")) words.push(r.discount == null ? "Staking" : `Staking, ${offWords(r.discount)}`);
     return words.join("; ");
   };
   const floor = rows.some((r) => r.balance == null);
@@ -96,15 +100,6 @@ export function MetagraphTable({ rows, total, bare = false }: { rows: readonly M
   );
 }
 
-/** The parts whose group rests on DAGScan's labels: their cards credit DAGScan. A staking valve pair is
- *  its group's as its staked tank is (the valve's figures are placed by the same labels). */
-export const LABEL_CREDITED: ReadonlySet<string> = new Set([
-  "team", "exchanges", "community",
-  "liq.foundation", "liq.exchanges", "liq.bridge", "liq.community",
-  "stk.foundation", "stk.community",
-  "valve.foundation", "valve.community",
-]);
-
 /** DAGScan's site as a link, written as its website (user, 2026-12-07: "provide a link to dagscan instead
  *  of plain text" → "mention the link as a website, not just its name"): the domain, as the dossier's
  *  Site row writes one, in the link language — the accent and the ExternalLink glyph. */
@@ -122,14 +117,31 @@ export function DagscanLink() {
   );
 }
 
-/** DAGScan's credit, ONCE at the foot of a holder card that rests on it — its labels, Community's
- *  address count, the unbonding queue (user, 2026-12-07: "don't show in tabs and just once at the
- *  bottom of the card"). */
-export function SourceCredit() {
+/** A Source's words: the protocol's own source and DAGScan as links, in the link language; the
+ *  metagraphs' snapshot records as plain words (they are read off the block explorer's API). */
+function SourceWords({ source }: { source: HolderSource }) {
+  if (source === "dagscan") return <DagscanLink />;
+  if (source === "records") return <span>Snapshot records</span>;
   return (
-    <Foot>
-      <FootRow label="Source" value={<DagscanLink />} mono={false} />
-    </Foot>
+    <a href={TESSELLATION_SOURCE} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline focus-visible:underline">
+      Tessellation
+      <ExternalLink aria-hidden className="size-3" />
+    </a>
+  );
+}
+
+/** THE HOLDER'S SOURCE, A FACT ROW ON EVERY HOLDERS CARD (user, 2026-12-11: the foot's credit "looks tiny
+ *  and should also be in every holders card content, the site should be right aligned"): what placed its
+ *  wallets (`holderCards.holderSources`), each on its own line, right-aligned like every fact's value.
+ *  Nothing when no source applies. */
+export function HolderSourceFact({ sources }: { sources: readonly HolderSource[] }) {
+  if (!sources.length) return null;
+  return (
+    <Fact label="Source">
+      <span className="inline-flex flex-col items-end gap-0.5">
+        {sources.map((s) => <SourceWords key={s} source={s} />)}
+      </span>
+    </Fact>
   );
 }
 

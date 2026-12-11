@@ -6,8 +6,8 @@ import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { CommunityStakeSection } from "@/components/inspector/supplyCards/StakingParts";
-import { BridgeChains, LABEL_CREDITED, LabelTable, SourceCredit, SplitBar, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
-import { bracketHoldings, bracketTanks, groupStaked, exchangeRows, lockedWallets, metagraphRows, mintShareOf, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type StakeFacts, type Unread } from "@/src/data/holderCards";
+import { BridgeChains, HolderSourceFact, LabelTable, SplitBar, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
+import { bracketHoldings, bracketTanks, groupStaked, exchangeRows, holderSources, lockedWallets, metagraphRows, mintShareOf, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type StakeFacts, type Unread } from "@/src/data/holderCards";
 import { communityAddresses, type HolderPartition } from "@/src/data/holderGroups";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import { DISAGREE_WORDS, boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
@@ -32,7 +32,8 @@ import { dagAmount, percentWords } from "@/src/util/format";
 //     the split bar's words (user, 2026-12-10). STAKED STANDS ON EVERY CARD (user, 2026-12-11: "Always show
 //     staked section in the holders card, just use the 0 option"): a holder with no staked tank — Exchanges,
 //     Locked — states its wallets' measured stake, or a zero, as "Nothing staked";
-//   · DAGScan named ONCE, at the foot, as its website (`SourceCredit` — "just once at the bottom").
+//   · its SOURCE as the last fact, on every card (`HolderSourceFact`, user 2026-12-11: the foot's DAGScan
+//     credit was "tiny" and on some cards only): what placed its wallets, right-aligned.
 // Every amount comes from `tankReadings`, the one reading the plant's levels, labels and explorer rows
 // are drawn from, and every breakdown from the one partition (`src/data/holderCards.ts`), so the card
 // and the scene can never disagree. Rule 10, in four states: a reading not landed is the stars; a tank
@@ -210,7 +211,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
   const supply = useSupplyStocks("Vessel card");
   const holders = supply?.holders ?? null;
   const readings = tankReadings(supply?.stocks ?? null, holders);
-  const credit = holders?.labelsOk === true && LABEL_CREDITED.has(id);
+  const sources = holderSources(id, holders?.labelsOk === true);
   const absent = absentWords(id, supply);
   const h = holdingOf(id, readings, holders, absent);
   // LOCKED is one tank with no stake (its addresses can neither spend nor stake): its split bar is the
@@ -259,12 +260,12 @@ export default function VesselBody({ id }: { id: PlantId }) {
           <div className="mt-1.5">{locked ? NOTHING_STAKED : stake && <StakeSection s={stake} />}</div>
         </>
       )}
-      {dated && (
+      {(dated || sources.length > 0) && (
         <FactGroup className="mt-2.5">
-          <Fact label="Wallets read"><Stamp ms={walletsAt} /></Fact>
+          {dated && <Fact label="Wallets read"><Stamp ms={walletsAt} /></Fact>}
+          <HolderSourceFact sources={sources} />
         </FactGroup>
       )}
-      {credit && <SourceCredit />}
     </>
   );
 }
