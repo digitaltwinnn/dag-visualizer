@@ -575,10 +575,9 @@ row and the open lane in `CARD_TAB_PANEL`, the schema and signer tables framed a
 (`CARD_TABLE`, `TABLE_ROW`, `TABLE_HEAD`). Its JSON well scrolls sideways only — `overscroll-y-auto`
 over `.slim-scroll`'s `contain`, which held the vertical wheel and kept the pane from scrolling.
 
-**The phone's tour hand-over opens the Explore sheet after the dock bar** (2026-11-23,
-`HANDOVER_SHEET_AT_MS`): 700 ms after the tour ends, once the bar has faded back in, on a 1.2 s even
-grow; the phone's pulses wait for the grown sheet. Opened at once it grew out of a half-faded bar
-through the end's heavy frames.
+**The phone's tour hand-over opens no sheet** (user, 2026-12-11: "After intro, don't open the bottom
+section on the phone"; it opened the Explore sheet from 2026-11-03): the phone lands on the live view
+with its dock closed, and the hand-over pulses the dock bar alone.
 
 **The phone's cleared stage** (`PhoneSceneYield` in `RailShade.tsx`, `html[data-scene-deep]` in
 globals.css; user, 2026-11-23: the phone has no scene mode, so "if the bottom section is collapsed,
@@ -2628,8 +2627,8 @@ ladder has no rung under a holder, so they commit nothing, pair with nothing and
 `ladderLevels` lists nothing for the level; a wallet not read has no figure and no bar, a floor says
 "at least" in the tag. The crumbs release the holder (`plantClearActions`).
 
-**The band** (`vitals/SupplyCells.tsx`) holds four cells — SUPPLY, INFLATION, MINTED and FEES (user,
-2026-12-07). INFLATION (over FEES ÷ MINT: "show inflation … (data must be accurate, no approximation).
+**The band** (`vitals/SupplyCells.tsx`) holds four cells — INFLATION, MINTED, FEES and SUPPLY (user,
+2026-12-11: "Inflation as 1st vitals, supply as last"; Supply led from 2026-12-07). INFLATION (over FEES ÷ MINT: "show inflation … (data must be accurate, no approximation).
 Otherwise, just a large number") is the Issued and removed card's `monthInflation` as the large figure
 (`inflationFigure`) with "a year" beside it (user, same day: "to avoid confusion", "not under but next to
 it"), and "Based on last 30-day issuance" under them. NO TRENDLINE: the store keeps past fees but no
