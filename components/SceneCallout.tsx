@@ -49,7 +49,7 @@ import { blockReadOf } from "@/src/data/blockReads";
 import { getBlockWindow, onBlockWindow } from "@/src/data/pastWindow";
 import { REGISTER_MEASURES, dataUpdatesOf } from "@/src/data/ledgerMeasure";
 import { carriesData } from "@/src/engine/domain/dataMark";
-import { calloutSubject, plantCalloutSubject, type CalloutSubject } from "@/src/engine/domain/calloutSubjects";
+import { calloutSubject, plantCalloutSubject, plantSubjectKey, type CalloutSubject } from "@/src/engine/domain/calloutSubjects";
 import { REGISTER_ICONS } from "@/components/icons";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
 import { blockLead } from "@/components/inspector/blockLead";
@@ -746,7 +746,7 @@ export default function SceneCallout() {
     // The box leads, and a fold keeps the committed subject's label (`plantCalloutSubject`, every view's rule).
     const id = plantCalloutSubject(boxedCard, plantBracket === "deck" ? "deck" : holderOf(plantBracket, plantPart));
     if (id) {
-      const head = { key: `plant|${id}`, eyebrow: plantKind(id), title: plantName(id), ring: UNOWNED_HUE, mark: { icon: iconForPlant(id), hue: UNOWNED_HUE } };
+      const head = { key: plantSubjectKey(id), eyebrow: plantKind(id), title: plantName(id), ring: UNOWNED_HUE, mark: { icon: iconForPlant(id), hue: UNOWNED_HUE } };
       if (id === "deck") {
         // Issued and removed: the card's own title, the net inflation, and under it what the last 30
         // days issued and removed (`supplyMonth`, the card's own reading); reading until it lands.

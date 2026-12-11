@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calloutSubject, plantCalloutSubject, type CalloutSubjectInput } from "./calloutSubjects";
+import { calloutSubject, plantCalloutSubject, plantOfSubjectKey, plantSubjectKey, type CalloutSubjectInput } from "./calloutSubjects";
 
 // THE SNAPSHOTS VIEW'S ONE SCENE LABEL, as one decision both owners consult (2026-11-07; one label
 // since 2026-11-08 — user: "Two callouts is too much … 1 callout that relates to the subject").
@@ -80,5 +80,16 @@ describe("plantCalloutSubject — the Supply view keeps every view's rule: fold 
     expect(plantCalloutSubject(null, null)).toBeNull();
     expect(plantCalloutSubject("supply", null)).toBeNull();
     expect(plantCalloutSubject("notes", null)).toBeNull();
+  });
+});
+
+describe("the plant subject's key", () => {
+  it("round-trips a plant subject through the label's data-subject", () => {
+    for (const id of ["deck", "community", "liq.treasury", "locked"] as const) expect(plantOfSubjectKey(plantSubjectKey(id))).toBe(id);
+  });
+  it("names no plant subject for another view's key or none", () => {
+    expect(plantOfSubjectKey(null)).toBeNull();
+    expect(plantOfSubjectKey("global|7439773")).toBeNull();
+    expect(plantOfSubjectKey("deck")).toBeNull();
   });
 });

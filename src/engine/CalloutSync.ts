@@ -9,13 +9,12 @@ import { R as GEO_R, LAND_H, latLonToVec3 } from "./domain/geoLayout";
 import { ledgerLens } from "@/src/data/ledgerStory";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
 import { glideMix } from "./domain/calloutGlide";
-import type { CalloutSubject } from "./domain/calloutSubjects";
+import { plantOfSubjectKey, type CalloutSubject } from "./domain/calloutSubjects";
 import type { SceneCtx } from "./scene/SceneContext";
 import type { Globe } from "./scene/Globe";
 import type { LedgerView } from "./scene/views/LedgerView";
 import type { HyperView } from "./scene/views/HyperView";
 import type { SupplyView } from "./scene/views/SupplyView";
-import type { PlantId } from "./domain/plantLayout";
 
 // THE SUBJECT CALLOUT'S PER-FRAME PLACEMENT, lifted out of Engine.ts (2026-08-31).
 //
@@ -162,6 +161,10 @@ export class CalloutSync {
       (!this.h.flyingNow() || this.h.sameSubjectFlight());
     const phone = breakpointOf(window.innerWidth) === "phone";
     const v = this._calloutV;
+    // THE SUPPLY PLANT ANCHORS WHAT THE LABEL NAMES — the Snapshots view's rule: the component decides
+    // the subject from the boxed card and writes its key to `data-subject` (`plantSubjectKey`); this
+    // reads it once a frame, so the words and the point are one decision.
+    const plant = this._plant = this.h.mode === "supply" ? plantOfSubjectKey(subj) : null;
     const on =
       allowed &&
       (this.h.mode === "geo"
@@ -169,12 +172,12 @@ export class CalloutSync {
         : this.h.mode === "ledger"
           ? this._ledgerCalloutAnchor(v)
           : this.h.mode === "supply"
-            ? this._plantCalloutAnchor(subj, v)
+            ? plant != null && this.h.plant.calloutAnchor(plant, v)
             : this._hyperCalloutAnchor(v)) &&
       // The global snapshot's label HANGS below its bar where the strip has room (design A,
       // 2026-10-03: standing up from the floor it covered the ribbons); Issued and removed CROWNS
       // the line between its two circles (`SupplyView.calloutCrowns`); every other subject stands.
-      this._placeCallout(el, v, this.h.mode === "ledger" && this._subject === "global", phone, this.h.mode === "supply" && this._plantCalloutCrowns(subj));
+      this._placeCallout(el, v, this.h.mode === "ledger" && this._subject === "global", phone, plant != null && this.h.plant.calloutCrowns(plant));
     // The multi-leader fans from the panel's corner, so a phone (no panel) draws none.
     // A glide the label is hidden through (the commit's flight began a frame after the change) ends,
     // and the label draws in fresh where it reappears.
@@ -190,18 +193,8 @@ export class CalloutSync {
     if (el.dataset.on !== flag) el.dataset.on = flag;
   }
 
-  /** THE SUPPLY PLANT ANCHORS WHAT THE LABEL NAMES — the Snapshots view's rule: the component decides
-   *  the subject from the boxed card and writes it to `data-subject` as `plant|<id>`; this reads it, so
-   *  the words and the point are one decision. */
-  private _plantCalloutAnchor(subj: string | null, v: THREE.Vector3): boolean {
-    if (subj == null || subj.slice(0, 6) !== "plant|") return false;
-    return this.h.plant.calloutAnchor(subj.slice(6) as PlantId, v);
-  }
-
-  /** Whether the plant subject the label names stands centred over its anchor (`calloutCrowns`). */
-  private _plantCalloutCrowns(subj: string | null): boolean {
-    return subj != null && subj.slice(0, 6) === "plant|" && this.h.plant.calloutCrowns(subj.slice(6) as PlantId);
-  }
+  /** The plant subject this frame's label names (`plantOfSubjectKey`), null outside the plant. */
+  private _plant: ReturnType<typeof plantOfSubjectKey> = null;
 
   // The glide's state: the subject identity last seen, and when the running glide began (−1: none).
   // It starts from `_placedX/_placedY`, the anchor as last drawn.
@@ -397,7 +390,7 @@ export class CalloutSync {
     // Hyper's node reaches its other layer beads; the Supply plant's subject its other parts
     // (`SupplyView.calloutLegs`: Removed for Issued and removed, a holder's staked tank).
     const hyper = this.h.mode === "hyper" && this._calloutNodeAnchor;
-    const plantId = this.h.mode === "supply" && this._subjKey != null && this._subjKey.slice(0, 6) === "plant|" ? (this._subjKey.slice(6) as PlantId) : null;
+    const plantId = this._plant;
     const want = r != null && (hyper || plantId != null);
     if (!want && this._mlegShown === 0 && this._mlegHost === el) return;
     if (this._mlegHost !== el) {
