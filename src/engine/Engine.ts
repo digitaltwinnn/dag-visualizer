@@ -32,12 +32,13 @@ import { readSceneColors, type SceneColors, LIGHT_LOOK } from "./sceneColors";
 import { setNodeDimTarget, setNodeEnv } from "./scene/objects/NodeFabric";
 import { THEME_KEY, parseThemePref, resolveTheme, type Theme } from "@/src/theme/resolve";
 import { PITCH_PLAY, VIEW_POLICIES, type ViewPolicy } from "./domain/viewPolicy";
+import { glassFirm } from "./domain/glassFirm";
 import { sceneFeeds } from "./domain/sceneFeeds";
 import { liveArrivals } from "./domain/arrivals";
 import { BRIEFING_COVER, BRIEFING_PACE, BRIEFING_RELEASE_MS, BRIEFING_SETTLE_MS, liftSettling } from "./domain/briefing";
 import { SHEET_SHIFT_K, chromeShiftPx, sheetShiftPx, stripShiftPx } from "./domain/sheetShift";
 import { ChromeBounds } from "./ChromeBounds";
-import { FOCI, HOLDER_FIT, HOLDER_FIT_TALL, PLANT_FIT, nodeFraming, cohortFraming, trendFocusPush, trendFit, panRise, plantFit } from "./domain/cameraRig";
+import { FOCI, restOrbit, HOLDER_FIT, HOLDER_FIT_TALL, PLANT_FIT, nodeFraming, cohortFraming, trendFocusPush, trendFit, panRise, plantFit } from "./domain/cameraRig";
 import { elevationCap, isDrag, orbitAbout, orbitAllowed, orbitAngles } from "./domain/subjectOrbit";
 import { countryFraming } from "./domain/countryShape";
 import { R as GEO_R, LAND_H } from "./domain/geoLayout";
@@ -465,6 +466,11 @@ export class Engine {
   // The running flight moves the camera but not the subject (the rails toggle's lean, the
   // aspect re-frame) — CalloutSync keeps the label up through it instead of the flight blackout.
   private _sameSubjectFlight = false;
+  // THE CARD GLASS FIRMS AS THE CAMERA CLOSES IN (user, 2026-12-11; `domain/glassFirm`): each view's
+  // resting distance as its rest pose was last FLOWN (every lever composed in), recorded by
+  // `_resolveFocus` when the walk lands on the `all` rung; and the last value written to the page.
+  private readonly _restDist: Partial<Record<View3D, number>> = {};
+  private _glassNear = -1;
   private _onControlsStart = () => {
     // A user gesture CLAIMS the camera (2026-09-11): any orbit/dolly marks the pose as freely
     // held, and the SCENE⇄HUD toggle then leaves the camera alone (see the railsHidden branch)
@@ -2250,9 +2256,14 @@ export class Engine {
     };
     const rungs = LADDERS[this.mode];
     const start = from ? rungs.findIndex((r) => r.level === from) : 0;
+    const seq = this.cam.seq;
     for (let i = Math.max(start, 0); i < rungs.length; i++) {
       const rung = rungs[i];
-      if (rung.active(sel) && this._resolvers[rung.resolver]()) return;
+      if (rung.active(sel) && this._resolvers[rung.resolver]()) {
+        // The rest pose flew: its destination is the view's resting distance from now on.
+        if (rung.level === "all" && this.cam.seq !== seq) this._restDist[this.mode] = this.cam.destDistance;
+        return;
+      }
     }
   }
 
@@ -2415,6 +2426,7 @@ export class Engine {
       this._deriveFrames();        // staging plane from the SETTLED camera + rotation
       this._writeScene(dt, zoomedIn); // morph/alphas/visibility/view updates/DoF — reads only settled state
       this._publishMotion();       // one boolean for the HUD: is anything above still moving?
+      this._publishGlass();        // the card glass firms as the camera closes in
       this.ctx.renderFrame();
       if (this._onReady) {
         const cb = this._onReady;
@@ -2594,6 +2606,23 @@ export class Engine {
    *  structural move), the controls' drag, and the trend stack's ease (the re-deal, a page, a
    *  re-rank) where the view has a stack. Written on EDGES only, so the steady state costs a
    *  boolean compare. */
+  /** Writes `--glass-near` (0…1, `domain/glassFirm`) to the page when it moves by a step, so the
+   *  card glass firms as the camera closes in on the subject. Zero allocation; a DOM write only on
+   *  a change. Views with no canvas, and a view whose rest pose has not flown yet, rest at the
+   *  stock resting orbit's reference (FOCI) — 0 at rest either way. */
+  private _publishGlass(): void {
+    const m = this.mode;
+    let near = 0;
+    if (is3D(m) && VIEW_POLICIES[m].canvas) {
+      const dist = this.ctx.camera.position.distanceTo(this.ctx.controls.target);
+      near = glassFirm(dist, this._restDist[m] ?? restOrbit(m));
+    }
+    const q = Math.round(near * 50) / 50;
+    if (q === this._glassNear) return;
+    this._glassNear = q;
+    document.documentElement.style.setProperty("--glass-near", String(q));
+  }
+
   private _publishMotion(): void {
     const st = useStore.getState();
     const moving =

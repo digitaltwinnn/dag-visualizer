@@ -1839,9 +1839,14 @@
        family: `--panel`'s white glass ink (252, 253, 255) at THIS recipe's own raised alphas
        (0.88/0.82), not `--panel`'s own (lower) alphas — the raise here was for legibility over a
        busy scene and applies to both grounds equally. */
+    /* THE GLASS FIRMS AS THE CAMERA CLOSES IN (user, 2026-12-11: "decrease the transparency when we
+       zoom", "zoom-based"): `--glass-near` (0 at a view's resting distance, 1 well inside it) is the
+       Engine's (`domain/glassFirm`), and lifts each stop toward 0.97 dark / 0.98 paper, so busy scene
+       detail spreading under a card on a zoom never runs behind its text. At rest it is 0 and the
+       recipe below is unchanged. */
     background: linear-gradient(180deg,
-      light-dark(rgba(246, 247, 250, 0.94), rgba(20, 26, 46, 0.88)),
-      light-dark(rgba(246, 247, 250, 0.94), rgba(10, 14, 28, 0.82))); /* light: Print — a near-opaque SHEET one step above the plate (0.97 against 0.955), never white: a white card on the plate read as a cut-out floating over the page (user, 2026-10-09). The glass idiom is dark's */
+      light-dark(rgba(246, 247, 250, calc(0.94 + 0.04 * var(--glass-near, 0))), rgba(20, 26, 46, calc(0.88 + 0.09 * var(--glass-near, 0)))),
+      light-dark(rgba(246, 247, 250, calc(0.94 + 0.04 * var(--glass-near, 0))), rgba(10, 14, 28, calc(0.82 + 0.15 * var(--glass-near, 0))))); /* light: Print — a near-opaque SHEET one step above the plate (0.97 against 0.955), never white: a white card on the plate read as a cut-out floating over the page (user, 2026-10-09). The glass idiom is dark's */
     border: 1px solid var(--border);
     border-radius: var(--radius);
     backdrop-filter: blur(14px);
