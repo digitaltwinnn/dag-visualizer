@@ -133,16 +133,17 @@ const SIGN: Readonly<{ op: number }> = { op: 0.9 };
 const SLAB_H = 0.25;
 /** THE FLOW'S FRAME (user, 2026-12-11: "issues -> removed is a ecosystem so that gets the frame"): one
  *  DOTTED, axis-aligned boundary round everything the mint and the fees touch (`plantFit.flowFrameBox`),
- *  in the words' ink at `op` of the legend's alpha, its dots `dash` long and `gap` apart (world units).
+ *  at `op` of the legend's alpha, its dots `dash` long and `gap` apart (world units).
  *  The stack — the Bridge, Exchanges, Locked — stands outside it, unframed: unrelated to the flow and to each other.
- *  Furniture — never picked, never emphasised. */
-const FLOW_FRAME_LOOK: Readonly<{ op: number; opPaper: number; inkPaper: number; dash: number; gap: number }> = { op: 0.55, opPaper: 1, inkPaper: 0.45, dash: 0.16, gap: 0.34 };
-/** THE FRAME ON PAPER (user, 2026-12-11: "the frame line in light mode is too thin, make it a bit more
- *  visible"): a GL line is one device pixel on every ground, so on paper it is carried by its ink alone —
- *  at full opacity (`opPaper`) and `inkPaper` of the way from the words' ink to the foreground, where
- *  dark keeps the words' ink at `op`. */
+ *  Furniture — never picked, never emphasised, and never animated (a moving frame would compete with the
+ *  beads, the plant's one moving reading). */
+const FLOW_FRAME_LOOK: Readonly<{ op: number; ink: number; inkPaper: number; dash: number; gap: number }> = { op: 1, ink: 0.35, inkPaper: 0.65, dash: 0.22, gap: 0.26 };
+/** THE FRAME IS CARRIED BY ITS INK (user, 2026-12-11: "the frame line in light mode is too thin, make it a
+ *  bit more visible", then "Make the dotted square a bit more visible"): a GL line is one device pixel on
+ *  every ground, so opacity has nothing left to give — the line runs at full opacity, `ink` (dark) or
+ *  `inkPaper` of the way from the words' ink to the foreground, its dots longer than its gaps. */
 const frameInk = (colors: SceneColors): number =>
-  isLightGround(colors) ? _frameC.setHex(wordInk(colors)).lerp(_frameFg.setHex(colors.fg), FLOW_FRAME_LOOK.inkPaper).getHex() : wordInk(colors);
+  _frameC.setHex(wordInk(colors)).lerp(_frameFg.setHex(colors.fg), isLightGround(colors) ? FLOW_FRAME_LOOK.inkPaper : FLOW_FRAME_LOOK.ink).getHex();
 const _frameC = new THREE.Color(), _frameFg = new THREE.Color();
 
 /** One drawn unit the emphasis reaches (`plantEmphasis.PlantUnit`): a tank, a bracket's pick slab, a pipe
@@ -1053,7 +1054,7 @@ export class SupplyView implements SceneView {
     this._dirty = false;
     const a = this._furnA, la = this._fades.alpha, pa = this._pipeA;
     for (const sg of this._signs) (sg.material as THREE.MeshBasicMaterial).opacity = SIGN.op * la;
-    if (this._frameLine) (this._frameLine.material as THREE.LineDashedMaterial).opacity = (this._light ? FLOW_FRAME_LOOK.opPaper : FLOW_FRAME_LOOK.op) * la;
+    if (this._frameLine) (this._frameLine.material as THREE.LineDashedMaterial).opacity = FLOW_FRAME_LOOK.op * la;
     // A STAKED TANK'S LOCK ANSWERS ITS TANK (user, 2026-12-08: "dim/highlight the lock icon as well"):
     // it steps back with the vessel's presence and turns from the words' ink to the accent with its
     // eased focus, the vessel's own two channels — so a lit holder's lock lights with it.

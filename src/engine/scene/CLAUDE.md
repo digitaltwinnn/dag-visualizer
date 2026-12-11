@@ -961,10 +961,11 @@ words, so a ruling that moves a pipe gets a test that says so.
   user 2026-12-11: "left dotted line looks different") and never picks or emphasises it: furniture. Exchanges
   stands well past the frame's right edge (`LIQ_X.exchanges`, 22.2 world — at 15.5 the edge met its tank, at
   16.6 its slab still touched the line on screen, user: "it touches the line"); on the phone the frame ends
-  above the stack's row. The camera's fit box holds the frame. **On paper the line is carried by its ink**
-  (`frameInk`, and the view's cached `_light` for `FLOW_FRAME_LOOK.opPaper` / `inkPaper`; user: "the frame line in light mode is
-  too thin"): a GL line is one device pixel on every ground, so there it runs at full opacity, part-way from
-  the words' ink to the foreground.
+  above the stack's row. The camera's fit box holds the frame. **The line is carried by its ink** (`frameInk`; user: "the frame
+  line in light mode is too thin", then 2026-12-11 "Make the dotted square a bit more visible"): a GL line is
+  one device pixel on every ground, so it runs at full opacity, part-way from the words' ink to the
+  foreground (`FLOW_FRAME_LOOK.ink` dark, `inkPaper` paper), its dots longer than its gaps. It does not move:
+  a marching or breathing frame would compete with the beads, the plant's one moving reading.
 - **"Burn" is identifiers-only**: the protocol has no burn operation (`src/data/CLAUDE.md`, "The supply"),
   so nothing in the scene is a flame and the out terminal is "Removed".
 
