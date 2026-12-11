@@ -386,16 +386,16 @@ export class PlantPipes<E> {
       const proxy = this._proxy(st.run[0], st.run[1], id) ?? undefined;
       this.pieces.push({ serves: st.serves, tube, mat: sm, of: pipe, lit: true, proxy, run: st.run });
     }
-    // THE FUNNELS (`FUNNEL`): where this pipe pours into a tank from above, an open cone in the tank's
-    // mouth, its mouth `lip` over the rim and its neck a fitting wide, in its own glass, standing and
-    // lighting with the tank it serves like a stub.
+    // THE FUNNELS (`FUNNEL`): where this pipe pours into a tank from above, an open cone standing over the
+    // tank's mouth, its neck `up` over the rim and a fitting wide, in its own plain glass (no fitting's
+    // extra fill: it is quiet), standing and lighting with the tank it serves like a stub.
     for (const f of this._layout?.funnels ?? []) {
       if (f.pipe !== pipe) continue;
       const fg = new THREE.CylinderGeometry(FUNNEL.r, FITTING_R, FUNNEL.h, 24, 1, true); // event-time
       this._geo.push(fg);
       const fm = vesselGlass(this._keyDir);
-      const cone = this._fitting(new THREE.Mesh(fg, fm)); // event-time
-      cone.position.set(f.at[0], f.at[1] + FUNNEL.lip - FUNNEL.h / 2, f.at[2]);
+      const cone = new THREE.Mesh(fg, fm); // event-time
+      cone.position.set(f.at[0], f.at[1] + FUNNEL.up + FUNNEL.h / 2, f.at[2]);
       cone.renderOrder = 2;
       cone.visible = false;
       this._group.add(cone);

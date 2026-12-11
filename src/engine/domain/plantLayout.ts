@@ -280,10 +280,11 @@ const FEE_DY = 0.32, FEE_RISE = 1.6;
 const FEE_COM_OFF = 0.6, FEE_COM_SPREAD = 0.14;
 /** IN AND OUT READ APART AT THE TANK (user, 2026-12-11: "just make the output tubes go in a bit deeper
  *  than the input tubes and give those inputs a funnel of some sorts"): on the wide plant a mint line
- *  POURS IN through a FUNNEL in its tank's mouth — `r` its mouth's radius, `h` its height, its mouth
- *  `lip` over the rim, its neck a fitting's width — and a fee line STARTS `FEE_DIP` under the rim, deeper
- *  than the funnel reaches, so its bead rises out of the tank. */
-export const FUNNEL = { r: 0.32, h: 0.42, lip: 0.06 } as const;
+ *  POURS IN through a FUNNEL standing over its tank's mouth — `r` its mouth's radius, `h` its height,
+ *  its neck `up` over the rim (user, same evening: "a bit more subtle, and moved up slightly so they are
+ *  not hidden by the rim but sit above it"), its neck a fitting's width, in the pipe's plain glass — and
+ *  a fee line STARTS `FEE_DIP` under the rim, so its bead rises out of the tank. */
+export const FUNNEL = { r: 0.24, h: 0.3, up: 0.06 } as const;
 export const FEE_DIP = 0.8;
 
 /** EVERY FITTING'S RADIUS (world units): a tee's and an elbow's sleeve, and the fee collector's. */

@@ -110,7 +110,7 @@ describe("plantLayout", () => {
     // Each from its OWN port in the tank's mouth, `FEE_DIP` under the rim (it draws from inside the tank,
     // deeper than a mint line's funnel reaches): the lines stand apart at the tank and meet only at the Output.
     const top = L.anchors.get("liq.metagraphs")!;
-    expect(FEE_DIP).toBeGreaterThan(FUNNEL.h - FUNNEL.lip);
+    expect(FEE_DIP).toBeGreaterThan(0);
     const ports = ["dor", "ded"].map((net) => L.pipes.get(`fee.${net}`)![0]);
     for (const p of ports) {
       expect([p[1], p[2]]).toEqual([top[1] - FEE_DIP, top[2]]);
@@ -434,8 +434,10 @@ describe("plantLayout", () => {
     for (const f of L.funnels) {
       const tank = L.tanks.find((t) => t.id === f.serves[0])!;
       expect(f.serves).toHaveLength(1);
-      // On the rim, its mouth inside the vessel's round wall.
+      // At the line's end on the rim, the funnel standing OVER it (not hidden by the rim), its mouth
+      // inside the vessel's round wall.
       expect(f.at[1]).toBe(tank.y + tank.h);
+      expect(FUNNEL.up).toBeGreaterThan(0);
       expect(Math.hypot(f.at[0] - tank.x, f.at[2] - tank.z) + FUNNEL.r).toBeLessThan(tank.w / 2);
       if (f.pipe !== "drop.delegators") expect(f.at).toEqual(L.pipes.get(f.pipe)!.at(-1));
     }
