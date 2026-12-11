@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { isLightGround, type SceneColors } from "../../sceneColors";
+import { canvasPlane, disposeCanvasPlane } from "./TextLabel";
 
 // THE SUPPLY PLANT'S SIGNS (user, 2026-12-04: the groups' and shelves' names "as html/css looks too
 // detached and attract too much attention … put team, exchanges etc into the scene"). Furniture text
@@ -37,20 +38,10 @@ const W = 512 * SS, H = 64 * SS;
  *  large and next to the container"): lucide's `lock`, the app's one glyph set, `size` world units square
  *  centred at (`x`, `y`, `z`), white ink tinted by the material like every sign, at `LOCK_STROKE`. */
 export function makeLock(colors: SceneColors, x: number, y: number, z: number, size: number): THREE.Mesh {
-  const c = document.createElement("canvas");
-  c.width = c.height = LOCK_CANVAS;
-  const tex = new THREE.CanvasTexture(c);
-  tex.minFilter = THREE.LinearFilter;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(size, size),
-    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(wordInk(colors)), transparent: true, depthWrite: false, toneMapped: false }),
-  );
+  const { mesh, canvas: c } = canvasPlane(LOCK_CANVAS, LOCK_CANVAS, size, size, { color: new THREE.Color(wordInk(colors)), toneMapped: false });
   mesh.position.set(x, y, z);
   mesh.renderOrder = 4;
-  const ctx = c.getContext("2d")!;
-  drawLock(ctx, LOCK_CANVAS * 0.08, LOCK_CANVAS / 2, LOCK_CANVAS * 0.84, isLightGround(colors) ? LOCK_STROKE.paper : LOCK_STROKE.dark);
-  tex.needsUpdate = true;
+  drawLock(c.getContext("2d")!, LOCK_CANVAS * 0.08, LOCK_CANVAS / 2, LOCK_CANVAS * 0.84, isLightGround(colors) ? LOCK_STROKE.paper : LOCK_STROKE.dark);
   return mesh;
 }
 const LOCK_CANVAS = 128 * SS;
@@ -86,18 +77,9 @@ export function makeSign(colors: SceneColors, text: string, x: number, y: number
   return mesh;
 }
 
-/** The plane every sign is drawn on: a `W`×`H` canvas, mipmapped, tinted by the ground's word ink. */
+/** The plane every sign is drawn on: a `W`×`H` canvas plane, tinted by the ground's word ink. */
 function signMesh(colors: SceneColors, height: number): THREE.Mesh {
-  const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
-  const tex = new THREE.CanvasTexture(c);
-  tex.minFilter = THREE.LinearFilter;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(height * (W / H), height),
-    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(wordInk(colors)), transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
-  );
+  const { mesh } = canvasPlane(W, H, height * (W / H), height, { color: new THREE.Color(wordInk(colors)), depthTest: false, toneMapped: false });
   mesh.renderOrder = 4;
   return mesh;
 }
@@ -143,16 +125,7 @@ export function setSignText(mesh: THREE.Mesh, text: string): void {
  *  tinted by the material, like every sign; its words are written by `setPanelText`, only when they
  *  change. */
 export function makePanel(colors: SceneColors, x: number, y: number, z: number, w: number, h: number, type = 1): THREE.Mesh {
-  const c = document.createElement("canvas");
-  c.width = Math.round(PANEL_PX * (w / h));
-  c.height = PANEL_PX;
-  const tex = new THREE.CanvasTexture(c);
-  tex.minFilter = THREE.LinearFilter;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, h),
-    new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(wordInk(colors)), transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
-  );
+  const { mesh, canvas: c } = canvasPlane(Math.round(PANEL_PX * (w / h)), PANEL_PX, w, h, { color: new THREE.Color(wordInk(colors)), depthTest: false, toneMapped: false });
   mesh.position.set(x, y - h / 2, z);
   mesh.renderOrder = 4;
   // `type`: the figures' size as a multiple of the shipped fractions (`PANEL_LOOK`).
@@ -247,9 +220,5 @@ export function retintSign(mesh: THREE.Mesh, colors: SceneColors): void {
 }
 
 export function disposeSign(mesh: THREE.Mesh): void {
-  const m = mesh.material as THREE.MeshBasicMaterial;
-  m.map?.dispose();
-  m.dispose();
-  mesh.geometry.dispose();
-  mesh.removeFromParent();
+  disposeCanvasPlane(mesh);
 }

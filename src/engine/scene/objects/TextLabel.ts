@@ -12,32 +12,45 @@ import * as THREE from "three";
 // the CALLER owns orientation and placement. Event-time only (one canvas per label); dispose
 // geometry, material and map when rebuilt.
 export function makeTextLabel(toneCss: string, text: string, height: number, weight = 400): THREE.Mesh {
-  const c = document.createElement("canvas");
   const SS = 2;
-  c.width = 512 * SS;
-  c.height = 64 * SS;
+  const { mesh, canvas: c } = canvasPlane(512 * SS, 64 * SS, height * 8, height, {});
   const ctx = c.getContext("2d")!;
   ctx.font = `${weight} ${26 * SS}px system-ui, -apple-system, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = toneCss;
   ctx.fillText(text, c.width / 2, c.height / 2 + 2 * SS);
-  const tex = new THREE.CanvasTexture(c);
-  tex.minFilter = THREE.LinearFilter;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const w = height * (c.width / c.height);
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, height),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
-  );
   mesh.renderOrder = 2;
   return mesh;
 }
 
 /** Dispose a label built above — geometry, material and its canvas texture. */
 export function disposeTextLabel(mesh: THREE.Mesh): void {
+  disposeCanvasPlane(mesh);
+}
+
+/** THE CANVAS PLANE every scene word stands on — the edge labels, the gather legend, the plant's signs,
+ *  tags and lock (structural review, 2026-12-11: four copies of these lines had grown): a `pxW`×`pxH`
+ *  canvas on a `w`×`h` plane in XY facing +Z, its texture sampled linearly (no mipmaps — they blurred
+ *  shrunk words lighter) in sRGB, on a transparent `MeshBasicMaterial` that writes no depth, `mat` its
+ *  own settings (a tint, `depthTest`, `toneMapped`). The caller paints the canvas — a later repaint sets
+ *  the map's `needsUpdate` — and owns placement and render order. Event-time. */
+export function canvasPlane(pxW: number, pxH: number, w: number, h: number, mat: THREE.MeshBasicMaterialParameters): { mesh: THREE.Mesh; canvas: HTMLCanvasElement } {
+  const canvas = document.createElement("canvas");
+  canvas.width = pxW;
+  canvas.height = pxH;
+  const map = new THREE.CanvasTexture(canvas);
+  map.minFilter = THREE.LinearFilter;
+  map.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...mat, map }));
+  return { mesh, canvas };
+}
+
+/** Dispose a canvas plane — its geometry, material and canvas texture — and take it out of its parent. */
+export function disposeCanvasPlane(mesh: THREE.Mesh): void {
   mesh.geometry.dispose();
-  const mat = mesh.material as THREE.MeshBasicMaterial;
-  mat.map?.dispose();
-  mat.dispose();
+  const m = mesh.material as THREE.MeshBasicMaterial;
+  m.map?.dispose();
+  m.dispose();
+  mesh.removeFromParent();
 }
