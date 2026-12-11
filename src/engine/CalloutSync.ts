@@ -48,6 +48,17 @@ export interface CalloutState {
   sceneCoverB: number;
 }
 
+/** The canvas's box on the page, px. */
+export type CanvasBox = { readonly left: number; readonly top: number; readonly width: number; readonly height: number };
+
+/** Set or clear a boolean `data-*` flag, writing only on a change (a DOM write per frame is a style
+ *  recalc per frame). */
+function setFlag(el: HTMLElement, name: string, on: boolean): void {
+  if ((el.dataset[name] != null) === on) return;
+  if (on) el.dataset[name] = "";
+  else delete el.dataset[name];
+}
+
 /** The engine-side values the anchors need. Bound once — these are stable object refs plus
  *  getters for the handful of things that change per frame. */
 export interface CalloutHost {
@@ -72,6 +83,9 @@ export interface CalloutHost {
    *  off for the arrival wait (user, 2026-09-11: the HUD⇄Scene switch "always redrew" it). */
   sameSubjectFlight(): boolean;
   calloutAllowed(): boolean;
+  /** The canvas's box on the page — the Engine's, measured once per resize: a
+   *  `getBoundingClientRect` per frame forced a layout and allocated a DOMRect (rule 5). */
+  canvasRect(): CanvasBox;
   /** The focused metagraph's hyper group, or null (unlisted/unknown — an honest absence). */
   dofMeta(): { group: THREE.Object3D } | null;
 }
@@ -215,7 +229,7 @@ export class CalloutSync {
   // from the same point with the same flips. Fields, not a returned object (rule 5).
   private _placedX = 0;
   private _placedY = 0;
-  private _placedRect: DOMRect | null = null;
+  private _placedRect: CanvasBox | null = null;
   private _placedFlip = false;
   private _placedDrop = false;
   private _placedCrown = false;
@@ -226,7 +240,7 @@ export class CalloutSync {
     v.applyMatrix4(this.h.ctx.camera.matrixWorldInverse); // world → view (camera looks −z)
     if (v.z > -0.1) return false; // behind (or grazing) the camera plane
     v.applyMatrix4(this.h.ctx.camera.projectionMatrix); // view → NDC (w-divide included)
-    const r = this.h.ctx.renderer.domElement.getBoundingClientRect();
+    const r = this.h.canvasRect();
     let x = r.left + (v.x * 0.5 + 0.5) * r.width;
     let y = r.top + (-v.y * 0.5 + 0.5) * r.height;
     // GLIDING: the label stands between where it was and its subject's anchor this frame (the target
@@ -251,9 +265,9 @@ export class CalloutSync {
     // slid them away.
     const chrome = this.h.chrome.read();
     const bandL = Math.max(r.left + this.st.sceneCoverL, chrome.railL);
-    const bandR = Math.min(r.right - this.st.sceneCoverR, chrome.railR);
+    const bandR = Math.min(r.left + r.width - this.st.sceneCoverR, chrome.railR);
     if (phone) return this._placePhone(el, x, y, r, bandL, bandR);
-    if (el.dataset.phone != null) delete el.dataset.phone;
+    setFlag(el, "phone", false);
     // THE GLOBAL SNAPSHOT'S LABEL HANGS (`calloutHangs`, with its test): below-left of the bar,
     // on the standing label's own diagonal turned half a circle, where the strip under the floor
     // has room for it. Where it has not, the label stands as every callout does.
@@ -279,22 +293,10 @@ export class CalloutSync {
       drop = p.drop;
     }
     el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-    if ((el.dataset.flip != null) !== flip) {
-      if (flip) el.dataset.flip = "";
-      else delete el.dataset.flip;
-    }
-    if ((el.dataset.drop != null) !== drop) {
-      if (drop) el.dataset.drop = "";
-      else delete el.dataset.drop;
-    }
-    if ((el.dataset.hang != null) !== hang) {
-      if (hang) el.dataset.hang = "";
-      else delete el.dataset.hang;
-    }
-    if ((el.dataset.crown != null) !== crown) {
-      if (crown) el.dataset.crown = "";
-      else delete el.dataset.crown;
-    }
+    setFlag(el, "flip", flip);
+    setFlag(el, "drop", drop);
+    setFlag(el, "hang", hang);
+    setFlag(el, "crown", crown);
     this._placedEl = el;
     this._placedX = x;
     this._placedY = y;
@@ -317,20 +319,17 @@ export class CalloutSync {
   }
   /** The phone's placement: the anchor where the subject is and the name beside it, between the
    *  command bar and the dock or open sheet. */
-  private _placePhone(el: HTMLElement, x: number, y: number, r: DOMRect, bandL: number, bandR: number): boolean {
+  private _placePhone(el: HTMLElement, x: number, y: number, r: CanvasBox, bandL: number, bandR: number): boolean {
     this._measurePanel(el);
     if (!this._ppW) return false;
     const bottom = this._phoneBottom() - this.st.sceneCoverB;
     const p = calloutPhoneName(x, y, bandL, bandR, Math.max(r.top, this._freeTop()), bottom, this._ppW);
     if (!p.show) return false;
     el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-    if (el.dataset.phone == null) el.dataset.phone = "";
-    if (el.dataset.hang != null) delete el.dataset.hang;
-    if (el.dataset.drop != null) delete el.dataset.drop;
-    if ((el.dataset.flip != null) !== p.flip) {
-      if (p.flip) el.dataset.flip = "";
-      else delete el.dataset.flip;
-    }
+    setFlag(el, "phone", true);
+    setFlag(el, "hang", false);
+    setFlag(el, "drop", false);
+    setFlag(el, "flip", p.flip);
     // The room on its side: a longer name truncates there rather than running off the screen.
     const room = `${Math.round(p.room)}px`;
     if (el.style.getPropertyValue("--co-name-max") !== room) el.style.setProperty("--co-name-max", room);
@@ -386,7 +385,7 @@ export class CalloutSync {
   private _mlegHost: HTMLElement | null = null;
   private _mlegs: { g: SVGGElement; line: SVGLineElement; ring: SVGCircleElement }[] = [];
   private _mlegShown = 0;
-  private _syncCalloutMulti(el: HTMLElement, ax: number, ay: number, r: DOMRect | null, flip: boolean, drop: boolean, crown: boolean): void {
+  private _syncCalloutMulti(el: HTMLElement, ax: number, ay: number, r: CanvasBox | null, flip: boolean, drop: boolean, crown: boolean): void {
     // Hyper's node reaches its other layer beads; the Supply plant's subject its other parts
     // (`SupplyView.calloutLegs`: Removed for Issued and removed, a holder's staked tank).
     const hyper = this.h.mode === "hyper" && this._calloutNodeAnchor;

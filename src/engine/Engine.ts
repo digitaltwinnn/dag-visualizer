@@ -56,7 +56,7 @@ import { snapsAtTick } from "@/src/data/anchorLog";
 // CameraDirector's (see its header).
 import { type Tap, DOUBLE_TAP_SLOP, LONG_PRESS_MS, LONG_PRESS_LINGER_MS, isDoubleTap } from "./domain/tapZoom";
 import { auditInstances, findingKey, type InstanceFinding } from "./scene/instanceAudit";
-import { CalloutSync, type CalloutState } from "./CalloutSync";
+import { CalloutSync, type CalloutState, type CanvasBox } from "./CalloutSync";
 import { Picking } from "./Picking";
 import { TrendStackSync, type TrendStackState } from "./TrendStackSync";
 import { feeLineOfNet, holderOf, plantArrangement, type PlantArrangement, type PlantId } from "./domain/plantLayout";
@@ -130,8 +130,6 @@ const resolveGeo = resolveMissing;
 // Camera presets + framing math + the global CAM_ZOOM dolly all live in ./domain/cameraRig —
 // pure, allocation-free (writes into caller-provided out structs); the Engine only orchestrates.
 
-/** The canvas's box on the page, px. */
-type CanvasBox = { left: number; top: number; width: number; height: number };
 
 // Imperative engine: owns the scene, the Hypergraph + globe, the render loop, the
 // camera-focus tweens, and the command surface React drives via the store. Ports
@@ -765,6 +763,7 @@ export class Engine {
       flyingNow: () => useStore.getState().cameraFlying,
       sameSubjectFlight: () => this._sameSubjectFlight,
       calloutAllowed: () => this._policy.callout,
+      canvasRect: () => this._canvasRect(),
       dofMeta: () => this._dofMeta,
     });
     // The trend stack's projector — CalloutSync's sibling, bound the same way (rule 5: the host is
@@ -3122,7 +3121,7 @@ export class Engine {
    *  aspect and the render size rest on (`onResize`). Measured then, never per frame: a
    *  `getBoundingClientRect` after this frame's DOM writes forced a layout and allocated a DOMRect each
    *  frame (review, 2026-12-08). */
-  private readonly _canvasBox: CanvasBox = { left: 0, top: 0, width: 0, height: 0 };
+  private readonly _canvasBox: { left: number; top: number; width: number; height: number } = { left: 0, top: 0, width: 0, height: 0 };
   private _canvasBoxOk = false;
   private _canvasRect(): CanvasBox {
     if (!this._canvasBoxOk) {
