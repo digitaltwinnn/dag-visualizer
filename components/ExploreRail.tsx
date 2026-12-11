@@ -81,8 +81,14 @@ export default function ExploreRail() {
             still "jumps a bit" at the top — animate-card-in's materialize runs
             translateY(5px) scale(0.985), and 0.985 of a 700px expanded list pulls the TOP
             edge visibly). The keyed card fades on the roll clock; the height ease and the
-            head's title roll carry the rest of the arrival. */}
-        <div key={`tool-${mode}`} className="animate-in fade-in duration-(--tempo-doc-rise) ease-(--ease-roll) delay-(--tempo-roll-lag) fill-mode-both motion-reduce:animate-none">
+            head's title roll carry the rest of the arrival.
+            ⚠️ BACKWARDS, never both (2026-12-11 — user: "change the zoom transparency also on the
+            left cards"): tw-animate's `enter` keyframe sets `filter` and `transform`, and a fill
+            that holds the LAST frame keeps `filter: blur(0)` on this wrapper for good — which makes
+            it a backdrop root, so the card's backdrop blur saw nothing and the scene showed through
+            the explorer SHARP while every right-rail card frosted it. Backwards holds the hidden
+            first frame through the delay and lets go once the fade lands. */}
+        <div key={`tool-${mode}`} className="animate-in fade-in duration-(--tempo-doc-rise) ease-(--ease-roll) delay-(--tempo-roll-lag) fill-mode-backwards motion-reduce:animate-none">
           {mode === "hyper" ? <HyperExplore />
           : mode === "geo" ? <GeoExplore />
           : mode === "ledger" ? <LedgerPanel />
