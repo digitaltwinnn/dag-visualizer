@@ -188,14 +188,9 @@ const GROUPS: readonly HolderGroup[] = ["team", "exchanges", "community", "metag
  *  where to place if middle section is taken, e.g. at 20% and 80%"): at its MIDDLE, and where the
  *  middle is taken, at `low` or `high`. On the phone a face is a tank's side and the fractions are of
  *  its height (the staking pipe on the middle, a staked stub high, Community's fee lines low, a mint
- *  drop — alone on its side — on the middle); in the wide plant the staked stub enters the top `low`
- *  across, left of the staking pipe on the middle. */
+ *  drop — alone on its side — on the middle); in the wide plant a staking pipe stands `high` across its
+ *  tanks, so the stub over their middle never hides it (`VALVE_AT`). */
 export const SIDE_PORT = { low: 0.2, mid: 0.5, high: 0.8 } as const;
-/** How far left of its column's middle the staked row's stub enters a wide staked tank's top (user,
- *  2026-12-08: "move the entry point a bit to the left so that it does not overlap with the pipe
- *  connecting to its liquid container" — the staking pipe stands on the column's middle): `SIDE_PORT`'s
- *  `low` across the top. Inside the rim at the header's depth (`STAKED_HEADER_DZ`). */
-export const STAKED_STUB_DX = (SIDE_PORT.mid - SIDE_PORT.low) * TANK_SIZE.w;
 
 // One z for every plane. THE PLANT DRAWS NO TRANSFERS BETWEEN GROUPS (user, 2026-12-05: "remove the
 // transfer bus, focus on the mint / fees, it logical that it can move between groups no need to show
@@ -354,8 +349,16 @@ const ACROSS_IN = 1.0;
 /** The least clear width either side of the collector's tee before a riser may stand (world units):
  *  the tee's through sleeve and a tube's radius, with air. */
 const TEE_CLEAR = 0.75;
-/** How far behind the plant's plane the staked row's header runs (clear of the valve runs). */
+/** How far behind the plant's plane the phone's staked channel runs (clear of the valve runs). */
 const STAKED_HEADER_DZ = -0.9;
+/** THE WIDE PLANT'S STAKING PIPES STAND AT THE BACK of their columns, OFF-CENTRE (user, 2026-12-11:
+ *  "bottom row, let the mint tube go over the center of the containers and push the staking tubes to the
+ *  back (this avoids the extra bend)", then "put the staking tube off-centre so it does not overlap"): the
+ *  staked row's header runs IN the plane over the tanks' middles, each stub drops into its tank's middle
+ *  through its funnel as the top row's do, and the delegators' drop turns straight into the header with no
+ *  jog back; the staking pipe stands `dz` behind the plane and `SIDE_PORT.high` across the tanks (`dx`
+ *  right of their middle), so the stub never stands in front of it. Inside both rims. */
+export const VALVE_AT = { dx: (SIDE_PORT.high - SIDE_PORT.mid) * TANK_SIZE.w, dz: -0.9 } as const;
 
 export const PARTS_OF: Record<BracketId, readonly PartId[]> = {
   deck: MINT_CLASSES.map((c): PartId => `drop.${c}`),
@@ -1090,11 +1093,12 @@ function placeWide(feeNets: readonly string[]): Placement {
   const comTop = liqTop("community");
   // A fee line starts `FEE_DIP` under the rim (`FUNNEL`'s note): it draws from inside the tank.
   const comIn: Vec3 = [comTop[0] - w * PORT_SIDE, comTop[1], comTop[2]], comOut: Vec3 = [comTop[0] + w * PORT_SIDE, comTop[1] - FEE_DIP, comTop[2]];
-  // The delegators' channel is the STAKED ROW'S HEADER, just behind the plant's plane (clear of the
-  // valve runs), meeting the drop at its left end: the staking pipe goes down first (2026-12-05).
-  const dx = DROP_X.delegators, hz = DECK_Z + STAKED_HEADER_DZ;
-  // Each stub stands left of its column's middle, clear of the staking pipe (`STAKED_STUB_DX`).
-  const stubX = (t: StakingTank) => LIQ_X[t] - STAKED_STUB_DX;
+  // The delegators' channel is the STAKED ROW'S HEADER, in the plant's plane over the staked tanks'
+  // middles (`VALVE_AT`: the staking pipes stand behind it, off-centre): the delegators' drop goes down first
+  // (2026-12-05) and turns into it, the header its own pipe carrying on to the first stub's tee.
+  const dx = DROP_X.delegators;
+  const rows = [...STAKING_TANKS].sort((a, b) => LIQ_X[a] - LIQ_X[b]);
+  const junction = (t: StakingTank): Vec3 => [LIQ_X[t], STAKED_HEADER_Y, DECK_Z];
 
   // The deck's outflow. Every line RISES STRAIGHT into the collector (`feeCollectorAcross`, 2026-12-07)
   // — no lane, no bend: the networks' from the Metagraphs tank, the transfers' from Community's out
@@ -1171,15 +1175,13 @@ function placeWide(feeNets: readonly string[]): Placement {
         { c: "protocol", at: onHeader(DROP_X.protocol), down: [pourAt(liqTop("treasury"))] },
         { c: "stardust", at: onHeader(DROP_X.stardust), down: [pourAt(liqTop("stardust"))] },
         { c: "validators", at: onHeader(comIn[0]), down: [pourAt(comIn)], end: true },
-        { c: "delegators", at: onHeader(dx), down: [[dx, STAKED_HEADER_Y, DECK_Z], [dx, STAKED_HEADER_Y, hz]] },
+        { c: "delegators", at: onHeader(dx), down: [[dx, STAKED_HEADER_Y, DECK_Z], junction(rows[0])] },
       ],
     },
     channel: {
-      rows: [...STAKING_TANKS].sort((a, b) => LIQ_X[a] - LIQ_X[b]),
-      start: [dx, STAKED_HEADER_Y, hz],
-      junction: (t) => [stubX(t), STAKED_HEADER_Y, hz],
-      end: (t) => [stubX(t), STK_Y + h + POUR, hz],
-      run: [1, 0, 0], branch: [0, -1, 0], meet: [0, 0, Math.sign(DECK_Z - hz) || 1], stubsFirst: true,
+      rows, start: junction(rows[0]), junction,
+      end: (t) => pourAt([LIQ_X[t], STK_Y + h, DECK_Z]),
+      run: [1, 0, 0], branch: [0, -1, 0], stubsFirst: true,
     },
     fees: {
       line: (net, viaCommunity) => {
@@ -1199,7 +1201,10 @@ function placeWide(feeNets: readonly string[]): Placement {
       at: [(xIn + xOut) / 2, ioY, DECK_Z],
     },
     // ONE tube, straight down the column's middle (user, 2026-12-06: "center the in/out staking pipes").
-    valve: (t) => ({ run: [[LIQ_X[t], LIQ_Y, PLANT_Z], [LIQ_X[t], STK_Y + h, PLANT_Z]], at: [LIQ_X[t], (STK_Y + h + LIQ_Y) / 2, PLANT_Z] }),
+    valve: (t) => {
+      const x = LIQ_X[t] + VALVE_AT.dx, z = PLANT_Z + VALVE_AT.dz;
+      return { run: [[x, LIQ_Y, z], [x, STK_Y + h, z]], at: [x, (STK_Y + h + LIQ_Y) / 2, z] };
+    },
     signs,
     tag: { h: TAG.h, w: 1, type: 1, gap: TAG.gap },
     lock: { size: LOCK_MARK.size, gap: LOCK_MARK.gap },

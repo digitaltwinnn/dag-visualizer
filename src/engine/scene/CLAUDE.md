@@ -995,8 +995,10 @@ that crosses the tier (`_relayPlant`).
   enough that the fee risers run long enough for their beads to read. The mint header leaves Issued's side;
   every drop leaves it through a tee but the last, the validators' over Community, where the header turns.
   The delegators' drop is the header's FIRST (2026-12-05: "the pipes for staking can go down first"),
-  straight down left of Team's columns to the STAKED ROW'S HEADER, which runs behind the plant's plane
-  under the liquid tanks with a stub down into each staked tank. Every fee line RISES STRAIGHT into one
+  straight down left of Team's columns and turning into the STAKED ROW'S HEADER, which runs IN the plant's
+  plane under the liquid tanks over the staked tanks' middles, a stub down into each through its funnel
+  (user, 2026-12-11: "let the mint tube go over the center of the containers and push the staking tubes
+  to the back (this avoids the extra bend)" — it had run behind the plane with a jog back off the drop). Every fee line RISES STRAIGHT into one
   level collector that carries on into Removed's side (`feeCollectorAcross`: no tee, no neck) — the
   networks' from the Metagraphs tank's top (the unlisted networks' line stood among them from 2026-12-04 until
   2026-12-10 — user: "Remove unlisted network fees from the fee pipes, its not active (only for views that have
@@ -1032,8 +1034,9 @@ that crosses the tier (`_relayPlant`).
 - **Where a pipe meets a tank's face** (user, 2026-12-08: "a consistent rule where to place if middle
   section is taken, e.g. at 20% and 80%"): at its middle, else `SIDE_PORT.low` / `.high`. On the phone the
   staking pipe and a mint drop take a side's middle, a staked stub its high, Community's fee lines its low.
-  In the wide plant a staked stub enters `STAKED_STUB_DX` left of the staking pipe on the column's middle
-  (user, 2026-12-08), and Community's in and out stand apart across its top (`PORT_SIDE`; user,
+  In the wide plant a staked stub enters its tank's middle and the staking pipe stands at the back,
+  `SIDE_PORT.high` across (`VALVE_AT`; user, 2026-12-11: "put the staking tube off-centre so it does not
+  overlap"), and Community's in and out stand apart across its top (`PORT_SIDE`; user,
   2026-12-04: its output "should not start from same place as input").
 - **ONE staking pipe per container** (user, 2026-12-06: "use one pipe (it can just flow in two directions
   if needed)"): `lock.<tank>` is the tube, liquid to staked; an unstake rides it backwards as

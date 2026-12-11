@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, tankBase, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, nearPoint, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX, inStack, signTank, rideHeader, FUNNEL, FEE_DIP, POUR, INTAKE,
+  FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, tankBase, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, nearPoint, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, VALVE_AT, inStack, signTank, rideHeader, FUNNEL, FEE_DIP, POUR, INTAKE,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 import { MINT_CLASSES, STAKING_TANKS } from "@/src/data/supplyFacts";
@@ -158,10 +158,16 @@ describe("plantLayout", () => {
     expect(cardKindOf("stk.treasury")).toBe("vessel");
     expect(cardKindOf("locked")).toBe("vessel");
   });
-  it("the delegators' drop ends on the staked row's header: a stub into each staked tank, header segments out to them", () => {
+  it("the delegators' drop turns into the staked row's header: a stub into each staked tank's middle, header segments out to them", () => {
     const L = layoutPlant([]);
-    const end = L.pipes.get("drop.delegators")!.at(-1)!;
+    const drop = L.pipes.get("drop.delegators")!;
+    const end = drop.at(-1)!, corner = drop.at(-2)!;
     expect(end[1]).toBeCloseTo(STAKED_HEADER_Y);
+    // It comes down and turns along the header in the plant's own plane: no jog back, no extra bend
+    // (user, 2026-12-11: "this avoids the extra bend").
+    expect(corner[1]).toBeCloseTo(STAKED_HEADER_Y);
+    expect(corner[2]).toBe(end[2]);
+    expect(drop.at(-3)![0]).toBe(corner[0]);
     const down = L.stubs.filter((s) => s.run[0][0] === s.run[1][0]);
     const along = L.stubs.filter((s) => s.run[0][0] !== s.run[1][0]);
     // One stub per staked tank, from the header to the tank's top, serving that tank alone.
@@ -170,17 +176,22 @@ describe("plantLayout", () => {
     for (const t of staked) {
       const st = down.find((s) => s.serves[0] === t.id)!;
       expect(st.serves).toEqual([t.id]);
-      // Left of the column's middle, where the staking pipe stands (`STAKED_STUB_DX`), inside the rim.
-      expect(st.run[0]).toEqual([t.x - STAKED_STUB_DX, end[1], end[2]]);
+      // Over the tank's middle, as the top row's drops; the staking pipe stands behind it and off-centre
+      // (`VALVE_AT`, SIDE_PORT's high across), so the stub never hides it, inside both rims.
+      expect(st.run[0]).toEqual([t.x, end[1], t.z]);
       expect(st.run[1][1]).toBe(t.y + t.h + POUR);
       const lock = L.pipes.get(`lock.${t.id.slice(4)}` as never)!;
-      expect(Math.abs(st.run[0][0] - lock[0][0])).toBeGreaterThan(2 * FITTING_R);
-      expect(Math.hypot(STAKED_STUB_DX, end[2] - t.z)).toBeLessThan(t.w / 2);
+      expect(lock.every((p) => p[0] === t.x + VALVE_AT.dx && p[2] === t.z + VALVE_AT.dz)).toBe(true);
+      expect(VALVE_AT.dx).toBeCloseTo((SIDE_PORT.high - SIDE_PORT.mid) * TANK_SIZE.w, 9);
+      expect(Math.abs(VALVE_AT.dz)).toBeGreaterThan(2 * FITTING_R);
+      expect(VALVE_AT.dx).toBeGreaterThan(FUNNEL.r + FITTING_R);
+      expect(Math.hypot(VALVE_AT.dx, VALVE_AT.dz) + FITTING_R).toBeLessThan(t.w / 2);
     }
-    // The drop comes down first, left of every tank: the header's segments join end to end from the
-    // drop to the rightmost tank, under the liquid tanks' bases.
-    const xs = staked.map((t) => t.x - STAKED_STUB_DX);
-    expect(end[0]).toBeLessThan(Math.min(...L.tanks.map((t) => t.x - (t.w / 2) * TANK_BASE.over)));
+    // The drop comes down first, left of every tank, and turns into the header at the first stub: the
+    // header's segments join end to end from there to the rightmost tank, under the liquid tanks' bases.
+    const xs = staked.map((t) => t.x);
+    expect(corner[0]).toBeLessThan(Math.min(...L.tanks.map((t) => t.x - (t.w / 2) * TANK_BASE.over)));
+    expect(end[0]).toBe(Math.min(...xs));
     expect(along[0].run[0][0]).toBe(end[0]);
     expect(end[1]).toBeLessThan(Math.min(...L.tanks.filter((t) => t.plane === "liquid").map((t) => t.y - TANK_BASE.h)));
     expect(along.at(-1)!.run[1][0]).toBe(Math.max(...xs));
@@ -363,7 +374,7 @@ describe("plantLayout", () => {
       expect(r.path.slice(0, main.length)).toEqual(main);
       const t = L.tanks.find((k: TankSlot) => k.id === r.to)!;
       const end = r.path[r.path.length - 1];
-      expect(end[0]).toBe(t.x - STAKED_STUB_DX);
+      expect(end[0]).toBe(t.x);
       // On through the stub's funnel to the rim.
       expect(end[1]).toBeCloseTo(t.y + t.h);
       expect(r.path[r.path.length - 2][1]).toBeCloseTo(t.y + t.h + POUR);
@@ -463,7 +474,7 @@ describe("plantLayout", () => {
     const left = Math.min(...[...L.pipes].filter(([id]) => id.startsWith("fee.") && id !== "fee.transfers").map(([, run]) => run.at(-1)![0]));
     expect(wide[0].run[0][0]).toBeLessThan(left);
   });
-  it("a column has ONE staking pipe, straight down its middle, and an unstake rides it back up", () => {
+  it("a column has ONE staking pipe, straight down between its tanks, and an unstake rides it back up", () => {
     const L = layoutPlant([]);
     for (const g of STAKING_TANKS) {
       const lock = L.pipes.get(`lock.${g}`)!;
@@ -982,10 +993,9 @@ describe("the tall arrangement (a phone)", () => {
     }
     for (const s of T.signs) expect(s.bare).toBeUndefined();
   });
-  it("a pipe meets a tank's face at its middle, else at SIDE_PORT's low or high (the phone's sides, the wide staked stub)", () => {
+  it("a pipe meets a tank's face at its middle, else at SIDE_PORT's low or high (the phone's sides)", () => {
     expect(SIDE_PORT.low).toBeLessThan(SIDE_PORT.mid);
     expect(SIDE_PORT.mid).toBeLessThan(SIDE_PORT.high);
-    expect(STAKED_STUB_DX).toBeCloseTo((SIDE_PORT.mid - SIDE_PORT.low) * TANK_SIZE.w, 9);
     const many = Array.from({ length: 12 }, (_, i) => `net${i}`) as never[];
     for (const nets of [["dor", "ded"] as never[], many]) {
       const L = layoutPlant(nets, "tall");
