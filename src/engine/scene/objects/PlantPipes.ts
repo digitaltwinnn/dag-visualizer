@@ -18,7 +18,7 @@
 // view's invisible pick material (`slabMat`), which the view disposes.
 import * as THREE from "three";
 import {
-  rideHeader, ELBOW_REACH, FITTING_R, PIPE_BEND, bracketOf, elbowSplit, feeNetOf, isBracketId, isCommunityLine, nearPoint, pipeSide, pipeSubject, roundPath, trimAtTees, valveTankOf,
+  rideHeader, ELBOW_REACH, FITTING_R, FUNNEL, PIPE_BEND, bracketOf, elbowSplit, feeNetOf, isBracketId, isCommunityLine, nearPoint, pipeSide, pipeSubject, roundPath, trimAtTees, valveTankOf,
   type PipeId, type PlantId, type PlantLayout, type PlantSide, type RideId, type Vec3,
 } from "../../domain/plantLayout";
 import { pointAt, polyline, reversed, type Polyline } from "../../domain/polyline";
@@ -385,6 +385,21 @@ export class PlantPipes<E> {
       // effect" along the staked row's header): a piece's proxy is in the pick list while it stands.
       const proxy = this._proxy(st.run[0], st.run[1], id) ?? undefined;
       this.pieces.push({ serves: st.serves, tube, mat: sm, of: pipe, lit: true, proxy, run: st.run });
+    }
+    // THE FUNNELS (`FUNNEL`): where this pipe pours into a tank from above, an open cone in the tank's
+    // mouth, its mouth `lip` over the rim and its neck a fitting wide, in its own glass, standing and
+    // lighting with the tank it serves like a stub.
+    for (const f of this._layout?.funnels ?? []) {
+      if (f.pipe !== pipe) continue;
+      const fg = new THREE.CylinderGeometry(FUNNEL.r, FITTING_R, FUNNEL.h, 24, 1, true); // event-time
+      this._geo.push(fg);
+      const fm = vesselGlass(this._keyDir);
+      const cone = this._fitting(new THREE.Mesh(fg, fm)); // event-time
+      cone.position.set(f.at[0], f.at[1] + FUNNEL.lip - FUNNEL.h / 2, f.at[2]);
+      cone.renderOrder = 2;
+      cone.visible = false;
+      this._group.add(cone);
+      this.pieces.push({ serves: f.serves, tube: cone, mat: fm, of: pipe, lit: true });
     }
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: PlantPipe<E> = {

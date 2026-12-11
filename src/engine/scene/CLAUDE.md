@@ -1001,7 +1001,12 @@ that crosses the tier (`_relayPlant`).
   networks' from the Metagraphs tank's top (the unlisted networks' line stood among them from 2026-12-04 until
   2026-12-10 — user: "Remove unlisted network fees from the fee pipes, its not active (only for views that have
   history its relevant, same reason we don't show it in geo or hyper)"; `partsOf` lays none)
-  (`FEE_DY` apart, inside `FEE_RISE`), the transfers' from Community's out port. The transfers' riser is the
+  (`FEE_DY` apart, inside `FEE_RISE`), the transfers' from Community's out port. **In and out read apart at
+  the tank** (user, 2026-12-11, over a draw tube from the tank's floor built and rejected the same evening:
+  "just make the output tubes go in a bit deeper than the input tubes and give those inputs a funnel of some
+  sorts"): every mint line ends in a FUNNEL in its tank's mouth (`FUNNEL`, `PlantLayout.funnels`, a stub's
+  piece that stands and lights with its tank — the delegators' staked stubs included), and every fee line
+  starts `FEE_DIP` under the rim, deeper than a funnel reaches. The phone's lines meet the sides: no funnels. The transfers' riser is the
   collector's leftmost, so it TURNS in through an ELBOW and the collector starts where that elbow ends
   (user, 2026-12-07: "transfer fees needs a curved element"; `elbowed`); a payer-less network's Community
   variant stands `FEE_COM_OFF` clear of it.

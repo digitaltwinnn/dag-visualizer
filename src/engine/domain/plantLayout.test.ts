@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, tankBase, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, nearPoint, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX, inStack, signTank, rideHeader,
+  FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, tankBase, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, nearPoint, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX, inStack, signTank, rideHeader, FUNNEL, FEE_DIP,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 import { MINT_CLASSES, STAKING_TANKS } from "@/src/data/supplyFacts";
@@ -107,11 +107,13 @@ describe("plantLayout", () => {
   });
   it("every metagraph's fee line rises from the Metagraphs tank", () => {
     const L = layoutPlant(["dor", "ded"]);
-    // Each from its OWN port on the tank's top: the lines stand apart at the tank and meet only at the Output.
+    // Each from its OWN port in the tank's mouth, `FEE_DIP` under the rim (it draws from inside the tank,
+    // deeper than a mint line's funnel reaches): the lines stand apart at the tank and meet only at the Output.
     const top = L.anchors.get("liq.metagraphs")!;
+    expect(FEE_DIP).toBeGreaterThan(FUNNEL.h - FUNNEL.lip);
     const ports = ["dor", "ded"].map((net) => L.pipes.get(`fee.${net}`)![0]);
     for (const p of ports) {
-      expect([p[1], p[2]]).toEqual([top[1], top[2]]);
+      expect([p[1], p[2]]).toEqual([top[1] - FEE_DIP, top[2]]);
       expect(Math.abs(p[0] - top[0])).toBeLessThan(TANK_SIZE.w / 2);
     }
     expect(new Set(ports.map((p) => p[0])).size).toBe(2);
@@ -123,7 +125,7 @@ describe("plantLayout", () => {
     const com = L.anchors.get("liq.community")!, out = L.pipes.get("fee.transfers")![0], inn = L.pipes.get("drop.validators")!.at(-1)!;
     expect(out[0]).toBeGreaterThan(com[0]); expect(inn[0]).toBeLessThan(com[0]);
     expect(out[0] - com[0]).toBeCloseTo(com[0] - inn[0]); expect(out[0] - com[0]).toBeLessThan(TANK_SIZE.w / 2);
-    expect([out[1], out[2], inn[1], inn[2]]).toEqual([com[1], com[2], com[1], com[2]]);
+    expect([out[1], out[2], inn[1], inn[2]]).toEqual([com[1] - FEE_DIP, com[2], com[1], com[2]]);
     // Community stands LEFT of Metagraphs; every line rises straight from its port into the
     // collector, all of them ending at one height.
     const met = L.anchors.get("liq.metagraphs")!;
@@ -425,6 +427,20 @@ describe("plantLayout", () => {
       for (const [id, run] of L.pipes) if (id.startsWith("fee.")) expect(Math.abs(run.at(-1)![0] - tee.at[0]), id).toBeGreaterThan(0.6);
     }
   });
+  it("a wide mint line pours in through a FUNNEL at its tank's rim; the phone's meet the sides and have none", () => {
+    const L = layoutPlant(["dor"]);
+    // One per drop into a liquid tank and one per staked tank the delegators' stubs reach, each at its line's end.
+    expect(L.funnels.map((f) => f.pipe).sort()).toEqual([...STAKING_TANKS.map(() => "drop.delegators"), "drop.protocol", "drop.stardust", "drop.validators"]);
+    for (const f of L.funnels) {
+      const tank = L.tanks.find((t) => t.id === f.serves[0])!;
+      expect(f.serves).toHaveLength(1);
+      // On the rim, its mouth inside the vessel's round wall.
+      expect(f.at[1]).toBe(tank.y + tank.h);
+      expect(Math.hypot(f.at[0] - tank.x, f.at[2] - tank.z) + FUNNEL.r).toBeLessThan(tank.w / 2);
+      if (f.pipe !== "drop.delegators") expect(f.at).toEqual(L.pipes.get(f.pipe)!.at(-1));
+    }
+    expect(layoutPlant(["dor"], "tall").funnels).toEqual([]);
+  });
   it("the WIDE plant's collector is ONE level piece, from its first riser's elbow into Removed's side — no tee", () => {
     const L = layoutPlant(["dor", "ded"]);
     const wide = L.pieces.filter((p) => p.pipe === "burn.header");
@@ -630,7 +646,7 @@ describe("a fee line's Community variant", () => {
       const com = L.anchors.get("liq.community")!;
       expect(alt[0][0]).toBeGreaterThan(L.pipes.get("fee.transfers")![0][0]);
       expect(alt[0][0] - com[0]).toBeLessThan(TANK_SIZE.w / 2);
-      expect(alt[0][1]).toBe(com[1]);
+      expect(alt[0][1]).toBe(com[1] - FEE_DIP);
       // Into the same collector, and its beads end where the network's own do.
       expect(alt.at(-1)![1]).toBe(base.at(-1)![1]);
       expect(L.beadPaths.get(communityLine(`fee.${n}`))!.at(-1)).toEqual(L.beadPaths.get(`fee.${n}`)!.at(-1));
