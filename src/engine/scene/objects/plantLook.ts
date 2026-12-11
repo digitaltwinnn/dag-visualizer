@@ -97,3 +97,37 @@ export const PLANT_LOOK: Readonly<{
   // emphasis rate, so the vivid bead (`BEAD_LOOK.vividPaper`) runs through pale glass. The header its bead
   // runs along lightens with it (`plantLayout.rideHeader`). Dark keeps its tubes: there a bead is light.
 };
+
+/** THE LOOK ON ONE GROUND: every number of `PLANT_LOOK` that has a paper twin, resolved for the ground in
+ *  hand — the dark number, or its `…Paper` twin. The view resolves it once per theme flip
+ *  (`SupplyView._restyle`, event-time) into the one row it keeps, so no frame asks which ground it is on.
+ *  `body` is the contents' gain (`paperFill` on paper), `back` the share of the focus row's step back
+ *  (`backPaper` on paper), `rideLight` what a ridden tube gives up (none on dark). */
+export interface PlantGround {
+  glassBody: number; glassRim: number; glint: number; env: number;
+  body: number; cap: number; capLift: number; frozen: number;
+  ring: number; shine: number; back: number; inkTint: number;
+  fit: number; tubeBody: number; tubeRim: number; rideLight: number;
+}
+
+/** Resolve `PLANT_LOOK` for the ground into `out` (reused: rule 5's habit, though this runs at event time). */
+export function plantGround(light: boolean, out: PlantGround): PlantGround {
+  const L = PLANT_LOOK;
+  out.glassBody = light ? L.glassBodyPaper : L.glassBody;
+  out.glassRim = light ? L.glassRimPaper : L.glassRim;
+  out.glint = light ? L.glintPaper : L.glint;
+  out.env = light ? L.envPaper : L.env;
+  out.body = light ? L.paperFill : 1;
+  out.cap = light ? L.capPaper : L.cap;
+  out.capLift = light ? L.capLiftPaper : L.capLift;
+  out.frozen = light ? L.frozenPaper : L.frozen;
+  out.ring = light ? L.ringPaper : L.ring;
+  out.shine = light ? L.shinePaper : L.shine;
+  out.back = light ? L.backPaper : 1;
+  out.inkTint = light ? L.inkTintPaper : L.inkTint;
+  out.fit = light ? L.fitPaper : L.fit;
+  out.tubeBody = light ? L.tubeBodyPaper : L.tubeBody;
+  out.tubeRim = light ? L.tubeRimPaper : L.tubeRim;
+  out.rideLight = light ? L.rideLightPaper : 0;
+  return out;
+}

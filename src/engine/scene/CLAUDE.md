@@ -887,12 +887,13 @@ words, so a ruling that moves a pipe gets a test that says so.
 | `domain/plantSlosh.ts` | the liquid's spring |
 | `domain/plantFit.ts` | the camera's fit boxes, and where the circles' words stand (`portWords`) |
 | `domain/beads.ts` | `BeadFlow` and the two paces (`feePace`, `ridePace`) |
+| `objects/PlantTanks.ts` | the vessels: every tank's meshes and materials, their colour per ground and their per-frame write |
 | `objects/PlantPipes.ts` | the pipework: tubes, elbows, tees, pieces, pick proxies, the rides beads take |
 | `objects/PlantPorts.ts` | the two circles and their clocks |
 | `objects/ScaleMarks.ts` | the measuring marks and their figures |
 | `objects/PlantSign.ts` | every scene word: signs, live signs, tank tags, locks, mark figures |
 | `objects/plantGlass.ts` | `vesselGlass` (every vessel, rind and pipe) and `sloshes` |
-| `objects/plantLook.ts` | `PLANT_LOOK`, the plant's one look constant (`plantLook.test.ts`) |
+| `objects/plantLook.ts` | `PLANT_LOOK`, the plant's one look constant, and `plantGround`, it resolved for one ground once per theme flip (`plantLook.test.ts`) |
 | `objects/BeadPool.ts` | drawing the beads (`BEAD_LOOK`) |
 
 ### What it shows — the honesty rules

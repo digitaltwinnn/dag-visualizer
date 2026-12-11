@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { PLANT_LOOK } from "./plantLook";
+import { PLANT_LOOK, plantGround, type PlantGround } from "./plantLook";
 
 // THE PLANT'S LOOK, PINNED BY ITS RULES (the look convention, `src/engine/CLAUDE.md`: a look is one plain
 // constant and the test pins the constant). The numbers are the user's and may move; what each rule says
@@ -42,5 +42,22 @@ describe("PLANT_LOOK — the plant's two grounds", () => {
     expect(PLANT_LOOK.idle).toBeLessThan(1);
     expect(PLANT_LOOK.fit).toBeGreaterThan(0);
     expect(PLANT_LOOK.fitPaper).toBeGreaterThan(0);
+  });
+});
+
+describe("plantGround — the look on one ground", () => {
+  const row = (light: boolean) => plantGround(light, {} as PlantGround);
+  it("reads the dark numbers on dark and their paper twins on paper", () => {
+    const L = PLANT_LOOK;
+    expect(row(false)).toMatchObject({ glassRim: L.glassRim, tubeBody: L.tubeBody, cap: L.cap, frozen: L.frozen, fit: L.fit });
+    expect(row(true)).toMatchObject({ glassRim: L.glassRimPaper, tubeBody: L.tubeBodyPaper, cap: L.capPaper, frozen: L.frozenPaper, fit: L.fitPaper });
+  });
+  it("keeps dark's identities: full contents, the whole step back, no ridden tube paling", () => {
+    expect(row(false)).toMatchObject({ body: 1, back: 1, rideLight: 0 });
+    expect(row(true)).toMatchObject({ body: PLANT_LOOK.paperFill, back: PLANT_LOOK.backPaper, rideLight: PLANT_LOOK.rideLightPaper });
+  });
+  it("resolves every field on both grounds", () => {
+    for (const light of [false, true]) for (const v of Object.values(row(light))) expect(Number.isFinite(v)).toBe(true);
+    expect(Object.keys(row(false)).sort()).toEqual(Object.keys(row(true)).sort());
   });
 });
