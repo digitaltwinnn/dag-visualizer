@@ -3,7 +3,7 @@
 // is read off `plantLayout`'s own places and the words' measured sizes, never a rendered transform. The camera
 // fits them (`cameraRig.plantFit`); the ports build their signs at `portWords`'s heights, so the box and the
 // drawn words can never disagree.
-import { IO_PORT, TANK_BASE, tankOfSubject, type PartId, type PlantArrangement, type PlantId, type PlantLayout, type Vec3 } from "./plantLayout";
+import { IO_PORT, TANK_BASE, bracketOf, isBracketId, pipeSubject, tankOfSubject, type PartId, type PlantArrangement, type PlantId, type PlantLayout, type Vec3 } from "./plantLayout";
 
 /** THE CIRCLES' WORDS: the name's sign height and its gap over the port (`signH`, `signGap`), the clock's
  *  sign height (`clockH`, `clockHTall` on a phone) and its gap over the name (`clockOver`). A sign's
@@ -20,6 +20,10 @@ export const FIT_WORDS: Readonly<{ clockHalf: number; nameTall: number }> = { cl
 
 export type FitBox = { min: Vec3; max: Vec3 };
 
+/** THE FLOW'S FRAME: how far outside everything it holds the dotted boundary stands (world units), and
+ *  half a sign's words (a sign's plane is wider than its name; "FOUNDATION" measures ~1.4 either side). */
+export const FLOW_FRAME: Readonly<{ pad: number; signHalf: number }> = { pad: 0.9, signHalf: 1.6 };
+
 /** WHERE A CIRCLE'S WORDS STAND over its port centred at `at`: the name's middle (`nameY`), the clock's
  *  (`clockY`) and its sign height (`clockH`), and the top of the clock's letters (`top`). The clock stands
  *  OVER its name on both plants, at the name's own size on a phone (`clockHTall`). */
@@ -32,31 +36,91 @@ export function portWords(at: Vec3, arrangement: PlantArrangement): { nameY: num
   return { nameY, clockY, clockH, top };
 }
 
-/** THE BOX THE CAMERA FITS (`cameraRig.plantFit`): the tanks on their bases, the two circles with their
- *  names and clocks over them, the group signs under the tanks. A sign's words are narrower than its plane,
- *  so the clocks reach their widest reading (`FIT_WORDS`), not their canvases. Null for a layout with no
- *  tank. */
-export function plantFitBox(L: PlantLayout): FitBox | null {
-  if (L.tanks.length === 0) return null;
+/** Is this tank, sign or pipe OUTSIDE THE FLOW — Exchanges' or Locked's? The two holders no pipe reaches
+ *  (user, 2026-12-11: "issues -> removed is a ecosystem so that gets the frame. Exchanges & locked
+ *  stacked (no frame, they are also unrelated)"). */
+export function outsideFlow(id: PlantId | PartId): boolean {
+  return id === "locked" || id === "exchanges" || (!isBracketId(id) && bracketOf(id) === "exchanges");
+}
+
+/** A box gatherer: the running min/max, and `box()` once anything was taken (null for nothing). */
+function gather(): { take: (x: number, y: number, z: number) => void; box: () => FitBox | null } {
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-  const take = (x: number, y: number, z: number) => {
-    min[0] = Math.min(min[0], x); min[1] = Math.min(min[1], y); min[2] = Math.min(min[2], z);
-    max[0] = Math.max(max[0], x); max[1] = Math.max(max[1], y); max[2] = Math.max(max[2], z);
+  return {
+    take: (x, y, z) => {
+      min[0] = Math.min(min[0], x); min[1] = Math.min(min[1], y); min[2] = Math.min(min[2], z);
+      max[0] = Math.max(max[0], x); max[1] = Math.max(max[1], y); max[2] = Math.max(max[2], z);
+    },
+    box: () => (min[0] === Infinity ? null : { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] }),
   };
+}
+
+/** THE FLOW'S FRAME (user, 2026-12-11, design option B reversed): the box round everything the mint and the
+ *  fees touch — Issued and Removed with their words, every pipe, the tanks they reach on their bases, those
+ *  tanks' tags, locks and signs, and on a phone their names beside them — `FLOW_FRAME.pad` outside it, so
+ *  the dotted boundary the view draws round the ecosystem leaves Exchanges and Locked outside. Layout
+ *  data, like every box here. Null for a layout with no tank in the flow. */
+export function flowFrameBox(L: PlantLayout): FitBox | null {
+  const g = gather();
+  const tall = L.arrangement === "tall";
   for (const t of L.tanks) {
+    if (outsideFlow(t.id)) continue;
     const rb = (t.w / 2) * TANK_BASE.over;
-    take(t.x - rb, t.y - TANK_BASE.h, t.z - rb);
-    take(t.x + rb, t.y + t.h, t.z + rb);
+    g.take(t.x - rb - (tall && t.plane === "liquid" ? FIT_WORDS.nameTall : 0), t.y - TANK_BASE.h, t.z - rb);
+    g.take(t.x + rb, t.y + t.h, t.z + rb);
+    const tag = L.tags.get(t.id);
+    if (tag) { g.take(tag[0] - (t.w * L.tagW) / 2, tag[1] - L.tagH, tag[2]); g.take(tag[0] + (t.w * L.tagW) / 2, tag[1], tag[2]); }
+    const lock = L.locks.get(t.id);
+    if (lock) { g.take(lock[0] - L.lockSize / 2, lock[1] - L.lockSize / 2, lock[2]); g.take(lock[0] + L.lockSize / 2, lock[1] + L.lockSize / 2, lock[2]); }
   }
   const r = IO_PORT.r;
   for (const t of L.terminals) {
     const { top } = portWords(t.at, L.arrangement);
     const half = Math.max(r, FIT_WORDS.clockHalf);
-    take(t.at[0] - half, t.at[1] - r, t.at[2]);
-    take(t.at[0] + half, top, t.at[2]);
+    g.take(t.at[0] - half, t.at[1] - r, t.at[2]);
+    g.take(t.at[0] + half, top, t.at[2]);
   }
-  for (const sg of L.signs) take(sg.at[0], sg.at[1] - SIGN_H / 4, sg.at[2]);
-  return { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] };
+  // A sign's whole plane, not its letters' half: measured, the names sat on the frame's bottom line.
+  for (const sg of L.signs) {
+    if (outsideFlow(sg.name)) continue;
+    g.take(sg.at[0] - FLOW_FRAME.signHalf, sg.at[1] - SIGN_H / 2, sg.at[2]);
+    g.take(sg.at[0] + FLOW_FRAME.signHalf, sg.at[1] + SIGN_H / 2, sg.at[2]);
+  }
+  // Every pipe is the flow's but Exchanges' staking pipe and the pieces, stubs and tees that serve its
+  // staked tank alone.
+  const ownRun = (serves: readonly PlantId[] | undefined) => !serves || serves.some((id) => !outsideFlow(id));
+  for (const [id, run] of L.pipes) if (!outsideFlow(pipeSubject(id))) for (const p of run) g.take(p[0], p[1], p[2]);
+  for (const s of [...L.stubs, ...L.pieces]) if (ownRun(s.serves)) for (const p of s.run) g.take(p[0], p[1], p[2]);
+  for (const t of L.tees) if (ownRun(t.serves)) g.take(t.at[0], t.at[1], t.at[2]);
+  const b = g.box();
+  if (!b) return null;
+  const pad = FLOW_FRAME.pad;
+  return { min: [b.min[0] - pad, b.min[1] - pad, b.min[2]], max: [b.max[0] + pad, b.max[1] + pad, b.max[2]] };
+}
+
+/** THE BOX THE CAMERA FITS (`cameraRig.plantFit`): the tanks on their bases, the two circles with their
+ *  names and clocks over them, the group signs under the tanks, and the flow's frame (`flowFrameBox`). A
+ *  sign's words are narrower than its plane, so the clocks reach their widest reading (`FIT_WORDS`), not
+ *  their canvases. Null for a layout with no tank. */
+export function plantFitBox(L: PlantLayout): FitBox | null {
+  if (L.tanks.length === 0) return null;
+  const g = gather();
+  for (const t of L.tanks) {
+    const rb = (t.w / 2) * TANK_BASE.over;
+    g.take(t.x - rb, t.y - TANK_BASE.h, t.z - rb);
+    g.take(t.x + rb, t.y + t.h, t.z + rb);
+  }
+  const r = IO_PORT.r;
+  for (const t of L.terminals) {
+    const { top } = portWords(t.at, L.arrangement);
+    const half = Math.max(r, FIT_WORDS.clockHalf);
+    g.take(t.at[0] - half, t.at[1] - r, t.at[2]);
+    g.take(t.at[0] + half, top, t.at[2]);
+  }
+  for (const sg of L.signs) g.take(sg.at[0], sg.at[1] - SIGN_H / 4, sg.at[2]);
+  const f = flowFrameBox(L);
+  if (f) { g.take(f.min[0], f.min[1], f.min[2]); g.take(f.max[0], f.max[1], f.max[2]); }
+  return g.box();
 }
 
 /** THE BOX THE CAMERA FITS FOR A HOLDER (user, 2026-12-07: "when we navigate holders, focus the camera on

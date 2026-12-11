@@ -927,13 +927,31 @@ words, so a ruling that moves a pipe gets a test that says so.
   container again, on the right next to exchanges (no pipes)", then "hover card, and also holders card, treat
   it again like any other container"; it had left the scene on 2026-12-06 — as a tank on a shelf "it looks
   disconnected and off in the scene" — and from 2026-12-07 to 12-11 was the vitals' alone, "Vitals is
-  enough"): its tank stands right of Exchanges on the liquid row of the wide plant (`LOCKED_X`) and as the
-  LAST ROW of the tall plant, on a flat slab like Exchanges' (`tankBase`), its contents frozen like a stake
-  (it cannot move), its level the locked set's share and its tag the figure, its name a sign (wide) or the
-  phone's DOM word (tall). No pipe, lock or bracket frame — but its shell picks, hovers (the hover card) and
-  commits (`isPlantSubject`), the callout meets its rim as a group's liquid tank's, the holder rung frames
-  it (`plantFit.holderFitBox`), and the Holders card and the explorer's row are its. The camera's fit box
-  spans it (`plantFit.plantFitBox`).
+  enough"): its tank stands STACKED UNDER EXCHANGES' liquid tank, in the staked row's place, on the wide
+  plant (`STK_X`; user, the same evening, design option B reversed: "Exchanges & locked stacked (no frame,
+  they are also unrelated)" — it stood one column right of Exchanges, on the liquid row, that morning) and
+  as the LAST ROW of the tall plant, on a flat slab like Exchanges' (`tankBase`), its contents frozen like a
+  stake (it cannot move), its level the locked set's share and its tag the figure, its name a sign (wide,
+  under it; Exchanges' sign stands between the two, under its own tank's tag) or the phone's DOM word
+  (tall). No pipe, lock or bracket frame — but its shell picks, hovers (the hover card) and commits
+  (`isPlantSubject`), the callout meets its rim as a group's liquid tank's, the holder rung frames it
+  (`plantFit.holderFitBox`), and the Holders card and the explorer's row are its. The camera's fit box
+  spans it (`plantFit.plantFitBox`). **Exchanges' own staked tank is DISPLACED one pitch right** on the
+  staked row (it may stake, and stands only at a measured stake — today none): its staking pipe DOGLEGS to
+  it (down to the gap's middle, across, down; `placeWide`'s `valve`), the staked header's stub reaches it
+  there, and Exchanges' bracket frame spans its liquid level alone, so a stake that lands is never drawn
+  through Locked and a click under Locked's base never picks Exchanges.
+- **THE FLOW IS FRAMED, THE TWO OUTSIDE IT ARE NOT** (user, 2026-12-11: "issues -> removed is a ecosystem
+  so that gets the frame. Exchanges & locked stacked (no frame, they are also unrelated)" — of four design
+  options in the brainstorming companion, B with the frame moved from the pair to the flow): ONE DOTTED,
+  axis-aligned rectangle in the plant's plane round everything the mint and the fees touch — Issued and
+  Removed with their words, every pipe, the tanks they reach on their bases, those tanks' tags, locks and
+  signs, on a phone their names beside them — `FLOW_FRAME.pad` outside them (`plantFit.flowFrameBox`,
+  layout data; `plantFit.outsideFlow` says what is left out: Exchanges' tanks and valve, Locked). The view
+  draws it (`SupplyView`'s `_frameLine`, `FLOW_FRAME_LOOK`: a `LineDashedMaterial` in the words' ink,
+  fading on the legend's alpha with the signs) and never picks or emphasises it: furniture. Exchanges
+  stands a pad past the frame's right edge (`LIQ_X.exchanges`, 16.6 — at 15.5 the edge met its tank); on
+  the phone the frame ends above Exchanges' row. The camera's fit box holds the frame.
 - **"Burn" is identifiers-only**: the protocol has no burn operation (`src/data/CLAUDE.md`, "The supply"),
   so nothing in the scene is a flame and the out terminal is "Removed".
 
@@ -954,7 +972,8 @@ that crosses the tier (`_relayPlant`).
   the team"), under the mint header with no drop of its own — then Community, LEFT of Metagraphs so the fee
   risers stand beside Removed (2026-12-04), then **Exchanges, past Removed with no pipe over it** (user,
   2026-12-05: it should "sit somewhere else, so it does not visually imply that its affected by either
-  mints or fees").
+  mints or fees"), past the flow's frame too, **Locked stacked under it** in the staked row's place
+  (2026-12-11).
 - **The wide plant flows ACROSS** (user, 2026-12-07: "I still prefer the horizontal issued -> removed flow
   … (phone is fine vertically)"). Issued and Removed stand on ONE line `COLLECT_UP` over the deck, high
   enough that the fee risers run long enough for their beads to read. The mint header leaves Issued's side;

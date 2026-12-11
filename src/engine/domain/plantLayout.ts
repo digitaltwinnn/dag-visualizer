@@ -3,9 +3,8 @@
  * join them and the anchors a card or a bead reads. Two arrangements of one plant (`PlantArrangement`):
  * the WIDE plant is three levels stacked straight up on one z — the flow deck on top (Issued left,
  * Removed right), the liquid tanks under it, each staked tank directly beneath its liquid tank; the
- * TALL plant (a phone) is one row per container. Locked is one tank no pipe reaches (wide: right of Exchanges;
- * tall: the last row). Each arrangement is a
- * `Placement` (`placeWide`, `placeTall`) — where things stand and the routes that are its own — and ONE
+ * TALL plant (a phone) is one row per container. Locked is one tank no pipe reaches (wide: under
+ * Exchanges, in the staked row's place; tall: the last row). Each arrangement is a `Placement` (`placeWide`, `placeTall`) — where things stand and the routes that are its own — and ONE
  * assembler (`assemblePlant`) builds the layout from either. Coordinates are plain tuples; the
  * distances are tuned live.
  * Consumed by the scene adapter, the selection table, the bead system and the holder groups.
@@ -209,14 +208,22 @@ const DECK_Z = PLANT_Z;
 const WIDE_SHIFT = 4.2;
 const shifted = <K extends string>(xs: Record<K, number>): Record<K, number> =>
   Object.fromEntries(Object.entries<number>(xs).map(([k, v]) => [k, v + WIDE_SHIFT])) as Record<K, number>;
-const COL_X: Record<HolderGroup, number> = shifted({ team: -15, community: -0.5, metagraphs: 6.5, exchanges: 15.5 });
-/** LOCKED STANDS RIGHT OF EXCHANGES, one column's pitch on (user, 2026-12-11: "on the right next to
- *  exchanges (no pipes)"), on the liquid row — a holder's place, not a stake's. */
-const LOCKED_X = COL_X.exchanges + 5;
+const COL_X: Record<HolderGroup, number> = shifted({ team: -15, community: -0.5, metagraphs: 6.5, exchanges: 16.6 });
+// Exchanges stands a frame's pad past the flow's frame (`plantFit.FLOW_FRAME`), which ends past Removed's
+// words (16.6: at 15.5 the frame's edge met its tank).
 const LIQ_X: Record<LiquidTank, number> = shifted({
   treasury: -22.5, stardust: -17.5, foundation: -12.5, bridge: -7.5,
-  community: -0.5, metagraphs: 6.5, exchanges: 15.5,
+  community: -0.5, metagraphs: 6.5, exchanges: 16.6,
 });
+/** EXCHANGES AND LOCKED STAND STACKED (user, 2026-12-11, design option B reversed: "Exchanges & locked
+ *  stacked (no frame, they are also unrelated)" — Locked had stood one column right of Exchanges, on the
+ *  liquid row, since that morning): the two tanks no pipe reaches are one column, Exchanges' liquid tank
+ *  over Locked in the STAKED ROW'S place, so the plant spends no second column on holders outside the
+ *  flow. Exchanges' own staked tank — it may stake, and stands only at a measured stake — takes the place
+ *  Locked gave up, one pitch right on the staked row (`STK_X`), its staking pipe doglegging to it, so a
+ *  stake that lands can never be drawn through Locked. Every other staked tank stands under its liquid
+ *  tank. */
+const STK_X: Record<LiquidTank, number> = { ...LIQ_X, exchanges: LIQ_X.exchanges + 5 };
 // THE STAKING PIPE GOES DOWN FIRST (user, 2026-12-05: "move the mint a bit to the left, so that the
 // pipes for staking can go down first and stay under the 2nd shelf"): Issued stands left of Team's
 // columns and the delegators' drop is the header's FIRST, straight down outside the columns to the
@@ -815,8 +822,8 @@ type Placement = {
   arrangement: PlantArrangement;
   /** A tank's base centre: every tank stands on the plant's one z. */
   tank: (t: LiquidTank, plane: "liquid" | "staked") => { x: number; y: number };
-  /** LOCKED'S base centre: one tank past the holders, on the plant's one z (user, 2026-12-11: "Add locked
-   *  container again, on the right next to exchanges (no pipes)"). */
+  /** LOCKED'S base centre, on the plant's one z: stacked under Exchanges' liquid tank (wide), the last
+   *  row (tall) — user, 2026-12-11. */
   locked: { x: number; y: number };
   /** A group's frame round its tanks, and its anchor. */
   group: (g: HolderGroup) => { min: Vec3; max: Vec3; at: Vec3 };
@@ -878,9 +885,10 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   }
   // LOCKED IS ONE TANK NO PIPE REACHES (user, 2026-12-11: "Add locked container again, on the right next
   // to exchanges (no pipes)" — it left the scene on 2026-12-06, when as a tank on a shelf it read as a
-  // disconnected holder): the protocol's locked set takes no mint, pays no fee and sends nothing, so it
-  // stands past the holders with no pipe, no valve and no staked tank, frozen like a stake (it cannot
-  // move) and on a slab like Exchanges' (`tankBase`: no pipe reaches either). A holder like any other
+  // disconnected holder; stacked under Exchanges the same evening, `STK_X`): the protocol's locked set
+  // takes no mint, pays no fee and sends nothing, so it stands outside the flow with no pipe, no valve
+  // and no staked tank, frozen like a stake (it cannot move) and on a slab like Exchanges' (`tankBase`:
+  // no pipe reaches either). A holder like any other
   // (user, same day: "treat it again like any other container"): its tank picks, hovers and commits
   // (`isPlantSubject`), its card the Holders card, its row the explorer's.
   tanks.push({ id: "locked", x: P.locked.x, y: P.locked.y, z: PLANT_Z, w, h, d, plane: "locked" });
@@ -1009,7 +1017,7 @@ function placeWide(feeNets: readonly string[]): Placement {
   // valve runs), meeting the drop at its left end: the staking pipe goes down first (2026-12-05).
   const dx = DROP_X.delegators, hz = DECK_Z + STAKED_HEADER_DZ;
   // Each stub stands left of its column's middle, clear of the staking pipe (`STAKED_STUB_DX`).
-  const stubX = (t: LiquidTank) => LIQ_X[t] - STAKED_STUB_DX;
+  const stubX = (t: LiquidTank) => STK_X[t] - STAKED_STUB_DX;
 
   // The deck's outflow. Every line RISES STRAIGHT into the collector (`feeCollectorAcross`, 2026-12-07)
   // — no lane, no bend: the networks' from the Metagraphs tank, the transfers' from Community's out
@@ -1040,21 +1048,27 @@ function placeWide(feeNets: readonly string[]): Placement {
   for (const g of GROUPS) {
     const cols = cardPartsOf(g, feeNets);
     if (cols.length) for (const c of cols) signs.push({ name: c, at: [LIQ_X[tailOf(c) as LiquidTank], signY, front], align: "center" });
+    // EXCHANGES' SIGN STANDS UNDER ITS OWN TANK'S TAG, between it and Locked (the stack, `STK_X`): under
+    // the staked row it would name Locked's tank.
+    else if (g === "exchanges") signs.push({ name: g, at: [LIQ_X.exchanges, signY + (LIQ_Y - STK_Y), front], align: "center" });
     else signs.push({ name: g, at: [LIQ_X[g as LiquidTank], signY, front], align: "center" });
   }
-  signs.push({ name: "locked", at: [LOCKED_X, signY, front], align: "center" });
+  signs.push({ name: "locked", at: [LIQ_X.exchanges, signY, front], align: "center" });
 
   return {
     arrangement: "wide",
-    tank: (t, plane) => ({ x: LIQ_X[t], y: plane === "liquid" ? LIQ_Y : STK_Y }),
-    locked: { x: LOCKED_X, y: LIQ_Y },
-    // Each holder column's frame spans both of its levels.
+    tank: (t, plane) => ({ x: plane === "liquid" ? LIQ_X[t] : STK_X[t], y: plane === "liquid" ? LIQ_Y : STK_Y }),
+    // Locked: the staked row's place under Exchanges (the stack, `STK_X`).
+    locked: { x: LIQ_X.exchanges, y: STK_Y },
+    // Each holder column's frame spans both of its levels — Exchanges' its liquid level alone, since
+    // Locked stands in its staked place (a slab under Locked's base would pick Exchanges).
     group: (g) => {
       const xs = g === "team" ? [LIQ_X.treasury, LIQ_X.bridge] : [COL_X[g], COL_X[g]];
+      const floor = g === "exchanges" ? LIQ_Y : STK_Y;
       return {
-        min: [xs[0] - w / 2 - 0.5, STK_Y - 0.5, PLANT_Z - d / 2 - 0.5],
+        min: [xs[0] - w / 2 - 0.5, floor - 0.5, PLANT_Z - d / 2 - 0.5],
         max: [xs[1] + w / 2 + 0.5, LIQ_Y + h + 0.5, PLANT_Z + d / 2 + 0.5],
-        at: [(xs[0] + xs[1]) / 2, STK_Y, PLANT_Z],
+        at: [(xs[0] + xs[1]) / 2, floor, PLANT_Z],
       };
     },
     // THE HEADER RUNS RIGHT TO ITS LAST DROP, AND EVERY DROP GOES STRAIGHT DOWN (user, 2026-12-04: "why
@@ -1093,11 +1107,15 @@ function placeWide(feeNets: readonly string[]): Placement {
       out: { min: [LIQ_X.community, LIQ_Y + h, DECK_Z - 1.5], max: [xOut + r * 2 + 0.5, ioY + r, DECK_Z + 1.5] },
       at: [(xIn + xOut) / 2, ioY, DECK_Z],
     },
-    // ONE tube, straight down the column's middle (user, 2026-12-06: "center the in/out staking pipes").
-    valve: (t) => ({
-      run: [[LIQ_X[t], LIQ_Y, PLANT_Z], [LIQ_X[t], STK_Y + h, PLANT_Z]],
-      at: [LIQ_X[t], (STK_Y + h + LIQ_Y) / 2, PLANT_Z],
-    }),
+    // ONE tube, straight down the column's middle (user, 2026-12-06: "center the in/out staking pipes")
+    // — Exchanges' DOGLEGS to its displaced staked tank (`STK_X`): down to the gap's middle, across, down.
+    valve: (t) => {
+      const midY = (STK_Y + h + LIQ_Y) / 2;
+      const run: Vec3[] = STK_X[t] === LIQ_X[t]
+        ? [[LIQ_X[t], LIQ_Y, PLANT_Z], [STK_X[t], STK_Y + h, PLANT_Z]]
+        : [[LIQ_X[t], LIQ_Y, PLANT_Z], [LIQ_X[t], midY, PLANT_Z], [STK_X[t], midY, PLANT_Z], [STK_X[t], STK_Y + h, PLANT_Z]];
+      return { run, at: [(LIQ_X[t] + STK_X[t]) / 2, midY, PLANT_Z] };
+    },
     signs,
     // A tank's label hangs under the FRONT EDGE of its base (user, 2026-12-03); a terminal's clock under its port.
     label: baseFront,

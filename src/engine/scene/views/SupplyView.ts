@@ -86,7 +86,7 @@ import { sloshCam, sloshKick, sloshOmega, sloshStep } from "../../domain/plantSl
 import { LAY_TOL, layAt, layPhases, segmentsNear } from "../../domain/pipeLay";
 import { pointAt } from "../../domain/polyline";
 import { EASE_EPS, easeUnit, plantEmphasis, type PlantUnit } from "../../domain/plantEmphasis";
-import { SIGN_H, holderFitBox, plantFitBox, type FitBox } from "../../domain/plantFit";
+import { SIGN_H, flowFrameBox, holderFitBox, plantFitBox, type FitBox } from "../../domain/plantFit";
 import {
   FILM_MIN, IO_PORT, rideEnd, entryStarts, containerStakeOf, bracketOf, tankBase, tailOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, stubStands, tankOnStage, valveTankOf,
   type BracketFrame, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Terminal, type Vec3,
@@ -131,6 +131,12 @@ function terminalOf(L: PlantLayout, id: Terminal["id"]): Terminal | null {
 const SIGN: Readonly<{ h: number; op: number }> = { h: SIGN_H, op: 0.9 };
 /** The pick slab under a bracket: how thick it stands off the frame's floor (world units). */
 const SLAB_H = 0.25;
+/** THE FLOW'S FRAME (user, 2026-12-11: "issues -> removed is a ecosystem so that gets the frame"): one
+ *  DOTTED, axis-aligned boundary round everything the mint and the fees touch (`plantFit.flowFrameBox`),
+ *  in the words' ink at `op` of the legend's alpha, its dots `dash` long and `gap` apart (world units).
+ *  Exchanges and Locked stand outside it, unframed: they are unrelated to the flow and to each other.
+ *  Furniture — never picked, never emphasised. */
+const FLOW_FRAME_LOOK: Readonly<{ op: number; dash: number; gap: number }> = { op: 0.55, dash: 0.16, gap: 0.34 };
 
 /** One drawn unit the emphasis reaches (`plantEmphasis.PlantUnit`): a tank, a bracket's pick slab, a pipe
  *  or a port. */
@@ -216,6 +222,8 @@ export class SupplyView implements SceneView {
   /** The plant's words in the scene: each column's name under it, the staked tanks' locks, the tanks'
    *  panels, the ports' names and their clocks. */
   private _signs: THREE.Mesh[] = [];
+  /** The flow's dotted frame (`FLOW_FRAME_LOOK`), built per layout; null before one. */
+  private _frameLine: THREE.LineLoop | null = null;
   private _readings: ReadonlyMap<PlantId, TankReading | null> = new Map();
   /** The last levels handed in, re-applied after a re-layout. */
   private _levels: ReadonlyMap<PlantId, number | null> = new Map();
@@ -458,6 +466,21 @@ export class SupplyView implements SceneView {
     }
     this._writePanels();
     for (const sg of this._signs) this.group.add(sg);
+    // THE FLOW'S FRAME: a dotted rectangle in the plant's plane round the ecosystem (`flowFrameBox`).
+    const fb = flowFrameBox(L);
+    if (fb) {
+      const fz = (fb.min[2] + fb.max[2]) / 2;
+      const fgeo = new THREE.BufferGeometry().setFromPoints([ // event-time
+        new THREE.Vector3(fb.min[0], fb.min[1], fz), new THREE.Vector3(fb.max[0], fb.min[1], fz),
+        new THREE.Vector3(fb.max[0], fb.max[1], fz), new THREE.Vector3(fb.min[0], fb.max[1], fz),
+      ]);
+      this._geo.push(fgeo);
+      const fmat = new THREE.LineDashedMaterial({ color: wordInk(this._colors), transparent: true, opacity: 0, depthWrite: false, dashSize: FLOW_FRAME_LOOK.dash, gapSize: FLOW_FRAME_LOOK.gap }); // event-time
+      const line = this._frameLine = new THREE.LineLoop(fgeo, fmat); // event-time
+      line.computeLineDistances();
+      line.frustumCulled = false;
+      this.group.add(line);
+    }
     for (const f of L.brackets) this._frames.push(this._buildFrame(f));
     this._pipework.build(L, (ride) => this._endOf(ride));
     // One bead speed for this plant, set so the LONGEST fee ride takes `FEE_TRIP_S` (`feePace`): the
@@ -1039,6 +1062,7 @@ export class SupplyView implements SceneView {
     this._dirty = false;
     const a = this._furnA, la = this._fades.alpha, pa = this._pipeA;
     for (const sg of this._signs) (sg.material as THREE.MeshBasicMaterial).opacity = SIGN.op * la;
+    if (this._frameLine) (this._frameLine.material as THREE.LineDashedMaterial).opacity = FLOW_FRAME_LOOK.op * la;
     // A STAKED TANK'S LOCK ANSWERS ITS TANK (user, 2026-12-08: "dim/highlight the lock icon as well"):
     // it steps back with the vessel's presence and turns from the words' ink to the accent with its
     // eased focus, the vessel's own two channels — so a lit holder's lock lights with it.
@@ -1151,6 +1175,7 @@ export class SupplyView implements SceneView {
    *  dark, the page on paper), its unbonding band part-way back. */
   private _restyle(): void {
     for (const sg of this._signs) retintSign(sg, this._colors);
+    if (this._frameLine) (this._frameLine.material as THREE.LineDashedMaterial).color.setHex(wordInk(this._colors));
     // THE GROUND IS DECIDED HERE, ONCE PER THEME FLIP: the frame reads `_light` and the look's own
     // numbers, never `isLightGround` again.
     const light = this._light = isLightGround(this._colors);
@@ -1236,6 +1261,11 @@ export class SupplyView implements SceneView {
     this._marks.clear();
     for (const sg of this._signs) disposeSign(sg);
     this._signs = [];
+    if (this._frameLine) {
+      (this._frameLine.material as THREE.Material).dispose();
+      this._frameLine.removeFromParent();
+      this._frameLine = null;
+    }
     this._pipework.clear();
     this._ports.clear();
     for (const g of this._geo) g.dispose();

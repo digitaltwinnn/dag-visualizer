@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FIT_WORDS, PORT_WORDS, SIGN_H, holderFitBox, plantFitBox, portWords, type FitBox } from "./plantFit";
-import { IO_PORT, TANK_BASE, layoutPlant, type PlantArrangement, type PlantId } from "./plantLayout";
+import { FIT_WORDS, FLOW_FRAME, PORT_WORDS, SIGN_H, flowFrameBox, holderFitBox, outsideFlow, plantFitBox, portWords, type FitBox } from "./plantFit";
+import { IO_PORT, TANK_BASE, layoutPlant, pipeSubject, type PlantArrangement, type PlantId } from "./plantLayout";
 
 const ARR: PlantArrangement[] = ["wide", "tall"];
 const inside = (b: FitBox, x: number, y: number, z: number) => {
@@ -50,12 +50,63 @@ describe("plantFitBox — the plant's box for the camera", () => {
         expect(b!.max[i]).toBeCloseTo(max[i], 6);
       }
     };
-    // Locked's tank (2026-12-11) is the wide plant's right end and the tall plant's lowest row.
-    near(plantFitBox(layoutPlant(["dor", "ded"], "wide")), [-27.35, -4.435, -1.925], [26.625, 22.825, 1.925]);
-    near(plantFitBox(layoutPlant(["dor", "ded"], "tall")), [-10.4, -0.28, -1.925], [12.6, 69.975, 1.925]);
+    // The flow's frame pads the plant's left, bottom and top (2026-12-11); the wide plant's right end is
+    // Exchanges' displaced staked tank, the tall plant's lowest row Locked's.
+    near(plantFitBox(layoutPlant(["dor", "ded"], "wide")), [-28.25, -5.71, -1.925], [27.725, 23.725, 1.925]);
+    near(plantFitBox(layoutPlant(["dor", "ded"], "tall")), [-12.125, -0.28, -1.925], [13.5, 70.875, 1.925]);
   });
   it("is null for a layout with no tank", () => {
     expect(plantFitBox({ ...layoutPlant([]), tanks: [] })).toBeNull();
+  });
+});
+
+describe("flowFrameBox — the dotted boundary round the ecosystem (user, 2026-12-11: 'issues -> removed is a ecosystem so that gets the frame')", () => {
+  it("outsideFlow: Exchanges' tanks and valve, and Locked; nothing else", () => {
+    for (const id of ["exchanges", "liq.exchanges", "stk.exchanges", "valve.exchanges", "locked"] as const) expect(outsideFlow(id)).toBe(true);
+    for (const id of ["deck", "team", "community", "metagraphs", "liq.treasury", "stk.community", "valve.bridge", "drop.protocol", "fee.dor", "fee.transfers"] as const) expect(outsideFlow(id)).toBe(false);
+    expect(outsideFlow(pipeSubject("lock.exchanges"))).toBe(true);
+    expect(outsideFlow(pipeSubject("mint.header"))).toBe(false);
+  });
+  for (const a of ARR) {
+    it(`${a}: holds every tank the flow reaches with its tag, lock and sign, both circles with their words, every pipe — a pad outside them`, () => {
+      const L = layoutPlant(["dor", "ded"], a);
+      const b = flowFrameBox(L)!;
+      const pad = FLOW_FRAME.pad;
+      const strictly = (x: number, y: number) => inside(b, x, y, b.min[2]) && x - b.min[0] >= pad - 1e-9 && b.max[0] - x >= pad - 1e-9 && y - b.min[1] >= pad - 1e-9 && b.max[1] - y >= pad - 1e-9;
+      for (const t of L.tanks) {
+        if (outsideFlow(t.id)) continue;
+        const rb = (t.w / 2) * TANK_BASE.over;
+        expect(strictly(t.x - rb, t.y - TANK_BASE.h)).toBe(true);
+        expect(strictly(t.x + rb, t.y + t.h)).toBe(true);
+        const tag = L.tags.get(t.id)!;
+        expect(strictly(tag[0], tag[1] - L.tagH)).toBe(true);
+        const lock = L.locks.get(t.id);
+        if (lock) expect(strictly(lock[0] + L.lockSize / 2, lock[1])).toBe(true);
+      }
+      for (const t of L.terminals) {
+        expect(strictly(t.at[0] - FIT_WORDS.clockHalf, t.at[1] - IO_PORT.r)).toBe(true);
+        expect(strictly(t.at[0] + FIT_WORDS.clockHalf, portWords(t.at, a).top)).toBe(true);
+      }
+      for (const sg of L.signs) if (!outsideFlow(sg.name)) expect(strictly(sg.at[0], sg.at[1] - SIGN_H / 2)).toBe(true);
+      for (const [id, run] of L.pipes) if (!outsideFlow(pipeSubject(id))) for (const p of run) expect(strictly(p[0], p[1])).toBe(true);
+    });
+    it(`${a}: Exchanges and Locked stand wholly outside it, and the camera's box holds it`, () => {
+      const L = layoutPlant(["dor", "ded"], a);
+      const b = flowFrameBox(L)!, fit = plantFitBox(L)!;
+      for (const t of L.tanks) {
+        if (!outsideFlow(t.id)) continue;
+        const rb = (t.w / 2) * TANK_BASE.over;
+        // Wide: right of the frame; tall: under it.
+        if (a === "wide") expect(t.x - rb).toBeGreaterThan(b.max[0]);
+        else expect(t.y + t.h).toBeLessThan(b.min[1]);
+      }
+      expect(inside(fit, b.min[0], b.min[1], b.min[2])).toBe(true);
+      expect(inside(fit, b.max[0], b.max[1], b.max[2])).toBe(true);
+    });
+  }
+  it("is null for a layout with no tank in the flow", () => {
+    const L = layoutPlant([]);
+    expect(flowFrameBox({ ...L, tanks: [], terminals: [], signs: [], pipes: new Map(), stubs: [], pieces: [], tees: [] })).toBeNull();
   });
 });
 
