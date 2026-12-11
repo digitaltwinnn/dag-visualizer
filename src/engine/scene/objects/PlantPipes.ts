@@ -382,7 +382,7 @@ export class PlantPipes<E> {
       if (st.pipe !== pipe) continue;
       const sm = vesselGlass(this._keyDir);
       const end = st.run[st.run.length - 1];
-      const funnelled = (this._layout?.funnels ?? []).some((f) => f.pipe === pipe && f.at[0] === end[0] && f.at[1] === end[1] && f.at[2] === end[2]);
+      const funnelled = (this._layout?.funnels ?? []).some((f) => f.pipe === pipe && nearPoint(f.at, end));
       const tube = this._pieceTube(st.run, sm, PLANT_LOOK.tubeR, false, false, funnelled);
       tube.visible = false;
       // The whole line picks as its pipe (user, 2026-12-06: the mint-to-staking line "has no hover
@@ -404,14 +404,20 @@ export class PlantPipes<E> {
       if (f.pipe !== pipe) continue;
       const fg = new THREE.CylinderGeometry(FUNNEL.r, FITTING_R, FUNNEL.h, 24, 1, true); // event-time
       this._geo.push(fg);
+      // A pipe's glass (it lays with its line), but an OPEN cone: both its walls drawn, so no doubled
+      // alpha standing in for a far wall (`ONE_WALL` is a closed tube's).
       const fm = vesselGlass(this._keyDir);
+      delete fm.defines.ONE_WALL;
+      fm.side = THREE.DoubleSide;
       const cone = new THREE.Mesh(fg, fm); // event-time
       // Hung from the line's end (its mouth), its neck `up` clear over the rim.
       cone.position.set(f.at[0], f.at[1] - FUNNEL.h / 2, f.at[2]);
       cone.renderOrder = 2;
       cone.visible = false;
       this._group.add(cone);
-      this.pieces.push({ serves: f.serves, tube: cone, mat: fm, of: pipe, lit: true });
+      // It picks as its line, like every piece of it (user, 2026-12-06: "the whole line picks as its pipe").
+      const proxy = this._proxy(f.at, [f.at[0], f.at[1] - FUNNEL.h, f.at[2]], id) ?? undefined;
+      this.pieces.push({ serves: f.serves, tube: cone, mat: fm, of: pipe, lit: true, proxy });
     }
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: PlantPipe<E> = {

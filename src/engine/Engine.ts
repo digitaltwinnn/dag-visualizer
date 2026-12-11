@@ -469,6 +469,10 @@ export class Engine {
   // THE CARD GLASS FIRMS AS THE CAMERA CLOSES IN (user, 2026-12-11; `domain/glassFirm`): each view's
   // resting distance as its rest pose was last FLOWN (every lever composed in), recorded by
   // `_resolveFocus` when the walk lands on the `all` rung; and the last value written to the page.
+  // ⚠️ Known limit (review, 2026-12-11): a lever that moves the rest while a deeper rung is held (the
+  // rails, a resize, the plant's re-lay) re-flies that rung, not the rest, so the reference holds its
+  // last flown value until the reader steps back to `all`; solving the rest pose without flying it is
+  // the fix, and the cost is the firming's threshold, not its direction.
   private readonly _restDist: Partial<Record<View3D, number>> = {};
   private _glassNear = -1;
   private _onControlsStart = () => {
