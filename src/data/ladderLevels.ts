@@ -18,8 +18,10 @@ import { providerKey } from "./providerKey";
 import type { CountryStat, GlobalSnapshot, MetaInfo, NodeRow } from "./types";
 import { UNLISTED_HUE, UNLISTED_ID, UNLISTED_LABEL } from "./unlisted";
 import { identityHudCss } from "@/src/palette/identity";
+import { METAGRAPHS } from "@/src/engine/config";
 import { carriesData } from "@/src/engine/domain/dataMark";
 import type { RegisterSubjects } from "./ledgerMeasure";
+import { cardPartsOf, type BracketId, type PartId } from "@/src/engine/domain/plantLayout";
 
 // ── Geography ───────────────────────────────────────────────────────────────────────────────
 
@@ -287,4 +289,25 @@ export function registerNetworks(
   if (subjects === "data") return dataCarryingNetworks(nets, exactRows);
   if (subjects === "blocks") return blockCarryingNetworks(nets, blockSnaps);
   return [...nets];
+}
+
+// ── Supply ──────────────────────────────────────────────────────────────────────────────────
+
+/** THE PLANT'S HOLDERS in plant order: the four holder brackets left to right, then Locked. HOLDERS
+ *  ONLY (user, 2026-12-04: "Input and output should not be in the subject of the explorer, focus on
+ *  the holders only") — the deck has its own card above them and the transfers' bus is a flow, both
+ *  reached from the scene. The explorer's first level lists these, the rail's ghost under the Input
+ *  and output card opens the first, the holders card's pager steps them. */
+export const PLANT_BRACKETS: readonly BracketId[] = ["team", "exchanges", "community", "metagraphs", "locked"];
+
+/** THE DECK'S FEE-LINE NETWORKS: the listed metagraphs, in catalog order — the one list the rail's
+ *  levels and the scene's layout (the Engine's `setLayout`) both take, so a fee line is laid where
+ *  it is listed. */
+export const PLANT_FEE_NETS: readonly string[] = METAGRAPHS.map((m) => m.id);
+
+/** A BRACKET'S PARTS THAT HAVE A CARD, in the layout's own order (`cardPartsOf`): Team's three
+ *  containers; the deck's mint lines, then its fee lines one per network in `feeNets`' order, then the
+ *  transfers' line (no unlisted line since 2026-12-10). A group that is one container, Locked and the bus hold none. */
+export function plantPartsLevel(bracket: BracketId, feeNets: readonly string[]): readonly PartId[] {
+  return cardPartsOf(bracket, feeNets);
 }

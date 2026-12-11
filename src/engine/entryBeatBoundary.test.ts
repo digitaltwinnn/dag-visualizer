@@ -13,7 +13,7 @@ const read = (p: string) => readFileSync(join(HERE, p), "utf8");
 
 describe("subject-arrival beat wiring", () => {
   it("every 3D view's entry owner defines the begin/release pair", () => {
-    for (const f of ["scene/views/LedgerView.ts", "scene/views/HyperView.ts", "scene/Globe.ts"]) {
+    for (const f of ["scene/views/LedgerView.ts", "scene/views/HyperView.ts", "scene/Globe.ts", "scene/views/SupplyView.ts"]) {
       const src = read(f);
       expect(src.includes("beginEntry("), `${f} lost beginEntry — the arrival beat has no arm`).toBe(true);
       expect(src.includes("releaseEntry("), `${f} lost releaseEntry — the arrival beat can never play`).toBe(true);

@@ -5,8 +5,13 @@
 // are NAMED here but IMPLEMENTED as Engine methods — they carry real scene side effects
 // (globe lean/spin, autoRotate) that don't belong in domain/. viewPolicy's sibling idiom.
 import type { View3D } from "./viewTransition";
+import type { BracketId, PartId } from "./plantLayout";
 
-export type FocusLevel = "node" | "cohort" | "composition" | "country" | "network" | "all";
+// `bracket` is the Supply view's plant (2026-12-02): one holder — a group, Locked, or one of Team's
+// containers — or the deck. ONE rung (user, 2026-12-07: "holders (=each individual container, no
+// 'team' grouping at all)"): a container is a holder of its own, never a part inside Team, and a
+// mint or fee line is the deck's own, lit in the scene and read on the deck's card.
+export type FocusLevel = "node" | "cohort" | "composition" | "country" | "network" | "bracket" | "all";
 
 // The committed cohort (city × provider) selection — geo-only, country-scoped. Matches
 // GeoExplore's cohort key fields; internal name stays `cohort`, user-facing copy says
@@ -28,13 +33,16 @@ export interface SelectionSnapshot {
   composition: CompositionSel | null;
   country: string | null;
   filter: string; // "all" | "dag" | metagraph id
+  // The Supply view's committed plant: a bracket, and the part inside it (null when none).
+  plantBracket: BracketId | null;
+  plantPart: PartId | null;
 }
 
 export type ResolverKey =
   | "geoNode" | "geoCohort" | "geoCountry" | "geoNetwork" | "geoOverview"
   | "hyperNode" | "hyperComposition" | "hyperNetwork" | "hyperOverview"
   | "ledgerNetwork" | "ledgerOverview"
-  | "trendNetwork" | "trendOverview";
+  | "trendNetwork" | "trendOverview" | "supplyOverview" | "supplyHolder";
 
 export interface Rung {
   level: FocusLevel;
@@ -81,6 +89,17 @@ export const LADDERS: Record<View3D, Rung[]> = {
     { level: "network", active: (s) => s.filter !== "all", resolver: "trendNetwork" },
     { level: "all",     active: () => true,                resolver: "trendOverview" },
   ],
+  // The supply ladder: ONE plant rung over the resting plant (the holder, or the deck — a line held
+  // under the deck lights in the scene and is read on the deck's card). THE CAMERA FOLLOWS THE RUNG
+  // (user, 2026-12-07: "camera movement should follow the card rung. When we navigate holders, focus
+  // the camera on the container"): a holder is framed on its own tanks (`supplyHolder`), and the deck,
+  // a line or a holder with nothing on the stage (Locked) falls through to the plant's pose. NO NODE
+  // RUNG (user, 2026-12-04: "Metagraph and node are not relevant in this view"): a carried node holds
+  // its selection and is shown nowhere here, the Snapshots view's rule.
+  supply: [
+    { level: "bracket", active: (s) => s.plantBracket != null,  resolver: "supplyHolder" },
+    { level: "all",     active: () => true,                     resolver: "supplyOverview" },
+  ],
 };
 
 // Cross-view carry (spec Part 2): a rung that exists in only one view clears when leaving
@@ -92,6 +111,8 @@ export const LEVEL_CARRY: Record<Exclude<FocusLevel, "all">, "always" | "view-sc
   cohort: "view-scoped",
   composition: "view-scoped",
   country: "view-scoped",
+  // The plant exists in the Supply view alone; leaving clears it (the store's `setMode`).
+  bracket: "view-scoped",
 };
 
 // The levels FINER than `level` in this view's ladder — the deselect-stepping data

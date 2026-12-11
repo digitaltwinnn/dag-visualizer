@@ -24,8 +24,8 @@ export default function Stamp({
   const { date, time, zone } = stampParts(ms, { seconds });
   return (
     <span className={cn("inline-flex min-w-0 items-baseline gap-1.5 tabular-nums", className)}>
-      <span className={cn(quietDate && "text-muted-foreground")}>{date}</span>
-      <span>{time}</span>
+      <span className={cn("whitespace-nowrap", quietDate && "text-muted-foreground")}>{date}</span>
+      <span className="whitespace-nowrap">{time}</span>
       {zone && <QualifierChip className="self-center font-normal">{zone}</QualifierChip>}
     </span>
   );

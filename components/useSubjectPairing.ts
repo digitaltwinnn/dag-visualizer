@@ -83,6 +83,23 @@ export function subjectPairing<T extends string | number>(
   };
 }
 
+type Pairing = ReturnType<typeof subjectPairing>;
+/** A subject that rides TWO channels (a Supply fee line: its part and its network) pairs on both:
+ *  paired when either channel names it, and every gesture writes (or clears) both. */
+export function bothPairings(a: Pairing, b: Pairing): Pairing {
+  const lead = a.paired ? a : b;
+  return {
+    paired: a.paired || b.paired,
+    className: lead.className,
+    style: lead.style,
+    onMouseEnter: () => { a.onMouseEnter(); b.onMouseEnter(); },
+    onMouseMove: () => { a.onMouseMove(); b.onMouseMove(); },
+    onMouseLeave: () => { a.onMouseLeave(); b.onMouseLeave(); },
+    onFocus: () => { a.onFocus(); b.onFocus(); },
+    onBlur: () => { a.onBlur(); b.onBlur(); },
+  };
+}
+
 /** For a surface that writes a preview channel by hand: whether a FOCUS previews, the rule above
  *  (its pointer half is the event's own `pointerType === "mouse"`). */
 export const focusPreviews = (): boolean => lastInput !== "touch";

@@ -22,6 +22,7 @@ import { hasLevel, type CohortSel, type CompositionSel } from "./focusLadder";
 import { is3D } from "./viewTransition";
 import { UNLISTED_KEY } from "./ledgerBands";
 import { VIEW_POLICIES, drawsDataBlocks, readsBlockWindow } from "./viewPolicy";
+import { bracketOf, cardPartOf, isBracketId, isHolderSide, isPlantSubject, type BracketId, type PartId, type PlantSide, type PlantId } from "./plantLayout";
 
 export type ClickAction =
   | { kind: "filter"; id: string }                                             // commit the network filter
@@ -47,7 +48,10 @@ export type ClickAction =
   | { kind: "trendFocus"; id: string | null }
   // Move History's time cursor — the Moment card's ‹ › through the moments of a committed Range
   // (2026-10-07). Like `trendFocus`, a view-local subject, not a ladder rung: no pose, no cascade.
-  | { kind: "trendCursor"; ms: number | null };
+  | { kind: "trendCursor"; ms: number | null }
+  // Commit the Supply view's plant: a bracket and the part inside it, written together (a part
+  // never stands without its bracket) — or both null, the release. See `plantSelectActions`.
+  | { kind: "plant"; bracket: BracketId | null; part: PartId | null; side?: PlantSide | null };
 
 /** A BLOCK'S PLACE IN THE RAIL (2026-11-08 — user: a DAG block reached under a DED metagraph snapshot,
  *  "this must be much more structurally sound"). A DAG block is the global's own: Global → Block, no
@@ -845,6 +849,45 @@ export function followToggleActions(
   return out;
 }
 
+/** A CLICK ON THE SUPPLY VIEW'S PLANT (2026-12-02) — a holder, the deck, or a line on it. ONE RUNG
+ *  (user, 2026-12-07: "holders (=each individual container, no 'team' grouping at all)"): a group, Locked
+ *  or one of Team's containers is a holder of its own, and a re-click on it releases. A container is
+ *  still stored as Team's part (`bracket: "team"`, `part: "liq.X"`), the plant's own address, but Team's
+ *  id commits nothing (`isPlantSubject`). ONLY A PART WITH A CARD IS COMMITTED (`cardPartOf`, user
+ *  2026-12-04): a Team container, a mint line, a fee line. Any other tank or a
+ *  valve is its group — the group is one container, liquid and staked together. A mint or fee line
+ *  commits under the deck and is read on the deck's card (user, 2026-12-07: "Open Issued and removed"),
+ *  the same line again steps back to the deck. Nothing in the plant writes the filter: a fee line is
+ *  its network's pipe, read, never a lens. One builder for the scene and the explorer's rows alike. */
+export function plantSelectActions(id: PlantId, current: { bracket: BracketId | null; part: PartId | null; side?: PlantSide | null }, side: PlantSide | null = null): ClickAction[] {
+  // Team is no holder (`isPlantSubject`): its id commits nothing.
+  if (!isPlantSubject(id)) return [];
+  const part = cardPartOf(id);
+  if (part == null) {
+    const bracket = isBracketId(id) ? id : bracketOf(id);
+    // THE DECK'S SIDE rides its commit (`plantLayout.DeckSide`): the same terminal again releases,
+    // the other terminal moves the light to its side and keeps the card.
+    const at = side != null && isHolderSide(side) !== (bracket === "deck") ? side : null;
+    const release = current.bracket === bracket && current.part == null && (current.side ?? null) === at;
+    return [{ kind: "plant", bracket: release ? null : bracket, part: null, ...(at != null && !release ? { side: at } : {}) }];
+  }
+  // A container's staked half (or its staking pipe) rides its commit the same way: the other half keeps
+  // the container and moves the light. The same container and half again RELEASES — a container is a
+  // holder of its own, with no Team above it to step back to (user, 2026-12-07) — while the same deck
+  // line again steps back to the deck, whose card it is read on.
+  const deck = bracketOf(part) === "deck";
+  const half = isHolderSide(side) && !deck ? side : null;
+  const same = current.part === part && (current.side ?? null) === half;
+  if (same && !deck) return [{ kind: "plant", bracket: null, part: null }];
+  return [{ kind: "plant", bracket: bracketOf(part), part: same ? null : part, ...(half != null && !same ? { side: half } : {}) }];
+}
+
+/** THE HOLDERS CARD'S × (2026-12-02; one card since 2026-12-07): releases the plant whole. A × is a
+ *  release, never the re-click toggle. The deck's card stands always and has none. */
+export function plantClearActions(): ClickAction[] {
+  return [{ kind: "plant", bracket: null, part: null }];
+}
+
 export function clickActions(input: {
   mode: Mode;
   // The raycast pick (already drag-suppressed + pickActive-gated by the Engine), or null.
@@ -867,6 +910,8 @@ export function clickActions(input: {
     block?: BlockSel | null;
     // …and whether the view is following, which turns a click on the LIVE block into its pin (D3).
     following?: boolean;
+    // Supply: the committed plant, which a re-click steps back from (omitted = nothing committed).
+    plantBracket?: BracketId | null; plantPart?: PartId | null; plantSide?: PlantSide | null;
   };
 }): ClickAction[] {
   const { mode, pick: p, countryCc, current } = input;
@@ -899,6 +944,13 @@ export function clickActions(input: {
       tickNet: current.tickNet,
       following: current.following,
     }, p.snap ?? null);
+
+  // A bracket or a part of the Supply view's plant — in a view whose ladder has the plant's rungs (the
+  // table gates itself, as it does the node below).
+  if (p.kind === "plant")
+    return is3D(mode) && hasLevel(mode, "bracket")
+      ? plantSelectActions(p.id, { bracket: current.plantBracket ?? null, part: current.plantPart ?? null, side: current.plantSide ?? null }, p.side ?? null)
+      : [];
 
   // A node, in a view whose ladder HAS a node rung (user, 2026-11-08: the Snapshots view lost its
   // node card and rung — a tray chip there previews on hover and commits nothing; the signer rows

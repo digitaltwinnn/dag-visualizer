@@ -23,6 +23,8 @@ const TOKENS: { re: RegExp; feeds: string[] }[] = [
   { re: /\bs\.(latestSnapshot|activity)\b|\buseSnapshotFeed\(|\bgetNetwork\(/, feeds: ["global"] },
   { re: /\bgetBlockWindow\b|\bs\.(blockReads|blockWindowStatus)\b/, feeds: ["api-blocks"] },
   { re: /\bgetAnchor\(|\bledgerAnchor\(|\bisAnchorSettling\(/, feeds: ["metasnaps"] },
+  { re: /\.supply\(\)/, feeds: ["api-supply"] },
+  { re: /\.unstakes\(\)/, feeds: ["api-unstakes"] },
 ];
 
 // Files that read feed data but are PLUMBING, not a surface the reader sees — each with why.

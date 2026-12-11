@@ -29,24 +29,28 @@ import { useFeedRead } from "@/components/useFeedRead";
  *  anchored breakdown and the Data blocks register's section of the Global snapshot card (its data
  *  updates by network — user, 2026-11-07: "work on the global snapshot body also"). `focusId` is the row the chamber resolves against: highlighted in place
  *  by a faint identity-hue wash, its name in the hue. Unlisted (no hue) wears the CORE tone. */
-export function BreakdownRows({ rows, denom, focusId, head = { name: "Network", figure: "" } }: {
+export function BreakdownRows({ rows, denom, focusId, head = { name: "Network", figure: "" }, format }: {
   rows: readonly { id: string; label: string; hue: string | null; n: number }[];
   denom: number;
   focusId: string | null;
   /** The card table's column row (option A, 2026-11-09) — a count by network unless said. */
   head?: { name: string; figure: string };
+  /** An AMOUNT rather than a count (the Supply view's burn by network, 2026-12-02): each figure is
+   *  printed through it and the mark is always the share bar — an amount has no units to square. */
+  format?: (n: number) => string;
 }) {
   const pct = (n: number) => (denom > 0 ? (n / denom) * 100 : 0);
-  const units = countable(denom);
+  const units = !format && countable(denom);
+  const fig = (n: number): string | number => (format ? format(n) : n);
   // No record, no table (user, 2026-11-29: "If no snapshots anchored, remove the table section
   // entirely") — the lead already says nothing anchored; one record is a fact line.
   if (rows.length === 0) return null;
   if (rows.length === 1) {
     const r = rows[0]!;
-    return <RecordLine name={r.label} hue={r.hue ?? "var(--core)"} figure={r.n} tone={!r.hue ? "muted" : r.id === focusId ? "selected" : "plain"} />;
+    return <RecordLine name={r.label} hue={r.hue ?? "var(--core)"} figure={fig(r.n)} tone={!r.hue ? "muted" : r.id === focusId ? "selected" : "plain"} />;
   }
   return (
-    <div className={cn(CARD_TABLE, CONTENT_EASE)} style={{ ...figWidth(rows.map((r) => r.n)), ...nameWidth(rows.map((r) => r.label)) }}>
+    <div className={cn(CARD_TABLE, CONTENT_EASE)} style={{ ...figWidth(rows.map((r) => fig(r.n)), head.figure), ...nameWidth(rows.map((r) => r.label)) }}>
       <TableHead name={head.name} figure={head.figure} />
       {rows.map((r) => {
         const isSel = r.id === focusId;
@@ -64,7 +68,7 @@ export function BreakdownRows({ rows, denom, focusId, head = { name: "Network", 
               {r.label}
             </span>
             <UnitMarks count={r.n} color={r.hue ?? "var(--core)"} units={units} frac={pct(r.n) / 100} />
-            <span className={cn(TABLE_FIG, "text-foreground")}>{r.n}</span>
+            <span className={cn(TABLE_FIG, "text-foreground")}>{fig(r.n)}</span>
           </div>
         );
       })}

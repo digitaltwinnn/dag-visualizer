@@ -67,6 +67,9 @@ export function noteSpanWords(view: NoteView): string | null {
     case "data":
       // The chamber's own window, read when the note was written: a few minutes, not a fixed span.
       return "the live window";
+    case "supply":
+      // The last 30 days, the Issued and removed card's span (2026-12-08).
+      return spanPhrase("30d", null);
     case "trend":
       return null;
   }
@@ -87,7 +90,9 @@ export function noteSubjectOf(mode: Mode, s: NoteSubjectState): NoteSubject | nu
     if (net === "all" || net === "dag") return { view: registerNote, subject: "all" };
     return s.unlisted(net) ? null : { view: registerNote, subject: net };
   }
-  const view = mode as NoteView; // aiNotes is true exactly on the four note views
+  const view = mode as NoteView; // aiNotes is true exactly on the note views
+  // THE PLANT IS READ WHOLE: its stocks are network-wide and do not follow the filter, so its note is one.
+  if (noteScope === "whole") return { view, subject: "all" };
   if (noteScope === "history") {
     if (net === "all" || net === "dag") return { view, subject: "dag" };
     return { view, subject: net }; // the unlisted set included: History alone has its record (above)

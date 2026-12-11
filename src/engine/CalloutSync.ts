@@ -4,7 +4,7 @@ import type { CohortSel } from "./domain/focusLadder";
 import type { Mode } from "@/src/store/store";
 import { breakpointOf } from "@/src/data/breakpoint";
 import type { ChromeBounds } from "./ChromeBounds";
-import { calloutHangs, calloutPhoneName, calloutPlacement, CALLOUT_OFF_X, CALLOUT_OFF_Y, CALLOUT_LEG_INSET } from "./domain/calloutPlacement";
+import { calloutCrowns, calloutHangs, calloutPhoneName, calloutPlacement, CALLOUT_OFF_X, CALLOUT_OFF_Y, CALLOUT_LEG_INSET } from "./domain/calloutPlacement";
 import { R as GEO_R, LAND_H, latLonToVec3 } from "./domain/geoLayout";
 import { ledgerLens } from "@/src/data/ledgerStory";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
@@ -14,6 +14,8 @@ import type { SceneCtx } from "./scene/SceneContext";
 import type { Globe } from "./scene/Globe";
 import type { LedgerView } from "./scene/views/LedgerView";
 import type { HyperView } from "./scene/views/HyperView";
+import type { SupplyView } from "./scene/views/SupplyView";
+import type { PlantId } from "./domain/plantLayout";
 
 // THE SUBJECT CALLOUT'S PER-FRAME PLACEMENT, lifted out of Engine.ts (2026-08-31).
 //
@@ -56,6 +58,8 @@ export interface CalloutHost {
   globe: Globe;
   ledger: LedgerView;
   layers: HyperView;
+  /** The Supply plant: its callout anchors are its own layout's. */
+  plant: SupplyView;
   mode: Mode;
   filter: string;
   /** The network the LEDGER resolves against — the tick-local one inside its tick, else the
@@ -164,10 +168,13 @@ export class CalloutSync {
         ? this._geoCalloutAnchor(v)
         : this.h.mode === "ledger"
           ? this._ledgerCalloutAnchor(v)
-          : this._hyperCalloutAnchor(v)) &&
+          : this.h.mode === "supply"
+            ? this._plantCalloutAnchor(subj, v)
+            : this._hyperCalloutAnchor(v)) &&
       // The global snapshot's label HANGS below its bar where the strip has room (design A,
-      // 2026-10-03: standing up from the floor it covered the ribbons); every other subject stands.
-      this._placeCallout(el, v, this.h.mode === "ledger" && this._subject === "global", phone);
+      // 2026-10-03: standing up from the floor it covered the ribbons); Issued and removed CROWNS
+      // the line between its two circles (`SupplyView.calloutCrowns`); every other subject stands.
+      this._placeCallout(el, v, this.h.mode === "ledger" && this._subject === "global", phone, this.h.mode === "supply" && this._plantCalloutCrowns(subj));
     // The multi-leader fans from the panel's corner, so a phone (no panel) draws none.
     // A glide the label is hidden through (the commit's flight began a frame after the change) ends,
     // and the label draws in fresh where it reappears.
@@ -175,12 +182,25 @@ export class CalloutSync {
       this._glideAt = -1;
       this._replayEntrance(el);
     }
-    if (on && !phone) this._syncCalloutMulti(el, this._placedX, this._placedY, this._placedRect, this._placedFlip, this._placedDrop);
-    else this._syncCalloutMulti(el, 0, 0, null, false, false);
+    if (on && !phone) this._syncCalloutMulti(el, this._placedX, this._placedY, this._placedRect, this._placedFlip, this._placedDrop, this._placedCrown);
+    else this._syncCalloutMulti(el, 0, 0, null, false, false, false);
     // Guard on the ELEMENT's own attribute, not a cached flag: React mounts the wrapper fresh
     // (data-on="0") whenever the label returns from absence, so a field would go stale exactly then.
     const flag = on ? "1" : "0";
     if (el.dataset.on !== flag) el.dataset.on = flag;
+  }
+
+  /** THE SUPPLY PLANT ANCHORS WHAT THE LABEL NAMES — the Snapshots view's rule: the component decides
+   *  the subject from the boxed card and writes it to `data-subject` as `plant|<id>`; this reads it, so
+   *  the words and the point are one decision. */
+  private _plantCalloutAnchor(subj: string | null, v: THREE.Vector3): boolean {
+    if (subj == null || subj.slice(0, 6) !== "plant|") return false;
+    return this.h.plant.calloutAnchor(subj.slice(6) as PlantId, v);
+  }
+
+  /** Whether the plant subject the label names stands centred over its anchor (`calloutCrowns`). */
+  private _plantCalloutCrowns(subj: string | null): boolean {
+    return subj != null && subj.slice(0, 6) === "plant|" && this.h.plant.calloutCrowns(subj.slice(6) as PlantId);
   }
 
   // The glide's state: the subject identity last seen, and when the running glide began (−1: none).
@@ -205,10 +225,11 @@ export class CalloutSync {
   private _placedRect: DOMRect | null = null;
   private _placedFlip = false;
   private _placedDrop = false;
+  private _placedCrown = false;
 
   /** Project a WORLD anchor to the screen and write one callout's transform and flips. False
    *  when the point is behind the camera or the panel has no room on either side. */
-  private _placeCallout(el: HTMLElement, v: THREE.Vector3, hangs = false, phone = false): boolean {
+  private _placeCallout(el: HTMLElement, v: THREE.Vector3, hangs = false, phone = false, crowns = false): boolean {
     v.applyMatrix4(this.h.ctx.camera.matrixWorldInverse); // world → view (camera looks −z)
     if (v.z > -0.1) return false; // behind (or grazing) the camera plane
     v.applyMatrix4(this.h.ctx.camera.projectionMatrix); // view → NDC (w-divide included)
@@ -244,9 +265,15 @@ export class CalloutSync {
     // on the standing label's own diagonal turned half a circle, where the strip under the floor
     // has room for it. Where it has not, the label stands as every callout does.
     const hang = hangs && calloutHangs(x, y, bandL, bandR, this._freeBottom());
+    // ISSUED AND REMOVED CROWNS ITS LINE (`calloutCrowns`, with its test): centred over the middle of
+    // the header line, a leg to each circle. Where it has no room, the label stands as every callout does.
+    const crown = !hang && crowns && calloutCrowns(x, y, bandL, bandR, Math.max(r.top, this._freeTop()));
     let flip = true;
     let drop = true;
-    if (!hang) {
+    if (crown) {
+      flip = false;
+      drop = false;
+    } else if (!hang) {
       // The panel's REAL reach where it has been measured (the phone's cadence, below), and a
       // SOFT band where the rails — not the sheets — pulled it in (`calloutPlacement`'s note).
       this._measurePanel(el);
@@ -271,12 +298,17 @@ export class CalloutSync {
       if (hang) el.dataset.hang = "";
       else delete el.dataset.hang;
     }
+    if ((el.dataset.crown != null) !== crown) {
+      if (crown) el.dataset.crown = "";
+      else delete el.dataset.crown;
+    }
     this._placedEl = el;
     this._placedX = x;
     this._placedY = y;
     this._placedRect = r;
     this._placedFlip = flip;
     this._placedDrop = drop;
+    this._placedCrown = crown;
     return true;
   }
 
@@ -361,8 +393,12 @@ export class CalloutSync {
   private _mlegHost: HTMLElement | null = null;
   private _mlegs: { g: SVGGElement; line: SVGLineElement; ring: SVGCircleElement }[] = [];
   private _mlegShown = 0;
-  private _syncCalloutMulti(el: HTMLElement, ax: number, ay: number, r: DOMRect | null, flip: boolean, drop: boolean): void {
-    const want = r != null && this.h.mode === "hyper" && this._calloutNodeAnchor;
+  private _syncCalloutMulti(el: HTMLElement, ax: number, ay: number, r: DOMRect | null, flip: boolean, drop: boolean, crown: boolean): void {
+    // Hyper's node reaches its other layer beads; the Supply plant's subject its other parts
+    // (`SupplyView.calloutLegs`: Removed for Issued and removed, a holder's staked tank).
+    const hyper = this.h.mode === "hyper" && this._calloutNodeAnchor;
+    const plantId = this.h.mode === "supply" && this._subjKey != null && this._subjKey.slice(0, 6) === "plant|" ? (this._subjKey.slice(6) as PlantId) : null;
+    const want = r != null && (hyper || plantId != null);
     if (!want && this._mlegShown === 0 && this._mlegHost === el) return;
     if (this._mlegHost !== el) {
       this._mlegHost = el;
@@ -373,15 +409,16 @@ export class CalloutSync {
     }
     const legs = this._mlegs;
     if (legs.length === 0) return;
-    // The panel end of the leader: the diagonal standoff's corner.
-    const cx = flip ? -CALLOUT_OFF_X : CALLOUT_OFF_X;
+    // The panel end of the leader: the diagonal standoff's corner — or, under a crowning panel,
+    // its bottom centre, straight above the anchor.
+    const cx = crown ? 0 : flip ? -CALLOUT_OFF_X : CALLOUT_OFF_X;
     const cy = drop ? CALLOUT_OFF_Y - CALLOUT_LEG_INSET : -(CALLOUT_OFF_Y - CALLOUT_LEG_INSET);
     let n = 0;
     if (want && r) {
-      const count = this.h.globe.selectedNodeHyperAnchors(this._calloutSibs);
+      const count = hyper ? this.h.globe.selectedNodeHyperAnchors(this._calloutSibs) : this.h.plant.calloutLegs(plantId!, this._calloutSibs);
       for (let i = 0; i < count && n < legs.length; i++) {
         const v = this._calloutSibs[i]!;
-        this.h.globe.group.localToWorld(v); // the rendered structure transform — a label read. render-state OK
+        if (hyper) this.h.globe.group.localToWorld(v); // the rendered structure transform — a label read. render-state OK
         v.applyMatrix4(this.h.ctx.camera.matrixWorldInverse);
         if (v.z > -0.1) continue; // behind the camera plane — this bead gets no leg this frame
         v.applyMatrix4(this.h.ctx.camera.projectionMatrix);

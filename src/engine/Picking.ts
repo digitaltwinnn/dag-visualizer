@@ -15,6 +15,8 @@ import type { SceneCtx } from "./scene/SceneContext";
 import type { Globe } from "./scene/Globe";
 import type { HyperView } from "./scene/views/HyperView";
 import type { LedgerView } from "./scene/views/LedgerView";
+import type { SupplyView } from "./scene/views/SupplyView";
+import { cardSubjectOf, feeNetOf } from "./domain/plantLayout";
 
 // PICKING — the raycast, the hover channels and the click's decision table (split out of Engine.ts
 // on 2026-10-24, the way CalloutSync and TrendStackSync were: ~250 lines that shared no state with
@@ -36,6 +38,8 @@ export interface PickHost {
   globe: Globe;
   layers: HyperView;
   ledger: LedgerView;
+  /** The Supply view's plant: its shown tanks and its brackets' floors. */
+  supply: SupplyView;
   mode: Mode;
   filter: string;
   /** The hyper→geo morph; country hover and drill resolve only on the settled globe (> 0.9). */
@@ -73,6 +77,7 @@ export class Picking {
       else if (src === "baseRing") out.push(...this.h.globe.baseRing.pickables);
       else if (src === "layers") out.push(...this.h.layers.pickables);
       else if (src === "ledger") out.push(...this.h.ledger.pickables);
+      else if (src === "supply") out.push(...this.h.supply.pickables());
     }
     return out;
   }
@@ -137,6 +142,7 @@ export class Picking {
     if (st.hoverSnapOrd != null) st.setHoverSnapOrd(null);
     if (st.hoverMetaSnap != null) st.setHoverMetaSnap(null);
     if (st.hoverBlock != null) st.setHoverBlock(null);
+    if (st.hoverPlant != null) st.setHoverPlant(null);
     if (st.hoverDataBlock != null) st.setHoverDataBlock(null);
     if (st.hoverSubmitter != null) st.setHoverSubmitter(null);
     if (st.hoverFilter != null) st.setHoverFilter(null);
@@ -168,7 +174,12 @@ export class Picking {
     const metaSnapKey = p?.kind === "metaSnap" ? metaSnapHoverKey(p.sel.metaId, p.sel.ordinal) : null;
     // A BLOCK (the Blocks register) hovers on its own channel, by hash: one block, not its tick.
     const blockHash = p?.kind === "block" ? p.sel.hash : null;
-    const metaId = p?.kind === "meta" ? p.cfg?.id ?? null : null;    // hub → metagraph dim preview
+    // hub → metagraph dim preview; a Supply FEE LINE is its network too, so it also previews on the
+    // network channel (convention 9), beside its own plant channel below.
+    const metaId = p?.kind === "meta" ? p.cfg?.id ?? null : p?.kind === "plant" ? feeNetOf(p.id) : null;
+    // A part or bracket of the Supply view's plant hovers on its own channel (convention 9: a
+    // preview, never a commit — the click's table commits it).
+    const plantId = p?.kind === "plant" ? cardSubjectOf(p.id) : null;
     // Country under the cursor (policy-gated): the SCENE side of the bidirectional country
     // pairing — writes the same hoverCountry channel the explorer rows use, so the border
     // preview + the row wash light from either end. Hovering a NODE hovers its country too
@@ -187,6 +198,8 @@ export class Picking {
     if (snapOrd !== st.hoverSnapOrd) st.setHoverSnapOrd(snapOrd);
     if (metaSnapKey !== st.hoverMetaSnap) st.setHoverMetaSnap(metaSnapKey);
     if (blockHash !== st.hoverBlock) st.setHoverBlock(blockHash);
+    const plantSide = p?.kind === "plant" && plantId != null ? p.side ?? null : null;
+    if (plantId !== st.hoverPlant || plantSide !== st.hoverPlantSide) st.setHoverPlant(plantId, plantSide);
     if (metaId !== st.hoverFilter) st.setHoverFilter(metaId);
     if (countryCc !== st.hoverCountry) st.setHoverCountry(countryCc);
 
@@ -268,6 +281,9 @@ export class Picking {
           country: st.country,
           hasInspect: !!st.inspect,
           cohort: this.h.cohortSel,
+          plantBracket: st.plantBracket,
+          plantPart: st.plantPart,
+          plantSide: st.plantSide,
           ...tickContextOf(st),
         },
       }),

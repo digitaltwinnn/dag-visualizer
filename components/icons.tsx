@@ -17,9 +17,11 @@ import {
   Database,
   Blocks,
   Coins,
+  Percent,
   CircleHelp,
   Shapes,
   ChartSpline,
+  Gauge,
   CalendarRange,
   Crosshair,
   Sparkles,
@@ -34,6 +36,7 @@ import {
   Network,
   Clock,
   Users,
+  Gem,
   type LucideIcon,
   Minus,
   Plus,
@@ -41,8 +44,10 @@ import {
 import type { NotableKind, NoteChangeKind } from "@/src/data/noteTypes";
 import type { Mode } from "@/src/store/store";
 import type { PickDescriptor } from "@/src/data/types";
+import { bracketOf, isBracketId, type PlantId } from "@/src/engine/domain/plantLayout";
 import type { TrendMetric } from "@/src/store/store";
 import type { HyperMeasure } from "@/src/data/hyperMeasure";
+import type { SupplyMeasure } from "@/src/data/supplyMeasure";
 import type { GeoMeasure } from "@/src/data/geoMeasure";
 import type { LedgerMeasure } from "@/src/data/ledgerMeasure";
 import type { BlockMeasure } from "@/src/data/blockMeasure";
@@ -62,6 +67,8 @@ export const VIEW_ICONS: Record<Mode, LucideIcon> = {
   // (2026-09-18) — the Trends doc page's own ChartLine retired with the page, so every surface
   // that offers the measured history (the bar's view switch, the footer) wears this.
   trend: ChartSpline,
+  // The supply view: coins — how much $DAG there is and where it sits.
+  supply: Coins,
   // The one consolidated placeholder view: a dashed circle — not yet formed, the same dashed
   // grammar the Blueprint wireframes speak. The coming features' own marks (Radar,
   // ArrowLeftRight, HandCoins) moved into the Blueprint gallery that previews them.
@@ -101,6 +108,20 @@ export const METASNAP_ICON: LucideIcon = Boxes;
 // History view's Blocks measure wears — one subject, one mark. Not the cubes: Box is the global
 // snapshot's, Boxes the metagraph snapshot's, and both stand in the same rail.
 export const BLOCK_ICON: LucideIcon = Blocks;
+
+/** THE SUPPLY VIEW'S CARDS (2026-12-02; marks 2026-12-07): the Supply card, titled by the $DAG in the
+ *  ledger, wears the coins — the $DAG amount's own mark (the explorer's "$DAG" measure); Issued and
+ *  removed and its lines the gauge, a rate (user: "Inflation says something about a rate, what about the
+ *  icon used by supply already? Supply mentions $DAG so maybe something related to currency there"); a
+ *  HOLDER — a group, Locked or one of Team's containers, liquid or staked — the gem (user: "for holders,
+ *  use a diamond icon"). */
+export const SUPPLY_ICON: LucideIcon = Coins;
+export const HOLDER_ICON: LucideIcon = Gem;
+export const INFLATION_ICON: LucideIcon = Gauge;
+/** A plant subject's mark — the card it opens, wherever it is shown (the card head, the hover card). */
+export function iconForPlant(id: PlantId): LucideIcon {
+  return id === "deck" || (!isBracketId(id) && bracketOf(id) === "deck") ? INFLATION_ICON : HOLDER_ICON;
+}
 
 /** THE SNAPSHOTS VIEW'S THREE REGISTERS, one mark each (the register switch on the scene): Metagraph
  *  snapshots wears the metagraph snapshot's cubes, Transaction blocks the block's mark, Data blocks the
@@ -182,7 +203,8 @@ export const METATYPE_ICONS: Record<"data" | "currency" | "unknown" | "mixed", L
 // dossier is the Hypergraph subject (Orbit), a node is the honeycomb's cell (NODE_ICON), a snapshot
 // is the BLOCK (SNAPSHOT_ICON), a layer is one stratum (LAYER_ICON).
 export function iconForPick(
-  kind: PickDescriptor["kind"] | "l0" | "l1" | "metanode" | "country" | "cohort" | "composition",
+  // Not a plant pick: a bracket and a part wear different marks, so theirs is `iconForPlant(id)`.
+  kind: Exclude<PickDescriptor["kind"], "plant"> | "l0" | "l1" | "metanode" | "country" | "cohort" | "composition",
 ): LucideIcon {
   switch (kind) {
     case "snapshot":
@@ -221,7 +243,7 @@ export function iconForPick(
  *  snapshot's boxes. Data and size (bytes) are the drive, not the state lane's database; nodes
  *  the honeycomb's hexagon — the geo view stacks them as cells — never the provider's server (a
  *  node is not its host). Cadence (`continuity`) is a heartbeat: the chain's rhythm. */
-export type MeasureId = TrendMetric | HyperMeasure | GeoMeasure | LedgerMeasure | BlockMeasure;
+export type MeasureId = TrendMetric | HyperMeasure | GeoMeasure | LedgerMeasure | BlockMeasure | SupplyMeasure;
 /** Typed on the four measure vocabularies (review, 2026-10-24), so a new measure id without a glyph
  *  is a compile error here — the tune-schema idiom — while `measureIcon` keeps the lookup by the
  *  option's string id lenient for the tiles. */
@@ -255,6 +277,9 @@ export const MEASURE_ICONS: Readonly<Record<MeasureId, LucideIcon>> = {
   // The Blocks register (`BlockMeasure`): fees above, then the amount a block moved — a move from
   // one address to another, the transfers' own mark.
   amount: ArrowLeftRight,
+  // Supply (`SupplyMeasure`): a holder's share of the supply, or the same holding as an amount.
+  share: Percent,
+  dag: Coins,
 };
 
 /** A measure option's glyph by its id — undefined for an id no vocabulary declares. */

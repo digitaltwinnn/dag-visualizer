@@ -14,14 +14,14 @@ Present tense only. Git carries the history; `.superpowers/sdd/progress.md` carr
 
 An interactive 3D visualizer of the Constellation Network ($DAG). Next.js (App Router) + React +
 TypeScript + Zustand for the page and panels, driving a **vanilla Three.js engine** (not
-react-three-fiber) on one persistent canvas. The active view is `mode` in the store — and the four
-3D views are also real URLs (`/hypergraph` / `/geography` / `/snapshots` / `/trends`, plus `/blocks`,
+react-three-fiber) on one persistent canvas. The active view is `mode` in the store — and the five
+3D views are also real URLs (`/hypergraph` / `/geography` / `/snapshots` / `/trends` / `/supply`, plus `/blocks`,
 the Snapshots view's second register): `components/views.ts` is the one view-vocabulary home (the
 views, and `BLOCKS_PAGE` with `pathFor`/`registerForPath` for the register) and
 `components/RouteSync.tsx` the URL↔mode bridge (shallow pushState, so a switch never reboots the
 engine; analytics see per-view routes).
 
-Four views drive the 3D scene:
+Five views drive the 3D scene:
 
 - **Hypergraph** (`hyper`) — abstract architecture: a glowing Global L0 core, the DAG's own validator
   shells around it, and the real metagraphs as orbiting hubs with their own L0 / cL1 / dL1 shells.
@@ -56,6 +56,30 @@ Four views drive the 3D scene:
   (`src/store/applyClickActions.ts`) is its one door. The area files carry it: the chamber in
   `src/engine/scene/CLAUDE.md`, the block window in `src/data/CLAUDE.md`, the routes in
   `app/api/CLAUDE.md`, the HUD in `components/CLAUDE.md`, the selection in `src/engine/domain/CLAUDE.md`.
+- **Supply** (`supply`, `/supply`; `docs/superpowers/specs/2026-12-01-supply-view-design.md`) — how much
+  $DAG there is and where it sits: a PLANT of three stacked levels — the FLOW DECK on top (the INPUT terminal and the mint header with its drops, the fee lines rising into ONE level collector that runs into the OUTPUT terminal (`plantLayout.feeCollector`; on a phone the plant stands TALL, one row per holder — `layoutPlant`'s two arrangements, `src/engine/scene/CLAUDE.md`); **no transfer bus** — user, 2026-12-05: "focus on the mint / fees, it logical that it can move between groups no need to show it" — **no "burn" and no flame**: the protocol has no burn operation, a fee is debited and credited to no one, so user-facing copy says "Fees"; `burn` survives in identifiers only. On screen the two terminals are **"Issued" and "Removed"**, what the deck shows — $DAG entering and leaving the supply — each with its one-line clock, and their card **"Issued and removed"** (user, 2026-12-06, over 2026-12-05's "Mint" / "Fees"; the mechanism's words left the scene the same day — "we'll mention those details elsewhere" — and the mint's lines and the fee lines keep them in the cards); "Input"/"Output" and "Mint"/"Fees" survive in identifiers and in these notes' older passages), the
+  LIQUID level under it, the STAKED level under that, each liquid tank directly above its own staked tank (Team's three containers in the flow each have one — user, 2026-12-04; Exchanges and the Bridge have NONE, they will not stake — user, 2026-12-11, `supplyFacts.STAKING_TANKS`; a staked tank at a measured zero is not drawn), with
+  a lock and a payout valve between each pair. Four holder BRACKETS stand across it — Team / Exchanges /
+  Metagraphs / Community (**the Bridge is Team's fourth container** in the cards — user, 2026-12-05: "The bridge is also owned by the team"; its wallets are DAGScan's "Bridge" labels — but in the scene it stands OUTSIDE the flow, "not an active tokenomics participant", user 2026-12-11: no mint share, no fee, no staked tank, its tank the top of the stack at Exchanges' column, `plantLayout.STACK` / `inStack`) — and Locked (the protocol's own locked set) outside them, **one pipe-less tank stacked under Exchanges, a holder like any other** (user, 2026-12-11: "Add locked container again, on the right next to exchanges (no pipes)", then "hover card, and also holders card, treat it again like any other container", then, of four design options, "issues -> removed is a ecosystem so that gets the frame. Exchanges & locked stacked (no frame, they are also unrelated)" — so ONE DOTTED FRAME stands round the flow, Issued to Removed with the tanks it reaches, and the three tanks no pipe reaches — the Bridge's, Exchanges', Locked — stand outside it in one column inside its height, `plantFit.flowFrameBox` — it had left the scene on 2026-12-06, "it looks disconnected and off in the scene as a container", and from 2026-12-07 to 12-11 was the vitals' alone; now its tank hovers and commits, it has an explorer row and the Holders card, `plantLayout.isPlantSubject`). **Every tank
+  is the same size; its LEVEL is its share of the ledger supply, a full tank the whole supply (user,
+  2026-12-08: "scale to the whole supply"), and its readout is the amount**, so a small holder is a thin film that states its real
+  figure. **A bead is one EVENT, never an amount** (user, 2026-12-03:
+  sized by power of ten "people will not realise it is a logarithmic type of scale and expect honest
+  information"): every bead the same, one speed and one pitch on every pipe, so the scene shows the
+  FLOW — which lines are busy, how often — and the amounts are the cards' and the readouts'. The pipes are glass TUBES the beads run inside.
+  THREE CARDS (user, 2026-12-07, over 2026-12-04's): the **Supply** card (titled by the ledger supply, "4.0 Billion $DAG"; **"Staked" keeps its name** — user, 2026-12-10, after the 2026-12-09 data check found Staked to be the delegated principal (87.65%), the accrued unpaid rewards (10.26%), the unbonding queue (1.79%) and the plain token locks (0.30%) — and states NO rewards share: a "Rewards in Staked" fact was added and removed the same day, user: "not relevant for supply card"), **Issued and removed** (THE LAST 30 DAYS, exact — user, 2026-12-07: "if we know exact across 30 days, use that instead of saying 'since…' x epochs. Skip the entire short-term numbers": the epochs the span held and the mint they issued by the protocol's rule — compounded from the epoch the ledger reading stands at, `SupplyStocks.ledgerEpoch` (user, 2026-12-10) — split by its shares, the fees by network from History's own store, the net — `src/data/supplyMonth.ts`, read by `/api/live/supply`'s `month`; its eyebrow "Inflation", its title the NET INFLATION, "2.2% a year" (no "Approx." — user, 2026-12-07), "Based on last 30-day issuance" under it — the mint a year at the span's MEASURED epoch pace (the 2% rule assumes 65 seconds an epoch; measured ~60, so ~2.16% issued — user, 2026-12-07: "so its more than 2% inflation?" → "yes"; `supplyWindow.mintRate`) less the span's fees a year (`supplyMonth.monthInflation`), as a share of the supply, to one decimal and none when it is 0 (user, 2026-12-07: "2% minus the fees distributed", "say 'approx'", "go to 1 digit"; `supplyWindow.netInflation`)) and ONE **Holders** card for whichever holder is chosen — a group or one of Team's containers (Treasury, Stardust Collective, Team Foundation, Bridge), each its own: **no Team grouping at all** ("holders (=each individual container, no 'team' grouping at all)"; `plantLayout.holderOf`, `isPlantSubject` — Team's id commits nothing and its slab picks nothing). A container states its liquid balance and its stake together, both tanks lit (`plantLayout.cardPartOf`: every other tank or valve opens its group's card). A mint or fee line opens Issued and removed and is read there, lit in the scene; there is no line or part card. Issued and removed ALWAYS STANDS in its own slot, a rung above the holders (lane `supply → deck → bracket`), and the explorer lists HOLDERS ONLY, SORTED HIGH TO LOW like the vitals band's rows (user, 2026-12-07) — the groups and Locked, Team spelled as its four containers (`supplyRows.supplyHolderRows`, a container's row its liquid and its stake); Input and output, its lines and the transfers are never a row. Under a committed holder it opens WHAT IT IS MADE OF (2026-12-10, `supplyRows.insideRows`: the Holders card's own tables as reading rows that commit nothing). The lane holds **no Metagraph and no Node card**. On screen a bracket is never called one: a card's eyebrow says what kind of thing it is (`plantNames.plantKind`). Data:
+  the stocks and holder groups from `/api/live/supply` (L0 stock reads, DAGScan's labels, the block
+  explorer's balances), the window's mint, fees, transfers and staking events from the global snapshots'
+  exact reads (`/api/snapshot`), the unbonding queue from `/api/supply/unstakes`. The view's own areas: the plant in
+  `src/engine/scene/CLAUDE.md`, its selection in `src/engine/domain/CLAUDE.md`, its lane and cards in
+  `components/CLAUDE.md`, its reads in `src/data/CLAUDE.md` and `app/api/CLAUDE.md`. **Its Gate AI note** (2026-12-05) is ONE note for the whole plant, whatever the filter
+  (`viewPolicy.noteScope: "whole"`): the last 30 days' issue, fees and net inflation (the Issued and removed
+  card's figures, since 2026-12-08), then the supply's cut and its largest holders as the explorer lists
+  them (`src/data/noteFactsSupply.ts`), leading the lane like every noted view's. **Not built yet**:
+  the team trace (the plan's Phase 4, an experiment). Its Briefing stop stands since 2026-12-10, straight after
+  Snapshots (the mint and the fees land in the global snapshots). The design
+  rounds (materials, lighting, the phone's tall plant, the entry, emphasis) ran live with the user through
+  2026-12-08; `src/engine/scene/CLAUDE.md`'s "Supply — the plant" records each ruling.
 - **History** (`trend`) — the measured past: one CHART PLANE per network, receding into depth over a
   ground that draws each plane's footprint, with a shared time cursor marking one instant on every
   plane at once. The planes are DOM, not WebGL — `TrendChart`, the app's one chart —
@@ -69,7 +93,8 @@ Four views drive the 3D scene:
 
 **The Briefing** (2026-10-31, `domain/briefing.ts`, `components/Briefing.tsx`,
 `docs/superpowers/specs/2026-10-31-briefing-design.md`): `/` opens on Geography and plays every 3D
-view once — four stops, one per view, the Snapshots view in its Metagraph snapshots register (`BRIEFING_STOPS`; a register inside a view is not a stop) —
+view once — five stops, one per view, in the order where · when · how much · who · how it changed (Geography,
+Snapshots in its Metagraph snapshots register, Supply, Hypergraph, History — `BRIEFING_STOPS`; a register inside a view is not a stop) —
 one AI line per stop, on a cleared stage; a drag orbits the scene and holds the stop, and
 only Skip or Escape ends the tour. Only on `/`, once per browser session. `store.briefing` is the one channel: `useBootStage` stands the HUD
 down on it, `RouteSync` holds the URL so a stop is never a page view, and the Engine reads it for the
@@ -80,9 +105,9 @@ The placeholder is ONE consolidated `soon` Mode, at `/soon` (2026-09-04; the old
 wireframe GALLERY of the coming features, with no numbers, so it never reads as live data. The
 doc page (/about) is an overlay over the same bare stage, not a Mode.
 
-**The four 3D views are complementary projections of the same network: hyper = who/what, geo =
-where, ledger = when, trend = how it changed.** The ledger's Blocks register is the same WHEN one
-level down — the blocks a snapshot accepts — not a fifth projection. Structure belongs to hyper. Activity belongs to the
+**The five 3D views are complementary projections of the same network: hyper = who/what, geo =
+where, ledger = when, trend = how it changed, supply = how much.** The ledger's Blocks register is the same WHEN one
+level down — the blocks a snapshot accepts — not a sixth projection. Structure belongs to hyper. Activity belongs to the
 time pair, split by TENSE: the ledger is the live instrument — this tick, this anchoring, right now —
 and History is the measured record of the same quantities — one bucket per day, hour or five
 minutes, back to where the store's samples start. A rate you watch arrive is the ledger's; the
@@ -116,7 +141,7 @@ growing: a mechanical purity classifier was tried and rejected (its regex matche
 TEST-ONLY helpers shared by sibling tests (never imported by app code) and sits outside the scan,
 which reads `src/data/*.ts` only.
 
-Eighteen narrower boundary tests work the same way: `components/cardHoverBoundary.test.ts` (every rail subject card pairs on its own subject's hover channel, never a parent's — convention 9), `components/feedReadBoundary.test.ts` (every HUD read of a feed's data holds that feed, so the pulse strip's "in use here" is measured, not declared — `src/data/feedUse.ts`), `components/unlistedBoundary.test.ts` (the `"unlisted"`
+Nineteen narrower boundary tests work the same way: `app/api/supply/delegatedStakesBoundary.test.ts` (every request on L0's rate-limited `/delegated-stakes/*` goes through its one gateway, `delegatedStakes.ts`, which holds the path's budget and breaker, and no module but the sampler and its cron route reaches the gateway through value imports, followed transitively — `app/api/CLAUDE.md`), `components/cardHoverBoundary.test.ts` (every rail subject card pairs on its own subject's hover channel, never a parent's — convention 9), `components/feedReadBoundary.test.ts` (every HUD read of a feed's data holds that feed, so the pulse strip's "in use here" is measured, not declared — `src/data/feedUse.ts`), `components/unlistedBoundary.test.ts` (the `"unlisted"`
 id literal has exactly two homes), `components/railLadderBoundary.test.ts` (every committable focus
 rung maps to a hinted rail card slot), `components/railTierBoundary.test.ts` (`data-focus` has two
 homes and the slab's geometry — the pager included — keys on `data-tier`),
@@ -152,8 +177,8 @@ import the tune contract or tweakpane, so a look stays a plain constant and its 
 `components/touchTierBoundary.test.ts` (the touch tier has ONE query — a coarse pointer on the
 phone or tablet tier — named once by the stylesheet's `touch:` variant and once by `useTouch`, and
 no utility rides Tailwind's pointer-only variant: a touch laptop's desktop rail is a mouse layout).
-`ls **/*Boundary.test.ts` is the live count: nineteen files, of which
-`components/selectionBoundary.test.ts` is rule 2's and the other eighteen are these.
+`ls **/*Boundary.test.ts` is the live count: twenty files, of which
+`components/selectionBoundary.test.ts` is rule 2's and the other nineteen are these.
 
 Each of these files opens with a header comment giving the rationale, the scope and every exemption
 with its reason. **That header is the rule's authoritative statement** — read it rather than inferring
@@ -168,7 +193,7 @@ scope from the table.
    click semantics → `domain/pickActions.ts`, the unlisted network → `src/data/unlisted.ts`, the stage
    light → `scene/objects/StageLight.ts`. Don't grow a second copy in the Engine or a component.
 9. **The scene↔HUD hover pairing is sacrosanct.** The shared store channels (`hoverFilter`,
-   `hoverNodeId`, `hoverSnapOrd`, `hoverMetaSnap`, `hoverBlock`, `hoverDataBlock`, `hoverSubmitter`, `hoverCountry`, `hoverCohort`, `hoverNoteDay`),
+   `hoverNodeId`, `hoverSnapOrd`, `hoverMetaSnap`, `hoverBlock`, `hoverDataBlock`, `hoverSubmitter`, `hoverPlant`, `hoverCountry`, `hoverCohort`, `hoverNoteDay`),
    `.subject-paired`
    and the marker classes survive every refactor. Hovers preview, never commit. **A surface hovers the
    subject it would COMMIT** — `hoverSnapOrd` is a global tick, `hoverMetaSnap` one metagraph
@@ -279,8 +304,8 @@ Gotchas worth knowing before you burn time on them:
   A probe that drives the store this way reproduces what a click does only when it calls the same
   setters the executor would; to test a real gesture, dispatch real pointer events.
 
-- **The four 3D views ARE URL deep links** (2026-09-04): `/hypergraph`, `/geography`, `/snapshots`,
-  `/trends` boot straight into their view, and `/blocks` into the Snapshots view's Blocks register (`components/RouteSync.tsx` seeds the store from the pathname), so a
+- **The five 3D views ARE URL deep links** (2026-09-04): `/hypergraph`, `/geography`, `/snapshots`,
+  `/trends`, `/supply` boot straight into their view, and `/blocks` into the Snapshots view's Blocks register (`components/RouteSync.tsx` seeds the store from the pathname), so a
   one-shot screenshot of a view needs no store edit. In-app switches publish those paths by shallow
   pushState — never a navigation, the engine must survive. The placeholder is a URL too since
   2026-10-03 (`/soon` — a real static route, kept out of the sitemap and the footer's view links
@@ -356,13 +381,14 @@ gathers to the staging grids and fades on the doc overlay's own clock (`fleetFad
 
 | Path | Responsibility |
 |---|---|
-| `app/` | Next App Router. `globals.css` is **the one stylesheet**; `[view]/` serves the four routed 3D views (`/trends` is the History VIEW; its RAW is the stored buckets); `/about` is the **DOC OVERLAY** (2026-09-04) — it renders AppShell with a scrollable document layer over the live scene (`components/DocLayer.tsx`; content in `components/docs/`, opened/closed by store `docPage` with no engine reboot; /about still server-renders its prose for crawlers and carries the **experimental disclosure** that used to be an always-on banner, retired 2026-08-09: a permanent banner over a live instrument reads as an alarm). The footer's About entry toggles the overlay. (The `/design` styleguide was deleted on 2026-10-07 — user: users don't need it; the tokens live in `globals.css` and the components are their own reference.) `--warn-soft` is /about's amber (shared with the raw layer's JSON booleans and the pulse strip's STALE dot). `api/*` are the server-side data routes. |
+| `app/` | Next App Router. `globals.css` is **the one stylesheet**; `[view]/` serves the five routed 3D views (`/trends` is the History VIEW; its RAW is the stored buckets); `/about` is the **DOC OVERLAY** (2026-09-04) — it renders AppShell with a scrollable document layer over the live scene (`components/DocLayer.tsx`; content in `components/docs/`, opened/closed by store `docPage` with no engine reboot; /about still server-renders its prose for crawlers and carries the **experimental disclosure** that used to be an always-on banner, retired 2026-08-09: a permanent banner over a live instrument reads as an alarm). The footer's About entry toggles the overlay. (The `/design` styleguide was deleted on 2026-10-07 — user: users don't need it; the tokens live in `globals.css` and the components are their own reference.) `--warn-soft` is /about's amber (shared with the raw layer's JSON booleans and the pulse strip's STALE dot). `api/*` are the server-side data routes. |
 | `components/` | React panels, each reading/writing the store. `SceneCanvas` mounts the engine (dynamic-imported so Three never enters the server bundle). `components/explorer/` is the ONE explorer card (2026-09-26): every view's tool card is a description handed to `Explorer.tsx`, never a layout of its own — the design and its deviations are in `docs/superpowers/design/2026-09-26-explorer-card/`. |
 | `components/ui/` | The adopted shadcn/Radix primitives. |
 | `src/store/store.ts` | The Zustand store — mode, filter, selection, hover channels, `section`, phone UI state. |
 | `src/data/` | The live network data layer (`api.ts`'s typed `NetworkData` singleton, `network.ts`'s accessors), the pure row builders, the display vocabularies. No simulation. |
 | `src/engine/Engine.ts` | The imperative engine and the store bridge's main file: render loop, morph, camera, focus resolution, command bridge. |
 | `src/engine/Picking.ts` | Engine-layer, beside `CalloutSync`: the raycast, the hover channels and the click's decision table, behind the Engine's own gates (2026-10-24). |
+| `src/engine/PlantLabelSync.ts` | Engine-layer, the same mechanism's third instance: projects the Supply plant's tank and bracket anchors (`SupplyView.labelAnchors`) through the camera and writes one `translate3d` onto each `[data-plant-anchor]` per frame, with an idle skip (`components/PlantLabels.tsx` owns the words inside). |
 | `src/engine/TrendStackSync.ts` | Engine-layer, alongside `CalloutSync`: projects History's plane poses through the camera and writes each `[data-plane]`'s `matrix3d` per frame (above). |
 | `src/engine/config.ts` | **Pure static data only** — endpoints, the `COLORS` mirror, the `METAGRAPHS` catalog, poll tuning. No math, no derived tables, no UI copy. |
 | `src/engine/domain/` | Pure logic + data (below). |
@@ -447,7 +473,7 @@ bug class the previous per-view-light + registry arrangement kept guarding again
 is already applied centrally, so a claim must not multiply by its own fade again.
 
 `StagedView` (`domain/stageLight.ts`) is the type that says which views stage a light — the three
-STRUCTURAL 3D views stage one, and History
+STRUCTURAL 3D views and the Supply plant stage one (the plant for its subject tank, on its own cold rig row), and History
 stages none: its only WebGL object is a hairline ground drawn with an unlit material, and the planes a
 lamp would want to reach are DOM. The ledger's claim is **paper-only** (its dark chamber stays lit by its own glass and emissive
 snapshots, and emphasis there is the four colour dim tiers — on paper those need the lobe's help, see
@@ -552,11 +578,12 @@ the route caching above; **security headers** in `next.config.mjs` (a moderate C
 script/style for the Next runtime, `img https:` for logos, `connect https:` since the Constellation
 host set is open, plus telemetry; dev adds `unsafe-eval`/`ws:`/`http:`), added for reputation-scanner
 posture after a scanner NRD-isolated the fresh domain; Speed Insights + Analytics in the layout, both
-no-op off Vercel; and four Vercel Crons (`vercel.json`): a 15-minute one hitting `/api/trends/sample`,
+no-op off Vercel; and five Vercel Crons (`vercel.json`): a 15-minute one hitting `/api/trends/sample`,
 which merge-writes into Upstash Redis (the Vercel-native marketplace integration) holding the trends
 timeseries, and a quarter-hourly one (`7,22,37,52 * * * *`) hitting `/api/notes/warm`, which rewrites the AI notes
 that are due, under the same `CRON_SECRET`; a third (`3,18,33,48 * * * *`) samples the data
-submitters, and a fourth (`0 */2 * * *`) hitting `/api/views/send` signs the visitor record — see
+submitters, a fourth (`0 */2 * * *`) hitting `/api/views/send` signs the visitor record, and a fifth
+(every 10 minutes) hitting `/api/supply/stakes/sample` stores the ledger reading and the holder wallets' stake — see
 `app/api/CLAUDE.md`.
 
 ⚠️ **Crons fire on the PRODUCTION deployment only — a PR preview is not production.** The preview
@@ -583,6 +610,23 @@ four families' `keys.test.ts` files pin the strings — a changed segment orphan
 
 ⚠️ Web Vitals do NOT capture the WebGL frame rate — use the engine's stats.js for that (dev-only, or in
 prod via `?stats`, so it never shows for real users).
+
+⚠️ **The Supply view's stocks depend on a RATE-LIMITED upstream path** (2026-12-03). The ledger figure
+comes from L0's `/delegated-stakes/rewards-info`, and the L0 load balancer's CDN blocks that whole path
+for a source that asks too often — twice so far (2026-12-02, 2026-12-03), at a limit nobody knows;
+don't probe it. So every request on it goes through ONE gateway (`app/api/supply/delegatedStakes.ts`)
+and is made by ONE sampler alone (both held by `delegatedStakesBoundary.test.ts`): the cron
+`/api/supply/stakes/sample`, every 10 minutes, reads the ledger figure (`rewards-info`, beside that
+moment's total) and 2 wallets' stake, and stores them in Upstash (`stake:mainnet:ledger`,
+`stake:mainnet:wallets`); `/api/live/supply` serves them from there, so no visitor's request, preview or
+dev server asks anything on the path (the ledger read moved to the cron 2026-12-08 — user decision; with
+nothing stored yet the route answers 503, so a fresh store shows no Supply levels until the sampler's
+first run). A 403 or 429 shuts the path for an hour, and the refusal is stored and holds every later
+run; a ledger reading more than a day old (`LEDGER_MAX_AGE_MS`: the sampler stopped) is treated as none;
+the view stays up on its last complete reading (held in memory), dated, a 503 only for an instance
+that never had one. The trends stake sampler (`app/api/trends/stake.ts`, called hourly from
+`/api/trends/sample`) reads the delegated-stake REGISTRY, `/node-params`, a different path — as does
+`/api/node-names` — and never touches `/delegated-stakes/*`. `app/api/CLAUDE.md` has the detail.
 
 **The social card is a STATIC frame of the intro** (`app/opengraph-image.png` + `.alt.txt`, user
 2026-11-03): the Geography stop at 1200×630, globe turned to the US with Europe on the rim. It

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { feedInUse, onFeedUse } from "@/src/data/feedUse";
+import { feedInUse, holdFeed, onFeedUse } from "@/src/data/feedUse";
 import { useStore } from "@/src/store/store";
 import type { SnapshotExact, ChannelSnapDeep } from "@/src/data/types";
 import { metaSnapDeepKey } from "@/src/data/types";
@@ -11,7 +11,7 @@ import { LISTED_IDS } from "@/src/data/unlisted";
 import { getNetwork } from "@/src/data/network";
 import { getPastWindow, ledgerSource, onPastWindow } from "@/src/data/pastWindow";
 import { unreadOrdinals } from "@/src/data/dataStats";
-import { drawsDataBlocks, registerOf } from "@/src/engine/domain/viewPolicy";
+import { VIEW_POLICIES, drawsDataBlocks, registerOf } from "@/src/engine/domain/viewPolicy";
 
 // Addresses already named this session — the warning says each once.
 const warnedLineage = new Set<string>();
@@ -206,6 +206,20 @@ export default function RawSnapshotBridge() {
     const want = unreadOrdinals(src?.globalSnapshots ?? [], st.snapshotExact, st.exactMiss);
     return want.length ? ensureMany(want) : undefined;
   }, [wanted, dataOn, liveOrd, past]);
+  // THE SUPPLY VIEW READS ITS WHOLE WINDOW TOO (2026-12-02): its minted / burned totals are folded
+  // from every buffered global's exact read (`supplyWindow.foldWindow`), so a view whose policy says
+  // `exactWindow` holds the `exact` feed itself while it is on screen and reads every unread global
+  // of the live buffer, the Data register's way (`unreadOrdinals`, `ensureMany`); each new tick
+  // re-asks only what is missing. The hold is what turns `wanted` on, so the live read and the
+  // backfill above run too.
+  const windowOn = useStore((s) => VIEW_POLICIES[s.mode].exactWindow);
+  useEffect(() => (windowOn ? holdFeed("exact", "RawSnapshotBridge window") : undefined), [windowOn]);
+  useEffect(() => {
+    if (!wanted || !windowOn) return;
+    const st = useStore.getState();
+    const want = unreadOrdinals(getNetwork()?.globalSnapshots ?? [], st.snapshotExact, st.exactMiss);
+    return want.length ? ensureMany(want) : undefined;
+  }, [wanted, windowOn, liveOrd]);
   useEffect(() => { void ensure(selOrd); }, [selOrd]);
 
   // One-shot, on the first live tick. The timer lives in a ref and is NOT cleaned per dep

@@ -90,6 +90,24 @@ export const FOCI = {
   // view altogether (`viewPolicy.rotate`, same day), so what the pivot serves now is the ZOOM: a
   // wheel or a pinch dollies toward the target, and the target is the card being read.
   trend: { pos: new THREE.Vector3(0, 2.5, 54), target: new THREE.Vector3(0, -0.5, 0) },
+  // The supply plant's resting AXIS: its heading, LEVEL (2026-12-07, `plantFit`: the camera looks
+  // level and a lens shift frames the plant, so its verticals stay vertical). Its DISTANCE, height and
+  // target are the fit's (the plant's box spans its share of the gap between the rails at every
+  // width; the height is `PLANT_RISE`); this pose itself is flown only before a layout exists. Level,
+  // its rest pitch is 0, so the light rig keys off the camera as it was tuned (`restPitch`).
+  supply: { pos: new THREE.Vector3(0, 21.1, 52.5), target: new THREE.Vector3(0, 21.1, 0) },
+  // The same view's ONE state-keyed variation (camera principle 2): the TALL plant a phone stands
+  // (`plantLayout.plantArrangement`), seen nearly flat-on so its rows keep one scale top to bottom.
+  // LEVEL (user, 2026-12-06: "are the vertical lines 100% vertical?"): any pitch makes the plant's
+  // verticals lean toward a vanishing point at the screen's edges, so the phone looks straight on.
+  // At the middle of the plant's height (`plantFit.plantFitBox`: −0.3–72.1 since the Bridge joined the
+  // stack's rows under the flow's, one group gap more, 2026-12-11 evening; −0.3–70.9 that morning, when
+  // Locked became the last row and the flow's frame padded the top; 0–55.4 from 2026-12-06 to then) and
+  // back far enough that Issued and Removed with their one-line clocks stand under the top bar and
+  // Locked's tag above the dock (measured at 430×900: the bar ends at 76px, the dock takes 60).
+  // ~7% closer than the plant's height alone asks, since the column heads left (2026-12-08: "so we can
+  // zoom in the starting position a bit more").
+  supplyTall: { pos: new THREE.Vector3(0, 35.3, 42), target: new THREE.Vector3(0, 35.3, 0) },
 } satisfies Record<string, CameraFraming>;
 /** A pose that exists. Every caller of `focus()` names one of these, checked. */
 export type FocusName = keyof typeof FOCI;
@@ -139,7 +157,7 @@ export function dollyBack(pos: THREE.Vector3, target: THREE.Vector3, outPos: THR
 export const RAILS_HIDDEN_DOLLY = 0.86;
 // The resting pose each view's lean is measured against — the user's "scene starting position".
 // Read out of FOCI rather than restated, so re-tuning a resting pose re-tunes the ramp with it.
-const REST_POSE: Record<View3D, FocusName> = { hyper: "overview", geo: "geo", ledger: "ledger", trend: "trend" };
+const REST_POSE: Record<View3D, FocusName> = { hyper: "overview", geo: "geo", ledger: "ledger", trend: "trend", supply: "supply" };
 export function restOrbit(view: View3D): number {
   const f = FOCI[REST_POSE[view]];
   return f.pos.distanceTo(f.target);
@@ -330,6 +348,9 @@ export function easeInOutQuad(t: number): number {
 // committed is never disturbed. Two consequences the Engine relies on — it runs on its own short
 // clock (the smallest member of the navigation clock family), and it must NOT raise `cameraFlying`:
 // that dim exists so the scene under the phone's cards can be seen changing, and here nothing does.
+/** A pose flight's length (seconds): every committed move and a view switch's camera, flown from the
+ *  transition's boundary. The Supply plant lays its pipes once it has landed (`SupplyView`). */
+export const FLIGHT_DUR = 1.4;
 export const NUDGE_DUR = 0.55; //  seconds
 // ⚠️ THE NUDGE ONLY HAS TO BE NOTICED, NOT FELT (user, 2026-08-13 — "make the camera nudge much more
 // subtle when pos does not have to change but the selected subject has"). It shipped at 0.04, a 4%
@@ -505,6 +526,83 @@ export function trendFit(pos: THREE.Vector3, target: THREE.Vector3, distance: nu
   if (d > 1e-6) outPos.copy(target).addScaledVector(_out, distance / d);
   else outPos.copy(pos);
 }
+// ---- the PLANT'S FIT (2026-12-07) ---------------------------------------------------------
+// The Supply plant's resting pose is History's species: ONE number decides how far back the camera
+// stands, and it is the one at which the subject fills its share of the free band (user, 2026-12-07:
+// "fit the plant" — tuned at 1700px, the plant ran under the explorer at 1268). The subject is a 3D
+// box, not a card, so the distance is SOLVED: the box's eight corners are projected through the
+// pose's lens, and the camera stands where the box spans `PLANT_FIT` of the band, horizontally (the
+// gap between the rails, `gatherLayout.railGapPx`) and vertically (the band between the top bar and
+// the vitals band).
+// THE CAMERA RESTS LEVEL AND THE FRAME SHIFTS (user, same day: "check all tubes and lines … ensure they
+// are perfectly horizontal or vertical"): the plant's pipes are exact, but a camera pitched down leans
+// every vertical toward a vanishing point under the plant, the further from the middle the more. So
+// the camera keeps the view from above (`PLANT_RISE`, its height over the plant per unit of distance)
+// and `FOCI.supply`'s heading, but looks LEVEL, and the plant is brought to the band's middle by a vertical
+// LENS SHIFT (the architect's shift lens) — the returned px, which the Engine applies as a view
+// offset (`viewPolicy.levelLens`). Verticals stay vertical and horizontals across the view
+// horizontal, at every width.
+// Flown with `dolly: false`, like History's fit: the three global levers scale (pos − target) about
+// the target, which is what this decides — and the rails-hidden lean is here as the band's width.
+// ⚠️ LAYOUT DATA (rule 6): the box is the layout's (`SupplyView.fitBox`), never a rendered transform.
+export const PLANT_FIT = 0.94;
+/** A HOLDER'S SHARE OF THE BAND (user, 2026-12-07: "when we navigate holders, focus the camera on the
+ *  container"): the same fit over the holder's column, both rows high (`SupplyView.holderBox`), short of
+ *  the band so the columns either side stay in the frame and say where in the plant it stands (0.7 until
+ *  2026-12-08 — user: "zoom out a bit, its too close now"). */
+export const HOLDER_FIT = 0.52;
+/** THE PHONE'S HOLDER FRAMING (user, 2026-12-08: "On phone mode, the camera does not zoom on the
+ *  container when a holder is selected"): the tall plant's level camera, on `FOCI.supplyTall`'s heading
+ *  with no rise, fitted to the holder's ROW — its liquid and staked tanks side by side — at this share
+ *  of the band. A portrait screen binds on width, and the names stand beside the tanks, so the row
+ *  takes most of it. */
+export const HOLDER_FIT_TALL = 0.7;
+/** HOW HIGH OVER THE PLANT'S MIDDLE THE CAMERA STANDS, per unit of its distance: the view from above
+ *  the tuned pose had (~15°, user 2026-12-07: "I don't like the lower angle" of ~8°), kept by a level
+ *  camera and a lens shift. */
+export const PLANT_RISE = 14.1 / 52.5;
+/** Stand the camera LEVEL on `pos`→`target`'s heading, `rise` (`PLANT_RISE` by default; the phone's
+ *  level plant takes 0) over the box's middle per unit of distance, facing the box's middle (x; the target's z), at the distance where the box spans
+ *  `fit` (`PLANT_FIT` by default) of the band (`bandW` × `bandH` px, the canvas `viewH` px tall, the lens `fovDeg`
+ *  vertical). Writes `outPos` and `outTarget` (level with the camera) and returns the LENS SHIFT, in
+ *  px down, that centres the box vertically. */
+export function plantFit(
+  pos: THREE.Vector3, target: THREE.Vector3, box: { min: readonly number[]; max: readonly number[] },
+  fovDeg: number, bandW: number, bandH: number, viewH: number, outPos: THREE.Vector3, outTarget: THREE.Vector3,
+  fit: number = PLANT_FIT, rise: number = PLANT_RISE,
+): number {
+  const hx = pos.x - target.x, hz = pos.z - target.z, hd = Math.hypot(hx, hz);
+  if (!(hd > 1e-6)) { outPos.copy(pos); outTarget.copy(target); return 0; }
+  const bx = hx / hd, bz = hz / hd; // the horizontal backward axis; right = (bz, 0, −bx), up = +y
+  const tx = (box.min[0] + box.max[0]) / 2, ty = (box.min[1] + box.max[1]) / 2, tz = target.z;
+  const s = Math.max(1, viewH) / (2 * Math.tan((fovDeg * Math.PI) / 360));
+  const spanW = fit * Math.max(1, bandW), spanH = fit * Math.max(1, bandH);
+  // The box's projected extent from a camera `d` back: [minX, maxX, minY, maxY] px, null if behind.
+  const ext = (d: number): [number, number, number, number] | null => {
+    const cx = tx + bx * d, cy = ty + rise * d, cz = tz + bz * d;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const vx = (i & 1 ? box.max[0] : box.min[0]) - cx, vy = (i & 2 ? box.max[1] : box.min[1]) - cy, vz = (i & 4 ? box.max[2] : box.min[2]) - cz;
+      const z = -(vx * bx + vz * bz); // depth along the forward axis
+      if (z <= 0.1) return null;
+      const px = ((vx * bz - vz * bx) / z) * s, py = (vy / z) * s;
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+    }
+    return [x0, x1, y0, y1];
+  };
+  const fits = (d: number): boolean => {
+    const e = ext(d);
+    return e != null && e[1] - e[0] <= spanW && e[3] - e[2] <= spanH;
+  };
+  let lo = 1, hi = 4096;
+  if (fits(lo)) hi = lo;
+  else for (let k = 0; k < 48 && hi - lo > 1e-3; k++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
+  const e = ext(hi)!;
+  const cy = ty + rise * hi;
+  outTarget.set(tx, cy, tz);
+  outPos.set(tx + bx * hi, cy, tz + bz * hi);
+  return -(e[2] + e[3]) / 2;
+}
 /** Lean the settled trends pose in toward a focused plane. `depth` is `trendStack.focusDepth()`;
  *  0 means no focus and writes `pos` through unchanged. Safe with `outPos === pos`. */
 export function trendFocusPush(pos: THREE.Vector3, target: THREE.Vector3, depth: number, outPos: THREE.Vector3): void {
@@ -513,4 +611,15 @@ export function trendFocusPush(pos: THREE.Vector3, target: THREE.Vector3, depth:
   const push = depth * TREND_FOCUS_PUSH;
   outPos.copy(pos);
   if (d > 1e-6 && push !== 0) outPos.addScaledVector(_out, push / d);
+}
+
+/** HOW FAR A FINGER'S VERTICAL TRAVEL SLIDES THE CAMERA (`viewPolicy.pitchLocked`, a touch drag): the
+ *  world height `dyPx` of screen covers at the look-at's distance — so the scene follows the finger
+ *  one to one — as a rise of the camera and its target together: a finger moving DOWN brings the
+ *  scene down, so the camera rises. The target's height `y` never leaves [`lo`, `hi`] (the subject's
+ *  own span, layout data), so the scene cannot be pushed off the screen. */
+export function panRise(dyPx: number, dist: number, fovDeg: number, viewH: number, y: number, lo: number, hi: number): number {
+  if (!(viewH > 0)) return 0;
+  const rise = (dyPx * 2 * dist * Math.tan((fovDeg * Math.PI) / 360)) / viewH;
+  return Math.min(hi, Math.max(lo, y + rise)) - y;
 }

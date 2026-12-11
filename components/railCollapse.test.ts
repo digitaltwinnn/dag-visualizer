@@ -3,7 +3,7 @@ import {
   boxedSlotOf, displayOrder, isCollapsed, openBoxes, openDefaultOf, overridesOnNoteFold, overridesOnNoteStandDown, overridesOnSelection, overridesOnViewEntry, railSelectionKey, subjectRunEnd,
   type LaneCollapseState, type SelectionKeyState,
 } from "@/components/railCollapse";
-import { detailsCards, focusSlotId, ladderSlotIds, laneFootOf, type RailManifestState } from "@/components/railCards";
+import { detailsCards, entryRestOf, focusSlotId, ladderSlotIds, laneFootOf, type RailManifestState } from "@/components/railCards";
 import type { PickDescriptor } from "@/src/data/types";
 
 // THE RAIL'S COLLAPSE MACHINE BY OUTCOME (review M5, 2026-10-27). Each case builds the rail state the
@@ -33,7 +33,7 @@ type Overrides = Record<string, boolean | undefined>;
 function rail(m: RailManifestState, overrides: Overrides = {}, selStack: readonly string[] = []): LaneCollapseState {
   const cards = detailsCards(m);
   const present = (id: string) => cards.find((c) => c.id === id)?.present ?? false;
-  return { lane: ladderSlotIds(m.mode), present, focusId: focusSlotId({ ...m, selStack }), overrides };
+  return { lane: ladderSlotIds(m.mode), present, focusId: focusSlotId({ ...m, selStack }), overrides, rest: entryRestOf(m.mode) };
 }
 /** `store.setRailCollapseMany`: null deletes, a boolean sets. */
 function apply(o: Overrides, writes: Record<string, boolean | null>): Overrides {
@@ -367,5 +367,79 @@ describe("a block commit opens its card", () => {
     const after = rail(blocks({ block }), opened, ["block", "snap"]);
     const dropped = apply(opened, overridesOnSelection(after));
     expect(openBoxes(rail(blocks({ block }), dropped, ["block", "snap"]))).toEqual(["block"]);
+  });
+});
+
+// THE SUPPLY VIEW'S LANE (2026-12-02; the live check's two boxes, fix round 1). The Supply card is the
+// lane's REST card (`LANE_REST.supply`): the box only while nothing finer is committed. A view switch
+// with no note pins the departing box's state on the present subject cards — the Supply card open —
+// and the plant's two rungs were missing from the selection key, so a commit was no new moment, the
+// pin stood, and the committed rung's card opened beside it.
+describe("the Supply view: the rest card yields the box to a committed rung", () => {
+  const supply = (over: Partial<RailManifestState> = {}) => manifest({ mode: "supply", noteAbsent: true, ...over });
+  const keyOf = (over: Partial<SelectionKeyState>): string =>
+    railSelectionKey({
+      mode: "supply", filter: "all", railNet: null, country: null, cohort: null, composition: null, inspect: null,
+      trendCursorMs: null, trendRange: null, trendFocus: null, tickNet: null, following: false, snap: null, metaSnap: null,
+      ...over,
+    });
+  it("with nothing committed the box is the Supply card", () => {
+    const s = rail(supply());
+    expect(openBoxes(s)).toEqual(["supply"]);
+  });
+  it("a committed bracket is the box; the Supply card rests as an entry above it", () => {
+    const s = rail(supply({ plantBracket: "community" }), {}, ["bracket"]);
+    expect(openBoxes(s)).toEqual(["bracket"]);
+    expect(isCollapsed(s, "supply")).toBe(true);
+  });
+  it("a committed Team container is the one holder box; the Supply card is an entry", () => {
+    const s = rail(supply({ plantBracket: "team", plantPart: "liq.treasury" }), {}, ["bracket"]);
+    expect(openBoxes(s)).toEqual(["bracket"]);
+    expect(isCollapsed(s, "supply")).toBe(true);
+  });
+  it("a plant commit is a new selection moment, and so is each step to another bracket or part", () => {
+    const rest = keyOf({});
+    const bracket = keyOf({ plantBracket: "community" });
+    const part = keyOf({ plantBracket: "community", plantPart: "liq.community" });
+    expect(bracket).not.toBe(rest);
+    expect(part).not.toBe(bracket);
+    expect(keyOf({ plantBracket: "team" })).not.toBe(bracket);
+    expect(keyOf({ plantBracket: "community", plantPart: "stk.community" })).not.toBe(part);
+  });
+  it("entered with the Supply card pinned open, a container commit drops the pin and lands on one box (the live check)", () => {
+    // The view entry while no note stands (none written yet) pins the present subject: the Supply card open.
+    const entered = apply({}, overridesOnViewEntry(rail(supply())));
+    expect(entered).toEqual({ supply: false, deck: true });
+    const held = supply({ plantBracket: "team", plantPart: "liq.treasury" });
+    // The failure: the pin kept, two boxes.
+    expect(openBoxes(rail(held, entered, ["bracket"]))).toEqual(["supply", "bracket"]);
+    // The commit is a new moment (the key moved), so the pins drop and the auto rule governs.
+    const dropped = apply(entered, overridesOnSelection({ overrides: entered }));
+    expect(openBoxes(rail(held, dropped, ["bracket"]))).toEqual(["bracket"]);
+  });
+  it("a node carried in from another view enters on the Supply card, and its cards do not stand", () => {
+    const m = supply({ inspect: nodePick, filter: "dor" });
+    const geo = rail(manifest({ mode: "geo", inspect: nodePick, filter: "dor", noteAbsent: true }), {}, ["node", "network"]);
+    const arriving = (o: Overrides) => rail(m, o, ["node", "network"]);
+    // Without the rest rule the node card, the finest present, would be the box.
+    const after = apply(geo.overrides, overridesOnViewEntry(arriving(geo.overrides)));
+    expect(openBoxes(arriving(after))).toEqual(["supply"]);
+    // The Supply lane holds no Node and no Metagraph card (user, 2026-12-04).
+    const cards = detailsCards({ ...m, selNodesCount: 0, filterLabel: null });
+    for (const id of ["node", "context"]) expect(cards.find((c) => c.id === id)!.present).toBe(false);
+  });
+  it("a view with a note is entered on the note, never on a rest card — the Supply view too, since its note (2026-12-05)", () => {
+    for (const mode of ["hyper", "geo", "ledger", "trend", "supply"] as const) expect(entryRestOf(mode)).toBeNull();
+    // The one view with no note has no rest card either.
+    expect(entryRestOf("soon")).toBeNull();
+    const trend = manifest({ mode: "trend" });
+    const after = apply({}, overridesOnViewEntry(rail(trend)));
+    expect(after.notes).toBe(false);
+    expect(openBoxes(rail(trend, after))).toEqual(["notes"]);
+  });
+  it("the reader can still open the Supply entry by hand: it becomes the one box", () => {
+    const before = rail(supply({ plantBracket: "community", plantPart: "liq.community" }), {}, ["part", "bracket"]);
+    const s = { ...before, overrides: openByHand(before, "supply") };
+    expect(openBoxes(s)).toEqual(["supply"]);
   });
 });

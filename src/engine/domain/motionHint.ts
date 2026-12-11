@@ -95,6 +95,10 @@ export function motionHint(cause: MotionCause, mode: Mode, names: HintNames, pha
     case "dataBlock":
       // A data block is a slot under its metagraph snapshot; its release lands back on that snapshot.
       return cause.on ? "Framing the data block" : "Back to the metagraph snapshot";
+    case "plant":
+      // The plant has one pose, so a commit frames the selection (never the code's "bracket" on
+      // screen); a release shows the plant whole.
+      return cause.level === null ? "Showing the whole plant" : "Framing the selection";
     case "country":
       return cause.cc === null ? "Back to the whole globe" : `Drilling into ${names.country(cause.cc)}`;
     case "cohort":

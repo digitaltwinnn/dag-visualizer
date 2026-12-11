@@ -3,6 +3,7 @@
     { "path": "/api/trends/sample", "schedule": "*/15 * * * *" },
     { "path": "/api/submitters/sample", "schedule": "3,18,33,48 * * * *" },
     { "path": "/api/notes/warm", "schedule": "7,22,37,52 * * * *" },
-    { "path": "/api/views/send", "schedule": "0 */2 * * *" }
+    { "path": "/api/views/send", "schedule": "0 */2 * * *" },
+    { "path": "/api/supply/stakes/sample", "schedule": "1,11,21,31,41,51 * * * *" }
   ]
 }

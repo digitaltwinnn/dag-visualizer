@@ -31,6 +31,9 @@ export function useLadderFocus(noteAbsent: boolean): string | null {
   const ledgerRegister = useStore((s) => s.ledgerRegister);
   const block = useStore((s) => s.block);
   const dataBlock = useStore((s) => s.dataBlock);
+  // The Supply view's plant: its two rungs are lane slots, so the focus must see them.
+  const plantBracket = useStore((s) => s.plantBracket);
+  const plantPart = useStore((s) => s.plantPart);
   const selStack = useStore((s) => s.selStack);
   // History's own slot: the committed time cursor (`instant`). It is in the lane, so the focus
   // derivation has to see it or the cursor card can never be the box.
@@ -38,5 +41,5 @@ export function useLadderFocus(noteAbsent: boolean): string | null {
   const trendRange = useStore((s) => s.trendRange);
   const trendFocus = useStore((s) => s.trendFocus);
   const tickHasFilter = useTickHasFilter();
-  return focusSlotId({ mode, filter, railNet, tickNet, tickHasFilter, country, cohort, composition, inspect, snap, metaSnap, ledgerRegister, block, dataBlock, trendCursorMs, trendRange, trendFocus, noteAbsent, selStack });
+  return focusSlotId({ mode, filter, railNet, tickNet, tickHasFilter, country, cohort, composition, inspect, snap, metaSnap, ledgerRegister, block, dataBlock, plantBracket, plantPart, trendCursorMs, trendRange, trendFocus, noteAbsent, selStack });
 }

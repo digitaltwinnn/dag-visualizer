@@ -1032,6 +1032,10 @@ the subject cards folded (R78, above — the one pin it ever gets), and where no
 nothing at all when it was the departing box (else every subject card arrived folded beside an
 unpinned note: no box); the step ghost's run skips it.
 
+**Supply's note is the plant's, whole** (2026-12-05): `noteScope: "whole"` asks `supply/all` whatever the
+filter or the tank chosen, its lane leads with `notes`, and the view is entered on it with the Supply card
+folded under it (R78's rule, unchanged).
+
 **SUBJECT NOTES** (user, 2026-10-29: "I like consistency"). One rule: **every subject card whose
 subject has a stored series over the note's span carries its own Gate AI note, scoped the way the
 card's own lead is scoped; the top card is the view's.** The finest rungs are live records with no
@@ -2506,6 +2510,147 @@ seam and corner rules select on the same markers the thread measures:
 ⚠️ The card query is deliberately **depth-agnostic** (filtered to outermost panels): a `:scope >
 .ig-panel` form silently matches nothing once the ladder lane nests the cards.
 
+## The Supply view's lane and cards (2026-12-02)
+
+**One lane, one box, THREE CARDS** (user, 2026-12-07: "Cards; supply (ok), flow (ok, rename to 'issued
+and removed'), holders (=each individual container, no 'team' grouping at all)"). The rail's lane is
+`notes` · `supply` · `deck` · `bracket` (`components/railCards.ts`). **Issued and removed** (slot `deck`)
+always stands; its eyebrow is "Inflation" and its TITLE IS THE NET INFLATION — "2.2% a year" (the "Approx." it wore went on 2026-12-07, card and band: "Inflation 'approx' remove that text", "Remove 'approx' from card also")
+(user, same day: "what about inflation, then the issued vs removed can show a percentage (2% minus the
+fees distributed)", then "say 'approx'", then "go to 1 digit and if that digit is 0 go to 0 digits"): the mint a year at the
+span's MEASURED epoch pace (`supplyWindow.mintRate`; user, same day, "so its more than 2% inflation?"
+→ "yes": the rule's 2% assumes 65 seconds an epoch) less the span's fees a year, over the ledger supply
+(`supplyMonth.monthInflation` / `inflationPercent`), "Based on last 30-day issuance" as the head's subtitle and
+under the vitals' Inflation. **Every figure on the card is THE LAST 30 DAYS** (user, same day: "if we know
+exact across 30 days, use that instead of saying 'since…' x epochs. Skip the entire short-term numbers"):
+the route's `month` reading (`src/data/supplyMonth.ts`) — the span's exact epochs, the mint they issued by
+the protocol's rule, the fees from History's store. Its name until the reading and the supply are read
+(stars in the body); the callout carries the title with the 30 days' "Issued N $DAG" and "Removed N $DAG".
+The live window drives the scene's beads alone; the band reads the same 30 days. **Its body is design 2B**
+(user, 2026-12-07, in the brainstorming companion: "since x PM should be in the section below … dont count
+the events, [put] the value in the tab header … combine the tab and section above"), over the 30 days:
+"Last 30 days" with the span's epochs as the chip, then THREE VALUE TABS — the cards' counted tabs with the
+AMOUNT in the count's place (`CountTabLabel` takes a written figure) — Issued (the mint by destination, then
+Epoch pace; no "Issued a year", the head states the inflation — user, 2026-12-07), Removed (the fees by fee line — each listed fee network, the transfers; no unlisted row since 2026-12-10, the plant
+lays no unlisted line, a fee no line carries stays in the total only — and "Hours read N of 720, so at least …" only when the store did not
+cover every hour), Increase ("Added to supply", "Removed by fees" as a share of issued, the inflation — words, not arithmetic: "Net" with
+"Issued − removed" / "Removed ÷ issued" until the user's 2026-12-10 "'Net' could be named 'Increase'?" and "Find better labels for
+the arithmetic text"), each panel the shared
+`BreakdownRows`; no records door (user, 2026-12-07). The fee sentence and the mint rule left the card. **The Supply card
+is design 1A**: the stock split as `BreakdownRows` (share bar, amount) (no read time — user, 2026-12-07). **Holders** (slot `bracket`) is
+ONE card for any holder — a group or one of Team's containers, each its own (`plantLayout.holderOf`;
+eyebrow "Holders"). **Its body is design 3A** (user, 2026-12-07; `supplyCards/VesselBody.tsx`): what it
+owns is the head's chip (`HolderAmount` in `aside`; user, 2026-12-07: "next to the title mention the
+amount"), then its Share of supply and ONE SPLIT BAR of Liquid and Staked
+with its legend, then STACKED SECTIONS, NO TABS (user, 2026-12-07: Transfers "remove the tab"; the list and
+the staking "are unrelated to be both tabs next to each other") — the holder's own list under the heading LIQUID
+with its amount (what makes the level up: by exchange, by network, a container's wallets, EVERY table LARGEST FIRST, an
+unread wallet last — `holderCards.bySize`, user 2026-12-10: "Sort the table in the cards where it makes sense, treasury wallets are not
+sorted on size" — user, 2026-12-10: "'wallets' and
+'staking' is inconsistent; all is related to wallets, and it's liquid vs staking"; Community lists none — "ignore the lattice treasury" — and counts its
+ADDRESSES in the table's place, "Held by N addresses", `communityAddresses` — user, 2026-12-10: the share-of-supply head is the SAME
+for every holder, "show the addresses count if the individual addresses are too much to show in table"); the Bridge's wallets are followed by its CHAINS, "Base, Ink" (Constellation's bridge docs, Ethereum's community wDAG left out), as
+Constellation's bridge docs list them (`config.BRIDGE_CHAINS`, with each chain's $DAG contract; user, 2026-12-07), then STAKED, headed by the amount staked (ONE component for a group's staked tank and a container's own
+wallets' stake, `StakeSection` — user, 2026-12-10: "Standard component for the staking section, if 0 just show a simple text, if not
+0 show the principal/accruing/unstaking section but without the 'stake read'": a measured zero is the one line "Nothing staked", else
+Principal, Accruing, Unstaking, "at least" with wallets unread; no read time, no wallet count. **STAKED STANDS ON EVERY HOLDERS CARD**
+(user, 2026-12-11: "Always show staked section in the holders card, just use the 0 option"): a holder with no staked tank in the plant
+— Exchanges, whose wallets' stake the sampler reads all the same, and Locked, whose addresses the protocol refuses every transaction
+from, a delegation included, so its zero is the protocol's rule and no wallet read — carries the split bar's Staked side and the
+section, "Nothing staked" at zero; a group with no staked tank reads its wallets' stake as a container does (`walletStakeSide`). **THE MINT LEADS EVERY HOLDERS CARD**
+(user, 2026-12-10: "Move 'receives x % of each mint' as the 1st section. If it does not receive a mint, mention that instead";
+`holderCards.mintShareOf`, `MintReceipt` in `VesselBody`): its first fact group is "Receives · 30% of each mint" (Treasury, the
+protocol's share), 25% (Stardust), or 45% on Community, stated BY CLASS under it — "As validators · 13.5%", "As delegators · 31.5%"
+(user, same day: "show how much % for each type") — and "No share of the mint" on every other holder, never left out. On Community,
+whose staked tank is a remainder, the same STAKED heading with its amount stands over THE SAME THREE LINES as remainders of exact
+totals (`holderCards.communityStake`, `CommunityStakeSection` — user, 2026-12-10, later the same day: the card "has extra 'unstake queue'
+section for 'staked'; use the standard we agreed on": "Principal and accruing" as ONE line — the ledger's delegated total counts every
+active delegation's principal WITH its accrued rewards (measured 2026-12-10 against the 2026-12-09 decomposition) and nothing reads the
+rewards apart, so a split line would be a guess (rule 10) — less the named groups' own, and Unstaking = Community's own queue entries;
+the tank's few million of plain token locks and escrow are stated nowhere; the queue's own section, its sum and
+withdrawal count, went with it; until then the queue stood alone — "no empty Staking heading", when the heading carried no figure; the queue's
+sum "Principal + Issued rewards = Waiting to unstake" and its Withdrawals count stood from 2026-12-07 to 2026-12-10). The queue
+is COMMUNITY'S OWN entries, its sources placed by the partition's rule, `holderGroups.queueOfGroup` — a named or locked wallet's
+withdrawal is not Community's, and a named holder's unbonding is its own "Unstaking"; NO SIGNAL while the queue is not read (rule 10),
+never an empty sum; **the scene's unbonding band on Community's staked tank is the SAME sum**, `holderCards.unbondingByGroup` reading
+`queueOfGroup` — it was the whole queue less the named groups' stake reads, hours older, until 2026-12-09; the section stands under
+the card's own "Labels: unavailable" fact when the labels are down, where the fold puts an exchange wallet's withdrawal in
+Community's (user, 2026-12-07: "don't repeat the same visual … as for addresses": the holding's Liquid/Staked split bar is `SplitBar`,
+the stake lines are not). No next payouts and no live window's staking (user, same day: "Remove the 'next to unstake'
+section entirely (users can go to dagscan.io which provides much better insights, my focus is on 3d viz)"). A section with nothing
+to hold is left out; DAGScan is named ONCE, at the card's foot, as its website ("Source dagscan.io",
+`SourceCredit` — "just once at the bottom"; no credit inside a section); the explaining sentences left the card. Team is no subject (`isPlantSubject`: its slab picks nothing, its id commits nothing),
+and Locked IS one (user, 2026-12-11: "hover card, and also holders card, treat it again like any other container" — from 2026-12-07 to then it was the vitals' alone, "No holder card for protocol"): its card leads with "No share of the mint", its split bar is one LOCKED part (its addresses can neither spend nor stake), its list the locked set's seven wallets (`holderCards.lockedWallets`: the stranded Stardust address named, the frozen six by DAGScan's label or bare), and the explorer's second level lists the same; a container's re-click releases, and the card's × releases the plant. **A mint or fee
+line opens Issued and removed** (user: "Open Issued and removed"): it commits under the deck, the scene
+lights it, and the card is unchanged — a line adds NO section (user, 2026-12-10: "its not the whole story
+that one tube so it should not be shown inside that card", "similar info is also already in the tabs"; a
+`FlowBody` section led the card from 2026-12-02 until then). There is no part card. The **Supply card** (`inspector/SupplyPane.tsx`, the plant read whole —
+the ledger supply split into Liquid, Staked and Locked; eyebrow "Supply", TITLE THE FIGURE, "4.0 Billion
+$DAG" — `supplyStocks.supplyTitle`, "Ledger supply" until read; user, same day) is the lane's REST (`LANE_REST.supply`) and the
+view is ENTERED on it, a carried node and its ancestors folded to entries (`entryRestOf`,
+`overridesOnViewEntry`; a view with an AI note is entered on the note instead — `railCollapse.test.ts`).
+A committed holder takes the box and the Supply card rests as an entry above it; the plant's address pair
+is in the selection key, so a commit is a new moment and the pins drop. **The marks** (`icons.tsx`, same
+day): the Supply card the coins (the $DAG amount's own mark), Issued and removed and its lines the gauge
+(a rate — user: "Inflation says something about a rate"), every holder the gem (user: "for holders, use
+a diamond icon"); `iconForPlant` is the one map, so the card, the rail entry, the callout and the hover
+card agree.
+
+**Two bodies, one reading.** `PlantPartPane` keys the bracket and part cards by `cardKindOf`:
+`supplyCards/VesselBody` (a bracket, tank or Locked) and `DeckBody` (the ONE Input and output card, user 2026-12-04; a group card states its staked tank too, a container card its liquid and its own wallets' stake; the lane holds no Metagraph or Node card). Every tank amount and share comes from
+`tankReadings` (`src/data/CLAUDE.md`), the one reading the scene's levels, the labels and the explorer
+rows are drawn from, and every window figure from `useSupplyWindow`, the one derivation, so a card and
+the scene cannot disagree. A line's own figure is the deck card's tabs' (`monthFeeLines`, `monthIssuedBy`).
+
+**Honesty, in the words (rule 10).** Before a reading lands the figure is the stars or "reading…", never
+a number. **The live window is "reading…" until its reads have settled, then stated whole** (user,
+2026-12-04; `supplyWindow.settledWindow`): no window figure is a floor, and where a read FAILED the
+figures stand bare with "N of M snapshots read" beside them (`windowNote`). A SUM over WALLETS that did
+not all land is a floor — "at least" — and a remainder that still holds unread named wallets a ceiling —
+"at most". A tank the readings do not name is "not read yet", and with DAGScan's labels down
+it says "Labels unavailable". A remainder driven below zero says "readings disagree". A measured zero is
+a statement ("Nothing staked", "Nothing burned since <time>"), never an omission.
+
+**Credits.** Every group or queue derived from DAGScan carries its source on its card — "Labels:
+DAGScan" and "Queue: DAGScan" (`supplyCards/holderParts`' `LABEL_CREDITED`); Community's staked tank and
+valve carry the labels credit because Community is defined by what the labels did not name.
+
+**The explorer** (`SupplyExplore.tsx`, a description for the one `Explorer`): the holders, Team
+spelled as its containers, SORTED HIGH TO LOW (user, 2026-12-07: "Sort the explorer and vitals from high
+to low"; `supplyRows.supplyHolderRows`, a row with no reading last); the measure is Share or Amount,
+figures bare, a bound's word riding the row's tag. Every row opens the Holders card and pairs on
+`hoverPlant`. The Holders pager and the ghost under Issued and removed step the SAME sorted list
+(`SiblingState.holders`, one list per level). **Under a committed holder a SECOND LEVEL opens: what it
+is made of** (user, 2026-12-10; `supplyRows.insideRows`, the rows the Holders card tables, largest
+first — a container's wallets, Exchanges by exchange with its wallet count, Metagraphs by wallet with
+its network and role, Community's Liquid and Staked with its addresses counted). READING ROWS: the
+ladder has no rung under a holder, so they commit nothing, pair with nothing and page nothing, and
+`ladderLevels` lists nothing for the level; a wallet not read has no figure and no bar, a floor says
+"at least" in the tag. The crumbs release the holder (`plantClearActions`).
+
+**The band** (`vitals/SupplyCells.tsx`) holds four cells — SUPPLY, INFLATION, MINTED and FEES (user,
+2026-12-07). INFLATION (over FEES ÷ MINT: "show inflation … (data must be accurate, no approximation).
+Otherwise, just a large number") is the Issued and removed card's `monthInflation` as the large figure
+(`inflationFigure`) with "a year" beside it (user, same day: "to avoid confusion", "not under but next to
+it"), and "Based on last 30-day issuance" under them. NO TRENDLINE: the store keeps past fees but no
+past supply and no mint per bucket, so a past point would divide old fees by today's supply. **MINTED and
+FEES are the LAST 30 DAYS too** (user, same day: "Vitals's minted and fees also based on the 30 days (use
+the live figures only for live animations)"): the card's reading, the mint by recipient
+(`monthIssuedBy`) and the fees by fee line (`supplyMonth.monthFeeLines`, the card's Removed rows too),
+"30 days" as the aside (and the hours read when the store did not cover them all). The live window drives
+the scene's beads alone. SUPPLY states no time (user: "pretty stable and rounded anyways"). Every cell's
+rows run HIGH TO LOW (user, 2026-12-07), a tie keeping the deck's order.
+
+**RAW** (`datasection/SupplyRecordsTable.tsx`, `src/data/supplyRecords.ts`) lists the window's records —
+rewards, fee payments, cross-bracket transfers, staking events — GROUPED BY GLOBAL. The lane has no
+snapshot card, so a global is a group, not a subject: its plate folds and commits nothing, and rows are
+records that neither commit nor hover. `recordPartyLabel` decides a party's name by the record's KIND
+(a fee row says "<Network> owner wallet", never the alias a wallet's other role would win).
+
+**A mint recipient is named by its node** in RAW (`manifoldRows.peerByAddress`): the wallet address
+derived from the peer id (`/api/node-names`' `wallets`) resolves it to a registered validator, any other
+recipient is a plain address. There is no validators' card (the manifold is no subject).
+
 ## The subject callout & furniture labels
 
 **One split, decided in a spike (2026-08-15) and matching the user's own instinct: FURNITURE text is
@@ -2542,6 +2687,15 @@ hued ticker, the anchor ring and the `.edge-spine`). The design rules the test c
   the same state that renders the box), exactly as the camera answers it; the component picks the
   MODEL and the Engine the ANCHOR from one mirrored preference, falling through to the finest
   committed rung.
+- **A fold changes the rail and nothing else, in every view** (user, 2026-12-07: "Folding still keeps
+  the callout? What is most logical? We need to ensure this behaves consistently across all views").
+  The SELECTION decides what the scene shows — emphasis, camera, label — and the box only which rung
+  of it they point at; the − folds a card, the × releases. So with no subject card open the label
+  stays on what is still committed (Hypergraph's node or network, Geography's node, provider or
+  country, Snapshots' register rest subject, Supply's holder or deck), and only a card with nothing
+  committed behind it (Supply's Issued and removed opened on its own) takes its label with it. Supply
+  joined the rule that day (`calloutSubjects.plantCalloutSubject`, tested), over 2026-12-04's "if rung
+  is not active it has no callout".
 - **The Blocks register stands ONE callout, the block's** (D3, user 2026-11-07: "In blocks, no
   snapshot callout but a block callout"). `#callout` names the Block card's subject — the live
   newest block or the pinned one — at the block's own place in the chamber (the live global is not

@@ -40,10 +40,10 @@ export interface ViewPolicy {
   //                    view has to be TOLD it is on, and this allow-list is where a fifth view
   //                    would answer the same question for itself (convention 7).
   // (There is no skydome/starfield — the scene's solid clear colour + fog are the whole backdrop.)
-  show: { hyperFurniture: boolean; globeSurface: boolean; ledger: boolean; trendGround: boolean };
+  show: { hyperFurniture: boolean; globeSurface: boolean; ledger: boolean; trendGround: boolean; supplyPlant: boolean };
   // Which mesh pools this view raycasts — resolved to `THREE.Object3D[]` by `Picking.pickablesFor`.
   // Unlisted = pick nothing. Order is immaterial (the raycaster sorts hits by distance).
-  pickSources: Array<"globe" | "baseRing" | "layers" | "ledger">;
+  pickSources: Array<"globe" | "baseRing" | "layers" | "ledger" | "supply">;
   // May depth-of-field run here at all? (Still ANDs with a single metagraph being selected +
   // the morph window.) Only hyper.
   dofEligible: boolean;
@@ -64,6 +64,34 @@ export interface ViewPolicy {
   // crossing" clamp; the Hypergraph relaxes it so the ring layout can be viewed straight from the
   // TOP (user). Applied by the Engine on a view change.
   minPolarAngle: number;
+  // The orbit's other two limits, held only while no flight or transition runs (the Engine opens
+  // them for a flight, whose start pose may lie outside). `maxPolarAngle`: how low the camera may
+  // go (radians from +Y; the stock clamp is π − 0.25, the pole on the far side). `azimuthSpan`:
+  // how far the camera may swing to either side of the resting bearing, null = all the way round.
+  // The Supply plant holds liquid, so it is never seen from under its floor or from behind (user,
+  // 2026-12-03): the liquid answers a camera move with a slosh and nothing more is asked of it.
+  maxPolarAngle: number;
+  azimuthSpan: number | null;
+  // ON A PHONE (the Engine gates the tier — user, 2026-12-06: "do the camera fixation only for
+  // phone"; tablet and desktop keep the stock orbit): is the camera's PITCH held at the resting
+  // pose's, so a drag turns the scene sideways only? The
+  // Supply plant (user, 2026-12-05: "Make the scene only draggable horizontally, not vertically
+  // (especially on phone … it should allow the scene to move up/down by finger"): its tanks are read
+  // level, and on a phone the tall plant is a column the finger moves UP AND DOWN — there a touch
+  // drag's vertical travel slides the camera along the plant's height (`cameraRig.panRise`) instead
+  // of tilting it. The lock leaves `PITCH_PLAY` either side of the resting pitch (user, 2026-12-08:
+  // "on phone allow for a bit of vertical camera movement").
+  pitchLocked: boolean;
+  // Does the framing centre stand in the GAP BETWEEN THE RAILS rather than the canvas's middle
+  // (user, 2026-12-07: "fit the plant" — the Supply plant ran under the explorer)? A horizontal
+  // projection offset (`gatherLayout.railGapShiftPx`), so no pose changes; only where the rails are
+  // inline columns. The plant's resting distance is fitted to the same gap (`cameraRig.plantFit`).
+  railGapCentre: boolean;
+  // Does the camera rest LEVEL and frame its subject by a vertical LENS SHIFT (user, 2026-12-07:
+  // "ensure they are perfectly horizontal or vertical")? A pitched camera leans every vertical
+  // toward a vanishing point below; a level one shifted down keeps the view from above and every
+  // vertical vertical (`cameraRig.plantFit` solves the shift; the Engine applies it with the others).
+  levelLens: boolean;
   // Does a pointer drag ORBIT the camera here? The stock controls everywhere but History
   // (user, 2026-09-26: "disable camera control, maybe keep zoom only, and always keep the trend
   // cards fixed in their implied 3D position — let the clicking of a background card do the
@@ -167,8 +195,9 @@ export interface ViewPolicy {
   // subject on screen? The four 3D views do; the placeholder gallery shows no data, so no note.
   aiNotes: boolean;
   // How this view's note folds the rung's network: as it stands, with the DAG core read as the whole
-  // chamber ("chamber"), or with All read as the hypergraph's plane ("history").
-  noteScope: "network" | "chamber" | "history";
+  // chamber ("chamber"), with All read as the hypergraph's plane ("history"), or not at all: one
+  // note for the whole view, whatever the filter ("whole", the Supply plant).
+  noteScope: "network" | "chamber" | "history" | "whole";
   // Do this view's selections live inside a global snapshot? A network then commits inside the tick
   // and never writes the filter, and a node card stands only where it belongs to what is shown.
   tickScoped: boolean;
@@ -186,6 +215,9 @@ export interface ViewPolicy {
   // Does this view mount the DOM chart-plane stack (`components/TrendStack.tsx` gates on this —
   // convention 7: gate on the view a behaviour is FOR, never `mode === "x"`)?
   chartStack: boolean;
+  // Does this view read the WHOLE live window's exact reads on arrival (rather than one tick's)?
+  // The supply view's plant reads every exact balance it draws, so it asks for the window up front.
+  exactWindow: boolean;
   // The PLANE a chart-stack view brings forward ON ARRIVAL, as its plane focus (user, 2026-10-26:
   // "when we enter the view, set DAG the default in explorer (and thereby also the charts, cards
   // etc)"). History opens on the hypergraph's own chart — the whole network, the reading that
@@ -231,13 +263,18 @@ const FLAT: ViewPolicy = {
   canvas: false,
   morph: "toHyper",
   sims: { arcs: false, hubOrbits: false, globeSpin: false },
-  show: { hyperFurniture: false, globeSurface: false, ledger: false, trendGround: false },
+  show: { hyperFurniture: false, globeSurface: false, ledger: false, trendGround: false, supplyPlant: false },
   pickSources: [],
   dofEligible: false,
   countryHover: false,
   minCamDist: 12,
   minCamAlt: null,
   minPolarAngle: 0.25,
+  maxPolarAngle: Math.PI - 0.25,
+  azimuthSpan: null,
+  pitchLocked: false,
+  railGapCentre: false,
+  levelLens: false,
   rotate: true,
   dragOrbitsSubject: false,
   metagraphCard: "filter",
@@ -257,6 +294,7 @@ const FLAT: ViewPolicy = {
   railBrowses: false,
   explorerDepth: "follow",
   chartStack: false,
+  exactWindow: false,
   entryPlane: null,
   // Never read today — a flat view PARKS the fleet and applies no destination layout, so it is
   // the only row nothing consults. It keeps the value the old `mode !== "geo"` line would have
@@ -265,6 +303,11 @@ const FLAT: ViewPolicy = {
   nodeCommitsNetwork: false,
   entryColumn: "7.1em",
 };
+
+/** How far a pitch-locked view may still tilt either side of the pitch its pose rests at (radians,
+ *  ~10°): the phone's Supply plant (user, 2026-12-08: "on phone allow for a bit of vertical camera
+ *  movement"). The finger's vertical travel still slides the plant; this is the stock orbit's tilt. */
+export const PITCH_PLAY = 0.17;
 
 export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
   // Architecture: the core + orbiting hubs, the shared node shells, hover/click + DoF on a selection.
@@ -276,7 +319,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     // the unrotated frame) — an idle group spin would rotate the nodes off them. The camera
     // autoRotate provides the motion instead.
     sims: { arcs: false, hubOrbits: true, globeSpin: false },
-    show: { hyperFurniture: true, globeSurface: true, ledger: false, trendGround: false },
+    show: { hyperFurniture: true, globeSurface: true, ledger: false, trendGround: false, supplyPlant: false },
     pickSources: ["globe", "layers"],
     // ⚠️ DoF IS BACK (user, 2026-09-13: "add background blur effect again to hyper when a
     // metagraph is selected"). It was dropped on 2026-07-17 because "the bokeh read as FUZZ on
@@ -294,6 +337,11 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     minCamDist: 12,
     minCamAlt: null,
     minPolarAngle: 0.25, // standard clamp: the structure is TILTED (HYPER_TILT), not the camera —
+    maxPolarAngle: Math.PI - 0.25,
+    azimuthSpan: null,
+    pitchLocked: false,
+    railGapCentre: false,
+    levelLens: false,
     // so hyper shares the overview pose with the other views and never needs the pole-crossing relax
     rotate: true,
     dragOrbitsSubject: false,
@@ -315,6 +363,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     railBrowses: true,
     explorerDepth: "follow",
     chartStack: false,
+    exactWindow: false,
     entryPlane: null,
     // TRUE, which is what the old `mode !== "geo"` line gave it — and it stays the row's answer
     // even though hyper's camera does not in fact idle-orbit today: `CameraDirector.focusFilter`
@@ -330,13 +379,18 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     canvas: true,
     morph: "toGeo",
     sims: { arcs: true, hubOrbits: false, globeSpin: true },
-    show: { hyperFurniture: true, globeSurface: true, ledger: false, trendGround: false },
+    show: { hyperFurniture: true, globeSurface: true, ledger: false, trendGround: false, supplyPlant: false },
     pickSources: ["globe", "baseRing"], // the rings under the globe pick only where they are drawn (the raycaster ignores `visible`)
     dofEligible: false,
     countryHover: true, // pointer over a drillable country previews its border (pairs both ways)
     minCamDist: 12,
     minCamAlt: 18, // above the land plateau (R 16 + LAND_H 1.0) + chip stacks — no zooming inside
     minPolarAngle: 0.25,
+    maxPolarAngle: Math.PI - 0.25,
+    azimuthSpan: null,
+    pitchLocked: false,
+    railGapCentre: false,
+    levelLens: false,
     rotate: false, // the drag orbits the subject (next line); two movers would fight
     dragOrbitsSubject: true,
     metagraphCard: "node",
@@ -366,6 +420,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     railBrowses: true,
     explorerDepth: "follow",
     chartStack: false,
+    exactWindow: false,
     entryPlane: null,
     // OFF: the globe does its own spinning (sims.globeSpin) and it turns to face a selection —
     // a camera orbiting a spinning globe is two rotations fighting over one subject.
@@ -380,13 +435,18 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     canvas: true,
     morph: "frozen",
     sims: { arcs: false, hubOrbits: false, globeSpin: false },
-    show: { hyperFurniture: false, globeSurface: true, ledger: true, trendGround: false },
+    show: { hyperFurniture: false, globeSurface: true, ledger: true, trendGround: false, supplyPlant: false },
     pickSources: ["ledger", "globe"],
     dofEligible: false,
     countryHover: false,
     minCamDist: 12,
     minCamAlt: null,
     minPolarAngle: 0.25,
+    maxPolarAngle: Math.PI - 0.25,
+    azimuthSpan: null,
+    pitchLocked: false,
+    railGapCentre: false,
+    levelLens: false,
     rotate: true,
     dragOrbitsSubject: false,
     metagraphCard: "tickNet",
@@ -408,6 +468,7 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     railBrowses: false,
     explorerDepth: "axis",
     chartStack: false,
+    exactWindow: false,
     entryPlane: null,
     // OFF, and it always was: the chamber's branch in `_applyDestLayout` returns before the
     // generic line, so `mode !== "geo"` never reached it. The trail reads as a TIME axis running
@@ -429,13 +490,18 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     // The ONE thing shown: the ground grid TrendsView draws, so the DOM chart planes recede over
     // a visible depth axis instead of floating in a void. Nothing SHARED is shown — no nodes, no
     // hubs, no chamber.
-    show: { hyperFurniture: false, globeSurface: false, ledger: false, trendGround: true },
+    show: { hyperFurniture: false, globeSurface: false, ledger: false, trendGround: true, supplyPlant: false },
     pickSources: [],
     dofEligible: false,
     countryHover: false,
     minCamDist: 12,
     minCamAlt: null,
     minPolarAngle: 0.25,
+    maxPolarAngle: Math.PI - 0.25,
+    azimuthSpan: null,
+    pitchLocked: false,
+    railGapCentre: false,
+    levelLens: false,
     rotate: false,
     dragOrbitsSubject: false,
     metagraphCard: "plane",
@@ -459,11 +525,59 @@ export const VIEW_POLICIES: Record<Mode, ViewPolicy> = {
     railBrowses: false,
     explorerDepth: "follow",
     chartStack: true,
+    exactWindow: false,
     entryPlane: "dag",
     // ⚠️ OFF, and this row is why the field exists (2026-09-18). The planes are TEXT — a chart you
     // are reading has to hold still, and an idle orbit slid the whole stack sideways forever. It
     // also defeats `TrendStackSync`'s idle skip outright: a camera that never stops moving means
     // five DOM style writes every frame, in the one view that already runs five composited layers.
+    autoRotate: false,
+    nodeCommitsNetwork: false,
+    entryColumn: "7.1em",
+  },
+  // The SUPPLY view: the plant, drawn by `SupplyView` (WebGL; the cards are DOM). Parks the fleet like
+  // History and shows nothing shared; the plant is the one thing drawn, and it is the one view that
+  // reads the whole live window's exact reads on arrival.
+  supply: {
+    canvas: true,
+    morph: "frozen",
+    sims: { arcs: false, hubOrbits: false, globeSpin: false },
+    show: { hyperFurniture: false, globeSurface: false, ledger: false, trendGround: false, supplyPlant: true },
+    pickSources: ["supply"],
+    dofEligible: false,
+    countryHover: false,
+    minCamDist: 12,
+    minCamAlt: null,
+    minPolarAngle: 0.25,
+    // The resting camera is LEVEL (`levelLens`); off a phone the orbit is looser (user, 2026-12-07: "on
+    // normal mode, i should be able to move the scene cam around more freely"): ~26° under level and
+    // ~83° to either side, still never round the back or under the plant.
+    maxPolarAngle: Math.PI / 2 + 0.45,
+    azimuthSpan: 1.45,
+    pitchLocked: true,
+    railGapCentre: true,
+    levelLens: true,
+    rotate: true,
+    dragOrbitsSubject: false,
+    metagraphCard: "filter", // the Supply lane holds no Metagraph card (user, 2026-12-04)
+    nodeList: true, // the Validators card names its recipients from the node list.
+    vitalsLane: true,
+    bandContent: "vitals",
+    bandWindow: null,
+    callout: true, // the boxed card's subject: a container's tank, a group's column, the deck
+    bloom: BLOOM_CALM,
+    chipEnv: 1,
+    fleet: "parked",
+    rawSurface: "records",
+    registers: ["snapshots"],
+    aiNotes: true, // the plant read whole (2026-12-05)
+    noteScope: "whole",
+    tickScoped: false,
+    railBrowses: false,
+    explorerDepth: "follow",
+    chartStack: false,
+    exactWindow: true,
+    entryPlane: null,
     autoRotate: false,
     nodeCommitsNetwork: false,
     entryColumn: "7.1em",

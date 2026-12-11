@@ -36,6 +36,9 @@
 //   spread across the globe, so no surface point stands for it; the ring does).
 // - ledger: the pinned metagraph snapshot's own tile (rewind included), else the committed
 //   global tick's byte-bar lead.
+// - supply: the BOXED card's subject and no other (user, 2026-12-04) — a container on its liquid
+//   tank, a group of holders over its liquid tanks, Input and output on the deck; the Supply card
+//   has none. The label writes `plant|<id>` to `data-subject` and CalloutSync anchors exactly that.
 import { viewNetwork } from "@/src/engine/domain/viewNetwork";
 import { useState, type CSSProperties, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
@@ -46,14 +49,14 @@ import { blockReadOf } from "@/src/data/blockReads";
 import { getBlockWindow, onBlockWindow } from "@/src/data/pastWindow";
 import { REGISTER_MEASURES, dataUpdatesOf } from "@/src/data/ledgerMeasure";
 import { carriesData } from "@/src/engine/domain/dataMark";
-import { calloutSubject, type CalloutSubject } from "@/src/engine/domain/calloutSubjects";
+import { calloutSubject, plantCalloutSubject, type CalloutSubject } from "@/src/engine/domain/calloutSubjects";
 import { REGISTER_ICONS } from "@/components/icons";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
 import { blockLead } from "@/components/inspector/blockLead";
 import { identityHudCss } from "@/src/palette/identity";
 import { displayNetwork } from "@/src/data/unlisted";
 import { coLocatedNetworks, filterAccent, isAnchorSettling, ledgerAnchor, metagraphById } from "@/src/data/network";
-import { fmtKB, fmtShareKB, midHash, shortBlockHash } from "@/src/util/format";
+import { fmtKB, fmtShareKB, midHash, shortBlockHash, dagAmount } from "@/src/util/format";
 import { iconForPick } from "@/components/icons";
 import { SceneMark, type SceneMarkSpec } from "@/components/SceneMark";
 import Odometer from "@/components/Odometer";
@@ -77,6 +80,16 @@ import { IDENT_INK } from "@/components/identInk";
 import { ledgerNetwork } from "@/src/engine/domain/tickNet";
 import { useFeedRead } from "@/components/useFeedRead";
 import { useFollowPaused } from "@/components/useRegisterScope";
+import { useSupplyStocks } from "@/components/useSupplyStocks";
+import { iconForPlant } from "@/components/icons";
+import { UNOWNED_HUE } from "@/src/data/hoverSubject";
+import { plantFigure } from "@/src/data/plantFigures";
+import { plantKind, plantName } from "@/src/data/plantNames";
+import { tankReadings } from "@/src/data/supplyStocks";
+import { inflationPercent } from "@/src/data/supplyWindow";
+import { monthInflation, monthIssued, monthRemoved } from "@/src/data/supplyMonth";
+
+import { holderOf } from "@/src/engine/domain/plantLayout";
 
 // The panel's standoff from the anchor lives in `src/engine/domain/calloutPlacement.ts`, with the
 // reach thresholds derived from it and the placement rules that read them. It used to be a local
@@ -90,7 +103,6 @@ import { useFollowPaused } from "@/components/useRegisterScope";
 // ~111px against an ~82px panel, so the card landed inside its own subject's neighbourhood — in
 // hyper, squarely on the validator shells the selected bead sits on — and the leader read as a stub
 // under it rather than as the thing the card hangs from.
-
 
 // What the panel says — one model, filled per view/rung so the JSX below stays single-sourced.
 // `aside.hue` absent = muted (the country card's ISO-code rule: a place carries no identity);
@@ -132,6 +144,10 @@ interface CalloutModel {
     codes?: string[];
     /** A second measure of the same subject, on the right — a size beside a count. */
     chip?: string;
+    /** TWO PEERS, said alike (user, 2026-12-07: the Inflation callout "must treat 'issued' the same as
+     *  'removed' … better to use a | type of separator"): words, a muted bar, words — never a chip for
+     *  the second, which would rank it as a qualifier of the first. */
+    then?: string;
     /** THE READ IS IN FLIGHT (user, 2026-11-09: "instead of 'reading' in text can't we use the visual
      *  cue?"): the line draws the app's acquiring atom, `NodeStars`, where its words will land. */
     pending?: boolean;
@@ -153,7 +169,6 @@ const LEADER_STROKE = {
 
 const geoOf = (p: { kind: string }): GeoInfo | undefined =>
   "geo" in p ? (p as { geo?: GeoInfo }).geo : undefined;
-
 
 /** The callout PANEL alone — the eyebrow / title+aside / lead grammar on SCENE_GLASS, placed by
  *  the Engine-anchored `.co-panel`. */
@@ -269,6 +284,12 @@ function CalloutPanel({ m, className, onDismiss }: { m: CalloutModel; className?
           {/* The read in flight: the shared atom, one text line tall (2026-11-09). */}
           {m.lead.pending && <Resolving className={cn(m.lead.pendingFading && "animate-hold-fade-out motion-reduce:animate-none")} />}
           {m.lead.text && <span className="min-w-0 truncate">{m.lead.text}</span>}
+          {m.lead.then && (
+            <>
+              <span aria-hidden className="text-border">|</span>
+              <span className="min-w-0 truncate">{m.lead.then}</span>
+            </>
+          )}
           {(!!m.lead.codes?.length || !!m.lead.chip) && <span className="flex-1 min-w-3" />}
           {m.lead.codes && m.lead.codes.length > 0 && <RoleChips codes={m.lead.codes} />}
           {m.lead.chip && <QualifierChip className="tabular-nums min-w-[calc(6ch+12px)] justify-center">{m.lead.chip}</QualifierChip>}
@@ -342,6 +363,14 @@ export default function SceneCallout() {
   // the callout mirrors it. Inspector publishes the boxed slot; the Engine's anchor resolvers
   // apply the SAME preference, so label and anchor step up and down together.
   const boxedCard = useStore((s) => s.boxedCard);
+  // THE SUPPLY PLANT'S SUBJECT is the boxed card's, and with no subject card open the committed one's
+  // (user, 2026-12-07, over 2026-12-04's "if rung is not active it has no callout": a fold changes the
+  // rail only, the rule every view keeps — `calloutSubjects.plantCalloutSubject`): a container, a group
+  // of holders, or Issued and removed. Its feeds are held only while the plant's view shows the scene.
+  const plantOn = VIEW_POLICIES[mode].show.supplyPlant && section === "scene";
+  const plantPart = useStore((s) => s.plantPart);
+  const plantBracket = useStore((s) => s.plantBracket);
+  const supply = useSupplyStocks("SceneCallout", plantOn);
   // The global tick's aside is its AGE, ticking (user, 2026-08-15 — "same as card"):
   // The card's two states mirrored as a label — `live · Xs` with the beating dot while
   // following, `pinned · Xs` on a pin, in the card's own words (2026-10-02, B1: the callout is the
@@ -713,6 +742,28 @@ export default function SceneCallout() {
       : subject === "lane" ? laneModel()
       : null;
     if (m && subject) m = { ...m, kind: subject };
+  } else if (plantOn) {
+    // The box leads, and a fold keeps the committed subject's label (`plantCalloutSubject`, every view's rule).
+    const id = plantCalloutSubject(boxedCard, plantBracket === "deck" ? "deck" : holderOf(plantBracket, plantPart));
+    if (id) {
+      const head = { key: `plant|${id}`, eyebrow: plantKind(id), title: plantName(id), ring: UNOWNED_HUE, mark: { icon: iconForPlant(id), hue: UNOWNED_HUE } };
+      if (id === "deck") {
+        // Issued and removed: the card's own title, the net inflation, and under it what the last 30
+        // days issued and removed (`supplyMonth`, the card's own reading); reading until it lands.
+        const month = supply?.month ?? null;
+        const v = monthInflation(month, supply?.stocks.ledger);
+        const issued = month ? monthIssued(month, supply?.stocks) : null;
+        m = {
+          ...head,
+          ...(v != null ? { title: inflationPercent(v) } : {}),
+          lead: !month || issued == null ? { pending: true } : { text: `Issued ${dagAmount(issued)}`, then: `Removed ${dagAmount(monthRemoved(month))}` },
+        };
+      } else {
+        const f = plantFigure(id, tankReadings(supply?.stocks ?? null, supply?.holders ?? null), true);
+        // A subject off the stage (no reading source) has no anchor and no label.
+        if (f !== undefined) m = { ...head, lead: f ? { text: f.text, chip: f.chip } : { pending: true } };
+      }
+    }
   }
   // One label on a phone — WITH its lead since 2026-11-09 (user: "on phone the callouts are missing
   // the bottom section, can you add it?"): the head-only phone label (2026-10-04) said what the
@@ -860,7 +911,7 @@ function CalloutMark({ m, id, multi, phone, onDismiss }: { m: Model; id: "callou
           — up to two extra dashed legs from the anchor to the non-primary shells, written per
           frame by CalloutSync's multi-leader (the Tooltip discipline: position never renders
           React). Same leader ink; each leg ends in a smaller identity ring. Hidden until the
-          Engine reveals a leg, and only the hyper node anchor ever does. The svg fades in on
+          Engine reveals a leg: the hyper node, and the Supply plant's Issued and removed and a holder with a stake. The svg fades in on
           the primary leader's draw window (globals.css) — legs fan from the same panel corner,
           so they arrive with the tie rather than pre-drawn (their per-frame geometry can't
           ride the mask draw itself). */}

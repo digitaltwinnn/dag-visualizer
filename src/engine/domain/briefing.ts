@@ -11,11 +11,14 @@ import { DEFAULT_REGISTER } from "./viewPolicy";
 export type BriefingStop = { mode: Mode; register?: LedgerRegister };
 
 /** The route: where, then now (the Snapshots view in Metagraph snapshots, named: the stop's line is
- *  that note's, and the view now opens on Data blocks — `DEFAULT_REGISTER`), then who, then how it
- *  changed. One stop per view: a register inside a view is not a stop of its own. */
+ *  that note's, and the view now opens on Data blocks — `DEFAULT_REGISTER`), then how much (Supply,
+ *  2026-12-10 — straight after the snapshots, since the mint and the fees it shows land IN the global
+ *  snapshots the stop before just showed arriving), then who, then how it changed. One stop per view:
+ *  a register inside a view is not a stop of its own. */
 export const BRIEFING_STOPS: readonly BriefingStop[] = [
   { mode: "geo" },
   { mode: "ledger", register: "snapshots" },
+  { mode: "supply" },
   { mode: "hyper" },
   { mode: "trend" },
 ];

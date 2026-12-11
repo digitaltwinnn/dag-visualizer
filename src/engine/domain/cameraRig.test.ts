@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { FOCUS_LEAN } from "./trendStack";
-import { FOCI, hubFraming, HUB_CLOSE, geoFraming, REST_ASPECT, aspectFit, easeInOutQuad, CAM_ZOOM, dollyBack, RAILS_HIDDEN_DOLLY, railsLean, restOrbit, restPitch, nodeFraming, cohortFraming, isSamePose, nudgeMix, NUDGE_AMP, NUDGE_DUR, NUDGE_SAME, closeness, CLOSE_FAR_ALT, CLOSE_NEAR_ALT, NODE_RAISE, orbitLerp, clampPose, trendFocusPush, TREND_FOCUS_PUSH, trendFit } from "./cameraRig";
+import { FOCI, hubFraming, HUB_CLOSE, geoFraming, REST_ASPECT, aspectFit, easeInOutQuad, CAM_ZOOM, dollyBack, RAILS_HIDDEN_DOLLY, railsLean, restOrbit, restPitch, nodeFraming, cohortFraming, isSamePose, nudgeMix, NUDGE_AMP, NUDGE_DUR, NUDGE_SAME, FLIGHT_DUR, closeness, CLOSE_FAR_ALT, CLOSE_NEAR_ALT, NODE_RAISE, orbitLerp, clampPose, trendFocusPush, TREND_FOCUS_PUSH, trendFit, panRise, plantFit, PLANT_FIT, PLANT_RISE, HOLDER_FIT, HOLDER_FIT_TALL } from "./cameraRig";
 
 // NO Snapshots framing is pinned here, because the view HAS none: it owns one pose, `FOCI.ledger`,
 // and every rung stands on it (the commit tilt became that pose, user 2026-11-01). Five framings
@@ -374,7 +374,7 @@ describe("nudgeMix (the pulse's shape)", () => {
   });
   it("runs on its own short clock, quicker than the 1.4s commit flight it replaces", () => {
     expect(NUDGE_DUR).toBeGreaterThan(0.2);
-    expect(NUDGE_DUR).toBeLessThan(1.4);
+    expect(NUDGE_DUR).toBeLessThan(FLIGHT_DUR);
   });
 });
 
@@ -624,5 +624,93 @@ describe("clampPose — a flight's destination passes the clamps the frame loop 
     const before = ok.clone();
     clampPose(ok, okTgt, 12, 200, 18);
     expect(ok.distanceTo(before)).toBe(0);
+  });
+});
+
+describe("panRise", () => {
+  it("the scene follows the finger one to one at the look-at's distance: down brings it down, so the camera rises", () => {
+    // fov 90 at distance 10: the screen's height covers 20 world units.
+    expect(panRise(100, 10, 90, 1000, 5, -100, 100)).toBeCloseTo(2, 9);
+    expect(panRise(-100, 10, 90, 1000, 5, -100, 100)).toBeCloseTo(-2, 9);
+  });
+  it("the target never leaves the subject's span, and a zero-height view moves nothing", () => {
+    expect(panRise(1000, 10, 90, 1000, 5, 0, 8)).toBeCloseTo(3, 9);
+    expect(panRise(-1000, 10, 90, 1000, 5, 0, 8)).toBeCloseTo(-5, 9);
+    expect(panRise(100, 10, 90, 0, 5, 0, 8)).toBe(0);
+  });
+});
+
+describe("plantFit — the Supply plant's resting distance, fitted to the rail gap, LEVEL with a lens shift (2026-12-07)", () => {
+  const f = FOCI.supply;
+  const box = { min: [-24, -3, -2], max: [20, 24, 2] };
+  const fov = 45, viewH = 800;
+  // Where the box's corners land, in px from the framing centre, for a level camera shifted `shift` px down.
+  const reach = (pos: THREE.Vector3, tgt: THREE.Vector3, shift: number) => {
+    const cam = new THREE.PerspectiveCamera(fov, 1, 0.1, 5000);
+    cam.position.copy(pos); cam.lookAt(tgt); cam.updateMatrixWorld();
+    const s = viewH / (2 * Math.tan((fov * Math.PI) / 360));
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const v = new THREE.Vector3(i & 1 ? box.max[0] : box.min[0], i & 2 ? box.max[1] : box.min[1], i & 4 ? box.max[2] : box.min[2]).applyMatrix4(cam.matrixWorldInverse);
+      const px = (v.x / -v.z) * s, py = (v.y / -v.z) * s + shift;
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+    }
+    return { w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  };
+  it("the resting pose is LEVEL, so the light rig keys off it as tuned", () => {
+    expect(f.pos.y).toBe(f.target.y);
+    expect(restPitch("supply")).toBe(0);
+  });
+  it("stands the camera level, PLANT_RISE over the box's middle, facing its middle, where the box just fills PLANT_FIT of the band", () => {
+    const pos = new THREE.Vector3(), tgt = new THREE.Vector3();
+    const shift = plantFit(f.pos, f.target, box, fov, 600, 700, viewH, pos, tgt);
+    expect(tgt.x).toBeCloseTo((box.min[0] + box.max[0]) / 2); expect(tgt.z).toBe(f.target.z);
+    expect(pos.y).toBe(tgt.y); // level: every vertical stays vertical
+    expect(pos.x).toBeCloseTo(tgt.x); // frontal
+    const d = pos.z - tgt.z;
+    expect(pos.y - (box.min[1] + box.max[1]) / 2).toBeCloseTo(PLANT_RISE * d, 9);
+    // The camera stands over the plant, so the lens shifts the frame down onto it, and the shift
+    // centres the box vertically; one axis touches its share of the band, neither runs past it.
+    expect(shift).toBeGreaterThan(0);
+    const r = reach(pos, tgt, shift);
+    expect(r.cy).toBeCloseTo(0, 6);
+    expect(r.cx).toBeCloseTo(0, 6);
+    expect(r.w).toBeLessThanOrEqual(PLANT_FIT * 600 + 0.01);
+    expect(r.h).toBeLessThanOrEqual(PLANT_FIT * 700 + 0.01);
+    expect(Math.max(r.w / (PLANT_FIT * 600), r.h / (PLANT_FIT * 700))).toBeCloseTo(1, 2);
+  });
+  it("a narrower gap stands the camera further back; a wider one brings it in", () => {
+    const at = (bandW: number) => { const pos = new THREE.Vector3(), tgt = new THREE.Vector3(); plantFit(f.pos, f.target, box, fov, bandW, 700, viewH, pos, tgt); return pos.distanceTo(tgt); };
+    expect(at(500)).toBeGreaterThan(at(700));
+    expect(at(700)).toBeGreaterThan(at(1400));
+  });
+  it("a HOLDER is fitted at HOLDER_FIT, short of the plant's share, so its neighbours stay in the frame (2026-12-07)", () => {
+    expect(HOLDER_FIT).toBeLessThan(PLANT_FIT);
+    const tank = { min: [-6, -1, -2], max: [-2, 13, 2] };
+    const pos = new THREE.Vector3(), tgt = new THREE.Vector3();
+    plantFit(f.pos, f.target, tank, fov, 600, 700, viewH, pos, tgt, HOLDER_FIT);
+    expect(tgt.x).toBeCloseTo(-4); // aimed at the holder, on the plant's own heading
+    expect(pos.y).toBe(tgt.y);
+    const full = new THREE.Vector3(), ft = new THREE.Vector3();
+    plantFit(f.pos, f.target, tank, fov, 600, 700, viewH, full, ft);
+    expect(pos.distanceTo(tgt)).toBeGreaterThan(full.distanceTo(ft));
+  });
+  it("the phone frames a holder's ROW level: no rise, on the tall pose's heading, at HOLDER_FIT_TALL (2026-12-08)", () => {
+    const t = FOCI.supplyTall;
+    const row = { min: [-4, 30, -2], max: [4, 36, 2] };
+    const pos = new THREE.Vector3(), tgt = new THREE.Vector3();
+    const shift = plantFit(t.pos, t.target, row, fov, 390, 600, 844, pos, tgt, HOLDER_FIT_TALL, 0);
+    expect(tgt.toArray()).toEqual([0, 33, t.target.z]);
+    expect(pos.x).toBe(0);
+    expect(pos.y).toBe(33);
+    expect(Math.abs(shift)).toBeLessThan(1);
+    // Closer than the tall plant's whole-plant pose: the commit zooms in.
+    expect(pos.distanceTo(tgt)).toBeLessThan(t.pos.distanceTo(t.target));
+  });
+  it("is safe in place (outPos === pos)", () => {
+    const pos = f.pos.clone(), tgt = f.target.clone();
+    plantFit(pos, tgt, box, fov, 600, 700, viewH, pos, tgt);
+    expect(Number.isFinite(pos.length())).toBe(true);
+    expect(pos.y).toBe(tgt.y);
   });
 });

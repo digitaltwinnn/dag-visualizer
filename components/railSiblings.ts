@@ -51,14 +51,17 @@ import {
   pickNetId,
   sameCohort,
   snapshotSelectActions,
+  plantSelectActions,
 } from "@/src/engine/domain/pickActions";
+import { holderOf, isPlantSubject, type BracketId, type PartId, type PlantId } from "@/src/engine/domain/plantLayout";
+import { plantName } from "@/src/data/plantNames";
 import { compositionGroups, type CompGroup } from "@/src/data/composition";
 import { hoverKeyOf } from "@/src/data/hoverSubject";
 import { UNLISTED_ID } from "@/src/data/unlisted";
 import type { RailCardKind } from "@/components/railCards";
 import { rangeBuckets, spanPhrase, spanStep, windowSpan, type SpanStep, type ZoomId } from "@/src/data/trendWindow";
 import { stampInstant } from "@/src/data/trendTimeline";
-import { cohortsLevel, countriesLevel, countryNodes, machinesOf, networksLevel, nodeOrder, nodesByCountry, type Cohort, type TickNetwork, type TickSnap } from "@/src/data/ladderLevels";
+import { PLANT_BRACKETS, cohortsLevel, countriesLevel, countryNodes, machinesOf, networksLevel, nodeOrder, nodesByCountry, plantPartsLevel, type Cohort, type TickNetwork, type TickSnap } from "@/src/data/ladderLevels";
 import type { GeoMeasure } from "@/src/data/geoMeasure";
 import type { HyperMeasure } from "@/src/data/hyperMeasure";
 
@@ -122,6 +125,16 @@ export interface SiblingState {
   /** The window the stack shows while no range stands — the Range card's own set (`siblingSet`). */
   trendWindow: ZoomId;
   trendCursorMs: number | null;
+  /** The Supply view's committed plant — its address pair (a container is Team's part, a line the
+   *  deck's). Absent (tests), none. */
+  plantBracket?: BracketId | null;
+  plantPart?: PartId | null;
+  /** THE HOLDERS, the explorer's one list in its order — high to low (`supplyRows.supplyHolderRows`).
+   *  Absent: the plant's own order of the same ids. */
+  holders?: readonly PlantId[];
+  /** The deck's fee-line networks, in catalog order — a bracket's parts are `plantPartsLevel`'s
+   *  over them. The caller's (the catalog is static, but the order is the caller's to state). */
+  feeNets?: readonly string[];
 }
 
 export interface SiblingStep {
@@ -249,6 +262,19 @@ const nodeItem = (r: NodeRow, s: SiblingState, compositionSel?: CompositionSel |
     commitNetwork: false,
   }),
 });
+
+/** One plant subject as a step: named as its card names it, committed through the plant's table. */
+const plantItem = (id: PlantId, s: SiblingState): SiblingStep => ({
+  key: id,
+  label: plantName(id),
+  actions: plantSelectActions(id, { bracket: s.plantBracket ?? null, part: s.plantPart ?? null }),
+});
+/** The holders, as the explorer lists them (one list per level): the caller's sorted list, else the
+ *  plant's own order — every group, Team spelled as its containers, and only a subject (`isPlantSubject`:
+ *  Locked has no card, so it is no step). */
+const holdersOf = (s: SiblingState): readonly PlantId[] =>
+  s.holders ??
+  PLANT_BRACKETS.flatMap((b): PlantId[] => { const p = plantPartsLevel(b, s.feeNets ?? []); return p.length ? [...p] : [b]; }).filter(isPlantSubject);
 
 // A level's snapshot as a MetaSnapSel + its bare ordinal label — the undecoded-ordinal contract is
 // load-bearing (sameMetaSnap keys on metaId+ordinal; the route reports an undecodable payload as
@@ -571,6 +597,15 @@ export function siblingSet(slot: RailCardKind, s: SiblingState): SiblingSet | nu
       return finish(slot, momentItems(buckets, stepMs), buckets.findIndex((b) => cur >= b && cur < b + stepMs), s.trendRange ? "Range" : "Window");
     }
 
+    // THE HOLDERS CARD (2026-12-02; one rung since 2026-12-07) steps the explorer's own list, high to
+    // low, every container its own step. The deck stands in its own slot above and has no pager.
+    case "bracket": {
+      const cur = holderOf(s.plantBracket ?? null, s.plantPart ?? null);
+      const list = holdersOf(s);
+      if (!cur || !list.includes(cur)) return null;
+      return finish(slot, list.map((h) => plantItem(h, s)), list.indexOf(cur), "Holders");
+    }
+
     // About and the tool card never focus, so they never page.
     default:
       return null;
@@ -728,6 +763,11 @@ export const CHILD_OF: Partial<Record<Mode, Partial<Record<RailCardKind, ChildEn
     // The metagraph snapshot is the ledger's last rung: its signers are the explorer's reading and the
     // card's fact, no card of their own (2026-11-08); the block and the data block have steps of their
     // own, and so does the Metagraph card at the lane's foot (`contextStep`, 2026-11-20).
+  },
+  // THE SUPPLY VIEW (2026-12-02): Issued and removed always stands, so the ghost under it opens the
+  // first holder of the explorer's list (the largest, 2026-12-07); a holder is the lane's last rung.
+  supply: {
+    deck: { to: "bracket", steps: (s, n) => holdersOf(s).slice(0, n).map((h) => plantItem(h, s)) },
   },
   trend: {
     range: { to: "instant", steps: momentOfRangeChildren },

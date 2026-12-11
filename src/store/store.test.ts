@@ -280,3 +280,40 @@ describe("store.ledgerRegister / block", () => {
     expect(useStore.getState().blockWindowStatus).toBeNull();
   });
 });
+
+// The plant's rung and its hover channel are the Supply view's own (LEVEL_CARRY view-scoped):
+// leaving the view clears them, and the rank with them.
+describe("leaving the Supply view", () => {
+  it("clears plantBracket, plantPart and hoverPlant, and drops the slot", () => {
+    useStore.setState({ mode: "supply", plantBracket: "team", plantPart: "liq.treasury", hoverPlant: "liq.stardust", selStack: ["bracket", "node"] });
+    useStore.getState().setMode("hyper");
+    const s = useStore.getState();
+    expect(s.plantBracket).toBeNull();
+    expect(s.plantPart).toBeNull();
+    expect(s.hoverPlant).toBeNull();
+    expect(s.selStack).toEqual(["node"]);
+  });
+  it("the hover channel previews only: it writes no selection", () => {
+    useStore.setState({ mode: "supply", plantBracket: null, plantPart: null, selStack: [] });
+    useStore.getState().setHoverPlant("exchanges");
+    const s = useStore.getState();
+    expect(s.hoverPlant).toBe("exchanges");
+    expect(s.plantBracket).toBeNull();
+    expect(s.selStack).toEqual([]);
+    useStore.getState().setHoverPlant(null);
+  });
+  it("a holder's side (a staked tank, a staking pipe) rides a holder's hover, a deck side the deck's", () => {
+    const st = useStore.getState();
+    st.setHoverPlant("community", "valve");
+    expect(useStore.getState().hoverPlantSide).toBe("valve");
+    st.setHoverPlant("community", "staked");
+    expect(useStore.getState().hoverPlantSide).toBe("staked");
+    st.setHoverPlant("community", "in");
+    expect(useStore.getState().hoverPlantSide).toBeNull();
+    st.setHoverPlant("deck", "valve");
+    expect(useStore.getState().hoverPlantSide).toBeNull();
+    st.setHoverPlant("deck", "out");
+    expect(useStore.getState().hoverPlantSide).toBe("out");
+    st.setHoverPlant(null);
+  });
+});

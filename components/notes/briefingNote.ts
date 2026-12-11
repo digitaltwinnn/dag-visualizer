@@ -25,6 +25,7 @@ const PLAIN: Record<NoteView, string> = {
   trend: "The measured record of the network.",
   blocks: "Every block, built on two before it.",
   data: "Every data block, as its network writes it.",
+  supply: "How much $DAG there is, and where it sits.",
 };
 
 const SENTENCE_RE = /.*?[.!?](?=\s|$)/gs;

@@ -15,24 +15,29 @@ describe("how long a stop stands", () => {
 
 describe("the tour's route", () => {
   it("visits every 3D view, starting on the globe", () => {
-    expect(BRIEFING_STOPS).toEqual([{ mode: "geo" }, { mode: "ledger", register: "snapshots" }, { mode: "hyper" }, { mode: "trend" }]);
-    expect(BRIEFING_STOPS[2]).toEqual({ mode: "hyper" });
+    expect(BRIEFING_STOPS).toEqual([{ mode: "geo" }, { mode: "ledger", register: "snapshots" }, { mode: "supply" }, { mode: "hyper" }, { mode: "trend" }]);
+    expect(BRIEFING_STOPS[3]).toEqual({ mode: "hyper" });
+  });
+
+  it("shows Supply straight after the snapshots the mint and the fees land in (user, 2026-12-10)", () => {
+    expect(BRIEFING_STOPS.findIndex((s) => s.mode === "supply")).toBe(BRIEFING_STOPS.findIndex((s) => s.mode === "ledger") + 1);
   });
 
   it("shows Metagraph snapshots at its own stop, and leaves the view's default at every stop that names none", () => {
     expect(stopRegister(BRIEFING_STOPS[1]!)).toBe("snapshots");
     expect(stopRegister(BRIEFING_STOPS[2]!)).toBe(DEFAULT_REGISTER);
+    expect(stopRegister(BRIEFING_STOPS[3]!)).toBe(DEFAULT_REGISTER);
     expect(stopRegister({ mode: "ledger", register: "blocks" })).toBe("blocks");
   });
 
   it("steps through the stops and stops after the last", () => {
     expect(nextStop(0)).toBe(1);
-    expect(nextStop(2)).toBe(3);
-    expect(nextStop(3)).toBeNull();
+    expect(nextStop(3)).toBe(4);
+    expect(nextStop(4)).toBeNull();
   });
 
   it("steps back to the stop before, and no further than the first", () => {
-    expect(prevStop(3)).toBe(2);
+    expect(prevStop(4)).toBe(3);
     expect(prevStop(2)).toBe(1);
     expect(prevStop(1)).toBe(0);
     expect(prevStop(0)).toBeNull();

@@ -9,10 +9,13 @@ import { nodeName, useNodeNames } from "@/components/useNodeNames";
 import { SCENE_GLASS } from "@/components/selection";
 import { TickerChip } from "@/components/inspector/parts";
 import { SceneMark, type SceneMarkSpec } from "@/components/SceneMark";
-import { iconForPick } from "@/components/icons";
+import { HOLDER_ICON, iconForPick, iconForPlant } from "@/components/icons";
 import { metagraphById } from "@/src/data/network";
 import type { HoverSubject } from "@/src/data/hoverSubject";
 import { useFeedRead } from "@/components/useFeedRead";
+import { useSupplyStocks } from "@/components/useSupplyStocks";
+import { plantFigure } from "@/src/data/plantFigures";
+import { tankReadings } from "@/src/data/supplyStocks";
 
 // The country's display name: the one its nodes carry (what the country card is titled with),
 // else the platform's English name for the code.
@@ -28,7 +31,8 @@ const countryName = (cc: string, known: string | undefined): string => {
 // Lean hover tooltip — a LABEL, not a mini-card: `‹mark› ‹name› ‹ticker›`. Facts
 // live in the card that opens on click. Content comes from the store (engine raycast, set only
 // when the target changes); position is written straight to the DOM from the pointer so following
-// the cursor never triggers a React render.
+// the cursor never triggers a React render. Over a Supply tank or holder group the Engine pins it above
+// the subject instead, so it never covers what it names (`Engine._anchorHoverCard`).
 //
 // ONE FAMILY with the subject callout (user, 2026-08-15 — "align the hover and the click card"):
 // both are scene-anchored HUD glass, so this wears the shared SCENE_GLASS container and the same
@@ -43,11 +47,17 @@ export default function Tooltip() {
   const selNodes = useStore((s) => s.selNodes);
   const nodeNames = useNodeNames().names;
   const ref = useRef<HTMLDivElement>(null);
+  // A PLANT SUBJECT STATES ITS FIGURES HERE (user, 2026-12-04: the plant's amounts left the scene at
+  // rest — "only show text for focused sections"): a tank its amount and share, a group what it owns.
+  // The callout's own figures (`plantFigure`).
+  const plant = hover?.kind === "plant" ? hover.plant ?? null : null;
+  const supply = useSupplyStocks("Tooltip", plant != null);
 
   useEffect(() => {
     const mm = (e: PointerEvent) => {
       const el = ref.current;
-      if (el) {
+      // Over a plant subject the Engine pins the card above the subject (`data-anchored`).
+      if (el && el.dataset.anchored !== "1") {
         el.style.left = e.clientX + "px";
         el.style.top = e.clientY + "px";
       }
@@ -72,6 +82,7 @@ export default function Tooltip() {
     hover.kind === "country"
       ? countryName(hover.name, selNodes.map((r) => ("geo" in r.pick ? r.pick.geo : undefined)).find((g) => g?.cc === hover.name)?.country)
       : name;
+  const figure = plant ? plantFigure(plant, tankReadings(supply?.stocks ?? null, supply?.holders ?? null)) : undefined;
   const mark = markOf(hover, metaList.find((m) => m.id === hover.netId)?.iconUrl);
   return (
     <div
@@ -88,6 +99,9 @@ export default function Tooltip() {
       <span className={cn("text-body font-semibold text-foreground", mono && "font-mono tabular-nums")}>{label}</span>
       {/* The ticker beside a name is the one chip (`TickerChip`) — hover and commit are one species. */}
       {hover.ident && <TickerChip text={hover.ident} hue={hover.color} className="self-center" />}
+      {figure && <span className="text-body tabular-nums text-foreground">{figure.text}</span>}
+      {figure?.chip && <span className="text-body tabular-nums text-muted-foreground">{figure.chip}</span>}
+      {figure === null && <span className="text-body text-muted-foreground">reading…</span>}
     </div>
   );
 }
@@ -111,6 +125,9 @@ function markOf(h: HoverSubject, liveLogo: string | undefined): SceneMarkSpec {
       return { icon: iconForPick("block"), hue: h.color };
     case "country":
       return { icon: iconForPick("country"), hue: h.color };
+    case "plant":
+      // The mark the card it opens wears: a holder's gem, the inflation badge for the deck and its lines.
+      return { icon: h.plant ? iconForPlant(h.plant) : HOLDER_ICON, hue: h.color };
     case "snapshot":
     default:
       return { icon: iconForPick("snapshot"), hue: h.color };

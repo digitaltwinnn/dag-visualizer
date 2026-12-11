@@ -13,17 +13,17 @@ describe("swipeDirection", () => {
 });
 
 describe("stepView", () => {
-  const order = ["hyper", "geo", "ledger", "trend"];
+  const order = ["hyper", "geo", "ledger", "trend", "supply"];
   it("a left swipe steps to the next view, a right swipe to the previous", () => {
     expect(stepView(order, "geo", -1)).toBe("ledger");
     expect(stepView(order, "geo", 1)).toBe("hyper");
   });
   it("clamps at both ends rather than wrapping", () => {
-    expect(stepView(order, "trend", -1)).toBeNull();
+    expect(stepView(order, "supply", -1)).toBeNull();
     expect(stepView(order, "hyper", 1)).toBeNull();
   });
   it("from a view outside the row, steps onto the nearest end", () => {
     expect(stepView(order, "soon", -1)).toBe("hyper");
-    expect(stepView(order, "soon", 1)).toBe("trend");
+    expect(stepView(order, "soon", 1)).toBe("supply");
   });
 });

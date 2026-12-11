@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calloutSubject, type CalloutSubjectInput } from "./calloutSubjects";
+import { calloutSubject, plantCalloutSubject, type CalloutSubjectInput } from "./calloutSubjects";
 
 // THE SNAPSHOTS VIEW'S ONE SCENE LABEL, as one decision both owners consult (2026-11-07; one label
 // since 2026-11-08 — user: "Two callouts is too much … 1 callout that relates to the subject").
@@ -59,5 +59,26 @@ describe("calloutSubject — at rest, the register's live subject, and never two
   it("a data block is never a Transaction blocks or Metagraph snapshots subject", () => {
     expect(at({ register: "snapshots", boxedCard: "dataBlock", hasDataBlock: true, hasMetaSnap: true })).toBe("global");
     expect(at({ register: "blocks", boxedCard: "dataBlock", hasDataBlock: true, hasBlock: true })).toBe("block");
+  });
+});
+
+describe("plantCalloutSubject — the Supply view keeps every view's rule: fold changes the rail only", () => {
+  it("the open card leads: a boxed Issued and removed card labels the deck over a committed holder", () => {
+    expect(plantCalloutSubject("deck", null)).toBe("deck");
+    expect(plantCalloutSubject("deck", "community")).toBe("deck");
+  });
+  it("a boxed holder card labels its holder", () => {
+    expect(plantCalloutSubject("bracket", "liq.foundation")).toBe("liq.foundation");
+  });
+  it("FOLDED (no box) or another card boxed, the committed subject keeps its label", () => {
+    expect(plantCalloutSubject(null, "community")).toBe("community");
+    expect(plantCalloutSubject("notes", "exchanges")).toBe("exchanges");
+    expect(plantCalloutSubject("supply", "community")).toBe("community");
+    expect(plantCalloutSubject(null, "deck")).toBe("deck");
+  });
+  it("nothing committed and no Issued and removed box: no label (the Supply card is the whole plant)", () => {
+    expect(plantCalloutSubject(null, null)).toBeNull();
+    expect(plantCalloutSubject("supply", null)).toBeNull();
+    expect(plantCalloutSubject("notes", null)).toBeNull();
   });
 });

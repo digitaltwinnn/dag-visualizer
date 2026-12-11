@@ -118,13 +118,14 @@ function Tour({ stop, leaving }: { stop: number; leaving: boolean }) {
   // Every stop's note is asked for at the start, so a line is on hand when its view arrives.
   const geo = useNote(briefingReq({ mode: "geo" }));
   const ledger = useNote(briefingReq({ mode: "ledger" }));
+  const supply = useNote(briefingReq({ mode: "supply" }));
   const hyper = useNote(briefingReq({ mode: "hyper" }));
   const trend = useNote(briefingReq({ mode: "trend" }));
   const at = BRIEFING_STOPS[stop]!;
   const view = stopLabel(at);
   // Every stop has its own note.
   const noteView = briefingReq(at).view;
-  const notes: Partial<Record<NoteView, ReturnType<typeof useNote>>> = { geo, ledger, hyper, trend };
+  const notes: Partial<Record<NoteView, ReturnType<typeof useNote>>> = { geo, ledger, supply, hyper, trend };
   const words = briefingWords(noteView, notes[noteView]?.res ?? null);
   const name = stopName(at);
   const fill = useRef<HTMLElement | null>(null);

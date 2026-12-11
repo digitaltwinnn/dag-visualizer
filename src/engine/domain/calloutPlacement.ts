@@ -17,11 +17,12 @@
 // card anyway. The caller passes the band the sheets leave, and everything here measures that.
 
 /** Panel standoff from the anchor: up and to the right. The leader spans exactly this diagonal.
- *  100/140 from 2026-08-18 (the card sat on its subject at 62/92 — SceneCallout's note) until
- *  2026-10-25 (user: "make the hairline from the callout a bit shorter, it's too long"): the same
- *  1.4 slope, ~16% shorter, and the tie still clears the panel's own height. */
-export const CALLOUT_OFF_X = 84;
-export const CALLOUT_OFF_Y = 118;
+ *  100/140 from 2026-08-18 (the card sat on its subject at 62/92 — SceneCallout's note), 84/118 from
+ *  2026-10-25 (user: "make the hairline from the callout a bit shorter, it's too long"), 56/78 from
+ *  2026-12-07 (user: "make the callouts shorter in most cases" — a third shorter, so the panel fits
+ *  beside a subject framed in the rail gap): the same 1.4 slope throughout. */
+export const CALLOUT_OFF_X = 56;
+export const CALLOUT_OFF_Y = 78;
 /** Where the leader INK actually ends, inset from the panel corner — the point the multi-leader
  *  legs must fan from so leader and legs meet exactly. Shared by SceneCallout's primary leader
  *  (y2) and CalloutSync's multi-leader (the fan corner); it was retuned once already (8 → 2) with
@@ -46,6 +47,16 @@ export const CALLOUT_H = 86;
  */
 export const CALLOUT_REACH_X = CALLOUT_OFF_X + CALLOUT_W;
 export const CALLOUT_REACH_Y = CALLOUT_OFF_Y + CALLOUT_H;
+
+/** HOW FAR A FRAMED SUBJECT STANDS LEFT OF THE GAP'S MIDDLE SO ITS CALLOUT FITS ON ITS RIGHT (the
+ *  Supply plant's holder framing, user 2026-12-07: "check all callouts positions" — centred in a
+ *  ~530px gap, the panel fitted on neither side and ran under a rail). `gapW` is the free width
+ *  between the rails (px); the answer is the shift (px, ≥ 0) that leaves the panel's whole reach and
+ *  `CALLOUT_ROOM_PAD` between the anchor and the right rail, never more than a third of the gap. */
+export const CALLOUT_ROOM_PAD = 16;
+export function calloutRoomShift(gapW: number): number {
+  return Math.max(0, Math.min(gapW / 3, CALLOUT_REACH_X + CALLOUT_ROOM_PAD - gapW / 2));
+}
 
 export type CalloutPlacement = {
   /** False when the callout must not render at all — the band can't hold it honestly. */
@@ -113,6 +124,26 @@ export function calloutPlacement(
   // The vertical band is unaffected by the sheets — they are full-height, so they take width and
   // never height. Near the top the panel drops below the anchor instead.
   return { show: true, flip: !fitR, drop: y < top + CALLOUT_REACH_Y };
+}
+
+// ---- the crowning label --------------------------------------------------------------------
+//
+// ISSUED AND REMOVED STANDS CENTRED OVER ITS LINE, A LEG TO EACH CIRCLE (user, 2026-12-10: "inflation
+// callout, why not in the middle of the issued and removed circles?", then on the mid-line anchor with
+// the corner standoff: "line attached to both circles (is wrong now) and the callout card centered
+// between them (also wrong now)"). The subject is a PAIR of circles joined by a line, and a panel
+// standing up-right of one point reads as that point's. So the panel crowns the pair: centred on the
+// line's middle, `CALLOUT_OFF_Y` above it, no leader and no ring at the anchor, and the two legs of the
+// multi-leader fan from the panel's bottom centre to the circles. Where the crown has no room — the
+// band narrower than the panel, the line too near the top — the label stands as every callout does.
+
+/**
+ * May a label crown an anchor at `(x, y)`: the panel centred over it, standing `CALLOUT_OFF_Y` up?
+ * `top` is where the free band begins. False sends the caller to `calloutPlacement`.
+ */
+export function calloutCrowns(x: number, y: number, bandL: number, bandR: number, top: number): boolean {
+  if (!(bandR > bandL) || x < bandL || x > bandR) return false;
+  return x - CALLOUT_W / 2 >= bandL && x + CALLOUT_W / 2 <= bandR && y - CALLOUT_REACH_Y >= top;
 }
 
 // ---- the hanging label ---------------------------------------------------------------------

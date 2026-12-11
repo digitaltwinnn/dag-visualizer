@@ -46,6 +46,17 @@ describe("memo", () => {
     expect((await memo("d", 4000, read, () => 4000)).value).toBe("v");
     expect(read).toHaveBeenCalledTimes(2);
   });
+
+  it("holds a rejection for its own shorter window when given one, and a success for the long one", async () => {
+    const read = vi.fn<() => Promise<string>>().mockRejectedValueOnce(new Error("x")).mockResolvedValue("v");
+    const ttl = { ok: 5000, fail: 1000 };
+    await expect(memo("d2", ttl, read, () => 0)).rejects.toThrow("x");
+    await expect(memo("d2", ttl, read, () => 999)).rejects.toThrow("x");
+    expect(read).toHaveBeenCalledTimes(1);
+    expect((await memo("d2", ttl, read, () => 1000)).value).toBe("v");
+    expect((await memo("d2", ttl, read, () => 5999)).value).toBe("v");
+    expect(read).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("upstream readers", () => {

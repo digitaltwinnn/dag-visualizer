@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { blockCarryingNetworks, snapshotIsSubject, cohortOfProvider, cohortsLevel, countriesLevel, dataCarryingNetworks, latestTickOf, countryNodes, machinesOf, networksLevel, nodeOrder, nodesByCountry, registerNetworks, tickNetworksLevel, tickPolledRows } from "./ladderLevels";
+import { METAGRAPHS } from "@/src/engine/config";
+import { PLANT_BRACKETS, PLANT_FEE_NETS, plantPartsLevel, blockCarryingNetworks, snapshotIsSubject, cohortOfProvider, cohortsLevel, countriesLevel, dataCarryingNetworks, latestTickOf, countryNodes, machinesOf, networksLevel, nodeOrder, nodesByCountry, registerNetworks, tickNetworksLevel, tickPolledRows } from "./ladderLevels";
 import type { AnchorLogRow } from "./anchorLog";
 import type { MetaSnapRecord } from "./api";
 import type { CountryStat, GlobalSnapshot, MetaInfo, NodeRow } from "./types";
@@ -261,5 +262,23 @@ describe("latestTickOf", () => {
   });
   it("is nothing for a network with none in reach", () => {
     expect(latestTickOf(new Map(), globals, "dor")).toBeNull();
+  });
+});
+
+// THE SUPPLY VIEW'S TWO LEVELS (2026-12-02): the brackets in plant order, then a bracket's parts in
+// the layout's own order — the deck's fee lines one per network, in the order handed in, then the
+// transfers' line. Locked and the bus hold no parts.
+describe("the plant's levels", () => {
+  it("lists the holders in plant order: no deck and no bus", () => {
+    expect(PLANT_BRACKETS).toEqual(["team", "exchanges", "community", "metagraphs", "locked"]);
+  });
+  it("lists a bracket's parts as the layout orders them", () => {
+    // Only what has a card of its own: Team's four containers; a group that is one container lists none.
+    expect(plantPartsLevel("team", ["a"])).toEqual(["liq.treasury", "liq.stardust", "liq.foundation", "liq.bridge"]);
+    expect(plantPartsLevel("exchanges", ["a"])).toEqual([]);
+    expect(plantPartsLevel("deck", ["a", "b"])).toEqual(["drop.protocol", "drop.stardust", "drop.validators", "drop.delegators", "fee.a", "fee.b", "fee.transfers"]);
+    expect(plantPartsLevel("locked", ["a"])).toEqual([]);
+    // The fee lines' networks are the catalog's, in its order.
+    expect(PLANT_FEE_NETS).toEqual(METAGRAPHS.map((m) => m.id));
   });
 });

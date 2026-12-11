@@ -2,6 +2,7 @@ import { useStore } from "@/src/store/store";
 import { getPastWindow } from "@/src/data/pastWindow";
 import type { Anchor, ChannelSnapRow, GlobalSnapshot, MetaInfo, NodeRow } from "@/src/data/types";
 import { NetworkData, shortHash } from "@/src/data/api";
+import { feedInUse, onFeedUse } from "@/src/data/feedUse";
 import { COLORS as RAW_COLORS, DEFAULT_META_COLOR as RAW_DEFAULT_META, METAGRAPHS } from "@/src/engine/config";
 import { identityHudCss, identityHudNumber } from "@/src/palette/identity";
 import { UNLISTED_ID, UNLISTED_HUE } from "@/src/data/unlistedId";  // the LEAF, not unlisted.ts: importing the
@@ -24,6 +25,8 @@ export function initNetwork(): NetworkData | null {
   if (net) return net;
 
   net = new NetworkData();
+  net.gateSupply(() => feedInUse("api-supply"), onFeedUse); // the supply poll runs only while the feed is held
+  net.gateUnstakes(() => feedInUse("api-unstakes"), onFeedUse); // so does the unbonding queue's
   const { setLive, setNodes, setLatestSnapshot, setActivity } =
     useStore.getState();
 

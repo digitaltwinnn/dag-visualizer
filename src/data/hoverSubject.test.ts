@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { countrySubject, hoverKeyOf, tooltipSubject } from "./hoverSubject";
+import { UNOWNED_HUE, countrySubject, hoverKeyOf, tooltipSubject } from "./hoverSubject";
 import type { PickDescriptor } from "./types";
 
 // A hover takes the hovered object's own colour (user, 2026-10-03). What belongs to the DAG — its
@@ -108,5 +108,20 @@ describe("tooltipSubject — a block (the Transaction blocks register, 2026-11-0
     expect(dag.name).toMatch(/…/);
     const tok = tooltipSubject({ kind: "block", sel: { chain: "DAGnoSuchChain", hash: "abcdef0123456789", ordinal: 1, anchorOrd: 1 }, global, title: "Transaction block" } as unknown as PickDescriptor)!;
     expect(tok.ident).toMatch(/…$/); // an uncataloged chain: its short address
+  });
+});
+
+// THE SUPPLY VIEW'S PLANT (2026-12-02): a bracket or a part of the plant hovers as itself, named as
+// its card names it (`plantName`), in the structural accent — a plant subject belongs to no network.
+// It carries its id, so the hover card wears the mark its card wears (a bracket's, a part's).
+describe("a plant subject", () => {
+  it("hovers as a plant subject named by its card's name, keyed by no node", () => {
+    expect(tooltipSubject({ kind: "plant", id: "liq.treasury" })).toEqual({ kind: "plant", plant: "liq.treasury", ident: "", name: "Treasury", color: CORE, mono: false });
+    expect(tooltipSubject({ kind: "plant", id: "team" })).toMatchObject({ plant: "team", name: "Team" });
+    expect(tooltipSubject({ kind: "plant", id: "fee.transfers" })!.name).toBe("Transfer fees");
+    expect(hoverKeyOf({ kind: "plant", id: "team" })).toBeNull();
+  });
+  it("its hue, the structural accent, has one exported home the plant's cards pair in", () => {
+    expect(UNOWNED_HUE).toBe(CORE);
   });
 });

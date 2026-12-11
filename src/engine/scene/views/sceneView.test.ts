@@ -14,8 +14,8 @@ import { join } from "node:path";
 const VIEWS = join(import.meta.dirname);
 
 describe("SceneView interface", () => {
-  it("HyperView, LedgerView and TrendsView declare `implements SceneView`", () => {
-    for (const name of ["HyperView.ts", "LedgerView.ts", "TrendsView.ts"]) {
+  it("HyperView, LedgerView, TrendsView and SupplyView declare `implements SceneView`", () => {
+    for (const name of ["HyperView.ts", "LedgerView.ts", "TrendsView.ts", "SupplyView.ts"]) {
       const src = readFileSync(join(VIEWS, name), "utf8");
       expect(src.includes("implements SceneView"), `${name} must implement SceneView`).toBe(true);
     }

@@ -49,6 +49,7 @@ const VIEW_QUESTION: Record<Mode, string> = {
   geo: "Where does it run?",
   ledger: "When does it anchor?",
   trend: "How has it changed?",
+  supply: "How much $DAG is there, and is usage eating into inflation?",
   soon: "What comes next?",
 };
 

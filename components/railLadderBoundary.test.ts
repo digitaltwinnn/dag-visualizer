@@ -13,6 +13,7 @@ const LEVEL_CARD: Record<Exclude<FocusLevel, "all">, string> = {
   country: "country",
   cohort: "cohort",
   composition: "composition",
+  bracket: "bracket",
 };
 const EXEMPT: Partial<Record<Exclude<FocusLevel, "all">, string>> = {
   // (none today — add `level: "reason"` only with a spec decision)

@@ -1,5 +1,7 @@
 // Shapes coming off the data layer (src/data/api.ts, typed). Loose where the source is loose.
+import type { MintClass } from "@/src/data/supplyFacts";
 import type { BlockRead } from "@/src/engine/domain/blockBraid";
+import type { PlantId, PlantSide } from "@/src/engine/domain/plantLayout";
 
 /** The full decode of ONE anchored metagraph snapshot (spec §7.3). Fetched only on a deliberate
  *  gesture — it re-downloads the ~2.5 MB global to reach one entry. */
@@ -122,12 +124,48 @@ export interface DataBlockSummary {
 // available — it INCLUDES unlisted metagraphs (no directory needed). Served only inside the
 // route's ordinal window (app/api/snapshot/ordinalWindow.ts); a tick whose read fails or falls
 // outside it stays on the polled floor.
+/** What a TimeTrigger global MINTS, decoded from its `rewards[]` and `delegateRewards` (all in $DAG).
+ *  `byClass` sums to the whole mint; `delegators` is the same number as `byClass.delegators`;
+ *  `recipients` counts the reward transactions to validator wallets; `validatorRewards` lists them
+ *  (address and $DAG paid; absent on entries cached before v15). */
+export interface MintRead {
+  byClass: Record<MintClass, number>;
+  recipients: number;
+  delegators: number;
+  validatorRewards?: { address: string; amount: number }[];
+}
+
+/** The staking EVENTS a global snapshot carries (all amounts in $DAG; a withdrawal's `amount` and
+ *  `rewards` are null from the decoder and resolved from the unbonding queue, `src/data/unbonding.ts`). */
+export interface StakingRead {
+  locks: { source: string; amount: number }[];
+  /** The $DAG this global UNLOCKS (its `TokenUnlock` artifacts): a lock released back to its wallet,
+   *  whether an unstake's waiting period ended or a plain lock reached its unlock epoch — the
+   *  snapshot does not say which, and nothing here guesses. Absent on entries cached before v17. */
+  unlocks?: { source: string; amount: number }[];
+  delegations: { source: string; node: string; amount: number }[];
+  withdrawals: { source: string; stakeRef: string; amount: number | null; rewards: number | null }[];
+  collateral: {
+    locks: { source: string; amount: number }[];
+    withdrawals: { source: string; ref: string; amount: number | null }[];
+  };
+}
+
 export interface SnapshotExact {
   ordinal: number;
+  /** The epoch this global sits in (`epochProgress`); absent on entries cached before v14. */
+  epoch?: number;
+  /** The staking events this global carries, absent when it carries none. */
+  staking?: StakingRead;
   anchored: number; // total metagraph snapshots (== metagraphSnapshotCount)
   channels: number; // distinct metagraphs that anchored
   totalFee: number; // datum — EXACT, including unlisted. The fee itself, not derived from anything.
   totalSizeKB: number; // measured serialized size (Σ content byte-array length), NOT derived from fee
+  /** The mint this global carries, absent when it carries no rewards (not a TimeTrigger). */
+  mint?: MintRead;
+  /** The rewards this global PAYS OUT to unstaking wallets (minted when they accrued, so no mint):
+   *  the `rewards` entries that are neither reserved nor a validator's. Absent when it pays none. */
+  payouts?: { address: string; amount: number }[];
   rewardsDatum: number; // total rewards distributed by this snapshot, in datum (0 if absent/unverified)
   listedFee: number; // datum from metagraphs we track
   unlistedFee: number; // datum from metagraphs outside the public catalog
@@ -349,7 +387,10 @@ export type PickDescriptor =
   // …and, for a TOKEN block, the metagraph snapshot that accepted it (user, 2026-11-07: a block click
   // also commits its snapshot, so the rail reads Metagraph → Metagraph snapshot → Block); absent on a
   // DAG block, whose accepting snapshot is the global itself.
-  | (PickBase & { kind: "block"; sel: BlockSel; global: Extract<PickDescriptor, { kind: "snapshot" }>; snap?: MetaSnapSel });
+  | (PickBase & { kind: "block"; sel: BlockSel; global: Extract<PickDescriptor, { kind: "snapshot" }>; snap?: MetaSnapSel })
+  // A bracket or a part of the Supply view's PLANT (2026-12-02) — the id names it, and the layout
+  // (`domain/plantLayout.ts`) says which bracket a part sits in, so the pick carries nothing more.
+  | (PickBase & { kind: "plant"; id: PlantId; side?: PlantSide });
 
 /** One block the Blocks register has selected: `chain` is "dag" or a metagraph id, `ordinal` the
  *  accepting snapshot's own, `anchorOrd` the global tick that carries it. Homed here beside the pick

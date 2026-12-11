@@ -24,14 +24,15 @@ import HeightEase from "@/components/HeightEase";
 import { useBreakpoint } from "@/components/useBreakpoint";
 import { useTouch } from "@/components/useTouch";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
-import { detailsCards, isSubjectSlot, ladderSlotIds, laneFootOf, noteCardAbsent, type RailCard } from "@/components/railCards";
+import { detailsCards, entryRestOf, isSubjectSlot, ladderSlotIds, laneFootOf, noteCardAbsent, type RailCard } from "@/components/railCards";
 import { CHILD_OF, childStep, rootOf, rootStep, type SiblingStep, blockStep, contextStep, dataBlockStep } from "@/components/railSiblings";
 import { displayOrder, isCollapsed, boxedSlotOf, overridesOnNoteFold, overridesOnNoteStandDown, overridesOnSelection, overridesOnViewEntry, railSelectionKey, subjectRunEnd, type LaneCollapseState } from "@/components/railCollapse";
 import { useSiblingState } from "@/components/useSiblingState";
 import { openRailCard } from "@/components/railOpen";
 import { useLadderFocus } from "@/components/useLadderFocus";
 import { useTrayActives } from "@/components/useTrayActives";
-import { blockClearActions, countryClearActions, cohortToggleActions, compositionToggleActions, metaSnapClearActions, snapshotClearActions, dataBlockClearActions } from "@/src/engine/domain/pickActions";
+import { blockClearActions, countryClearActions, cohortToggleActions, compositionToggleActions, metaSnapClearActions, snapshotClearActions, dataBlockClearActions, plantClearActions } from "@/src/engine/domain/pickActions";
+import { holderOf } from "@/src/engine/domain/plantLayout";
 import { CountryTitle, CountryAside, CountryCard, ProviderTitle, ProviderCard, ProviderAside, CompositionTitle, CompositionCard, CompositionAside } from "@/components/inspector/cards";
 import MetaSnapPaneView from "@/components/inspector/MetaSnapPane";
 import BlockPaneView from "@/components/inspector/BlockPane";
@@ -39,6 +40,8 @@ import DataBlockPaneView from "@/components/inspector/DataBlockPane";
 import TrendRangePaneView from "@/components/inspector/TrendRangePane";
 import TrendSubmittersPaneView from "@/components/inspector/TrendSubmittersPane";
 import TrendInstantPaneView from "@/components/inspector/TrendInstantPane";
+import SupplyPaneView from "@/components/inspector/SupplyPane";
+import PlantPartPaneView from "@/components/inspector/PlantPartPane";
 import NotesCardView from "@/components/notes/NotesCard";
 import { useAiNote } from "@/components/notes/useAiNote";
 import type { TabSignal } from "@/components/RailDock";
@@ -314,6 +317,8 @@ const TrendRangePane = memo(TrendRangePaneView);
 const TrendSubmittersPane = memo(TrendSubmittersPaneView);
 const TrendInstantPane = memo(TrendInstantPaneView);
 const NotesCard = memo(NotesCardView);
+const SupplyPane = memo(SupplyPaneView);
+const PlantPartPane = memo(PlantPartPaneView);
 // The node card's pick is a constant: an inline literal is a new object per render, which a memo
 // reads as a new subject.
 const NODE_PICK: PickDescriptor = { kind: "geoLive" };
@@ -351,6 +356,7 @@ function useStableHandlers() {
 const GHOST_EYEBROW: Record<string, string> = {
   context: "Metagraph", country: "Country", cohort: "Provider", composition: "Composition", node: "Node", snap: "Global snapshot",
   metaSnap: "Metagraph snapshot", block: "Transaction block", dataBlock: "Data block", range: "Range", submitters: "Data submitters", instant: "Moment",
+  bracket: "Holders",
 };
 /** An EMPTY RUNG, drawn as a card like every other (user, 2026-10-04 — option A of
  *  `docs/superpowers/design/2026-10-04-ghost-cards`, with "like any other card it can be expanded
@@ -454,6 +460,8 @@ export default function Inspector() {
   const ledgerRegister = useStore((s) => s.ledgerRegister);
   const block = useStore((s) => s.block);
   const dataBlock = useStore((s) => s.dataBlock);
+  const plantBracket = useStore((s) => s.plantBracket);
+  const plantPart = useStore((s) => s.plantPart);
   const tickNet = useStore((s) => s.tickNet);
   const country = useStore((s) => s.country);
   const cohort = useStore((s) => s.cohort);
@@ -498,7 +506,7 @@ export default function Inspector() {
   const aiNote = useAiNote();
   const noteAbsent = noteCardAbsent(aiNote.req != null);
   const manifest = detailsCards({
-    mode, filter, railNet, tickNet, tickHasFilter, inspect, snap, country, cohort, composition, metaSnap, ledgerRegister, block, dataBlock, coarse, trendCursorMs, trendRange, trendFocus, trendFront, trendWindow,
+    mode, filter, railNet, tickNet, tickHasFilter, inspect, snap, country, cohort, composition, metaSnap, ledgerRegister, block, dataBlock, plantBracket, plantPart, coarse, trendCursorMs, trendRange, trendFocus, trendFront, trendWindow,
     noteAbsent,
     selNodesCount: selNodes.length,
     filterLabel: displayNetwork(railNet ?? filter)?.ticker ?? null, // one lookup — catalog + the unlisted pseudo-network
@@ -526,7 +534,7 @@ export default function Inspector() {
   // nothing else can produce. With no focus rung the FIRST present ladder card opens by default.
   // The decision itself is pure (`railCollapse.ts`, tested by outcome): the default card, the auto
   // fold, the box.
-  const collapseState: LaneCollapseState = { lane: ladderIds, present: presentOf, focusId, overrides: railCollapse };
+  const collapseState: LaneCollapseState = { lane: ladderIds, present: presentOf, focusId, overrides: railCollapse, rest: entryRestOf(mode) };
   // …and the focus the lane has WITHOUT its note: the card folding the note opens (user, 2026-11-09 —
   // `overridesOnNoteFold`), the subject the callout names while the note is the box.
   const underNote = useLadderFocus(true);
@@ -624,7 +632,7 @@ export default function Inspector() {
   // "only the focus rung is open" default governs again. Within one selection the +/− still holds.
   const following = useStore((s) => s.following);
   // One pure key (`railCollapse.railSelectionKey` carries every member's reason).
-  const selectionKey = railSelectionKey({ mode, filter, railNet, country, cohort, composition, inspect, trendCursorMs, trendRange, trendFocus, tickNet, following, snap, metaSnap, block, dataBlock, ledgerRegister });
+  const selectionKey = railSelectionKey({ mode, filter, railNet, country, cohort, composition, inspect, trendCursorMs, trendRange, trendFocus, tickNet, following, snap, metaSnap, block, dataBlock, ledgerRegister, plantBracket, plantPart });
   // Arms HeightEase's growIn for slots that JOIN the lane after boot (false on the first
   // render pass, true on every later one — a mounting slot's wrapper then eases from 0
   // instead of shoving the pile in one frame). DESKTOP ONLY, as ExploreRail's (its note has
@@ -774,6 +782,15 @@ export default function Inspector() {
     // data block alone (`dataBlockClearActions`).
     dataBlock: dataBlock ? (
       <DataBlockPane key="dataBlock" onClose={stable("close:dataBlock", () => applyClickActions(dataBlockClearActions({ dataBlock: useStore.getState().dataBlock })))} {...cx("dataBlock")} />
+    ) : null,
+    // THE SUPPLY VIEW'S CARDS (2026-12-02; three since 2026-12-07): the view's own top card, the plant
+    // read whole, and Issued and removed (both always standing, no ×), then the committed HOLDER — a
+    // group, Locked or one of Team's containers (`holderOf`). Its × releases the plant through the
+    // table (`plantClearActions`). A mint or fee line held under the deck is read on the deck's card.
+    supply: <SupplyPane key="supply" {...cx("supply")} />,
+    deck: <PlantPartPane key="deck" slot="deck" {...cx("deck")} />,
+    bracket: holderOf(plantBracket, plantPart) ? (
+      <PlantPartPane key="bracket" slot="bracket" onClose={stable("close:bracket", () => applyClickActions(plantClearActions()))} {...cx("bracket")} />
     ) : null,
     // The AI notes card: the lane's top slot, no rung, no ×, no ghost — it renders while the
     // manifest says a note stands.

@@ -332,6 +332,17 @@ export const ABOUT: Record<Mode, { title: string; eyebrow: string; text: string;
     text:
       "Every network's own measured record of its snapshots, fees, size and nodes, set out as one chart per network, so you can see how each one has changed and compare them all at the same moment, back to where the record begins.",
   },
+  supply: {
+    eyebrow: "Supply",
+    title: "How much $DAG there is",
+    // REWRITTEN 2026-12-10 (user: "it now describes metrics on screen, instead describe its purpose
+    // (show supply, inflation, distribution in real-time)"). The figures — the 2% rule, the ~2.2%
+    // measured, the mint's split — are the cards' and the Issued and removed card states them; this
+    // text says what the view is FOR. Fees are not "locked away": the protocol takes a fee out of the
+    // supply and pays it to no one (src/data/CLAUDE.md, "The supply"), so "removed", as the scene says.
+    text:
+      "The $DAG supply as it stands right now: how much there is, how fast it is growing, and who holds it. Every epoch new $DAG is issued, and every fee a network or a transfer pays is removed from the supply for good; the view shows both as they happen, and what they add up to as a yearly rate of inflation. Between the two sits the distribution: the team's funds, the exchanges, the metagraphs and everyone else, each as a tank filled to its share of the supply, with what is staked kept apart from what can move. Nothing here is a chart of the past or an estimate: every level and every figure is read live from the network.",
+  },
   soon: {
     title: "What is coming next",
     eyebrow: "About",

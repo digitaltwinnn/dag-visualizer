@@ -10,8 +10,9 @@ so it reads as a daily briefing rather than an intro.
 ## What the visitor gets
 
 1. `/` opens on Geography, which is now the default view.
-2. The tour plays Geography, Snapshots, Hypergraph, History. Each stop is about 6 seconds, about 24
-   seconds in all, and each shows two or three lines from Constellation Gate AI, typed in.
+2. The tour plays Geography, Snapshots, Supply (added 2026-12-10, after Snapshots: the mint and the fees
+   it shows land in the global snapshots), Hypergraph, History. Each stop is about 5 seconds (6 when
+   written), about 25 seconds in all, and each shows two or three lines from Constellation Gate AI, typed in.
 3. The stage clears on every screen size: the HUD steps aside and large words stand beneath the
    scene. Desktop and tablet keep the view's own framing, so the tour's end moves nothing; a phone
    lifts the scene clear of the words. Every screen keeps progress and Skip at the top, where the top bar lands.

@@ -1,6 +1,7 @@
 import { HOSTS } from "@/src/engine/config";
 import { cachedExact } from "../snapshot/cachedExact";
 import { DATA_NOTE_TICKS, type DataTickRead } from "@/src/data/noteFactsData";
+import type { SnapshotExact } from "@/src/data/types";
 
 // THE DATA BLOCKS' WINDOW, FOR THE DATA BLOCKS NOTE — the live half of its facts
 // (`noteFactsData.ts`): the newest `DATA_NOTE_TICKS` global snapshots' exact reads, the same window
@@ -15,6 +16,9 @@ import { DATA_NOTE_TICKS, type DataTickRead } from "@/src/data/noteFactsData";
 
 export interface DataWindowRead {
   ticks: DataTickRead[];
+  /** The whole exact read of each tick that landed, by ordinal: the Supply note folds the mint and
+   *  the fees off the same reads (2026-12-05), so the two notes cost one window. */
+  exact?: Record<number, SnapshotExact>;
   /** The window's stretch, from the oldest tick's time to the newest's, or null when unread. */
   fromMs: number | null;
   toMs: number | null;
@@ -36,14 +40,17 @@ async function globalAt(ordinal: number | "latest"): Promise<{ ordinal: number; 
 /** The newest window's exact reads, newest first. */
 export async function readDataWindow(ticks: number = DATA_NOTE_TICKS): Promise<DataWindowRead> {
   const latest = await globalAt("latest");
-  if (!latest) return { ticks: [], fromMs: null, toMs: null };
+  if (!latest) return { ticks: [], exact: {}, fromMs: null, toMs: null };
   const ordinals = Array.from({ length: ticks }, (_, i) => latest.ordinal - i).filter((o) => o > 0);
   const out: DataTickRead[] = [];
+  const exact: Record<number, SnapshotExact> = {};
   for (let i = 0; i < ordinals.length; i += POOL) {
     const batch = await Promise.all(
       ordinals.slice(i, i + POOL).map(async (ordinal) => {
         try {
-          return { ordinal, rows: (await cachedExact(ordinal)).rows };
+          const e = await cachedExact(ordinal);
+          exact[ordinal] = e;
+          return { ordinal, rows: e.rows };
         } catch {
           return { ordinal, rows: null };
         }
@@ -52,5 +59,5 @@ export async function readDataWindow(ticks: number = DATA_NOTE_TICKS): Promise<D
     out.push(...batch);
   }
   const oldest = ordinals.length ? await globalAt(ordinals[ordinals.length - 1]!) : null;
-  return { ticks: out, fromMs: oldest ? Date.parse(oldest.timestamp) : null, toMs: Date.parse(latest.timestamp) };
+  return { ticks: out, exact, fromMs: oldest ? Date.parse(oldest.timestamp) : null, toMs: Date.parse(latest.timestamp) };
 }

@@ -3,10 +3,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/src/store/store";
+import { VIEW_POLICIES } from "@/src/engine/domain/viewPolicy";
+import { useSupplyStocks } from "@/components/useSupplyStocks";
+import { feePayerFacts } from "@/src/data/holderCards";
 import { shortHash, metagraphById, getNetwork, SIGNER_GROUPS, nodeSigned, coLocatedNetworks, filterAccent } from "@/src/data/network";
 import { UNLISTED_ID, observedUnlistedIds } from "@/src/data/unlisted";
 import { identityHudCss } from "@/src/palette/identity";
-import { fmtDagShort, fmtKB, midHash } from "@/src/util/format";
+import { fmtDagShort, fmtKB, midHash, dagAmount, percentWords } from "@/src/util/format";
 import { relativeAge } from "@/src/util/relativeAge";
 import type { GlobalSnapshot, MetaCfg, PickDescriptor } from "@/src/data/types";
 import { metaSnapDeepKey } from "@/src/data/types";
@@ -26,7 +29,7 @@ import { NODE_ICON, SNAPSHOT_ICON, COUNTRY_ICON, PROVIDER_ICON, COMPOSITION_ICON
 import { ChevronRight, ExternalLink } from "lucide-react";
 import { useMinHold } from "@/components/useMinHold";
 import { useArchive, archiveFactState, archiveReach, archiveSchedule, archiveSummary, fmtSnapCount, fmtReach, useChainSpan } from "@/components/useArchive";
-import { useNodeNames, nodeName } from "@/components/useNodeNames";
+import { useNodeNames, nodeName, nodeDelegated } from "@/components/useNodeNames";
 import { POLL } from "@/src/engine/config";
 import { cap, Desc, StatusMark, RoleChips, IdentityDot, metaKindWord, Fact, FactGroup, Foot, FOOT_HASH, FootRow, LayerWho, ScheduleTable, partShade, Lead, Empty, QualifierChip, LayerCells, Door, SectionLabel, shareWords, activeSubmitterRows, SubmitterTable, nameWidth, type SchedulePart } from "./parts";
 import { statusItems } from "@/src/data/nodeStatus";
@@ -618,6 +621,12 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
   // unlisted card grew them first; every dossier carries the same facts). The DAG core has no
   // currency chain, so its lookup idles and no rows grow.
   const chainSpan = useChainSpan(footId);
+  // The STAKING address, its balance and the fee discount it earns (2026-12-03): the supply partition's
+  // metagraph wallets, read only where the view draws the plant (the one view that holds that feed).
+  // A network with no published staking address, or a partition not landed, states none (rule 10).
+  const onPlant = useStore((s) => VIEW_POLICIES[s.mode].show.supplyPlant);
+  const holders = useSupplyStocks("Metagraph card", onPlant)?.holders ?? null;
+  const staking = holders && cfg.id !== "dag" && metagraphById(cfg.id) ? feePayerFacts(holders, cfg.id).staking : null;
   // The network's ARCHIVE reading (user, 2026-08-14 — "how many have genesis? that's useful
   // information to know about a network"): genesis survival counted across the fleet, or the
   // deepest reach any of its own machines still serves. The DAG core's chain is "global" in
@@ -758,6 +767,12 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
       {unlistedMembers.map((id, i) => (
         <UnlistedMemberFacts key={id} id={id} last={i === unlistedMembers.length - 1} />
       ))}
+      {staking && (
+        <FactGroup className="mt-2.5">
+          <Fact label="Staking balance">{staking.balance != null ? dagAmount(staking.balance) : <Empty why="The staking wallet's balance is not read yet" />}</Fact>
+          {staking.discount != null && <Fact label="Fee discount">{percentWords(staking.discount, { fineBelow: 0.1 })}</Fact>}
+        </FactGroup>
+      )}
       {/* The site reference LAST, where references sit (the node card's reading order). */}
       {site && (
         <div className="mt-2.5">
@@ -783,9 +798,10 @@ export function MetaCard({ cfg }: { cfg: MetaCfg }) {
               copy={chainSpan.owner}
             />
           )}
-          {/* The staking address deliberately does NOT ride this foot (user, 2026-08-14):
-              it is the fee-model's collateral pointer, and its home is the future Staking
-              view — the dossier keeps the two identity references. */}
+          {/* The staking address is the fee-model's collateral pointer (user, 2026-08-14: not an identity
+              reference), so it rides this foot only where the Supply view reads its wallets (2026-12-03)
+              — its home — with its balance and the fee discount it earns as facts above. */}
+          {staking && <FootRow label="Staking" value={midHash(staking.address, 21)} copy={staking.address} copyName="staking address" />}
         </Foot>
       )}
     </>
@@ -917,6 +933,10 @@ function GeoLiveNode({ p }: { p: PickOf<"l0" | "l1" | "metanode"> }) {
   // sides of the read are live (the DAG core and at least one metagraph in the metaList);
   // before that a bare "none" would be a guess, so the slot holds (the archive row's lesson).
   const metaList = useStore((s) => s.metaList);
+  // DELEGATED STAKE (2026-12-03): the registry's own total for this validator, in every view the card
+  // stands in; a node the registry does not hold has no such fact (omitted, never 0).
+  const registry = useNodeNames();
+  const delegatedStake = nodeDelegated(registry.delegated, p.node);
   const coloReady = metaList.some((m) => m.isRoot) && metaList.some((m) => !m.isRoot);
   const colo = coloReady ? coLocatedNetworks(p.node?.ip, pickNetId(p), metaList) : null;
   // The node's OWN network, in the same shape as a co-tenant so one row lists them all.
@@ -1045,6 +1065,7 @@ function GeoLiveNode({ p }: { p: PickOf<"l0" | "l1" | "metanode"> }) {
             {ownNet == null && (!colo || colo.length === 0) && <Empty why="This node's network is not known." />}
           </span>
         </Fact>
+        {delegatedStake != null && <Fact label="Delegated stake">{dagAmount(delegatedStake)}</Fact>}
       </FactGroup>
       {/* The look-up column: this node's own reference, and nothing else — the unique reference
           LAST, where references sit, which falls out of the grammar rather than being a rule of

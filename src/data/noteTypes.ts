@@ -6,8 +6,9 @@ import type { MetaSnapSel } from "@/src/data/types";
 // and the route serves a `NoteResponse`.
 
 /** What a note can describe: the four 3D views, and the Snapshots view's Blocks register (the block
- *  DAG) — a register, not a Mode, with its own facts and question. */
-export type NoteView = "hyper" | "geo" | "ledger" | "trend" | "blocks" | "data";
+ *  DAG) — a register, not a Mode, with its own facts and question. The Supply view's joined on
+ *  2026-12-05 (the plant read whole: one subject, `all`). */
+export type NoteView = "hyper" | "geo" | "ledger" | "trend" | "blocks" | "data" | "supply";
 
 /** What a note leads with (R71): the changes the builder found worth leading with, named by
  *  their pair keys, or the reading itself when nothing moved. The Snapshots builder decides it

@@ -446,6 +446,11 @@
 #callout[data-drop] .co-scale { transform: scale(var(--co-k), calc(-1 * var(--co-k))); }
 #callout[data-flip][data-drop] .co-scale { transform: scale(calc(-1 * var(--co-k))); }
 #callout .co-scale > line { vector-effect: non-scaling-stroke; }
+/* THE CROWNING LABEL (user, 2026-12-10, `calloutCrowns`): Issued and removed stands CENTRED over the
+   middle of its header line, the standoff straight up, with no leader and no ring at the anchor —
+   the multi-leader's two legs reach the circles from the panel's bottom centre instead. */
+#callout[data-crown] .co-panel { left: calc(var(--co-w) / -2); right: auto; bottom: var(--co-off-y); top: auto; }
+#callout[data-crown] :is(.co-leader, .co-tip) { display: none; }
 /* THE PHONE LABEL IS THE NAME BESIDE THE RING (user, 2026-11-29, `calloutPhoneName`): no panel and
    no leader; the name's near edge stands `--co-name-gap` from the ring's centre, on its right, or on
    its left where the sync flips it (`data-flip`). Vertically centred on the ring. */
@@ -1668,6 +1673,11 @@
      same fluid ramp: 20px to a 1440px viewport, 22.5px by 2560px). Figures only — never a word. */
   --text-figure: clamp(20px, 16.79px + 0.223vw, 22.5px);
   --text-figure--line-height: 1;
+  /* THE HERO FIGURE — a band cell whose reading is ONE number and nothing beside it (the Supply band's
+     inflation, user 2026-12-07: "just a 'Approx' with a large 2%" → "Larger" → "a bit smaller"): 1.7×
+     the figure step, on the same ramp. Figures only — never a word. */
+  --text-hero: clamp(34px, 28.54px + 0.379vw, 38.25px);
+  --text-hero--line-height: 1;
   /* The Briefing's words: the one line of display type on the stage. */
   --text-briefing: clamp(20px, 13.6px + 1.82vw, 40px);
   --text-briefing--line-height: 1.26;

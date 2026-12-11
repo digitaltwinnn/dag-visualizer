@@ -1,0 +1,52 @@
+{
+ "value": {
+  "ordinal": 7465851,
+  "epochProgress": 2981105,
+  "tokenLockBlocks": [
+   {
+    "value": {
+     "roundId": "c94667b2-2c03-43a0-85ca-e27d5db651eb",
+     "tokenLocks": [
+      {
+       "value": {
+        "source": "DAG8natv4F8eFmpbXGavfrQTsgDoon5zetYWxmCt",
+        "amount": 1780500000000,
+        "fee": 0,
+        "parent": {
+         "ordinal": 0,
+         "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "currencyId": null,
+        "unlockEpoch": null
+       },
+       "proofs": [
+        {
+         "id": "86c960df390611d3f0aed348f3e059626d7e91cd99eb244d3a82f2c879ec79eb1be6476b76d18282e86bd5cf12c8d0575cc06d29165a4f50ab41c74fc31ef48f",
+         "signature": "304402202766aa3026b0d1b91a1629f2d444fc5faeb93b15608b86d0f7b0a0688c96aba90220453bb4e50d6e2fd1605c500b153b79dc3dfbb7c4e64eb6009f49d79df4468070"
+        }
+       ]
+      }
+     ]
+    },
+    "proofs": [
+     {
+      "id": "25846b53db6193b2af211c21ba1a9d08a64aec9160b91da19cf4f9d3d14f851c710ca8e431397ed3c1c5bbca0c99ec276b63a3328c8c40bd643c604d744db56b",
+      "signature": "304502203d2aa178eb343f024db351787c28c78215e069e24278515c8199cc41856d62ef0221008997f2f437d9390c98ec27a2f90369972694357401b7a6a09e52413cd27be28e"
+     },
+     {
+      "id": "c42e8f50e59834f92d273e2b62655c9d6fd72193a4e5a06bed67200623132092f162c489da4b3b960b1fb0eca93fa5781a1ea1f461ecbcb3def12d9b179e6537",
+      "signature": "30460221009b4672b357e6af46180faa1f1db8ae480ab943055c94c0c830dc8a12b5e9525902210089861c7cfb4bba7fbc2f3c50dda40702d4c9e075511d221aef71ef8a60716050"
+     },
+     {
+      "id": "cc133f84452bee6a0146de3e4c1b940ffb055565b0a7ea40b7e60ca640e7dc95f8570319966e06ce084d2a0a16695a27e05b3838cb7634a7bb6b0adaace568fa",
+      "signature": "304602210085b6a3386f37d183ab6280b9b554deed433082248c0d1ca22282a54781f3c69b022100d0fae60d9447eb0b8e352c5c5159c163e2e551d1e8965a3eb4f5f5ccc9d07bb8"
+     }
+    ]
+   }
+  ],
+  "activeDelegatedStakes": {},
+  "delegatedStakesWithdrawals": {},
+  "activeNodeCollaterals": {},
+  "nodeCollateralWithdrawals": {}
+ }
+}

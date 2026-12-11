@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
-import { cardOnDagBlock, exploreCards, detailsCards, isSubjectSlot, metagraphCardNetwork, noteCardAbsent, parentHolds, focusSlotId, ladderLevelOfSlot, ladderSlotIds, type RailManifestState } from "@/components/railCards";
+import { LANE_REST, cardOnDagBlock, exploreCards, detailsCards, isSubjectSlot, metagraphCardNetwork, noteCardAbsent, parentHolds, focusSlotId, ladderLevelOfSlot, ladderSlotIds, type RailManifestState } from "@/components/railCards";
 import { LADDERS } from "@/src/engine/domain/focusLadder";
 import type { PickDescriptor } from "@/src/data/types";
 
@@ -38,7 +39,7 @@ const ghostIds = (cards: { id: string; present: boolean; hint: string | null }[]
 describe("exploreCards — LEFT rail (Explore)", () => {
   // The About orientation card left the rail on 2026-09-28 (the command bar's ABOUT row is its
   // door now), so every 3D view hosts exactly its tool card and the placeholder hosts nothing.
-  it.each(["hyper", "geo", "ledger", "trend"] as const)("%s hosts its one tool card", (mode) => {
+  it.each(["hyper", "geo", "ledger", "trend", "supply"] as const)("%s hosts its one tool card", (mode) => {
     expect(presentKinds(exploreCards({ mode }))).toEqual(["tool"]);
   });
   it.each(["soon"] as const)("placeholder %s hosts no card", (mode) => {
@@ -66,7 +67,7 @@ describe("detailsCards — RIGHT rail (Details): fixed slots + ghost hints", () 
     // and the tray icons, so the two can never disagree.
     const ids = detailsCards(details({ filter: "dor", inspect: nodePick, snap: snapPick })).map((c) => c.id);
     // …with Snapshots' Metagraph card at the FOOT, as its lane draws it (2026-11-20).
-    expect(ids).toEqual(["notes", "snap", "range", "submitters", "instant", "country", "cohort", "composition", "metaSnap", "block", "dataBlock", "node", "context"]);
+    expect(ids).toEqual(["notes", "snap", "range", "submitters", "instant", "country", "cohort", "composition", "metaSnap", "block", "dataBlock", "supply", "deck", "bracket", "node", "context"]);
     expect(detailsCards(details({ mode: "geo", filter: "dor" })).map((c) => c.id)[1]).toBe("snap"); // no foot elsewhere: the fixed order
   });
   // THE AI NOTES CARD (2026-10-27): its own card, first, in every view whose policy opts in
@@ -435,7 +436,7 @@ describe("ladderSlotIds — the descent-spine lane (display order = reversed run
   });
   it("every ladder slot id exists in the details manifest (the lane can't invent a slot)", () => {
     const ids = detailsCards(details({ mode: "geo" })).map((c) => c.id);
-    for (const view of ["geo", "hyper", "ledger", "trend"] as const)
+    for (const view of ["geo", "hyper", "ledger", "trend", "supply"] as const)
       for (const slot of ladderSlotIds(view)) expect(ids).toContain(slot);
   });
 });
@@ -447,6 +448,7 @@ describe("ladderLevelOfSlot — the inverse read (which RUNG does a slot stand f
     expect(ladderLevelOfSlot("cohort")).toBe("cohort");
     expect(ladderLevelOfSlot("composition")).toBe("composition");
     expect(ladderLevelOfSlot("node")).toBe("node");
+    expect(ladderLevelOfSlot("bracket")).toBe("bracket");
   });
   it("slots that are NOT rungs answer null — the camera can only be asked for a real pose", () => {
     // The two snapshot slots ride the lane without being focus rungs, and the tool card isn't
@@ -455,16 +457,28 @@ describe("ladderLevelOfSlot — the inverse read (which RUNG does a slot stand f
     expect(ladderLevelOfSlot("metaSnap")).toBeNull();
     expect(ladderLevelOfSlot("block")).toBeNull();
     expect(ladderLevelOfSlot("tool")).toBeNull();
+
     // …and the AI notes card, which tops the lane without being a subject: opening it asks no pose.
     expect(ladderLevelOfSlot("notes")).toBeNull();
   });
+  it("the Supply lane's whole-plant cards frame the resting rung when boxed — the camera follows the card (2026-12-07)", () => {
+    expect(ladderLevelOfSlot("supply")).toBe("all");
+    expect(ladderLevelOfSlot("deck")).toBe("all");
+    expect(ladderLevelOfSlot("bracket")).toBe("bracket");
+  });
   it("every lane slot either names a rung or is a known non-rung slot", () => {
-    for (const view of ["geo", "hyper", "ledger", "trend"] as const)
+    for (const view of ["geo", "hyper", "ledger", "trend", "supply"] as const)
       for (const slot of ladderSlotIds(view)) {
         const level = ladderLevelOfSlot(slot);
-        if (!level) expect(["notes", "snap", "metaSnap", "block", "dataBlock", "range", "submitters", "instant"]).toContain(slot);
-        else expect(LADDERS[view].some((r) => r.level === level)).toBe(true);
+        if (!level) expect(["notes", "snap", "metaSnap", "block", "dataBlock", "range", "submitters", "instant", "supply", "deck"]).toContain(slot);
+        // Supply's Metagraph card stands on a fee line's network and is no rung: the plant has one pose.
+        else if (!(view === "supply" && slot === "context")) expect(LADDERS[view].some((r) => r.level === level)).toBe(true);
       }
+  });
+  it("supply's Metagraph card has no rung in the ladder (the exemption above stays true)", () => {
+    const level = ladderLevelOfSlot("context");
+    expect(level).not.toBeNull();
+    expect(LADDERS.supply.some((r) => r.level === level)).toBe(false);
   });
 });
 
@@ -525,7 +539,7 @@ describe("focusSlotId — the focus rung both rails read", () => {
 describe("ghost hints — the copy rule", () => {
   // Every STACK a reader can see: each view, and the Snapshots view's Blocks register (2026-11-05),
   // whose block ghost exists in no other stack — a sweep of the default register alone never saw it.
-  const VIEWS = ["hyper", "geo", "ledger", "ledger/blocks", "trend"] as const;
+  const VIEWS = ["hyper", "geo", "ledger", "ledger/blocks", "trend", "supply"] as const;
   const stack = (v: (typeof VIEWS)[number]): Partial<RailManifestState> =>
     v === "ledger/blocks" ? { mode: "ledger", ledgerRegister: "blocks" } : { mode: v };
   // The noun each slot's own eyebrow already carries. A hint that repeats it has spent its one
@@ -534,6 +548,7 @@ describe("ghost hints — the copy rule", () => {
     context: "network", country: "country", cohort: "provider",
     composition: "composition", snap: "snapshot", metaSnap: "snapshot", node: "node",
     instant: "instant", range: "range", block: "block",
+    supply: "supply", bracket: "bracket",
   };
   const hintsIn = (mode: (typeof VIEWS)[number]) =>
     detailsCards(details(stack(mode))).filter((c) => !c.present && c.hint).map((c) => ({ id: c.id, hint: c.hint! }));
@@ -694,7 +709,7 @@ describe("a card leaves the rail in a view that can't show it", () => {
     expect(focusSlotId({ mode: "trend", filter: "all", inspect: nodePick, trendWindow: "30d", ...stack } as Parameters<typeof focusSlotId>[0])).not.toBe("node");
   });
   it("no present card is ever off its view's lane", () => {
-    for (const mode of ["hyper", "geo", "ledger", "trend"] as const) {
+    for (const mode of ["hyper", "geo", "ledger", "trend", "supply"] as const) {
       const full = cards(mode, { snap: snapPick, country: "DE", composition: { netId: "dag", key: "k" } } as Partial<RailManifestState>);
       for (const c of full.filter((x) => x.present)) expect(ladderSlotIds(mode)).toContain(c.id);
     }
@@ -803,5 +818,74 @@ describe("metagraphCardNetwork — a DAG block names the DAG", () => {
   });
   it("a filter keeps its own card", () => {
     expect(metagraphCardNetwork({ mode: "ledger", filter: "dor", snap, block: dagBlock })).toBe("dor");
+  });
+});
+
+// THE SUPPLY VIEW'S LANE (2026-12-02; three cards since 2026-12-07): the view's own card on top, Issued
+// and removed, then the plant's one rung, the HOLDER — a group, Locked or a Team container, each its own.
+describe("the Supply view's lane", () => {
+  const plant = (over: Partial<RailManifestState> = {}) => detailsCards(details({ mode: "supply", ...over }));
+  const card = (id: string, over: Partial<RailManifestState> = {}) => plant(over).find((c) => c.id === id)!;
+  it("runs supply → Issued and removed → holders, and rests on the Supply card", () => {
+    expect(ladderSlotIds("supply")).toEqual(["notes", "supply", "deck", "bracket"]);
+    expect(LANE_REST.supply).toBe("supply");
+  });
+  it("the Supply card always stands, never a ghost, keyed on the view", () => {
+    const c = card("supply");
+    expect(c.present).toBe(true);
+    expect(c.hint).toBeNull();
+    expect(c.subjectKey).toBe("supply");
+    // …and no other view's lane holds it.
+    for (const mode of ["hyper", "geo", "ledger", "trend"] as const) expect(detailsCards(details({ mode })).find((x) => x.id === "supply")!.present).toBe(false);
+  });
+  it("Input and output always stands in its own slot above the holders; a committed deck never fills the holders slot", () => {
+    expect(card("deck")).toMatchObject({ present: true, hint: null, subjectKey: "deck" });
+    expect(card("deck", { plantBracket: "team", plantPart: "liq.treasury" } as Partial<RailManifestState>).present).toBe(true);
+    for (const onDeck of [{ plantBracket: "deck" }, { plantBracket: "deck", plantPart: "fee.dor" }] as Partial<RailManifestState>[]) {
+      // A line held under the deck is read on the deck's card: the holders slot stays a ghost.
+      expect(card("bracket", onDeck)).toMatchObject({ present: false, subjectKey: null });
+      expect(card("bracket", onDeck).hint).not.toBeNull();
+      expect(focusSlotId({ ...details({ mode: "supply", ...onDeck }), selStack: ["bracket"] })).toBe("deck");
+    }
+    for (const mode of ["hyper", "geo", "ledger", "trend"] as const) expect(detailsCards(details({ mode })).find((x) => x.id === "deck")!.present).toBe(false);
+  });
+  it("the holder stands when committed — a Team container keyed on itself, never on Team — else ghosts with its gesture", () => {
+    expect(card("bracket").present).toBe(false);
+    expect(ghostIds(plant())).toEqual(["bracket"]);
+    expect(card("bracket", { plantBracket: "team", plantPart: "liq.treasury" } as Partial<RailManifestState>)).toMatchObject({ present: true, subjectKey: "liq.treasury" });
+    expect(card("bracket", { plantBracket: "exchanges" } as Partial<RailManifestState>)).toMatchObject({ present: true, subjectKey: "exchanges" });
+    // The gesture names no holder: its eyebrow already says it (the copy rule below).
+    expect(card("bracket").hint).toBe("Click one in the plant.");
+    expect(card("node").hint).toBeNull();
+  });
+  it("the Supply card's head says \"Supply\" once: the eyebrow names it, the title is the figure", () => {
+    // User, 2026-12-07: "make it cyan (like all other eyebrows) and for title say 4.x Billion $DAG". The
+    // eyebrow carries the word; the title is the ledger supply, "Ledger supply" until the first reading,
+    // so the head never says "Supply" over "Supply".
+    const src = readFileSync("components/inspector/SupplyPane.tsx", "utf8");
+    const head = src.slice(src.indexOf("<CardHead"), src.indexOf("/>", src.indexOf("titleKey=")));
+    expect(head).toMatch(/\beyebrow="Supply"/);
+    expect(head).toMatch(/supplyTitle\(read\.ledger\) : "Ledger supply"/);
+  });
+  it("the plant's ghosts stand only in the view that draws the plant", () => {
+    for (const mode of ["hyper", "geo", "ledger", "trend"] as const) {
+      const ids = ghostIds(detailsCards(details({ mode })));
+      expect(ids).not.toContain("bracket");
+    }
+  });
+  it("the focus is the Supply card at rest, the plant commit's card once chosen", () => {
+    expect(focusSlotId(details({ mode: "supply" }))).toBe("supply");
+    expect(focusSlotId({ ...details({ mode: "supply", plantBracket: "team", plantPart: "liq.treasury" }), selStack: ["bracket"] })).toBe("bracket");
+  });
+});
+
+describe("the Supply lane holds no Metagraph and no Node card", () => {
+  it("neither card stands nor invites, whatever is carried in", () => {
+    const cards = detailsCards(details({ mode: "supply", filter: "dor", plantBracket: "deck", plantPart: "fee.dor" }));
+    for (const id of ["context", "node"]) {
+      const c = cards.find((x) => x.id === id)!;
+      expect(c.present, id).toBe(false);
+    }
+    expect(ladderSlotIds("supply")).toEqual(["notes", "supply", "deck", "bracket"]);
   });
 });

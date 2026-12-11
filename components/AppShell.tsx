@@ -30,6 +30,7 @@ import RegisterSwitch from "@/components/RegisterSwitch";
 import SceneCallout from "@/components/SceneCallout";
 import BraidHint from "@/components/BraidHint";
 import TrendStack from "@/components/TrendStack";
+import PlantLabels from "@/components/PlantLabels";
 import DevCssCanary from "@/components/DevCssCanary";
 import SectionShell from "@/components/SectionShell";
 import DataSection from "@/components/DataSection";
@@ -106,6 +107,10 @@ export default function AppShell({ doc }: { doc?: DocPage }) {
               the rest of the scene furniture while a doc overlay is open. It gates itself on
               `VIEW_POLICIES[mode].chartStack`, so it costs every other view one null render. */}
           <TrendStack />
+          {/* The Supply plant's readouts and bracket names (2026-12-02) — the same kind of HUD layer
+              over the canvas, placed per frame by the Engine (`PlantLabelSync`); it gates itself on
+              `show.supplyPlant`. */}
+          <PlantLabels />
           <StageGate>
             <SceneCallout />
             {/* The Transaction blocks register's "the braid is coming" line, on its empty pane. */}

@@ -55,7 +55,7 @@ export async function mountDevTune(_targets: DevTuneTargets): Promise<DevTuneHan
   // view whose look it changes, even when central code applies it (user, 2026-08-11) — emphasis and
   // lighting are per-view rows, so their groups go in the view folders below.
   const shared: TuneGroup[] = [];
-  const perView: Record<View3D, TuneGroup[]> = { hyper: [], geo: [], ledger: [], trend: [] };
+  const perView: Record<View3D, TuneGroup[]> = { hyper: [], geo: [], ledger: [], trend: [], supply: [] };
 
   const all = [...shared, ...Object.values(perView).flat()];
 

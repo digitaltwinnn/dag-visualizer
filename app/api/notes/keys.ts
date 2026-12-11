@@ -22,12 +22,12 @@ export function noteKeyOf(view: NoteView, subject: string, span: NoteSpan): stri
   return `ai:${STORE_NS}:v${NOTES_VERSION}:${view}:${subject}:${span}`;
 }
 
-/** THE FOUR NOTES THE BRIEFING READS (`components/notes/briefingNote.ts`), which also carry its one
- *  short line: the Geography, Snapshots and Hypergraph notes at their widest, and History over its
- *  resting window. The block DAG's note is the Transaction blocks register's own card note, warmed
- *  on its timing, not a tour line. */
+/** THE FIVE NOTES THE BRIEFING READS (`components/notes/briefingNote.ts`), which also carry its one
+ *  short line: the Geography, Snapshots, Supply (its stop since 2026-12-10) and Hypergraph notes at
+ *  their widest, and History over its resting window. The block DAG's and the data blocks' notes are
+ *  their registers' own card notes, warmed on their timing, not a tour line. */
 export function isBriefingNote(view: NoteView, subject: string, span: NoteSpan): boolean {
-  if (view === "blocks" || view === "data") return false;
+  if (view === "blocks" || view === "data") return false; // a register inside a view is not a stop
   return view === "trend" ? subject === "dag" && span === "30d" : subject === "all";
 }
 
@@ -60,7 +60,7 @@ export function capKeyOf(dayIso: string): string {
   return `ai:${STORE_NS}:cap:${dayIso}`;
 }
 
-export type NoteKind = "hyper" | "geo" | "ledger" | "blocks" | "data" | "trend24h" | "trendDaily" | "trend1h" | "range" | "subject";
+export type NoteKind = "hyper" | "geo" | "ledger" | "blocks" | "data" | "supply" | "trend24h" | "trendDaily" | "trend1h" | "range" | "subject";
 
 /** What a subject names, for the prompt's question: the view itself (`all`, `dag`, a network), a
  *  country (`cc:XX`, `<net>/cc:XX`), a provider (`isp:<key>`, `<net>/isp:<key>`) or a network's
@@ -103,6 +103,8 @@ export const KIND_TIMING: Record<NoteKind, { refreshMs: number | null; ttlS: num
   blocks: { refreshMs: H, ttlS: 6 * 3600 },
   // The data blocks' note keeps the same clock: the chamber's third register, one hour, one read.
   data: { refreshMs: H, ttlS: 6 * 3600 },
+  // The Supply note reads that same live window beside the stocks: the same clock (2026-12-05).
+  supply: { refreshMs: H, ttlS: 6 * 3600 },
   trend24h: { refreshMs: H, ttlS: 6 * 3600 },
   trendDaily: { refreshMs: 24 * H, ttlS: 72 * 3600 },
   trend1h: { refreshMs: null, ttlS: 900 },
@@ -127,6 +129,7 @@ export function timingOf(view: NoteView, span: NoteSpan, subject = ""): { refres
   if (view === "ledger") return KIND_TIMING.ledger;
   if (view === "blocks") return KIND_TIMING.blocks;
   if (view === "data") return KIND_TIMING.data;
+  if (view === "supply") return KIND_TIMING.supply;
   if (span === "24h") return KIND_TIMING.trend24h;
   if (span === "1h") return KIND_TIMING.trend1h;
   return KIND_TIMING.trendDaily;

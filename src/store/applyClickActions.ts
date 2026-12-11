@@ -122,6 +122,11 @@ export function applyClickActions(actions: ClickAction[], opts?: { quiet?: boole
       case "trendCursor":
         st.setTrendCursor(a.ms);
         break;
+      case "plant":
+        // THE SUPPLY VIEW'S PLANT — the one writer of `plantBracket`/`plantPart` (rule 2): both in
+        // one write, the finest committed rung ranked so its card is the box.
+        st.setPlant(a.bracket, a.part, a.side ?? null);
+        break;
     }
   }
   // THE MOTION CAUSE, stamped ONCE per click (2026-09-26): the hint (`domain/motionHint.ts`) says
@@ -151,6 +156,8 @@ function landingCause(cause: MotionCause, st: ReturnType<typeof useStore.getStat
     composition: st.composition,
     country: st.country,
     filter: viewNetwork(st),
+    plantBracket: st.plantBracket,
+    plantPart: st.plantPart,
   });
   return { kind: "rung", level };
 }
@@ -176,6 +183,8 @@ function motionCauseOf(actions: readonly ClickAction[]): MotionCause | null {
       case "trendFocus": return { kind: "focus", id: a.id };
       // A cursor step moves no scene — the planes' line and the card answer it.
       case "trendCursor": return null;
+      // The plant's one rung: standing, or released.
+      case "plant": return { kind: "plant", level: a.bracket ? "bracket" : null };
     }
   }
   return null;

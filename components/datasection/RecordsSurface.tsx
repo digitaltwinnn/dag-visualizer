@@ -9,6 +9,7 @@ import AnchorLogTable from "@/components/datasection/AnchorLogTable";
 import { ChannelStatePanel } from "@/components/datasection/ChannelStatePanel";
 import BlocksTable from "@/components/datasection/BlocksTable";
 import NodeRosterTable from "@/components/datasection/NodeRosterTable";
+import SupplyRecordsTable from "@/components/datasection/SupplyRecordsTable";
 
 // THE RAW LAYER'S RECORDS REGISTER (spec 2026-08-01) — the per-view raw-data table: ledger =
 // the anchor log, hyper/geo = the node roster (location-first in geo). The flat placeholder
@@ -142,6 +143,11 @@ export default function RecordsSurface() {
         // Keyed by view: the table mounts behind the scene at boot (Hypergraph), and unkeyed it
         // carried that view's sort — Network — into Geography, whose order is the country's.
         <NodeRosterTable key={mode} mode={mode} />
+      ) : mode === "supply" ? (
+        // The Supply view's records: the live window's rewards, fees, crossings and staking events,
+        // grouped by global — mounted only while the layer is UP (the blocks table's reason: a clock
+        // behind the scene re-renders every plate).
+        section === "data" ? <SupplyRecordsTable /> : null
       ) : (
         <p className="m-auto text-label text-muted-foreground uppercase tracking-caps">preview, in development</p>
       )}

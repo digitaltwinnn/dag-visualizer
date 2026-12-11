@@ -944,12 +944,12 @@ const CATALOG_ORDER: string[] = METAGRAPHS.map((m) => m.id);
 
 /** A stacked lead: the figure over its muted unit — the rate cards' own shape — with an optional
  *  floor line under the unit ("12 of 30 blocks read"). */
-function StackedLead({ figure, unit, prefix, note, empty = false }: { figure: React.ReactNode; unit: string; /** A floor says so ("at least"), in words. */ prefix?: string; note?: string; empty?: boolean }) {
+export function StackedLead({ figure, unit, prefix, note, empty = false, hero = false, centred = false }: { figure: React.ReactNode; /** None: the figure carries its own unit ("2%"). */ unit?: string; /** A floor says so ("at least"), in words. */ prefix?: string; note?: string; empty?: boolean; /** The cell's one reading, at the hero step (`text-hero`). */ hero?: boolean; /** Every line centred on the block's axis (a lone lead whose note runs wider than its figure). */ centred?: boolean }) {
   return (
-    <span className="flex flex-col items-start">
-      {prefix && !empty && <span className="text-label font-normal text-muted-foreground leading-none">{prefix}</span>}
-      <span className={cn(STACKED_LEAD, empty ? "text-muted-foreground" : "text-foreground")}>{empty ? <Empty why="Not held yet" /> : figure}</span>
-      <span className="text-label text-muted-foreground leading-none">{unit}</span>
+    <span className={cn("flex flex-col", centred ? "items-center text-center" : "items-start")}>
+      {prefix && !empty && <span className={cn("text-label font-normal text-muted-foreground leading-none", hero && "mb-1")}>{prefix}</span>}
+      <span className={cn(STACKED_LEAD, hero && "text-hero", empty ? "text-muted-foreground" : "text-foreground")}>{empty ? <Empty why="Not held yet" /> : figure}</span>
+      {unit && <span className="text-label text-muted-foreground leading-none">{unit}</span>}
       {note && !empty && <span className="mt-0.5 text-label text-muted-foreground leading-none whitespace-nowrap">{note}</span>}
     </span>
   );

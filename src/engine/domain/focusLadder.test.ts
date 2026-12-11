@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { LADDERS, LEVEL_CARRY, finerLevels, finestRung, hasLevel, sceneShowsNode, type SelectionSnapshot } from "./focusLadder";
 
 const sel = (over: Partial<SelectionSnapshot> = {}): SelectionSnapshot => ({
-  inspectIsNode: false, cohort: null, composition: null, country: null, filter: "all", ...over,
+  inspectIsNode: false, cohort: null, composition: null, country: null, filter: "all", plantBracket: null, plantPart: null, ...over,
 });
 const COHORT = { cc: "DE", city: "Falkenstein", isp: "Hetzner" };
 const COMP = { netId: "dor", key: "Hybrid|L0·dL1" };
@@ -15,6 +15,23 @@ describe("focusLadder — the per-view rung tables (spec 2026-07-18)", () => {
     // rung too (2026-11-08: the node card left the Snapshots view), so its one committable level is
     // the network.
     expect(LADDERS.ledger.map((r) => r.level)).toEqual(["network", "all"]);
+  });
+
+  it("supply's ladder runs bracket → all — one plant rung, no node rung; the holder framed, the rest the plant (2026-12-07)", () => {
+    expect(LADDERS.supply.map((r) => r.level)).toEqual(["bracket", "all"]);
+    expect(LADDERS.supply.map((r) => r.resolver)).toEqual(["supplyHolder", "supplyOverview"]);
+  });
+
+  it("active() truth table — supply", () => {
+    const [bracket] = LADDERS.supply;
+    // A carried node is no rung here.
+    expect(finestRung("supply", sel({ inspectIsNode: true }))).toBe("all");
+    // A container (Team's part) stands on the one rung.
+    expect(bracket.active(sel({ plantBracket: "team", plantPart: "liq.treasury" }))).toBe(true);
+    expect(bracket.active(sel({ plantBracket: "exchanges" }))).toBe(true);
+    expect(bracket.active(sel())).toBe(false);
+    // The plant is supply's alone: a held bracket moves no other view's walk.
+    expect(finestRung("hyper", sel({ plantBracket: "team", plantPart: "liq.treasury" }))).toBe("all");
   });
 
   it("every ladder ends in an unconditional 'all' rung (the walk always resolves)", () => {
@@ -50,7 +67,8 @@ describe("focusLadder — the per-view rung tables (spec 2026-07-18)", () => {
   it("resolver keys are view-prefixed and unique within a view", () => {
     for (const [view, rungs] of Object.entries(LADDERS)) {
       const keys = rungs.map((r) => r.resolver);
-      expect(new Set(keys).size).toBe(keys.length);
+      // Supply's four rungs share its ONE pose (camera principle 2), so the key repeats there alone.
+      if (view !== "supply") expect(new Set(keys).size).toBe(keys.length);
       for (const k of keys) expect(k.startsWith(view === "hyper" ? "hyper" : view)).toBe(true);
     }
   });
@@ -70,6 +88,8 @@ describe("focusLadder — the per-view rung tables (spec 2026-07-18)", () => {
     expect(hasLevel("ledger", "composition")).toBe(false);
     expect(hasLevel("geo", "cohort")).toBe(true);
     expect(hasLevel("ledger", "node")).toBe(false);
+    expect(hasLevel("supply", "bracket")).toBe(true);
+    expect(hasLevel("hyper", "bracket")).toBe(false);
   });
 
   it("carry policy — universal subjects carry, view-scoped rungs clear (spec Part 2)", () => {
@@ -78,6 +98,8 @@ describe("focusLadder — the per-view rung tables (spec 2026-07-18)", () => {
     expect(LEVEL_CARRY.cohort).toBe("view-scoped");
     expect(LEVEL_CARRY.composition).toBe("view-scoped");
     expect(LEVEL_CARRY.country).toBe("view-scoped");
+    // The plant's rung is the Supply view's own: leaving clears it (the store's `setMode`).
+    expect(LEVEL_CARRY.bracket).toBe("view-scoped");
   });
 });
 
@@ -89,6 +111,8 @@ describe("finestRung — where a deselect lands", () => {
     expect(finestRung("geo", sel({ country: "DE" }))).toBe("country");
     expect(finestRung("ledger", sel({ filter: "dor" }))).toBe("network");
     expect(finestRung("trend", sel())).toBe("all");
+    expect(finestRung("supply", sel({ plantBracket: "team", plantPart: "liq.treasury" }))).toBe("bracket");
+    expect(finestRung("supply", sel({ plantBracket: "locked" }))).toBe("bracket");
   });
 });
 

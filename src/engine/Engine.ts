@@ -19,6 +19,7 @@ import { HyperView, type MetaHubRec } from "./scene/views/HyperView";
 import { Globe } from "./scene/Globe";
 import { LedgerView } from "./scene/views/LedgerView";
 import { TrendsView } from "./scene/views/TrendsView";
+import { SupplyView } from "./scene/views/SupplyView";
 import { UNLISTED_KEY } from "./domain/ledgerBands";
 
 import { StageLight } from "./scene/objects/StageLight";
@@ -30,13 +31,13 @@ import { HYPER_TILT, HYPER_TILT_FOCUS } from "./domain/hyperLayout";
 import { readSceneColors, type SceneColors, LIGHT_LOOK } from "./sceneColors";
 import { setNodeDimTarget, setNodeEnv } from "./scene/objects/NodeFabric";
 import { THEME_KEY, parseThemePref, resolveTheme, type Theme } from "@/src/theme/resolve";
-import { VIEW_POLICIES, type ViewPolicy } from "./domain/viewPolicy";
+import { PITCH_PLAY, VIEW_POLICIES, type ViewPolicy } from "./domain/viewPolicy";
 import { sceneFeeds } from "./domain/sceneFeeds";
 import { liveArrivals } from "./domain/arrivals";
 import { BRIEFING_COVER, BRIEFING_PACE, BRIEFING_RELEASE_MS, BRIEFING_SETTLE_MS, liftSettling } from "./domain/briefing";
 import { SHEET_SHIFT_K, chromeShiftPx, sheetShiftPx, stripShiftPx } from "./domain/sheetShift";
 import { ChromeBounds } from "./ChromeBounds";
-import { FOCI, nodeFraming, cohortFraming, trendFocusPush, trendFit } from "./domain/cameraRig";
+import { FOCI, HOLDER_FIT, HOLDER_FIT_TALL, PLANT_FIT, nodeFraming, cohortFraming, trendFocusPush, trendFit, panRise, plantFit } from "./domain/cameraRig";
 import { elevationCap, isDrag, orbitAbout, orbitAllowed, orbitAngles } from "./domain/subjectOrbit";
 import { countryFraming } from "./domain/countryShape";
 import { R as GEO_R, LAND_H } from "./domain/geoLayout";
@@ -44,7 +45,8 @@ import { ledgerNetwork } from "./domain/tickNet";
 import { globalPick, pickNetId, viewEntryActions } from "./domain/pickActions";
 import { viewNetwork } from "./domain/viewNetwork";
 import { ViewTransition, is3D, fleetFaded, fleetHolder, type FleetPlacement, type View3D } from "./domain/viewTransition";
-import { gatherBand, railGapPx, railGapShiftPx, type GatherBand } from "./domain/gatherLayout";
+import { clearGapPx, gatherBand, railGapPx, railGapShiftPx, type GatherBand } from "./domain/gatherLayout";
+import { calloutRoomShift } from "./domain/calloutPlacement";
 import { LADDERS, LEVEL_CARRY, hasLevel, sceneShowsNode, type CohortSel, type CompositionSel, type FocusLevel, type SelectionSnapshot, type ResolverKey } from "./domain/focusLadder";
 import { compositionGroups, compositionKey, compositionRows, registerHasSubject } from "@/src/data/composition";
 import type { LedgerRegister } from "@/src/store/mode";
@@ -57,11 +59,24 @@ import { auditInstances, findingKey, type InstanceFinding } from "./scene/instan
 import { CalloutSync, type CalloutState } from "./CalloutSync";
 import { Picking } from "./Picking";
 import { TrendStackSync, type TrendStackState } from "./TrendStackSync";
+import { PlantLabelSync, type PlantLabelRect } from "./PlantLabelSync";
+import { feeLineOfNet, holderOf, plantArrangement, type LabelId, type PlantArrangement, type PlantId } from "./domain/plantLayout";
+import { HOLDER_TANKS, tankReadings } from "@/src/data/supplyStocks";
+import type { SupplyReading } from "@/src/data/holderGroups";
+import { payerlessNets, supplyEvents } from "@/src/data/supplyEvents";
+import { epochClock } from "@/src/data/supplyStaking";
+import { lastFeeAt, settledWindow } from "@/src/data/supplyWindow";
+import { sentPlacement, tankPlacement, unbondingFractions } from "@/src/data/holderCards";
+import type { Unbonding } from "@/src/data/unbonding";
+import type { PlaceOf } from "@/src/data/supplyTransfers";
+import type { HolderPartition, MetagraphWallet } from "@/src/data/holderGroups";
+import { STAKING_TANKS, type HolderGroup, type LiquidTank, type StakingTank } from "@/src/data/supplyFacts";
+import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { fitDistance, focusDepth, stackPoses, windowCount } from "./domain/trendStack";
 import { stackRoster } from "@/src/data/trendScope";
 import { DevTunePanel } from "./DevTunePanel";
 import { CameraDirector } from "./CameraDirector";
-import type { TickNetSel, GlobalSnapshot, NodeRow, PickDescriptor } from "@/src/data/types";
+import type { TickNetSel, GlobalSnapshot, NodeRow, PickDescriptor, SnapshotExact } from "@/src/data/types";
 import type { ClusterNode, DagCore, GeoMap, RouteMetagraph } from "@/src/data/types";
 import { breakpointOf } from "@/src/data/breakpoint";
 
@@ -137,6 +152,10 @@ export class Engine {
   private ledger: LedgerView;
   /** The trends view's WebGL half — its ground grid, and nothing else (scene/views/TrendsView). */
   private trends: TrendsView;
+  /** The Supply view's plant — tanks, bracket frames, scale lines (scene/views/SupplyView). */
+  private plant: SupplyView;
+  /** The plant's DOM readouts, projected per frame — see PlantLabelSync. */
+  private readonly plantLabels = new PlantLabelSync();
   // THE stage light — one shared SpotLight the focused view CLAIMS per frame (scene/objects/
   // StageLight). Constructed after the scene exists, so it is assigned in the constructor.
   private _stageLight!: StageLight;
@@ -216,6 +235,20 @@ export class Engine {
   private _activeMetaIds: Set<string> | null = new Set();
   private _sceneFeedHolds: (() => void)[] = [];
   private _lastFlashOrdinal = -1; // de-dupes the core flash to genuinely new global snapshots
+  /** THE SUPPLY BEADS' ENTRY (see `_syncSupplyFlow`): whether a view with `show.supplyPlant` is
+   *  current, the newest global ordinal known when it was entered (null until the live buffer has
+   *  answered — then its newest), and the globals whose trains already left. Only an exact read that
+   *  ARRIVES for a newer global releases beads; the reads already held, and the backlog of the
+   *  buffered window, feed the card's totals alone. */
+  private _supplyIn = false;
+  /** The holders' metagraph wallets and address→group lookup the fee events read (`_feePayers`). */
+  private _feeHolders: HolderPartition | null | undefined = undefined;
+  private _metaWallets: readonly MetagraphWallet[] | undefined;
+  private _groupOf: ((address: string) => HolderGroup) | undefined;
+  /** The address → group and tank lookup the bus events are classified with (same event-time build). */
+  private _placeOf: PlaceOf | undefined;
+  private _supplyEntryOrd: number | null = null;
+  private readonly _supplyReleased = new Set<number>();
   // The focused metagraph's hub record, cached on filter/mode change — kills the per-frame
   // `metas.find` the DoF read used to do every frame (Task 15 allocation fix).
   private _dofMeta: MetaHubRec | null = null;
@@ -232,6 +265,7 @@ export class Engine {
   private onClick = (e: MouseEvent) => this._handleClick(e);
   private onMove = (e: MouseEvent) => {
     this._globeDragMove(e);
+    this._panMove(e);
     this._handleMove(e);
   };
   // ── A DRAG ORBITS THE SUBJECT (domain/subjectOrbit.ts has the design; viewPolicy
@@ -244,6 +278,23 @@ export class Engine {
   // travel gate keeps the release from picking. A second pointer is a pinch and ends it;
   // OrbitControls still dollies the pinch and the wheel toward the (moved) target.
   private _gDrag: { x: number; y: number; on: boolean } | null = null;
+  // ── A FINGER'S VERTICAL TRAVEL SLIDES A PITCH-LOCKED VIEW (viewPolicy.pitchLocked, the Supply
+  // plant): the stock orbit still turns it sideways, its pitch is pinned (the camera phase), and a
+  // solo touch drag's vertical part moves the camera and its look-at up or down together, inside
+  // the plant's own height (`cameraRig.panRise`). `_panY` is the finger's last height while armed.
+  private _panY: number | null = null;
+  private _lockedPolar: number | null = null;
+  private _panMove(e: MouseEvent): void {
+    if (this._panY == null) return;
+    if (this._ptrDown !== 1 || this.cam.flying || this.transition.active()) { this._panY = null; return; }
+    if (!isDrag(e.clientX - this._downX, e.clientY - this._downY)) return;
+    const cam = this.ctx.camera, tgt = this.ctx.controls.target;
+    const span = this.plant.heightSpan();
+    const rise = panRise(e.clientY - this._panY, cam.position.distanceTo(tgt), cam.fov, this.canvas.clientHeight, tgt.y, span[0], span[1]);
+    this._panY = e.clientY;
+    cam.position.y += rise;
+    tgt.y += rise;
+  }
   private readonly _pivot = new THREE.Vector3();
   private readonly _oPos = new THREE.Vector3();
   private readonly _oTgt = new THREE.Vector3();
@@ -310,6 +361,7 @@ export class Engine {
     this._ptrDown++;
     // A stale eat-flag would swallow the NEXT real click, so every gesture starts clean.
     this._eatClick = false;
+    this._panY = VIEW_POLICIES[this.mode].pitchLocked && breakpointOf(window.innerWidth) === "phone" && e.pointerType === "touch" && this._ptrDown === 1 ? e.clientY : null;
     // The subject orbit arms on a SOLO primary press (above); a second pointer ends it.
     if (this._ptrDown > 1) this._globeDragEnd();
     else if (VIEW_POLICIES[this.mode].dragOrbitsSubject && (e.pointerType !== "mouse" || e.button === 0) && !this.transition.active() && !this.cam.flying) {
@@ -457,6 +509,7 @@ export class Engine {
   };
   private onResize = () => {
     this.ctx.resize?.();
+    this._canvasBoxOk = false;
     // RE-FRAME ON A MATERIAL ASPECT CHANGE (2026-09-03, closing the portrait-fit gap): the
     // aspectFit lever composes the live aspect into every pose, but resize alone only writes the
     // projection — so rotating a phone held the landscape framing until the next commit. A
@@ -469,8 +522,10 @@ export class Engine {
     if (this._lpLinger !== undefined) clearTimeout(this._lpLinger);
     this._resizeReframeT = setTimeout(() => {
       this._resizeReframeT = undefined;
+      const relaid = this._relayPlant();
       const aspect = this.ctx.camera.aspect;
-      if (Math.abs(aspect - this._framedAspect) / this._framedAspect < 0.04) return;
+      // A plant that changed arrangement takes its other pose, whatever the aspect did.
+      if (!relaid && Math.abs(aspect - this._framedAspect) / this._framedAspect < 0.04) return;
       this._framedAspect = aspect;
       if (VIEW_POLICIES[this.mode].canvas && !this.transition.active()) {
         this._resolveFocus();
@@ -479,6 +534,21 @@ export class Engine {
     }, 250);
   };
   private _resizeReframeT: ReturnType<typeof setTimeout> | undefined;
+  /** The plant's arrangement on screen: tall on a phone, wide everywhere else. */
+  private _plantArrangement: PlantArrangement = "wide";
+  /** RE-LAY THE PLANT WHEN THE SCREEN CHANGES TIER (event-time: a resize settled). The view keeps its
+   *  levels, its unbonding and its subject across a re-layout; what the Engine feeds it is fed again.
+   *  True when the arrangement changed. */
+  private _relayPlant(): boolean {
+    const next = plantArrangement(breakpointOf(window.innerWidth));
+    if (next === this._plantArrangement) return false;
+    this._plantArrangement = next;
+    this.plant.setLayout(PLANT_FEE_NETS, next);
+    this.plant.setSceneColors(this._sceneColorMap);
+    this.plant.setPayerless(payerlessNets(PLANT_FEE_NETS, this._metaWallets));
+    this._syncPlantClock();
+    return true;
+  }
   /** THE PHONE SHEET'S SHIFT (`domain/sheetShift.ts`): the eased offset, in px, and what the camera
    *  was last given — so the projection is rewritten only when the shift, or the canvas, moved. */
   private _sheetShift = 0;
@@ -496,6 +566,18 @@ export class Engine {
     return c.bandOn ? chromeShiftPx(c.top, window.innerHeight - c.bandTop) : stripShiftPx(c.strip, window.innerHeight);
   }
   private _sheetShiftW = 0;
+  /** The framing centre's sideways shift into the rail gap (px), eased, and the value last applied. */
+  private _gapShift = 0;
+  private _gapShiftApplied = 0;
+  // The level camera's LENS SHIFT (viewPolicy.levelLens): the fit's px over the canvas height it was
+  // solved for (`_lensFrac`), eased on the same clock as the others (`_lensShift`, px).
+  private _lensFrac = 0;
+  /** THE HOLDER FRAMING'S ROOM FOR ITS CALLOUT (px, `calloutPlacement.calloutRoomShift`): how far the
+   *  framed column stands left of the gap's middle so the label fits on its right. 0 at the plant's
+   *  own pose; applied with the gap shift, so only where `viewPolicy.railGapCentre` reads. */
+  private _roomShift = 0;
+  private _lensShift = 0;
+  private _lensShiftApplied = 0;
   private _sheetShiftH = 0;
   /** The Briefing's lift on a phone: standing, and until when it outlives the tour (`BRIEFING_RELEASE_MS`). */
   private _lifting = false;
@@ -641,6 +723,15 @@ export class Engine {
     // The trends GROUND — static furniture, built once. It takes no identity map and no stage light:
     // the view draws no per-network geometry and stages no light (StagedView excludes it).
     this.trends = new TrendsView(this.ctx.scene, colors);
+    // The Supply view's PLANT — built once; its levels arrive with the stocks (`_onSupply`), and
+    // until the first reading lands its read tanks stand empty, acquiring (rule 10).
+    this.plant = new SupplyView(this.ctx.scene, colors, this._stageLight, this._rig.keyDir, this.ctx.nodeEnv(), this.ctx.camera);
+    // The fee lines are the catalog's networks, from the one list the rail's levels read too.
+    // A phone stands the plant TALL (`plantArrangement`); `onResize` re-lays it when the tier changes.
+    this._plantArrangement = plantArrangement(breakpointOf(window.innerWidth));
+    this.plant.setLayout(PLANT_FEE_NETS, this._plantArrangement);
+    this.plant.setSceneColors(this._sceneColorMap);
+    this.plant.setLevels(Engine._plantShares(null));
 
     const engineSelf = this;
     // Bound ONCE (rule 5: nothing per frame). The host carries the stable view refs plus getters
@@ -651,6 +742,7 @@ export class Engine {
       globe: this.globe,
       layers: this.layers,
       ledger: this.ledger,
+      supply: this.plant,
       get mode() { return engineSelf.mode; },
       get filter() { return engineSelf.filter; },
       get morph() { return engineSelf.morph; },
@@ -664,6 +756,7 @@ export class Engine {
       globe: this.globe,
       ledger: this.ledger,
       layers: this.layers,
+      get plant() { return engineSelf.plant; },
       get mode() { return engineSelf.mode; },
       get filter() { return engineSelf.filter; },
       get ledgerNet() { return engineSelf._ledgerNet(); },
@@ -713,7 +806,7 @@ export class Engine {
     // The theme fan-out, in construction order. Each holds construction-time captures of one or
     // both palettes (materials, shader uniforms, baked vertex colours, canvas-texture labels);
     // everything else in the scene reads the mutated objects per frame and needs no call.
-    this._colorConsumers = [this.layers, this.globe, this.ledger];
+    this._colorConsumers = [this.layers, this.globe, this.ledger, this.plant];
     // A tile's identity comes from the POLLED feed (spec §6.1) — the Engine is the store/data
     // bridge, so the lookup lives here and the model stays pure. A tile the buffer can't name is
     // anonymous: drawn, but not pickable. `k` is the tile's index within ITS TICK.
@@ -1098,6 +1191,32 @@ export class Engine {
         // all, so a node click there was the one commit the camera never acknowledged. An
         // allow-list, per convention 7 — the flat views have no camera to move.
         if (st.inspect !== prev.inspect && VIEW_POLICIES[st.mode].canvas) this._resolveFocus();
+        // THE PLANT'S COMMIT AND HOVER. Both reach the plant's emphasis (the hover previews, never
+        // commits — convention 9); a commit also re-resolves the camera: a holder frames its own column
+        // (the ladder's `supplyHolder`), anything else the whole plant (`supplyOverview`), and a commit
+        // that lands on the pose already held takes the same-pose nudge.
+        // The network in view and a hovered network reach it too: a fee line IS its network
+        // (convention 9), so the filter keeps its line lit and a network row's hover previews it.
+        if (
+          st.plantBracket !== prev.plantBracket || st.plantPart !== prev.plantPart || st.hoverPlant !== prev.hoverPlant ||
+          st.plantSide !== prev.plantSide || st.hoverPlantSide !== prev.hoverPlantSide ||
+          st.hoverFilter !== prev.hoverFilter || viewNetwork(st) !== viewNetwork(prev) || st.boxedCard !== prev.boxedCard
+        ) {
+          // THE BOXED INFLATION CARD LIGHTS THE DECK (user, 2026-12-07: "Inflation should also highlight
+          // all tubes (works on card hover, but is lost after hover is gone)"): the card always stands
+          // and boxing it commits no plant subject (it asks for the whole plant), so the deck is the
+          // subject while it is the boxed card — as its callout already reads it — unless a line of the
+          // deck is the commit, which keeps its own light.
+          const sel = st.boxedCard === "deck" && st.plantBracket !== "deck" ? "deck" : st.plantPart ?? st.plantBracket;
+          const selSide = sel === "deck" && st.plantBracket !== "deck" ? null : st.plantSide;
+          // The deck's side is the hover's while the plant is hovered, else the commit's.
+          // THE BOXED SUPPLY CARD LIGHTS EVERY CONTAINER, and only those (user, same day: "Likewise, supply
+          // should (only) highlight all containers").
+          this.plant.setEmphasis(sel, st.hoverPlant ?? Engine._feeLineHover(st.hoverFilter), viewNetwork(st), st.hoverPlant != null ? st.hoverPlantSide : selSide, st.boxedCard === "supply" && sel == null);
+          if ((st.plantBracket !== prev.plantBracket || st.plantPart !== prev.plantPart) && VIEW_POLICIES[st.mode].show.supplyPlant) {
+            this._resolveFocus();
+          }
+        }
         // THE LEDGER'S OWN NETWORK (2026-10-02): the one committed inside the pinned tick, else the
         // filter. It changes when that commit does or when the tick on screen does (the commit is
         // honoured only in its own tick), and the chamber answers exactly as it does to a filter:
@@ -1158,6 +1277,7 @@ export class Engine {
         if (st.exactMiss !== prev.exactMiss) this.ledger.setExactMisses(st.exactMiss);
         if (st.snapshotExact !== prev.snapshotExact) {
           if (this.mode === "ledger") this.ledger.setExact(st.snapshotExact);
+          if (this._supplyIn) { this._releaseSupply(st.snapshotExact, prev.snapshotExact); this._syncPlantClock(); }
           // event-time: one pass per landing exact read, over a ~30-entry record. Gated on the
           // dev-only scale check itself (`_scaleWatchOn`) so production never walks the record.
           if (this._scaleWatchOn()) {
@@ -1274,6 +1394,8 @@ export class Engine {
     const onGlobal = (evt: { latest: GlobalSnapshot | null }) => {
       if (this.mode === "ledger") this._ledgerDirty = true; // a new tick landed on the chain
       const ord = evt.latest?.ordinal;
+      // The plant entered before the live buffer answered: its first answer is what was known.
+      if (this._supplyIn && this._supplyEntryOrd == null && ord != null) this._supplyEntryOrd = ord;
       if (ord == null || ord === this._lastFlashOrdinal) return;
       this._lastFlashOrdinal = ord;
       const anchored = evt.latest?.metagraphSnapshotCount ?? 0;
@@ -1281,6 +1403,25 @@ export class Engine {
     };
     net?.on("global", onGlobal);
     this.unsub.push(() => net?.off("global", onGlobal));
+    // THE SUPPLY STOCKS → the plant's levels. Event-time: a level moves only when a reading lands
+    // (rule 10). Seeded from the singleton, which may already hold a reading this Engine missed.
+    const onSupply = (supply: SupplyReading) => {
+      this.plant.setLevels(Engine._plantShares(supply), supply.stocks && supply.stocks.ledger > 0 ? supply.stocks.ledger : null, true);
+      this.plant.setReadings(tankReadings(supply.stocks ?? null, supply.holders ?? null));
+      this._feePayers(supply);
+      this.plant.setUnbonding(Engine._plantUnbonding(supply, net?.unstakes() ?? null));
+    };
+    net?.on("supply", onSupply);
+    this.unsub.push(() => net?.off("supply", onSupply));
+    // THE UNBONDING QUEUE → each staked tank's unbonding compartment (event-time: the queue landed).
+    const onUnstakes = (queue: Unbonding[]) => {
+      this.plant.setUnbonding(Engine._plantUnbonding(net?.supply() ?? null, queue));
+    };
+    net?.on("unstakes", onUnstakes);
+    this.unsub.push(() => net?.off("unstakes", onUnstakes));
+    const held = net?.supply() ?? null;
+    if (held) onSupply(held);
+    else this._feePayers(null);
 
     // Validator geo seed (instant plot); merged, not replaced, so it doesn't clobber
     // the metagraph IP geo that arrives from /api/metagraphs.
@@ -1605,6 +1746,7 @@ export class Engine {
     // until the next pointermove — clear it as part of the switch.
     this.picking.clearHover();
     const policy = VIEW_POLICIES[mode];
+    this._syncSupplyFlow(policy.show.supplyPlant);
     // View-derived sim gates → the scene modules (the render loop reads the rest of the policy).
     // These + the filter dim / country clear apply IMMEDIATELY (the choreography defers only the
     // destination LAYOUT + the camera flight to the mid-flight boundary).
@@ -1753,6 +1895,7 @@ export class Engine {
     if (mode === "ledger") return this.ledger;
     if (mode === "geo") return this.globe;
     if (mode === "hyper") return this.layers;
+    if (mode === "supply") return this.plant;
     return null;
   }
 
@@ -1762,7 +1905,8 @@ export class Engine {
     // begin/release pair — armed here as the destination layout lands, held through the
     // choreography, RELEASED at the transition's completion edge as the scene's closing beat
     // (ledger: the snapshot drop; geo: the density glow breathing in under the stacks; hyper:
-    // the tethers sweeping out from the core). A direct arrival with no transition releases
+    // the tethers sweeping out from the core; supply: the vessels falling into place, the pipes
+    // laying, each tank's contents growing, then the beads). A direct arrival with no transition releases
     // immediately. (⚠️ 2026-08-16: the ledger call was silently LOST once by an edit anchored
     // on a wrong parameter name — the effect ran nowhere while every test passed.)
     const entryView = this._entryViewFor(mode);
@@ -2021,8 +2165,60 @@ export class Engine {
       this.cam.tweenTo(this.cam.out.pos, this.cam.out.target, false);
       return true;
     },
+    // The whole plant's pose (the deck, a line, nothing committed); a holder has its own (`supplyHolder`).
+    // THE WIDE PLANT IS FITTED (user, 2026-12-07: "fit the plant"): `FOCI.supply`'s axis, at the
+    // distance where the plant's box (`SupplyView.fitBox`, layout data) spans its share of the gap
+    // between the rails and of the band between the bars (`cameraRig.plantFit`) — History's species
+    // of fit, so the flight is `dolly: false`. The phone's tall plant keeps its tuned pose.
+    supplyOverview: () => {
+      const box = this._plantArrangement === "wide" ? this.plant.fitBox() : null;
+      this._roomShift = 0;
+      if (!box) {
+        this._lensFrac = 0;
+        this.cam.focus(this._plantArrangement === "tall" ? "supplyTall" : "supply");
+        return true;
+      }
+      this._fitPlant(box, PLANT_FIT);
+      return true;
+    },
+    // THE HOLDER RUNG FRAMES THE HOLDER (user, 2026-12-07: "camera movement should follow the card rung.
+    // When we navigate holders, focus the camera on the container"): the plant's own fit, over the
+    // holder's standing tanks (`SupplyView.holderBox`, layout data) at `HOLDER_FIT` of the band — the
+    // same level camera and heading, so stepping holder to holder slides along the plant. The deck, a
+    // line and a holder with nothing on the stage answer false and fall through to the plant's pose. On a PHONE the tall plant's level camera frames the holder's ROW (user, 2026-12-08: "On
+    // phone mode, the camera does not zoom on the container when a holder is selected"): no rise, on
+    // `FOCI.supplyTall`'s heading, at `HOLDER_FIT_TALL`; the phone has no callout to make room for.
+    supplyHolder: () => {
+      const st = useStore.getState();
+      const holder = holderOf(st.plantBracket, st.plantPart);
+      const box = holder ? this.plant.holderBox(holder) : null;
+      if (!box) return false;
+      if (this._plantArrangement === "tall") {
+        this._roomShift = 0;
+        this._fitPlant(box, HOLDER_FIT_TALL, "supplyTall", 0);
+        return true;
+      }
+      // The band the callout is placed in is the MEASURED one between the rails' inner edges
+      // (`ChromeBounds`, CalloutSync's own band) — narrower than `clearGapPx`, which counts the gutters.
+      const c = this._chrome.read();
+      this._roomShift = calloutRoomShift(Number.isFinite(c.railR) ? c.railR - c.railL : clearGapPx(window.innerWidth, this.railsHidden));
+      this._fitPlant(box, HOLDER_FIT);
+      return true;
+    },
   };
 
+
+  /** Fly the wide plant's level camera to fit `box` at `fit` of the band between the rails and the bars
+   *  (`cameraRig.plantFit`), with the lens shift it returns. History's species of fit: `dolly: false`. */
+  private _fitPlant(box: { min: readonly number[]; max: readonly number[] }, fit: number, pose: "supply" | "supplyTall" = "supply", rise?: number): void {
+    const el = this.ctx.renderer.domElement;
+    const h = el.clientHeight || window.innerHeight;
+    const c = this._chrome.read();
+    const bandH = Math.max(1, (c.bandOn ? c.bandTop : h) - c.top);
+    const f = FOCI[pose];
+    this._lensFrac = plantFit(f.pos, f.target, box, this.ctx.camera.fov, clearGapPx(window.innerWidth, this.railsHidden), bandH, h, this.cam.out.pos, this.cam.out.target, fit, rise) / h;
+    this.cam.tweenTo(this.cam.out.pos, this.cam.out.target, false);
+  }
 
   // Resolve the camera for the CURRENT selection state by walking the current view's ladder  // (domain/focusLadder.LADDERS) — the one entry point every selection-driven camera flight
   // goes through (a filter/country/cohort/layer/inspect change, a view switch, a transition
@@ -2049,6 +2245,8 @@ export class Engine {
       composition: st.composition,
       country: this.country,
       filter: this.filter,
+      plantBracket: st.plantBracket,
+      plantPart: st.plantPart,
     };
     const rungs = LADDERS[this.mode];
     const start = from ? rungs.findIndex((r) => r.level === from) : 0;
@@ -2297,6 +2495,20 @@ export class Engine {
     // camera by one frame — a visible drift-and-return on the hyper→geo flight (user,
     // 2026-07-17). Tween → roll ease → controls → altitude clamp, THEN the plane.
     this.cam.update(dt);
+    // The view's orbit limits (viewPolicy.maxPolarAngle / azimuthSpan) hold only at rest: a flight
+    // or a transition may start from a pose outside them, and a clamp there would snap the camera.
+    const held = !this.cam.flying && !this.transition.active();
+    const span = held ? policy.azimuthSpan : null;
+    // A pitch-locked view pins both polar limits to the pitch the pose came to rest at.
+    // ON A PHONE ONLY (user, 2026-12-06: "do the camera fixation only for phone").
+    if (held && policy.pitchLocked && breakpointOf(window.innerWidth) === "phone") this._lockedPolar ??= this.ctx.controls.getPolarAngle();
+    else this._lockedPolar = null;
+    // It keeps `PITCH_PLAY` either side of that pitch (user, 2026-12-08: "allow for a bit of vertical
+    // camera movement").
+    this.ctx.controls.minPolarAngle = this._lockedPolar != null ? this._lockedPolar - PITCH_PLAY : policy.minPolarAngle;
+    this.ctx.controls.maxPolarAngle = this._lockedPolar != null ? this._lockedPolar + PITCH_PLAY : (held ? policy.maxPolarAngle : Math.PI - 0.25);
+    this.ctx.controls.minAzimuthAngle = span == null ? -Infinity : -span;
+    this.ctx.controls.maxAzimuthAngle = span == null ? Infinity : span;
     this.ctx.controls.update();
     // Altitude clamp (policy.minCamAlt): OrbitControls' minDistance is target-relative, and
     // the geo target is off-centre — so after the controls settle, push the camera back out
@@ -2350,11 +2562,26 @@ export class Engine {
             : Math.abs(d) < 0.25
               ? target
               : this._sheetShift + d * (1 - Math.exp(-SHEET_SHIFT_K * dt));
-      if (this._sheetShift !== this._sheetShiftApplied || w !== this._sheetShiftW || h !== this._sheetShiftH) {
+      // THE RAIL GAP'S CENTRE (viewPolicy.railGapCentre, the Supply plant, 2026-12-07): the framing
+      // centre moves sideways to the middle of the gap between the rails, eased with the same clock,
+      // so the plant fitted to that gap (`cameraRig.plantFit`) stands in it.
+      const gapX = VIEW_POLICIES[this.mode].railGapCentre ? -railGapShiftPx(window.innerWidth, this.railsHidden) + this._roomShift : 0;
+      const dx = gapX - this._gapShift;
+      this._gapShift = this._reduceMotion.matches || Math.abs(dx) < 0.25 ? gapX : this._gapShift + dx * (1 - Math.exp(-SHEET_SHIFT_K * dt));
+      // THE LEVEL CAMERA'S LENS SHIFT (viewPolicy.levelLens, the Supply plant, 2026-12-07): the plant's
+      // fit stands the camera level and returns how far down to shift the frame (`cameraRig.plantFit`),
+      // so its verticals stay vertical; eased the same way, and released outside the view.
+      const lensY = VIEW_POLICIES[this.mode].levelLens ? this._lensFrac * h : 0;
+      const dl = lensY - this._lensShift;
+      this._lensShift = this._reduceMotion.matches || Math.abs(dl) < 0.25 ? lensY : this._lensShift + dl * (1 - Math.exp(-SHEET_SHIFT_K * dt));
+      if (this._sheetShift !== this._sheetShiftApplied || this._gapShift !== this._gapShiftApplied || this._lensShift !== this._lensShiftApplied || w !== this._sheetShiftW || h !== this._sheetShiftH) {
         const cam = this.ctx.camera;
-        if (this._sheetShift === 0) cam.clearViewOffset();
-        else cam.setViewOffset(w, h, 0, this._sheetShift, w, h);
+        const offY = this._sheetShift + this._lensShift;
+        if (offY === 0 && this._gapShift === 0) cam.clearViewOffset();
+        else cam.setViewOffset(w, h, this._gapShift, offY, w, h);
         this._sheetShiftApplied = this._sheetShift;
+        this._gapShiftApplied = this._gapShift;
+        this._lensShiftApplied = this._lensShift;
         this._sheetShiftW = w;
         this._sheetShiftH = h;
       }
@@ -2483,6 +2710,9 @@ export class Engine {
     // the room like hyper's hoops and the chamber's labels.
     const trendAlpha = this.transition.furnitureAlpha("trend");
     this.trends.setViewAlpha(trendAlpha);
+    // The plant is furniture too: it builds and tears down with the room.
+    const plantAlpha = this.transition.furnitureAlpha("supply");
+    this.plant.setViewAlpha(plantAlpha);
     // The floor follows the deck: its height rides the stagger of the cards that are there (a
     // no-op while that holds still, and skipped while the view is dark).
     if (trendAlpha > 0.001) {
@@ -2503,13 +2733,13 @@ export class Engine {
     // The stage light's per-view PRESENCE, published BEFORE the view updates that claim it: a claim
     // is scaled by its view's furniture alpha, so a fading view's light fades with its furniture and
     // a dark view's claim is worth nothing. That is the whole off-switch — not claiming IS off.
-    this._stageLight.setPresence(hyperAlpha, this.transition.furnitureAlpha("geo"), ledgerAlpha);
-    // The RIG rides the same three presences — one room's lighting cross-fading into the next,
+    this._stageLight.setPresence(hyperAlpha, this.transition.furnitureAlpha("geo"), ledgerAlpha, plantAlpha);
+    // The RIG rides the same presences — one room's lighting cross-fading into the next,
     // rather than a cut at the transition boundary. Aimed from the camera (see domain/sceneRig),
     // so it is staged here, after the camera phase and before the views write their materials.
     this._rig.update(
       this.ctx.camera, this.ctx.controls.target,
-      hyperAlpha, this.transition.furnitureAlpha("geo"), ledgerAlpha,
+      hyperAlpha, this.transition.furnitureAlpha("geo"), ledgerAlpha, plantAlpha,
     );
 
     // ONE LIGHT, TWO CONSUMERS: the rig's key IS geo's sun (see GeoViewHost.sunUniform). Pushed
@@ -2579,6 +2809,16 @@ export class Engine {
     const trendActive = this._policy.show.trendGround ||
       (this.transition.active() && (groundSide(this.transition.from) || groundSide(this.transition.to)));
     this.trends.group.visible = trendActive && trendAlpha > 0.001;
+    // The Supply plant, on the trends ground's rule exactly (rule 6: the Engine owns `visible`, the
+    // view its alpha), from `show.supplyPlant` on either side of a transition (convention 7).
+    const plantSide = (m: Mode | null) => m != null && VIEW_POLICIES[m].show.supplyPlant;
+    const plantActive = this._policy.show.supplyPlant ||
+      (this.transition.active() && (plantSide(this.transition.from) || plantSide(this.transition.to)));
+    this.plant.group.visible = plantActive && plantAlpha > 0.001;
+    if (this.plant.group.visible) {
+      this.plant.setStill(this._reduceMotion.matches);
+      this.plant.update(dt);
+    }
     if (ledgerActive) {
       if (this._ledgerDirty) this._refreshLedger();
       this.ledger.setStill(this._reduceMotion.matches);
@@ -2641,6 +2881,8 @@ export class Engine {
     // The chart planes ride the SETTLED camera, so they are placed here in the scene-write phase —
     // last, beside the callout, for the same reason: both project this frame's final pose.
     this._syncTrendStack();
+    // The plant's readouts ride the same settled camera.
+    this._syncPlantLabels();
     this._syncBraidHint();
     if (AUDIT_ON) this._auditPass();
   }
@@ -2740,7 +2982,7 @@ export class Engine {
       if (v.z > -0.1) on = false; // behind the camera
       else {
         v.applyMatrix4(this.ctx.camera.projectionMatrix);
-        const r = this.ctx.renderer.domElement.getBoundingClientRect();
+        const r = this._canvasRect();
         const x = Math.round(r.left + (v.x * 0.5 + 0.5) * r.width);
         const y = Math.round(r.top + (-v.y * 0.5 + 0.5) * r.height);
         if (x !== this._braidHintX || y !== this._braidHintY) {
@@ -2801,6 +3043,205 @@ export class Engine {
     this.trendStack.sync(t);
   }
 
+  // ---- the plant's beads ------------------------------------------------------------------------
+  /** Entering a view with the plant notes the newest global known; leaving drops every bead and
+   *  every pipe's fraction (event-time: a view switch). */
+  private _syncSupplyFlow(on: boolean): void {
+    if (on === this._supplyIn) return;
+    this._supplyIn = on;
+    this._supplyReleased.clear();
+    if (!on) {
+      this._supplyEntryOrd = null;
+      this.plant.clearBeads();
+      return;
+    }
+    const exact = useStore.getState().snapshotExact;
+    let newest = getNetwork()?.latest?.ordinal ?? null;
+    if (newest != null) for (const k of Object.keys(exact)) newest = Math.max(newest, Number(k));
+    this._supplyEntryOrd = newest;
+    this._syncPlantClock();
+  }
+
+  /** THE INPUT PORT'S CLOCK (event-time: an exact read landed, or the view was entered): the epoch
+   *  clock over the settled window — the same fold the port's own words read (`epochClock`), so the
+   *  rim and the number cannot disagree. */
+  private _syncPlantClock(): void {
+    const st = useStore.getState();
+    const snaps = getNetwork()?.globalSnapshots.slice(-POLL.maxSnapshots) ?? [];
+    const ticks = settledWindow(snaps.map((g) => ({ ordinal: g.ordinal, ts: Date.parse(g.timestamp) })), st.snapshotExact, st.exactMiss);
+    this.plant.setEpochClock(epochClock(ticks, st.snapshotExact));
+    this.plant.setFeeAt(lastFeeAt(ticks, st.snapshotExact));
+  }
+
+  /** THE BEADS LEAVE WHEN THE REAL EVENT HAPPENS (event-time: an exact read landed): each read that
+   *  arrived for a global newer than the view's entry releases its events once. Reduced motion
+   *  releases nothing — the beads stand still by not leaving, and the card's totals still count. */
+  private _releaseSupply(now: Readonly<Record<number, SnapshotExact>>, before: Readonly<Record<number, SnapshotExact>>): void {
+    const entry = this._supplyEntryOrd;
+    if (entry == null) return;
+    // Integer keys enumerate ascending, so the epochs are walked in order.
+    for (const k of Object.keys(now)) {
+      const ord = Number(k);
+      if (ord <= entry || before[ord] !== undefined || this._supplyReleased.has(ord)) continue;
+      this._supplyReleased.add(ord);
+      const e = now[ord]!;
+      // With motion the Fees port lights when a fee's bead reaches it, in that network's colour;
+      // with motion reduced no bead runs, so the port lights as the fee lands.
+      if (this._reduceMotion.matches) {
+        if (e.totalFee > 0 || (e.blocks ?? []).some((b) => b.fee > 0)) this.plant.feeLanded();
+        continue;
+      }
+      this.plant.release(supplyEvents(e, { feeNets: PLANT_FEE_NETS, metaWallets: this._metaWallets, groupOf: this._groupOf, placeOf: this._placeOf }));
+    }
+  }
+
+  /** WHO PAYS EACH FEE LINE (event-time: a supply reading landed, or none yet): the metagraph wallets
+   *  and the address→group lookup the events are attributed with, built once per reading, and the
+   *  lines of the networks with no owner wallet moved to their Community path. No reading, no wallets:
+   *  every line is then counted in Community. */
+  private _feePayers(supply: SupplyReading | null): void {
+    const h = supply?.holders ?? null;
+    if (h === this._feeHolders) return;
+    this._feeHolders = h;
+    this._metaWallets = h?.metagraphs;
+    if (h) {
+      const place = sentPlacement(h, (id) => id);
+      this._groupOf = (a) => place(a)?.group ?? "community";
+      this._placeOf = tankPlacement(h) ?? undefined; // no labels: no classification, no bus events
+    } else {
+      this._groupOf = undefined;
+      this._placeOf = undefined;
+    }
+    this.plant.setPayerless(payerlessNets(PLANT_FEE_NETS, this._metaWallets));
+  }
+
+  /** A hovered NETWORK's fee line, for the plant's hover — the one rule the filter's lit line reads
+   *  (`feeLineOfNet`). */
+  private static _feeLineHover(net: string | null): PlantId | null {
+    return feeLineOfNet(net, PLANT_FEE_NETS) as PlantId | null;
+  }
+
+  // ---- the plant's readouts ---------------------------------------------------------------------
+  /** The read tanks' shares of the ledger supply, for `SupplyView.setLevels` — the one reading
+   *  (`tankReadings`) the HUD's readouts state as numbers. Event-time. */
+  private static _plantShares(supply: SupplyReading | null): Map<PlantId, number | null> {
+    const out = new Map<PlantId, number | null>();
+    // A remainder the readings drove below zero has no level to draw: its shell stands, as unread.
+    for (const [id, r] of tankReadings(supply?.stocks ?? null, supply?.holders ?? null)) {
+      // BEFORE ANY READING no staked tank stands — Community's included (user, 2026-12-08: Foundation's
+      // staked tank "enters later than the rest, another implementation issue"): the unread fallback
+      // stood Community's as a shell from boot while every other staked tank waited for the reading,
+      // so the row arrived in two parts. Whether a staked tank stands is a reading's to say, for all
+      // of them alike.
+      if (!supply && id.slice(0, 4) === "stk.") continue;
+      out.set(id, r && !r.disagree ? r.share : null);
+    }
+    // A VESSEL IS FURNITURE (user, 2026-12-08: "does not need to wait on any data"): until the holders
+    // are read, every liquid tank stands as its empty shell, acquiring (rule 10). A staked tank stands
+    // only once a reading says it holds something, and falls in then.
+    if (!supply?.holders) for (const id of HOLDER_TANKS) if (id.slice(0, 4) === "liq." && !out.has(id)) out.set(id, null);
+    return out;
+  }
+  /** Each staked tank's unbonding share of its fill, for `SupplyView.setUnbonding` (`unbondingFractions`:
+   *  a named group's from its wallets, Community's from the queue). Event-time. No holders reading: none. */
+  private static _plantUnbonding(supply: SupplyReading | null, queue: readonly Unbonding[] | null): Map<PlantId, number | null> {
+    const out = new Map<PlantId, number | null>();
+    const h = supply?.holders;
+    if (!h) return out;
+    for (const [g, f] of Object.entries(unbondingFractions(h, queue)) as [LiquidTank, number | null][]) if ((STAKING_TANKS as readonly LiquidTank[]).includes(g)) out.set(`stk.${g as StakingTank}`, f);
+    return out;
+  }
+  /** The `#plant-labels` root and its labels by id, cached the `[data-plane]` way: re-resolved
+   *  (event-time) when the root leaves the document or its label count changes — React remounts the
+   *  layer with the view, and a new reading never adds a label, only a new tank set does. The map
+   *  is REPLACED on a rebuild, which is `PlantLabelSync`'s change signal. */
+  private _plantRootEl: HTMLElement | null = null;
+  private _plantEls: Map<LabelId, HTMLElement> = new Map();
+  private _plantElCount = -1;
+  /** The words' presence last written onto the layer (`SupplyView.wordsAlpha`). */
+  private _plantWordsA = -1;
+  /** THE CANVAS'S BOX ON THE PAGE, for the DOM placed over it late in the frame (the plant's labels and
+   *  hover card, the braid hint). The canvas is fixed at the viewport's corner and sized to it
+   *  (`.scene-canvas`), so its box moves only when the window resizes — the same assumption the camera's
+   *  aspect and the render size rest on (`onResize`). Measured then, never per frame: a
+   *  `getBoundingClientRect` after this frame's DOM writes forced a layout and allocated a DOMRect each
+   *  frame (review, 2026-12-08). */
+  private readonly _canvasBox: PlantLabelRect = { left: 0, top: 0, width: 0, height: 0 };
+  private _canvasBoxOk = false;
+  private _canvasRect(): PlantLabelRect {
+    if (!this._canvasBoxOk) {
+      const r = this.ctx.renderer.domElement.getBoundingClientRect(); // event-time: the first ask after a resize
+      const b = this._canvasBox;
+      b.left = r.left; b.top = r.top; b.width = r.width; b.height = r.height;
+      this._canvasBoxOk = true;
+    }
+    return this._canvasBox;
+  }
+  private _syncPlantLabels(): void {
+    let root = this._plantRootEl;
+    // Outside the plant's view `PlantLabels` renders nothing: no per-frame lookup for an element
+    // that is not mounted (the braid hint's guard). A root still connected is let through once, so
+    // the leave writes its `data-on="0"`.
+    if (!this._policy.show.supplyPlant && (!root || !root.isConnected)) return;
+    if (!root || !root.isConnected) {
+      root = this._plantRootEl = document.getElementById("plant-labels"); // event-time: a cache miss only, in the plant's view
+      this._plantElCount = -1;
+      this._plantWordsA = -1;
+    }
+    if (!root) return;
+    // Convention 7: the policy flag. THE WORDS ARE THE LEGEND'S (`SupplyView.wordsAlpha`): the layer
+    // takes the same presence as every word the scene draws, so it arrives in the entry's last step
+    // with them and leaves with the furniture — never a clock of its own.
+    const a = this._policy.show.supplyPlant && is3D(this.mode) ? this.plant.wordsAlpha() : 0;
+    if (a !== this._plantWordsA) { this._plantWordsA = a; root.style.opacity = String(a); }
+    const flag = a > 0 ? "1" : "0";
+    if (root.dataset.on !== flag) root.dataset.on = flag;
+    if (a <= 0) return;
+    if (root.childElementCount !== this._plantElCount) {
+      const els = new Map<LabelId, HTMLElement>(); // event-time
+      for (const el of root.querySelectorAll<HTMLElement>("[data-plant-anchor]")) els.set(el.dataset.plantAnchor as LabelId, el);
+      this._plantEls = els;
+      this._plantElCount = root.childElementCount;
+    }
+    const rect = this._canvasRect();
+    this.plantLabels.write(this.ctx.camera, rect, this.plant.labelAnchors(), this._plantEls);
+    this._anchorHoverCard(rect);
+  }
+
+  /** THE HOVER CARD STANDS OVER ITS SUBJECT, NEVER ON IT (user, 2026-12-06: "the hover popup actually
+   *  covers the subject very often"): following the pointer, the card sat on the tank under it. Over
+   *  a tank or a holder group that stands on the stage it is pinned just above that subject's top
+   *  (`SupplyView.calloutAnchor`, layout data); a pipe and the ports keep the pointer's place. The
+   *  Tooltip skips its own placement while `data-anchored` is "1". */
+  private _hoverCardEl: HTMLElement | null = null;
+  private readonly _hoverAt = new THREE.Vector3();
+  /** Where the hover card was last written (px): an unchanged place writes no style (rule 5's idle skip). */
+  private _hoverX = NaN;
+  private _hoverY = NaN;
+  private _anchorHoverCard(r: PlantLabelRect): void {
+    const hov = useStore.getState().hover;
+    const id = hov?.kind === "plant" ? hov.plant ?? null : null;
+    let el = this._hoverCardEl;
+    if (id == null && (!el || !el.isConnected)) return;
+    if (!el || !el.isConnected) {
+      el = this._hoverCardEl = document.getElementById("tooltip"); // event-time: a cache miss only
+      this._hoverX = this._hoverY = NaN;
+    }
+    if (!el) return;
+    const v = this._hoverAt;
+    const on = id != null && id !== "deck" && this.plant.calloutAnchor(id, v);
+    if (on) {
+      v.project(this.ctx.camera);
+      const x = r.left + (v.x * 0.5 + 0.5) * r.width, y = r.top + (-v.y * 0.5 + 0.5) * r.height;
+      if (x !== this._hoverX || el.dataset.anchored !== "1") el.style.left = x + "px";
+      if (y !== this._hoverY || el.dataset.anchored !== "1") el.style.top = y + "px";
+      this._hoverX = x;
+      this._hoverY = y;
+    }
+    const flag = on ? "1" : "0";
+    if (el.dataset.anchored !== flag) el.dataset.anchored = flag;
+  }
+
   // The `[data-plane]` anchors, cached per network id. React mounts a plane a COMMIT after the store
   // change that asks for it and remounts the set when the roster moves, so the cache re-resolves
   // whenever its element has left the document — the `#callout` getElementById discipline, one level
@@ -2856,6 +3297,7 @@ export class Engine {
     if (useStore.getState().cameraFlying) useStore.getState().setCameraFlying(false);
     this.stats?.dom.remove();
     this.trends.dispose();
+    this.plant.dispose();
     this.ledger.dispose(); // the chamber's pools (two block tiers, the marks) go with the engine
     this.devTune.dispose();
     this.unsub.forEach((u) => u());

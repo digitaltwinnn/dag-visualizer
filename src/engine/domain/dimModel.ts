@@ -266,6 +266,12 @@ export const FOCUS_ROWS: Readonly<Record<View3D, Readonly<FocusRow>>> = {
   // practice but required to compile — ledger's row COPIED VERBATIM as the starting point
   // (2026-09-18), same as sceneRig's trend row.
   trend: { dim: 0.67, hide: 0, elem: 0, back: 0.55, boost: 0.7, grow: 0.24, rest: 0.45 },
+  // supply: no shared nodes reach this view either (the fleet parks) — trend's row, with the
+  // plant's own `back`: under a hovered or committed container every other tank and pipe keeps
+  // 1 − back of its presence (0.55 kept → 0.7 stepped back, 2026-12-05: at 0.55 kept the glass
+  // barely moved and "dimming the others" did not read; 0.7 → 0.85 the same day, user: "when hover,
+  // make the dim effect stronger").
+  supply: { dim: 0.67, hide: 0, elem: 0, back: 0.85, boost: 0.7, grow: 0.24, rest: 0.45 },
 };
 
 // Measured, not guessed (2026-09-01): the bar rests at 0.12 and the ledger's boost is 0.7, so a

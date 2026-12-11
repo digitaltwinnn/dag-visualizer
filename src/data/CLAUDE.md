@@ -187,7 +187,7 @@ reads deep for a data block. **A data block the decoder cannot read is UNREAD** 
 review M3, 2026-11-09; `snapshot-exact-v11`): its snapshot's `dataTxCount` is absent (unknown), so
 every sum of data updates and the register switch's data-block count read that tick as unread, never
 a 0. **Each data block also carries who submitted it** (`DataBlockSummary.submitters`,
-`snapshot-exact-v12`; see "Who submits the data" below).
+`snapshot-exact-v12`; v13 added the mint, decoded from rewards; v14 the staking events and the epoch; v15 the validators rewarded by address (`mint.validatorRewards`); v16 leaves an unstake's reward payout out of the mint; v17 classes the validators by the previous snapshot's signers and lists the payouts and the unlocks; see "Who submits the data" below).
 
 **A block's parents come only from a FULL READ** of the snapshot that accepted it
 (`blockReads.ts`, `components/BlockReadsBridge.tsx`): one read per block-bearing snapshot in the
@@ -321,6 +321,118 @@ backend and the chain holds the tamper-proof roots. So the decoder surfaces deco
 and the card shows "Data updates: N". This is structural, not per-network: probed across all anchoring
 channels over 12 live ticks, zero undecodable entries and three distinct payload shapes all rendering
 honestly through the same generic extraction.
+
+## The supply
+
+The Supply view's reads, each a pure module with its colocated test (the server halves are in
+`app/api/CLAUDE.md`). Amounts are $DAG throughout.
+
+- **The stocks** (`supplyStocks.ts`): ledger, total, circulated and delegated supply, one reading dated
+  `at` (its ledger part `ledgerAt`), and the one cut into Liquid, Staked and Locked. **`tankReadings` is the ONE source of every
+  tank's amount, share and bound** — the scene's levels, the readouts, the explorer rows and the cards all
+  read it, so none can state a figure another does not. **A reading is two passes of different ages**
+  (2026-12-03): the ledger part (`ledger`, `delegated`, `excess`, dated `ledgerAt`) is read every
+  10 minutes off a rate-limited path by the sampler and stored, total and circulated (dated `at`) every window; `excess` is HELD from
+  the ledger's own pass (ledger − that pass's total, never `ledgerOld − totalNew`), shares divide by the
+  held ledger, and Σ planes may exceed it by the mint since `ledgerAt` — expected, never a mismatch.
+  **The excess is NOT Locked** (read in Tessellation v3.6.2, 2026-12-09): `rewards-info`'s ledger counts
+  every balance, the locked set's included, and the pending withdrawals' rewards and the allow-spend escrow,
+  where `/dag/total-supply` leaves the locked set out and counts no pending reward. So **Locked is the
+  locked set's own balances** — the holder pass's exact reads (`HolderPartition.locked`, `lockedHoldings`)
+  — and the rest of the excess (the unbonding queue's rewards, beside their principal, and ~5.6K of escrow
+  and the locked set's token locks) is **Staked**, Community's remainder taking it (`stockPlanes`). Until
+  the locked set is read Locked is unread and Staked a floor; the Supply card, the vitals' cut and the
+  note state no cut until then. 2026-12-09: Locked 81.25M (2.0%), the excess 83.15M. **The locked set's
+  balances beyond the excess are a DISAGREEMENT, stated** (`StockPlanes.lockedOver`, review 2026-12-09):
+  Staked takes none of the excess, the three parts would overrun the ledger, so `tankReadings` marks Locked
+  and the staked remainder `disagree` and the Supply card and the band's Supply cell draw no cut — every
+  surface in the one wording, `DISAGREE_WORDS` ("readings disagree"). A floor plane is never disagreed
+  with: `partitionHolders` states no `stakedMismatch` against one (a floor cannot be exceeded).
+  `newerStocks` takes each part only when newer, so a held or older answer moves no level; the band's
+  Supply cell is dated by `ledgerAt`, the time of the figure it shows.
+- **Who holds it** (`holderGroups.ts`, `partitionHolders`): one wallet, ONE group, the first source that
+  names it — the protocol's locked set (no group, Locked stands outside) → the protocol's own team list
+  (`TEAM_WALLETS`, with `PROTOCOL_WALLET` and `STARDUST_WALLET` named) → a listed metagraph's owner or
+  staking wallet → its one DAGScan label (Exchanges; Team Foundation and Bridge, both Team's containers — the bridge by the user's statement, 2026-12-05; "Data Pool Distribution" and "Softnode Reward Distribution", the reward pools' payout wallets, the Treasury container — user, 2026-12-09) → Community, the REMAINDER,
+  so every $DAG is counted once. A wallet whose read failed is left out and counted `unread`, so its tank
+  is a floor; a tank none of whose wallets was read is not read; with the labels unavailable no label is
+  trusted and those tanks fold into Community and leave the stage. **Community's ADDRESSES**
+  (`communityAddresses`, user 2026-12-07): DAGScan's holder count (frozen wallets left out) less every
+  group wallet that holds $DAG (a labelled one always — DAGScan's search returned it as a holder) and
+  the locked wallets holding $DAG, by balance, past DAGScan's frozen ones; an unread, unlabelled
+  group wallet makes it "at most". 30,165 on 2026-12-07.
+- **The live window** (`supplyWindow.ts`): `foldWindow` over the buffered globals and their exact reads
+  gives minted (total and by class), burned (snapshot fees and transfer fees) and net; **`useSupplyWindow`
+  (`components/`) is the one derivation** every window reader takes — the fees by line (`feeLines`)
+  included, which a held fee line's facts read. **The window is WHOLE EPOCHS** (user, 2026-12-07: "ensure that the comparison
+  is valid and take into account they operate at different cadences"): the mint lands once an epoch, on
+  the first global of the next (measured: every sixth global, 166 $DAG), the fees in nearly every global,
+  so a window cut anywhere held 8 or 9 mints against the same fees. `epochSpan` cuts it at the mints —
+  open on the oldest mint-carrying read (its amounts left out: they arrived before the span), closed on
+  the newest — and `foldSpan` / `spanRates` give the totals, the "since" and the rates over that one span,
+  so every surface compares the mint and the fees over the same globals. No span before a second mint. SUMS over reads that did not all land are floors (`complete`); a quantity DERIVED from
+  two sums is bare with `windowNote`'s "N of M snapshots read". `windowAmount` is the card wording's one
+  rule for an absent, zero or floor amount.
+- **Events** (`supplyEvents.ts`): what a global's exact read releases on the plant's pipes — the mint on
+  the header and its drops, each listed network's snapshot fees on its fee line (`feesByLine`; an unlisted chain's
+  fee rides NO line since 2026-12-10 — the plant lays none, user: "its not active" — and counts only in the burn
+  header's whole burn and `monthRemoved`), the transfers' fees, each crossing's source group (`transferSource` — for the RAW records; the bus it rode left the plant on 2026-12-05), the staking events
+  (locks, collateral, delegations, withdrawals, and up the payout valve each UNLOCK — the snapshot's
+  `TokenUnlock` — and each unstake's reward payment, `exact.payouts`), the burn on the burn header. Fees are paid by the
+  network's owner wallet and credited to NO address (read in Tessellation v3.6.2, 2026-12-03:
+  `GlobalSnapshotStateChannelEventsProcessor.process` subtracts `head.fee` from the Owner message's
+  address and nothing adds it anywhere; `BlockAcceptanceLogic.processBalances` debits a transfer's
+  amount and fee from the source and credits only the amount). Total supply is a sum over balances,
+  token locks and stake rewards (`AddressService.calculateTotalSupply`), so a fee lowers it by the
+  fee. There is no burn wallet and no burn operation: "burned" here means exactly that debit.
+- **Transfers** (`supplyTransfers.ts`, `classifyTransfers`): a transfer between two groups CROSSES (counted
+  for the records and the cards; nothing in the plant draws it since 2026-12-05); inside one group it is "moved within"; into a locked wallet it is `toLocked`;
+  with no placement nothing is classified, never a Community guess.
+- **Staking** (`supplyStaking.ts`; `unbonding.ts`): the live window's epochs and their measured length,
+  which time Issued's epoch clock (the window's per-group staking lines left the Holders card with
+  their fold, user 2026-12-07: "Remove 'live window' and related staking activity", and the queue's
+  next payouts the same day: "users can go to dagscan.io … my focus is on 3d viz"). A withdrawal's amount is never in the snapshot — it is the
+  unbonding queue's, matched by `withdrawalAmount` on its SOURCE AND THE CARRYING GLOBAL'S EPOCH: the
+  protocol tags an accepted withdrawal with the current epoch and releases it `WITHDRAWAL_TIME_LIMIT`
+  (27,914 on mainnet) later, which is DAGScan's `releaseEpoch` — so the entry is the source's with
+  `endEpoch − 27,914 = epoch` (Tessellation v3.6.2, `unbonding.ts`'s header has the lines). The queue's
+  `acceptedOrdinal` is NOT the withdrawal's global: the protocol fills it with the stake RECORD's
+  `createdAt` (sample: global 7366761 carries the entry whose `acceptedOrdinal` is 7366759). No epoch, no
+  entry, or several entries of one source in one epoch is "amount not known", never a pick. What was PAID is the
+  snapshots' own record, never the queue's (user, 2026-12-05: "always go for exact and correct figures,
+  never infer"): an unlock is stated as an unlock — the protocol emits one for an ended unstake and for a
+  plain lock reaching its unlock epoch alike, and nothing joins it to a reward payment by guess.
+- **The last 30 days** (`supplyMonth.ts`; read server-side by `app/api/supply/month.ts`, served as
+  `/api/live/supply`'s `month`): the Issued and removed card, its callout and the vitals' Inflation read
+  ONLY this (user, 2026-12-07: "if we know exact across 30 days, use that … skip the entire short-term
+  numbers"). The epochs are exact (`to.epoch − from.epoch`, the last global before each hour edge);
+  ISSUED is those epochs under the protocol's rule, `MINT_RATE / EPOCHS_PER_YEAR` of the ledger each,
+  compounded back from the ledger read (`monthIssued`; the route serves that read no older than a day,
+  `LEDGER_MAX_AGE_MS`) — FROM THE EPOCH THE LEDGER FIGURE STANDS AT (`SupplyStocks.ledgerEpoch`, user
+  2026-12-10: the sampler stores the global `/dag/total-supply` answered at with the reading, the route
+  resolves its epoch from the block explorer and attaches it; placing a 10-minute-old reading at the TIP
+  epoch understated 30 days' issue by ~210 $DAG), else from `tipEpoch` while no epoch is served — the rule
+  verified exact on a decoded epoch (166.40171 $DAG minted against 166.40166), since the store keeps no
+  mint and no upstream serves a past supply; its split is `MINT_SPLIT`. The epoch count is exact and the
+  amount is BY THE RULE: the ledger dips below the 2% curve (fees, a withdrawal's dropped rewards), so
+  compounding back reads each earlier base a little low — measured 327 $DAG under the decoded mints over
+  30 days (0.005%), inherent, accepted. REMOVED is History's stored fees over the same 720 hours, exact per
+  snapshot (`monthRemoved`), a floor said with the hours read when `measured < hours`.
+  `monthInflation` annualises the mint at the span's measured epoch pace less its fees per measured hour
+  — the fees paid IN the measured hours (`measuredFees`) over their count, so a partly read hour adds to
+  neither.
+  The dagexplorer serves a 90-day fee total only, and L0 no past supply, so this is the one source.
+- **A node's wallet** (`nodeAddress.ts`, SERVER-ONLY, it hashes with `node:crypto`): the address derived from
+  a peer id by the protocol's key → address rule. The gate it passed: 32 of the mint fixture's 35 validator
+  recipients are derived addresses of registry nodes (in the review report, not a repo test). The route
+  ships the result (`wallets`); the client matches recipients through `manifoldRows.ts`.
+- **The exact read's cache key** is `snapshot-exact-v17` (`app/api/snapshot/cachedExact.ts` carries the
+  literal and the history): v13 added the mint, v14 the staking events and the global's epoch, v15 the
+  validators rewarded by address, v16 an unstake's accrued rewards — paid through the same `rewards` list
+  when its waiting period ends, minted when they accrued — left out of the mint, v17 the protocol's own rule: the validators an epoch's mint rewards are the signers of the
+  PREVIOUS snapshot (one more read, for a snapshot that carries a mint), every other non-reserved entry is an
+  unstake's reward payment (`payouts`), and the $DAG unlocks are listed (`staking.unlocks`) (`decodeRewards.ts`'s
+  header has the protocol reading and the two stated limits). Each bump also moves `exactRow.test.ts`'s pin.
 
 ## Who submits the data
 

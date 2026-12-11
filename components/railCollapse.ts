@@ -2,6 +2,7 @@ import type { BlockSel, DataBlockSel, PickDescriptor, MetaSnapSel, TickNetSel } 
 import type { CohortSel, CompositionSel } from "@/src/engine/domain/focusLadder";
 import type { Mode } from "@/src/store/store";
 import type { LedgerRegister } from "@/src/store/mode";
+import type { BracketId, PartId } from "@/src/engine/domain/plantLayout";
 import { hoverKeyOf } from "@/src/data/hoverSubject";
 import { isSubjectSlot } from "@/components/railCards";
 
@@ -24,6 +25,9 @@ export interface LaneCollapseState {
   focusId: string | null;
   /** `store.railCollapse`. */
   overrides: Readonly<Record<string, boolean | undefined>>;
+  /** The view's entry rest card (`entryRestOf`): the top card of a lane that has no note — set only
+   *  for a view with no AI note, so a view that has one is entered on it as before. */
+  rest?: string | null;
 }
 
 /** The card open by default: the focus, else (nothing focusable) the first present lane card. */
@@ -77,7 +81,7 @@ export function overridesOnSelection(s: Pick<LaneCollapseState, "overrides">): R
  *  the arrival's re-derive can shuffle the focus under an unchanged pile — except when the departing
  *  box was no subject card — read off the overrides, an open pin on a non-subject slot — where
  *  nothing is pinned (review I1: pinning every subject card folded beside an unpinned note left no
- *  box). Absent slots keep no pin either way (2026-10-18: a late
+ *  box). A view with no note at all rests on its top card instead (`LaneCollapseState.rest`). Absent slots keep no pin either way (2026-10-18: a late
  *  live tick pinned shut stayed shut). */
 export function overridesOnViewEntry(s: LaneCollapseState): Record<string, boolean | null> {
   const cleared = overridesOnSelection(s);
@@ -86,6 +90,9 @@ export function overridesOnViewEntry(s: LaneCollapseState): Record<string, boole
   const subjects = s.lane.filter((id) => isSubjectSlot(id) && s.present(id));
   const note = s.lane.find((id) => !isSubjectSlot(id) && s.present(id));
   if (note != null) return { ...cleared, [note]: false, ...Object.fromEntries(subjects.map((id) => [id, true])) };
+  // A lane with no note is entered on its REST card, the view's top card (the Supply view's Supply
+  // card): pinned open, the carried subject cards folded to their entries.
+  if (s.rest != null && s.present(s.rest)) return { ...cleared, [s.rest]: false, ...Object.fromEntries(subjects.filter((id) => id !== s.rest).map((id) => [id, true])) };
   // The departing box was the note (its open pin, `false`, stands on a non-subject slot) and this
   // lane has none: pin nothing (I1).
   if (Object.entries(s.overrides).some(([id, v]) => v === false && !isSubjectSlot(id))) return cleared;
@@ -187,6 +194,9 @@ export interface SelectionKeyState {
   /** The Snapshots view's register (2026-11-08): a switch is a new moment, so a hand-opened box in
    *  one register does not hold the next register's own card folded. Optional likewise. */
   ledgerRegister?: LedgerRegister;
+  /** The Supply view's committed plant — a bracket and the part inside it. Optional likewise. */
+  plantBracket?: BracketId | null;
+  plantPart?: PartId | null;
 }
 
 /** THE SELECTION MOMENT — when this key changes, the rail's +/− overrides are dropped (after a view
@@ -245,5 +255,10 @@ export function railSelectionKey(s: SelectionKeyState): string {
     // THE REGISTER (user, 2026-11-08: entering Transaction blocks showed the Global snapshot card
     // where the block's was due): a switch is a new moment — the register seats its own box.
     s.ledgerRegister ?? "",
+    // THE PLANT'S TWO RUNGS (2026-12-02, fix round 1 — the live check found two boxes): a bracket or a
+    // part commit is a moment like any other. Missing, the Supply view's entry pin (its rest card held
+    // open, `overridesOnViewEntry`) survived the commit and the committed rung's card opened beside it.
+    s.plantBracket ?? "",
+    s.plantPart ?? "",
   ].join("§");
 }
