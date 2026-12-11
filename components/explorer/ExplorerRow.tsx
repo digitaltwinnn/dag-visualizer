@@ -159,7 +159,9 @@ export default function ExplorerRow({
         // phone, a third under the floor with 2px between them (test pass, 2026-10-03).
         "nb-row group grid items-center gap-x-[5px] w-[calc(100%+12px)] -mx-1.5 pl-1.5 pr-2.5 py-1 touch:min-h-11 rounded-[5px] text-left text-body",
         "border border-transparent bg-transparent transition-[background] duration-150",
-        onClick && "cursor-pointer hover:bg-wash-hover",
+        // A plain row is still a row, never text (user, 2026-12-11: Supply's inside rows were "selectable like
+        // text"): a button is unselectable by default, a div is not.
+        onClick ? "cursor-pointer hover:bg-wash-hover" : "cursor-default select-none",
         "focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)] focus-visible:outline-offset-[-2px]",
         on && selectedRow(true),
         faint && !on && "opacity-65",
