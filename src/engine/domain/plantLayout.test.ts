@@ -939,6 +939,19 @@ describe("the tall arrangement (a phone)", () => {
       expect(s.at[0]).toBe(own.x);
     }
   });
+  it("a wide column whose staked tank can leave the stage names a place under the staked header; the stack's signs none", () => {
+    for (const s of W.signs) {
+      const t = s.name === "locked" ? null : (s.name.startsWith("liq.") ? s.name.slice(4) : s.name);
+      if (t != null && (STAKING_TANKS as readonly string[]).includes(t)) {
+        expect(s.bare?.tank).toBe(`stk.${t}`);
+        expect(s.bare!.at).toEqual([s.at[0], STAKED_HEADER_Y - SIGN_PLACE.bare, s.at[2]]);
+        // Nearer its liquid tank than the staked row's place, and under the header, never on it.
+        expect(s.bare!.at[1]).toBeGreaterThan(s.at[1]);
+        expect(s.bare!.at[1]).toBeLessThan(STAKED_HEADER_Y);
+      } else expect(s.bare).toBeUndefined();
+    }
+    for (const s of T.signs) expect(s.bare).toBeUndefined();
+  });
   it("a pipe meets a tank's face at its middle, else at SIDE_PORT's low or high (the phone's sides, the wide staked stub)", () => {
     expect(SIDE_PORT.low).toBeLessThan(SIDE_PORT.mid);
     expect(SIDE_PORT.mid).toBeLessThan(SIDE_PORT.high);

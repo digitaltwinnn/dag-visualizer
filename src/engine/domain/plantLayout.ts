@@ -116,7 +116,13 @@ export type PlantLayout = {
 
 /** ONE SIGN: whose name it is (`plantSceneName` draws it), where it stands, and the edge its words are set
  *  against — centred under a column's tags, or, on a phone, against `at` on its right, beside the tank. */
-export type PlantSign = { name: HolderGroup | PartId | "locked"; at: Vec3; align: "center" | "right" };
+export type PlantSign = { name: HolderGroup | PartId | "locked"; at: Vec3; align: "center" | "right"; bare?: SignBare };
+/** WHERE A WIDE COLUMN'S SIGN STANDS WHILE ITS STAKED TANK IS OFF THE STAGE (user, 2026-12-11: Treasury's
+ *  and Stardust's names stood under the empty staked row, far from their tanks): `tank`, the column's
+ *  staked tank (`tankOnStage` says whether it stands), and `at`, the place right under the staked row's
+ *  header, the nearest to its liquid tag the line leaves room for. The view moves the sign when the shown
+ *  set changes; the camera's fit and the frame keep `at`, the lower place, so neither moves with it. */
+export type SignBare = { tank: PlantId; at: Vec3 };
 /** The tank a sign names: a container's own id, Locked, or a group's liquid tank. */
 export const signTank = (name: PlantSign["name"]): PlantId =>
   ((GROUPS as readonly string[]).includes(name) ? `liq.${name}` : name) as PlantId;
@@ -129,8 +135,9 @@ export const signTank = (name: PlantSign["name"]): PlantId =>
 export type PlantArrangement = "wide" | "tall";
 /** The arrangement a screen tier takes: the tall plant on a phone, the wide one everywhere else. */
 export const plantArrangement = (tier: "phone" | "tablet" | "desktop"): PlantArrangement => (tier === "phone" ? "tall" : "wide");
-/** How far under the lowest tag a column's sign stands (its middle). */
-export const SIGN_PLACE = { drop: 1.0 } as const;
+/** How far under the lowest tag a column's sign stands (its middle), and how far under the staked row's
+ *  header a column's sign stands (its middle) while its staked tank is off the stage (`SignBare`). */
+export const SIGN_PLACE = { drop: 1.0, bare: 0.5 } as const;
 /** EACH TANK'S PANEL (user, 2026-12-06: "add a front panel to each place to show the amount +
  *  percentage in 3d scene? Phone and normal mode" — on the base's front): a tag hanging from the
  *  front edge of the tank's base, `h` tall (world), as wide as the tank. The column signs stand under it.
@@ -1081,14 +1088,17 @@ function placeWide(feeNets: readonly string[]): Placement {
   // Exchanges, Exchanges' over Locked, Locked's at the signs' row): under the staked row it would name
   // Locked's tank.
   const stackSignY = (row: StackTank) => signY + (stackY(row) - STK_Y);
+  // A column whose staked tank is off the stage takes its sign up under the staked row's header.
+  const bareOf = (t: LiquidTank): SignBare | undefined =>
+    (STAKING_TANKS as readonly LiquidTank[]).includes(t) ? { tank: `stk.${t as StakingTank}`, at: [LIQ_X[t], STAKED_HEADER_Y - SIGN_PLACE.bare, front] } : undefined;
   for (const g of GROUPS) {
     const cols = cardPartsOf(g, feeNets);
     if (cols.length) for (const c of cols) {
       const t = tailOf(c) as LiquidTank;
-      signs.push({ name: c, at: [LIQ_X[t], t === "bridge" ? stackSignY("bridge") : signY, front], align: "center" });
+      signs.push(t === "bridge" ? { name: c, at: [LIQ_X[t], stackSignY("bridge"), front], align: "center" } : { name: c, at: [LIQ_X[t], signY, front], align: "center", bare: bareOf(t) });
     }
     else if (g === "exchanges") signs.push({ name: g, at: [LIQ_X.exchanges, stackSignY("exchanges"), front], align: "center" });
-    else signs.push({ name: g, at: [LIQ_X[g as LiquidTank], signY, front], align: "center" });
+    else signs.push({ name: g, at: [LIQ_X[g as LiquidTank], signY, front], align: "center", bare: bareOf(g as LiquidTank) });
   }
   signs.push({ name: "locked", at: [LIQ_X.exchanges, stackSignY("locked"), front], align: "center" });
 

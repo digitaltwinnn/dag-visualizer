@@ -89,7 +89,7 @@ import { easeToward, easeUnit, plantEmphasis, type PlantUnit } from "../../domai
 import { signHeight, flowFrameBox, holderFitBox, plantFitBox, type FitBox } from "../../domain/plantFit";
 import {
   FILM_MIN, IO_PORT, rideEnd, entryStarts, containerStakeOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, stubStands, tankOnStage, valveTankOf,
-  type BracketFrame, type PlantSide, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type Terminal,
+  type BracketFrame, type PlantSide, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type PlantSign, type RideId, type Terminal,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
@@ -182,6 +182,8 @@ export class SupplyView implements SceneView {
   /** The plant's words in the scene: each column's name under it, the staked tanks' locks, the tanks'
    *  panels, the ports' names and their clocks. */
   private _signs: THREE.Mesh[] = [];
+  /** The wide plant's column signs that move up while their staked tank is off the stage (`SignBare`). */
+  private readonly _columnSigns: { mesh: THREE.Mesh; sign: PlantSign }[] = [];
   /** The flow's dotted frame (`FLOW_FRAME_LOOK`), built per layout; null before one. */
   private _frameLine: THREE.Line | null = null;
   private _readings: ReadonlyMap<PlantId, TankReading | null> = new Map();
@@ -338,7 +340,13 @@ export class SupplyView implements SceneView {
     // THE SIGNS (user, 2026-12-04): each column's name stands under its staked tags, centred on its
     // tanks — Team's columns by their containers' names — text in the scene, not over it. No row is
     // named. Furniture: never picked, never emphasised.
-    for (const sg of L.signs) this._signs.push(makeSign(this._colors, plantSceneName(sg.name), sg.at[0], sg.at[1], sg.at[2], signHeight(L.arrangement), sg.align));
+    this._columnSigns.length = 0;
+    for (const sg of L.signs) {
+      const mesh = makeSign(this._colors, plantSceneName(sg.name), sg.at[0], sg.at[1], sg.at[2], signHeight(L.arrangement), sg.align);
+      this._signs.push(mesh);
+      // A column's sign rises under the staked header while its staked tank is off the stage (`setLevels`).
+      if (sg.bare) this._columnSigns.push({ mesh, sign: sg });
+    }
     // EACH STAKED TANK'S LOCK stands beside it (`PlantLayout.locks`; user, 2026-12-08: no "Liquid" /
     // "Staked" words, and the lock "large and next to the container"), shown with its tank.
     for (const [id, at] of L.locks) {
@@ -572,6 +580,12 @@ export class SupplyView implements SceneView {
     }
     // The staked row's header and stubs reach only the tanks that stand (`stubStands`).
     const stands = (id: PlantId): boolean => tankOnStage(id, shares.get(id));
+    // A COLUMN'S NAME STAYS NEAR ITS TANK (user, 2026-12-11): with its staked tank off the stage it stands
+    // under the staked header instead of under the empty staked row.
+    for (const { mesh, sign } of this._columnSigns) {
+      const at = sign.bare && !stands(sign.bare.tank) ? sign.bare.at : sign.at;
+      mesh.position.y = at[1];
+    }
     for (const st of this._pipework.pieces) {
       if (st.always) continue;
       const on = stubStands(st, stands);
