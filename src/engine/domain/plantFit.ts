@@ -125,26 +125,31 @@ export function plantFitBox(L: PlantLayout): FitBox | null {
 
 /** THE BOX THE CAMERA FITS FOR A HOLDER (user, 2026-12-07: "when we navigate holders, focus the camera on
  *  the container"): ACROSS, the holder's standing tanks — a container's liquid tank and its stake, a
- *  group's, the tanks its emphasis lights (`tankOfSubject`); UP, both rows' whole height, every standing
- *  tank's, so every holder is framed at one zoom (a holder with no stake is not brought closer) and stepping
- *  holder to holder slides along the plant. On a phone's TALL plant a holder is one ROW: UP its own tanks'
- *  height down to its hanging tag, ACROSS its name, its liquid tank and the staked column (whether a stake
- *  stands), so every row is framed at one zoom. `shown` says which tanks stand. Null for a holder with
- *  no tank on the stage. */
+ *  group's, the tanks its emphasis lights (`tankOfSubject`); UP, the FLOW'S two rows' whole height, every
+ *  standing tank's outside the stack, so every holder is framed at one zoom (a holder with no stake is not
+ *  brought closer) and stepping holder to holder slides along the plant. A STACK tank (the Bridge's,
+ *  Exchanges', Locked — three rows in one column since 2026-12-11) takes that same height centred on its own
+ *  tank, so it is framed at the one zoom too and sits in the middle of the frame (the stack's whole height
+ *  would frame every holder a row wider — user: "it used to zoom into each container"). On a phone's TALL
+ *  plant a holder is one ROW: UP its own tanks' height down to its hanging tag, ACROSS its name, its liquid
+ *  tank and the staked column (whether a stake stands), so every row is framed at one zoom. `shown` says
+ *  which tanks stand. Null for a holder with no tank on the stage. */
 export function holderFitBox(L: PlantLayout, holder: PlantId, shown: (id: PlantId) => boolean): FitBox | null {
   const tall = L.arrangement === "tall";
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-  let n = 0;
+  let n = 0, flowLo = Infinity, flowHi = -Infinity, ownLo = Infinity, ownHi = -Infinity;
   for (const s of L.tanks) {
     if (!shown(s.id)) continue;
     const rb = (s.w / 2) * TANK_BASE.over;
     const own = tankOfSubject(s.id as PartId, holder);
-    if (!tall || own) {
+    if (tall ? own : !inStack(s.id)) {
       const tag = tall ? L.tags.get(s.id) : undefined;
       min[1] = Math.min(min[1], s.y - TANK_BASE.h, tag ? tag[1] - L.tagH : Infinity);
       max[1] = Math.max(max[1], s.y + s.h);
     }
+    if (!tall && !inStack(s.id)) { flowLo = Math.min(flowLo, s.y - TANK_BASE.h); flowHi = Math.max(flowHi, s.y + s.h); }
     if (!own) continue;
+    ownLo = Math.min(ownLo, s.y - TANK_BASE.h); ownHi = Math.max(ownHi, s.y + s.h);
     // The phone's names stand beside the liquid tank (and Locked's), to its left: the frame keeps them.
     min[0] = Math.min(min[0], s.x - rb - (tall && s.plane !== "staked" ? FIT_WORDS.nameTall : 0)); min[2] = Math.min(min[2], s.z - rb);
     max[0] = Math.max(max[0], s.x + rb); max[2] = Math.max(max[2], s.z + rb);
@@ -152,5 +157,10 @@ export function holderFitBox(L: PlantLayout, holder: PlantId, shown: (id: PlantI
   }
   // On a phone every row is framed at one zoom: across, the staked column too, whether its tank stands.
   if (tall && n > 0) for (const s of L.tanks) max[0] = Math.max(max[0], s.x + (s.w / 2) * TANK_BASE.over);
+  // A wide stack tank: the flow's height, centred on its own tank (its own height with no flow standing).
+  if (!tall && n > 0 && inStack(holder)) {
+    const span = Number.isFinite(flowHi - flowLo) ? flowHi - flowLo : ownHi - ownLo, mid = (ownLo + ownHi) / 2;
+    min[1] = mid - span / 2; max[1] = mid + span / 2;
+  }
   return n > 0 ? { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] } : null;
 }

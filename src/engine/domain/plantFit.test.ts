@@ -125,11 +125,23 @@ describe("holderFitBox — a holder's box for the camera", () => {
     expect(holderFitBox(L, "exchanges", (id) => id !== "liq.exchanges")).toBeNull();
     expect(holderFitBox(L, "liq.treasury", () => false)).toBeNull();
   });
-  it("wide: across the container's own tanks, up every standing tank's height (one zoom for every holder)", () => {
+  it("wide: across the container's own tanks, up the FLOW's two rows' height (one zoom for every holder); a stack tank takes that height centred on itself (2026-12-11)", () => {
     const L = layoutPlant(["dor"], "wide");
     const tr = holderFitBox(L, "liq.treasury", all)!, com = holderFitBox(L, "community", all)!;
     expect(tr.min[1]).toBe(com.min[1]);
     expect(tr.max[1]).toBe(com.max[1]);
+    // The flow's two rows, not the stack's three: the Bridge's rim stands above the box.
+    const br = L.tanks.find((t) => t.id === "liq.bridge")!, stkC = L.tanks.find((t) => t.id === "stk.community")!;
+    expect(tr.max[1]).toBeLessThan(br.y + br.h);
+    expect(tr.min[1]).toBe(stkC.y - TANK_BASE.h);
+    // Each stack tank: the same height, centred on its own tank, across its own column alone.
+    for (const id of ["liq.bridge", "liq.exchanges", "locked"] as const) {
+      const t = L.tanks.find((x) => x.id === id)!, box = holderFitBox(L, id === "locked" ? "locked" : id === "liq.exchanges" ? "exchanges" : id, all)!;
+      expect(box.max[1] - box.min[1]).toBeCloseTo(tr.max[1] - tr.min[1]);
+      expect((box.min[1] + box.max[1]) / 2).toBeCloseTo(t.y - TANK_BASE.h + (t.h + TANK_BASE.h) / 2);
+      expect(box.min[0]).toBeCloseTo(t.x - (t.w / 2) * TANK_BASE.over);
+      expect(box.max[0]).toBeCloseTo(t.x + (t.w / 2) * TANK_BASE.over);
+    }
     const liq = L.tanks.find((t) => t.id === "liq.treasury")!, stk = L.tanks.find((t) => t.id === "stk.treasury")!;
     expect(inside(tr, liq.x, liq.y + liq.h, liq.z)).toBe(true);
     expect(inside(tr, stk.x, stk.y - TANK_BASE.h, stk.z)).toBe(true);
