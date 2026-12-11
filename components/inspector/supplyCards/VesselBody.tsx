@@ -11,7 +11,7 @@ import { bracketHoldings, bracketTanks, groupStaked, exchangeRows, lockedWallets
 import { communityAddresses, type HolderPartition } from "@/src/data/holderGroups";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
 import { DISAGREE_WORDS, boundWords, sharePercent, tankReadings, type TankReading } from "@/src/data/supplyStocks";
-import { containerStakeOf, tailOf, type PlantId } from "@/src/engine/domain/plantLayout";
+import { tailOf, type PlantId } from "@/src/engine/domain/plantLayout";
 import { dagAmount, percentWords } from "@/src/util/format";
 
 // THE HOLDERS CARD'S BODY (2026-12-02; design 3A, user 2026-12-07, in the brainstorming companion — "clean
@@ -29,7 +29,9 @@ import { dagAmount, percentWords } from "@/src/util/format";
 //     the table's place: DAGScan's holder count less every address a group or Locked holds,
 //     `communityAddresses`), then STAKED, headed by
 //     the amount staked — its standing stake and, on Community, the unbonding queue; the two headings are
-//     the split bar's words (user, 2026-12-10);
+//     the split bar's words (user, 2026-12-10). STAKED STANDS ON EVERY CARD (user, 2026-12-11: "Always show
+//     staked section in the holders card, just use the 0 option"): a holder with no staked tank — Exchanges,
+//     Locked — states its wallets' measured stake, or a zero, as "Nothing staked";
 //   · DAGScan named ONCE, at the foot, as its website (`SourceCredit` — "just once at the bottom").
 // Every amount comes from `tankReadings`, the one reading the plant's levels, labels and explorer rows
 // are drawn from, and every breakdown from the one partition (`src/data/holderCards.ts`), so the card
@@ -59,20 +61,30 @@ function groupHolding(group: HolderGroup, readings: Readings, holders: HolderPar
   const listed = bracketTanks(group).some((t) => readings.has(t));
   const value = (say: (h: NonNullable<typeof held>) => ReactNode) => (!listed ? absent : held ? say(held) : stars);
   const sr = groupStaked(group, readings);
-  // A group with NO staked tank (Exchanges — user, 2026-12-11: "they will not stake") states no Staked
-  // side — unless its wallets' measured stake is not zero, which the card then says (rule 10: the plant
-  // draws no tank for it, the figure still stands here).
-  const bare = sr === undefined && listed && holders && group !== "team" && holders.staked[group] > 0 ? holders.staked[group] : null;
   return {
     owns: value((h) => figureWords(h.owns)),
     share: value((h) => boundWords(h.owns, sharePercent(h.share))),
     liquid: { amount: held && listed ? held.canSpend.amount : null, words: value((h) => figureWords(h.canSpend)) },
-    staked: bare != null ? { amount: bare, words: dagAmount(bare) } : {
+    // A group with NO staked tank (Exchanges — user, 2026-12-11: "they will not stake") still has a
+    // Staked side, ALWAYS (user, 2026-12-11: "Always show staked section in the holders card, just use
+    // the 0 option"): its wallets' measured stake, stated as a container's is — the plant draws no tank
+    // for it, the figure stands here.
+    staked: sr === undefined && group !== "team" ? walletStakeSide(holders && listed ? stakeFacts(holders, group) : null, listed, absent) : {
       amount: sr && !sr.disagree ? sr.amount : null,
       words: sr === undefined ? null : !sr ? stars : sr.disagree ? DISAGREE_WORDS : boundWords(sr, dagAmount(sr.amount)),
     },
     unread: !holders ? null : group === "community" ? { wallets: holders.unread.wallets, networks: holders.unreadNets.length } : unreadOf(holders, group),
   };
+}
+
+/** The STAKED side read off a holder's OWN WALLETS (a container's, or a group's with no staked tank):
+ *  null facts are the stars (not landed), no wallet read is "Not read yet", else the sum — "at least"
+ *  when some wallets were not read (a floor, rule 10). */
+function walletStakeSide(s: StakeFacts | null, listed: boolean, absent: ReactNode): Side {
+  const stakeRead = s != null && s.read > 0;
+  const stake = s ? s.principal + s.accruing + s.unbonding : null;
+  const at = s != null && s.unread > 0 ? "at least " : "";
+  return { amount: stakeRead ? stake : null, words: !listed ? absent : !s ? stars : stakeRead ? `${at}${dagAmount(stake!)}` : <Empty why={NOT_READ} /> };
 }
 
 /** A container's holding: its liquid tank and its own wallets' stake, stated together. */
@@ -81,11 +93,10 @@ function containerHolding(id: PlantId, readings: Readings, holders: HolderPartit
   const r = readings.get(id) ?? null;
   const reading = (say: (r: TankReading) => ReactNode): ReactNode => (!listed ? absent : r ? say(r) : stars);
   const tank = tailOf(id) as LiquidTank;
-  const s = holders && listed && containerStakeOf(id) ? tankStakeFacts(holders, tank) : null;
+  const s = holders && listed ? tankStakeFacts(holders, tank) : null;
   const stake = s ? s.principal + s.accruing + s.unbonding : null;
   // A stake some of whose wallets were not read is a floor; none read is no reading.
   const stakeRead = s != null && s.read > 0;
-  const at = s != null && s.unread > 0 ? "at least " : "";
   const owns = (x: TankReading): ReactNode => {
     if (x.disagree) return DISAGREE_WORDS;
     if (!s) return stars;
@@ -103,16 +114,15 @@ function containerHolding(id: PlantId, readings: Readings, holders: HolderPartit
     owns: reading(owns),
     share: reading(share),
     liquid: { amount: r && !r.disagree ? r.amount : null, words: reading((x) => (x.disagree ? DISAGREE_WORDS : boundWords(x, dagAmount(x.amount)))) },
-    // A container with no stake source (the Bridge) has no Staked side at all.
-    staked: containerStakeOf(id)
-      ? { amount: stakeRead ? stake : null, words: !listed ? absent : !s ? stars : stakeRead ? `${at}${dagAmount(stake!)}` : <Empty why={NOT_READ} /> }
-      : { amount: null, words: null },
+    staked: walletStakeSide(s, listed, absent),
     unread: holders && listed ? unreadOf(holders, id) : null,
   };
 }
 
 /** LOCKED'S holding: one tank, the locked set's own balances, none of it spendable (the protocol refuses
- *  every transaction from its addresses) — so the split bar is one LOCKED part, and no Staked side. */
+ *  every transaction from its addresses, a delegation included) — so the split bar is one LOCKED part
+ *  and a Staked side stated at ZERO (user, 2026-12-11: "Always show staked section in the holders card,
+ *  just use the 0 option"): the protocol's rule, not a wallet read — no locked wallet's stake is read. */
 function lockedHolding(readings: Readings, holders: HolderPartition | null, absent: ReactNode): Holding {
   const listed = readings.has("locked");
   const r = readings.get("locked") ?? null;
@@ -121,7 +131,7 @@ function lockedHolding(readings: Readings, holders: HolderPartition | null, abse
     owns: reading((x) => (x.disagree ? DISAGREE_WORDS : boundWords(x, dagAmount(x.amount)))),
     share: reading((x) => (x.disagree ? <Empty why="The readings disagree" /> : boundWords(x, sharePercent(x.share)))),
     liquid: { amount: r && !r.disagree ? r.amount : null, words: reading((x) => (x.disagree ? DISAGREE_WORDS : boundWords(x, dagAmount(x.amount)))) },
-    staked: { amount: null, words: null },
+    staked: { amount: 0, words: !listed ? absent : dagAmount(0) },
     unread: holders && listed ? unreadOf(holders, "locked") : null,
   };
 }
@@ -196,14 +206,6 @@ function CommunityLiquid({ holders, total }: { holders: HolderPartition; total: 
   );
 }
 
-/** A staked tank on the stage: whether it is a "none staked" PLATE (a measured zero — Community staked
- *  is a remainder, never a plate). Undefined where the group has no staked tank. */
-function plateOf(group: HolderGroup, readings: Readings): boolean | undefined {
-  const r = groupStaked(group, readings);
-  if (r === undefined) return undefined;
-  return group !== "community" && r != null && r.amount === 0 && !r.floor;
-}
-
 export default function VesselBody({ id }: { id: PlantId }) {
   const supply = useSupplyStocks("Vessel card");
   const holders = supply?.holders ?? null;
@@ -212,7 +214,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
   const absent = absentWords(id, supply);
   const h = holdingOf(id, readings, holders, absent);
   // LOCKED is one tank with no stake (its addresses can neither spend nor stake): its split bar is the
-  // one "Locked" part, its list the locked set's wallets, and no Staked section follows.
+  // one "Locked" part, its list the locked set's wallets, and its Staked section a stated zero.
   const locked = id === "locked";
   const group = HOLDER_GROUPS.has(id) ? (id as HolderGroup) : null;
   const tank = group || locked ? null : (tailOf(id) as LiquidTank);
@@ -220,10 +222,10 @@ export default function VesselBody({ id }: { id: PlantId }) {
 
   // THE HOLDER'S OWN LIST, under its own heading.
   const own = ownTable(group, tank, holders, listed, h.liquid.amount != null ? dagAmount(h.liquid.amount) : undefined, locked);
-  // STAKING: a group's staked tank, or a container's own wallets' stake.
-  const plate = group ? plateOf(group, readings) : undefined;
-  const ownStake = tank ? containerStakeOf(id) : null;
-  const staking = locked ? false : group ? plate !== undefined : ownStake != null;
+  // STAKING, ON EVERY CARD (user, 2026-12-11: "Always show staked section in the holders card, just use
+  // the 0 option"): a group's wallets' stake (Exchanges', with no staked tank, included), a container's
+  // own wallets' stake, Locked's stated zero.
+  const stake = !holders || locked || group === "community" ? null : group ? stakeFacts(holders, group) : tankStakeFacts(holders, tank!);
 
   const walletsAt = holders?.holdersAt ?? null;
   const dated = walletsAt != null && supply != null && supply.stocks.at - walletsAt > HOLDERS_STALE_MS;
@@ -251,12 +253,10 @@ export default function VesselBody({ id }: { id: PlantId }) {
           {holders && <div className="mt-2.5"><CommunityStakeFacts holders={holders} /></div>}
         </>
       )}
-      {staking && group !== "community" && (
+      {group !== "community" && (
         <>
           <SectionLabel label="Staked" total={h.staked.amount != null ? dagAmount(h.staked.amount) : undefined} className="mt-4" />
-          <div className="mt-1.5">
-            {holders && <StakeSection s={group ? stakeFacts(holders, group) : tankStakeFacts(holders, tank!)} />}
-          </div>
+          <div className="mt-1.5">{locked ? NOTHING_STAKED : stake && <StakeSection s={stake} />}</div>
         </>
       )}
       {dated && (
@@ -338,9 +338,10 @@ function CommunityStakeFacts({ holders }: { holders: HolderPartition }) {
  *  stake was read; a measured zero is one line (a zero with wallets unread is a floor, not stated — rule
  *  10); else Principal, Accruing and Unstaking, "at least" when some wallets were not read. No read time
  *  and no wallet count: the stake's age is the sampler's concern, and the figures are the section. */
+const NOTHING_STAKED = <p className="text-body text-muted-foreground">Nothing staked</p>;
 function StakeSection({ s }: { s: StakeFacts }) {
   if (s.read === 0) return null;
-  if (s.principal + s.accruing + s.unbonding <= 0) return s.unread > 0 ? null : <p className="text-body text-muted-foreground">Nothing staked</p>;
+  if (s.principal + s.accruing + s.unbonding <= 0) return s.unread > 0 ? null : NOTHING_STAKED;
   const at = s.unread > 0 ? "at least " : "";
   return (
     <FactGroup>

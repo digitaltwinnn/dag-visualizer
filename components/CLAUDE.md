@@ -2553,7 +2553,11 @@ for every holder, "show the addresses count if the individual addresses are too 
 Constellation's bridge docs list them (`config.BRIDGE_CHAINS`, with each chain's $DAG contract; user, 2026-12-07), then STAKED, headed by the amount staked (ONE component for a group's staked tank and a container's own
 wallets' stake, `StakeSection` — user, 2026-12-10: "Standard component for the staking section, if 0 just show a simple text, if not
 0 show the principal/accruing/unstaking section but without the 'stake read'": a measured zero is the one line "Nothing staked", else
-Principal, Accruing, Unstaking, "at least" with wallets unread; no read time, no wallet count. **THE MINT LEADS EVERY HOLDERS CARD**
+Principal, Accruing, Unstaking, "at least" with wallets unread; no read time, no wallet count. **STAKED STANDS ON EVERY HOLDERS CARD**
+(user, 2026-12-11: "Always show staked section in the holders card, just use the 0 option"): a holder with no staked tank in the plant
+— Exchanges, whose wallets' stake the sampler reads all the same, and Locked, whose addresses the protocol refuses every transaction
+from, a delegation included, so its zero is the protocol's rule and no wallet read — carries the split bar's Staked side and the
+section, "Nothing staked" at zero; a group with no staked tank reads its wallets' stake as a container does (`walletStakeSide`). **THE MINT LEADS EVERY HOLDERS CARD**
 (user, 2026-12-10: "Move 'receives x % of each mint' as the 1st section. If it does not receive a mint, mention that instead";
 `holderCards.mintShareOf`, `MintReceipt` in `VesselBody`): its first fact group is "Receives · 30% of each mint" (Treasury, the
 protocol's share), 25% (Stardust), or 45% on Community, stated BY CLASS under it — "As validators · 13.5%", "As delegators · 31.5%"

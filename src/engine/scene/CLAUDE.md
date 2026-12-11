@@ -940,7 +940,7 @@ words, so a ruling that moves a pipe gets a test that says so.
   user, 2026-12-11: "there is no staked tank required (they will not stake, like locked also won't stake)" —
   for an hour it had one displaced a pitch right with a dogleg pipe): no staking pipe, no stub, no lock, its
   bracket frame its liquid level alone on both plants; an exchange wallet's staking event rides no pipe
-  (`supplyEvents.stakeGroup`), and its measured stake, should one land, is the Holders card's line alone.
+  (`supplyEvents.stakeGroup`), and its measured stake is the Holders card's alone — its Staked side and section stand always, "Nothing staked" at zero (user, 2026-12-11; `components/CLAUDE.md`).
 - **THE FLOW IS FRAMED, THE TWO OUTSIDE IT ARE NOT** (user, 2026-12-11: "issues -> removed is a ecosystem
   so that gets the frame. Exchanges & locked stacked (no frame, they are also unrelated)" — of four design
   options in the brainstorming companion, B with the frame moved from the pair to the flow): ONE DOTTED,
