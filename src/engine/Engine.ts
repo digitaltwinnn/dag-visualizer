@@ -59,8 +59,7 @@ import { auditInstances, findingKey, type InstanceFinding } from "./scene/instan
 import { CalloutSync, type CalloutState } from "./CalloutSync";
 import { Picking } from "./Picking";
 import { TrendStackSync, type TrendStackState } from "./TrendStackSync";
-import { PlantLabelSync, type PlantLabelRect } from "./PlantLabelSync";
-import { feeLineOfNet, holderOf, plantArrangement, type LabelId, type PlantArrangement, type PlantId } from "./domain/plantLayout";
+import { feeLineOfNet, holderOf, plantArrangement, type PlantArrangement, type PlantId } from "./domain/plantLayout";
 import { HOLDER_TANKS, tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
 import { payerlessNets, supplyEvents } from "@/src/data/supplyEvents";
@@ -130,6 +129,9 @@ const resolveGeo = resolveMissing;
 // Camera presets + framing math + the global CAM_ZOOM dolly all live in ./domain/cameraRig —
 // pure, allocation-free (writes into caller-provided out structs); the Engine only orchestrates.
 
+/** The canvas's box on the page, px. */
+type CanvasBox = { left: number; top: number; width: number; height: number };
+
 // Imperative engine: owns the scene, the Hypergraph + globe, the render loop, the
 // camera-focus tweens, and the command surface React drives via the store. Ports
 // main.js's render loop + ui.js's camera focus, decoupled from any DOM/panels.
@@ -154,8 +156,6 @@ export class Engine {
   private trends: TrendsView;
   /** The Supply view's plant — tanks, bracket frames, scale lines (scene/views/SupplyView). */
   private plant: SupplyView;
-  /** The plant's DOM readouts, projected per frame — see PlantLabelSync. */
-  private readonly plantLabels = new PlantLabelSync();
   // THE stage light — one shared SpotLight the focused view CLAIMS per frame (scene/objects/
   // StageLight). Constructed after the scene exists, so it is assigned in the constructor.
   private _stageLight!: StageLight;
@@ -2881,8 +2881,8 @@ export class Engine {
     // The chart planes ride the SETTLED camera, so they are placed here in the scene-write phase —
     // last, beside the callout, for the same reason: both project this frame's final pose.
     this._syncTrendStack();
-    // The plant's readouts ride the same settled camera.
-    this._syncPlantLabels();
+    // The plant's hover card rides the same settled camera.
+    this._syncPlantHover();
     this._syncBraidHint();
     if (AUDIT_ON) this._auditPass();
   }
@@ -3151,24 +3151,15 @@ export class Engine {
     for (const [g, f] of Object.entries(unbondingFractions(h, queue)) as [LiquidTank, number | null][]) if ((STAKING_TANKS as readonly LiquidTank[]).includes(g)) out.set(`stk.${g as StakingTank}`, f);
     return out;
   }
-  /** The `#plant-labels` root and its labels by id, cached the `[data-plane]` way: re-resolved
-   *  (event-time) when the root leaves the document or its label count changes — React remounts the
-   *  layer with the view, and a new reading never adds a label, only a new tank set does. The map
-   *  is REPLACED on a rebuild, which is `PlantLabelSync`'s change signal. */
-  private _plantRootEl: HTMLElement | null = null;
-  private _plantEls: Map<LabelId, HTMLElement> = new Map();
-  private _plantElCount = -1;
-  /** The words' presence last written onto the layer (`SupplyView.wordsAlpha`). */
-  private _plantWordsA = -1;
-  /** THE CANVAS'S BOX ON THE PAGE, for the DOM placed over it late in the frame (the plant's labels and
-   *  hover card, the braid hint). The canvas is fixed at the viewport's corner and sized to it
+  /** THE CANVAS'S BOX ON THE PAGE, for the DOM placed over it late in the frame (the plant's hover card,
+   *  the braid hint). The canvas is fixed at the viewport's corner and sized to it
    *  (`.scene-canvas`), so its box moves only when the window resizes — the same assumption the camera's
    *  aspect and the render size rest on (`onResize`). Measured then, never per frame: a
    *  `getBoundingClientRect` after this frame's DOM writes forced a layout and allocated a DOMRect each
    *  frame (review, 2026-12-08). */
-  private readonly _canvasBox: PlantLabelRect = { left: 0, top: 0, width: 0, height: 0 };
+  private readonly _canvasBox: CanvasBox = { left: 0, top: 0, width: 0, height: 0 };
   private _canvasBoxOk = false;
-  private _canvasRect(): PlantLabelRect {
+  private _canvasRect(): CanvasBox {
     if (!this._canvasBoxOk) {
       const r = this.ctx.renderer.domElement.getBoundingClientRect(); // event-time: the first ask after a resize
       const b = this._canvasBox;
@@ -3177,35 +3168,10 @@ export class Engine {
     }
     return this._canvasBox;
   }
-  private _syncPlantLabels(): void {
-    let root = this._plantRootEl;
-    // Outside the plant's view `PlantLabels` renders nothing: no per-frame lookup for an element
-    // that is not mounted (the braid hint's guard). A root still connected is let through once, so
-    // the leave writes its `data-on="0"`.
-    if (!this._policy.show.supplyPlant && (!root || !root.isConnected)) return;
-    if (!root || !root.isConnected) {
-      root = this._plantRootEl = document.getElementById("plant-labels"); // event-time: a cache miss only, in the plant's view
-      this._plantElCount = -1;
-      this._plantWordsA = -1;
-    }
-    if (!root) return;
-    // Convention 7: the policy flag. THE WORDS ARE THE LEGEND'S (`SupplyView.wordsAlpha`): the layer
-    // takes the same presence as every word the scene draws, so it arrives in the entry's last step
-    // with them and leaves with the furniture — never a clock of its own.
-    const a = this._policy.show.supplyPlant && is3D(this.mode) ? this.plant.wordsAlpha() : 0;
-    if (a !== this._plantWordsA) { this._plantWordsA = a; root.style.opacity = String(a); }
-    const flag = a > 0 ? "1" : "0";
-    if (root.dataset.on !== flag) root.dataset.on = flag;
-    if (a <= 0) return;
-    if (root.childElementCount !== this._plantElCount) {
-      const els = new Map<LabelId, HTMLElement>(); // event-time
-      for (const el of root.querySelectorAll<HTMLElement>("[data-plant-anchor]")) els.set(el.dataset.plantAnchor as LabelId, el);
-      this._plantEls = els;
-      this._plantElCount = root.childElementCount;
-    }
-    const rect = this._canvasRect();
-    this.plantLabels.write(this.ctx.camera, rect, this.plant.labelAnchors(), this._plantEls);
-    this._anchorHoverCard(rect);
+  /** The plant's hover card, in the plant's view; elsewhere only to release an anchored card once. */
+  private _syncPlantHover(): void {
+    // Convention 7: the policy flag.
+    if ((this._policy.show.supplyPlant && is3D(this.mode)) || this._hoverCardEl?.dataset.anchored === "1") this._anchorHoverCard(this._canvasRect());
   }
 
   /** THE HOVER CARD STANDS OVER ITS SUBJECT, NEVER ON IT (user, 2026-12-06: "the hover popup actually
@@ -3218,7 +3184,7 @@ export class Engine {
   /** Where the hover card was last written (px): an unchanged place writes no style (rule 5's idle skip). */
   private _hoverX = NaN;
   private _hoverY = NaN;
-  private _anchorHoverCard(r: PlantLabelRect): void {
+  private _anchorHoverCard(r: CanvasBox): void {
     const hov = useStore.getState().hover;
     const id = hov?.kind === "plant" ? hov.plant ?? null : null;
     let el = this._hoverCardEl;

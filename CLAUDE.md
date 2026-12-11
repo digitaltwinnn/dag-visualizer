@@ -388,7 +388,6 @@ gathers to the staging grids and fades on the doc overlay's own clock (`fleetFad
 | `src/data/` | The live network data layer (`api.ts`'s typed `NetworkData` singleton, `network.ts`'s accessors), the pure row builders, the display vocabularies. No simulation. |
 | `src/engine/Engine.ts` | The imperative engine and the store bridge's main file: render loop, morph, camera, focus resolution, command bridge. |
 | `src/engine/Picking.ts` | Engine-layer, beside `CalloutSync`: the raycast, the hover channels and the click's decision table, behind the Engine's own gates (2026-10-24). |
-| `src/engine/PlantLabelSync.ts` | Engine-layer, the same mechanism's third instance: projects the Supply plant's tank and bracket anchors (`SupplyView.labelAnchors`) through the camera and writes one `translate3d` onto each `[data-plant-anchor]` per frame, with an idle skip (`components/PlantLabels.tsx` owns the words inside). |
 | `src/engine/TrendStackSync.ts` | Engine-layer, alongside `CalloutSync`: projects History's plane poses through the camera and writes each `[data-plane]`'s `matrix3d` per frame (above). |
 | `src/engine/config.ts` | **Pure static data only** — endpoints, the `COLORS` mirror, the `METAGRAPHS` catalog, poll tuning. No math, no derived tables, no UI copy. |
 | `src/engine/domain/` | Pure logic + data (below). |

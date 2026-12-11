@@ -76,11 +76,11 @@ function drawLock(ctx: CanvasRenderingContext2D, x: number, cy: number, px: numb
 }
 
 /** One sign: `text` in capitals, `height` world units tall (the plane; the letters stand about half
- *  of it), with `x` its centre or its left edge. */
-export function makeSign(colors: SceneColors, text: string, x: number, y: number, z: number, height: number, align: "left" | "center"): THREE.Mesh {
+ *  of it), with `x` its centre or the edge its words are set against. */
+export function makeSign(colors: SceneColors, text: string, x: number, y: number, z: number, height: number, align: "left" | "center" | "right"): THREE.Mesh {
   const mesh = signMesh(colors, height);
   const w = height * (W / H);
-  mesh.position.set(align === "center" ? x : x + w / 2, y, z);
+  mesh.position.set(align === "center" ? x : align === "left" ? x + w / 2 : x - w / 2, y, z);
   mesh.userData.sign = { canvas: (mesh.material as THREE.MeshBasicMaterial).map!.image as HTMLCanvasElement, align, text, weight: weightOf(colors) } satisfies SignPaint;
   paintSign(mesh);
   return mesh;

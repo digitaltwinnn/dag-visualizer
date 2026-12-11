@@ -86,10 +86,10 @@ import { sloshCam, sloshKick, sloshOmega, sloshStep } from "../../domain/plantSl
 import { LAY_TOL, layAt, layPhases, segmentsNear } from "../../domain/pipeLay";
 import { pointAt } from "../../domain/polyline";
 import { EASE_EPS, easeUnit, plantEmphasis, type PlantUnit } from "../../domain/plantEmphasis";
-import { SIGN_H, flowFrameBox, holderFitBox, plantFitBox, type FitBox } from "../../domain/plantFit";
+import { signHeight, flowFrameBox, holderFitBox, plantFitBox, type FitBox } from "../../domain/plantFit";
 import {
   FILM_MIN, IO_PORT, rideEnd, entryStarts, containerStakeOf, bracketOf, tankBase, tailOf, feeLineOfNet, feeNetOf, isBracketId, isCommunityLine, isPlantSubject, layoutPlant, levelOf, pipeSide, TANK_BASE, stubStands, tankOnStage, valveTankOf,
-  type BracketFrame, type PlantSide, type LabelId, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Terminal, type Vec3,
+  type BracketFrame, type PlantSide, type PartId, type PipeId, type PlantArrangement, type PlantId, type PlantLayout, type RideId, type TankSlot, type Terminal,
 } from "../../domain/plantLayout";
 import { isLightGround, structureInk, type SceneColors } from "../../sceneColors";
 import type { PickDescriptor } from "@/src/data/types";
@@ -126,9 +126,9 @@ function terminalOf(L: PlantLayout, id: Terminal["id"]): Terminal | null {
   return null;
 }
 
-/** The signs: their plane's height (`plantFit.SIGN_H`) and their strength. Where each stands is the
- *  layout's (`PlantLayout.signs`). */
-const SIGN: Readonly<{ h: number; op: number }> = { h: SIGN_H, op: 0.9 };
+/** The signs' strength. Their plane's height is the arrangement's (`plantFit.signHeight`); where each
+ *  stands is the layout's (`PlantLayout.signs`). */
+const SIGN: Readonly<{ op: number }> = { op: 0.9 };
 /** The pick slab under a bracket: how thick it stands off the frame's floor (world units). */
 const SLAB_H = 0.25;
 /** THE FLOW'S FRAME (user, 2026-12-11: "issues -> removed is a ecosystem so that gets the frame"): one
@@ -225,7 +225,8 @@ export class SupplyView implements SceneView {
   private readonly _slabMat = new THREE.MeshBasicMaterial();
   /** What a raycast may hit: the shown tanks' shells and every bracket's slab. Mutated in place. */
   private readonly _pickables: THREE.Object3D[] = [];
-  private _anchors: ReadonlyMap<LabelId, Vec3> = new Map();
+  /** Has the pick list been built for this layout's shown set? */
+  private _pickSynced = false;
   /** The plant's words in the scene: each column's name under it, the staked tanks' locks, the tanks'
    *  panels, the ports' names and their clocks. */
   private _signs: THREE.Mesh[] = [];
@@ -453,7 +454,7 @@ export class SupplyView implements SceneView {
     // THE SIGNS (user, 2026-12-04): each column's name stands under its staked tags, centred on its
     // tanks — Team's columns by their containers' names — text in the scene, not over it. No row is
     // named. Furniture: never picked, never emphasised.
-    for (const sg of L.signs) this._signs.push(makeSign(this._colors, plantSceneName(sg.name), sg.at[0], sg.at[1], sg.at[2], SIGN.h, sg.align));
+    for (const sg of L.signs) this._signs.push(makeSign(this._colors, plantSceneName(sg.name), sg.at[0], sg.at[1], sg.at[2], signHeight(L.arrangement), sg.align));
     // EACH STAKED TANK'S LOCK stands beside it (`PlantLayout.locks`; user, 2026-12-08: no "Liquid" /
     // "Staked" words, and the lock "large and next to the container"), shown with its tank.
     for (const [id, at] of L.locks) {
@@ -705,10 +706,10 @@ export class SupplyView implements SceneView {
     // circles now, not at the next change of subject. It also marks the materials dirty: a tank newly
     // shown has never had them written.
     if (changed) this._applySubject();
-    if (!changed && this._anchors.size) return;
-    // The shown set moved: the pick list and the label anchors follow it.
+    if (!changed && this._pickSynced) return;
+    // The shown set moved: the pick list follows it.
     this._syncPickables();
-    this._anchors = this._labelAnchors();
+    this._pickSynced = true;
   }
 
   /** EACH TANK'S READING for its panel (event-time: a supply reading landed) — `tankReadings`, the one
@@ -785,28 +786,6 @@ export class SupplyView implements SceneView {
   /** THE SUPPLY CARD'S EMPHASIS (user, 2026-12-07: "supply should (only) highlight all containers"):
    *  with no subject, every tank lit and every pipe and circle stepped back. */
   private _allTanks = false;
-
-  /** Where each DOM label stands (`PlantLayout.labels`): a shown tank's, and the two terminals'. A
-   *  fresh map only when the shown set changes — the projector compares by reference. */
-  labelAnchors(): ReadonlyMap<LabelId, Vec3> {
-    return this._anchors;
-  }
-
-  private _labelAnchors(): Map<LabelId, Vec3> {
-    const out = new Map<LabelId, Vec3>();
-    const L = this._layout;
-    if (!L) return out;
-    // Where a label stands is the layout's (`PlantLayout.labels`): a shown tank's, and the terminals'.
-    for (const t of this._tanks) if (t.shown) {
-      const at = L.labels.get(t.id);
-      if (at) out.set(t.id, at);
-    }
-    for (const t of L.terminals) {
-      const at = L.labels.get(t.id);
-      if (at) out.set(t.id, at);
-    }
-    return out;
-  }
 
   /** WHERE THE SUBJECT CALLOUT POINTS for a plant subject, in world space (layout data, rule 6): a
    *  tank's top, a group's liquid tanks' tops at their middle, the deck between its terminals. False
@@ -973,14 +952,6 @@ export class SupplyView implements SceneView {
     this._furnA = a;
     this._applyLegend();
     if (a !== this._alphaSeen) { this._alphaSeen = a; this._pipeA = a; this._dirty = true; }
-  }
-
-  /** THE PLANT'S WORDS' PRESENCE, 0..1 — the legend's alpha, which every word the scene draws fades on.
-   *  The DOM words over the canvas (`components/PlantLabels.tsx`) read it too, so a name never stands
-   *  before the scene's own words: they are one legend, one step of the entry (user, 2026-12-08: the
-   *  Community label "is drawn before anything else … its just another label"). */
-  wordsAlpha(): number {
-    return this._fades.alpha;
   }
 
   /** The legend's alpha: the furniture's, held at 0 through the entry until the contents stand, then
@@ -1287,7 +1258,7 @@ export class SupplyView implements SceneView {
     this._frames = [];
     this._geo = [];
     this._pickables.length = 0;
-    this._anchors = new Map();
+    this._pickSynced = false;
   }
 
   dispose(): void {

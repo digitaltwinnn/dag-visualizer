@@ -894,7 +894,6 @@ words, so a ruling that moves a pipe gets a test that says so.
 | `objects/plantGlass.ts` | `vesselGlass` (every vessel, rind and pipe) and `sloshes` |
 | `objects/plantLook.ts` | `PLANT_LOOK`, the plant's one look constant (`plantLook.test.ts`) |
 | `objects/BeadPool.ts` | drawing the beads (`BEAD_LOOK`) |
-| `components/PlantLabels.tsx` + `src/engine/PlantLabelSync.ts` | the phone's DOM tank names — History's split again: the view derives `labelAnchors`, the sync projects them per frame with an idle skip and no store import |
 
 ### What it shows — the honesty rules
 
@@ -930,10 +929,9 @@ words, so a ruling that moves a pipe gets a test that says so.
   enough"): its tank stands STACKED UNDER EXCHANGES' liquid tank, in the staked row's place, on the wide
   plant (user, the same evening, design option B reversed: "Exchanges & locked stacked (no frame,
   they are also unrelated)" — it stood one column right of Exchanges, on the liquid row, that morning) and
-  as the LAST ROW of the tall plant, on a flat slab like Exchanges' (`tankBase`), its contents frozen like a
+  in the tall plant's stack row, right of Exchanges, on a flat slab like Exchanges' (`tankBase`), its contents frozen like a
   stake (it cannot move), its level the locked set's share and its tag the figure, its name a sign (wide,
-  under it; Exchanges' sign stands between the two, under its own tank's tag) or the phone's DOM word
-  (tall). No pipe, lock or bracket frame — but its shell picks, hovers (the hover card) and commits
+  under it; Exchanges' sign stands between the two, under its own tank's tag; tall, under its own tag). No pipe, lock or bracket frame — but its shell picks, hovers (the hover card) and commits
   (`isPlantSubject`), the callout meets its rim as a group's liquid tank's, the holder rung frames it
   (`plantFit.holderFitBox`), and the Holders card and the explorer's row are its. The camera's fit box
   spans it (`plantFit.plantFitBox`). **Exchanges and the Bridge have NO staked tank** (`STAKING_TANKS`;
@@ -947,8 +945,9 @@ words, so a ruling that moves a pipe gets a test that says so.
   within the height of the square dotted box"): the Bridge takes no mint, pays no fee and stakes nothing, so its
   tank — Team's in the cards still, `holderOf` — left Team's columns for the top of the stack, its rim under the
   frame's inner top at the existing pitch (no pitch change was needed), its sign between it and Exchanges; the
-  tall plant lists the stack's rows after the flow's, one group gap more (`TALL_ROWS`), and `FOCI.supplyTall`
-  moved with the taller plant.
+  tall plant stands the stack in ONE ROW under the flow's frame, the three side by side (user, 2026-12-11: "On
+  phone, put the bridge, exchange and locked containers next to eachother"; `TALL.stackDX`, `TALL.stackGap`), and
+  `FOCI.supplyTall` moved with the plant.
 - **THE FLOW IS FRAMED, THE TWO OUTSIDE IT ARE NOT** (user, 2026-12-11: "issues -> removed is a ecosystem
   so that gets the frame. Exchanges & locked stacked (no frame, they are also unrelated)" — of four design
   options in the brainstorming companion, B with the frame moved from the pair to the flow): ONE DOTTED,
@@ -962,7 +961,7 @@ words, so a ruling that moves a pipe gets a test that says so.
   user 2026-12-11: "left dotted line looks different") and never picks or emphasises it: furniture. Exchanges
   stands well past the frame's right edge (`LIQ_X.exchanges`, 22.2 world — at 15.5 the edge met its tank, at
   16.6 its slab still touched the line on screen, user: "it touches the line"); on the phone the frame ends
-  above the Bridge's row, the stack's first. The camera's fit box holds the frame. **On paper the line is carried by its ink**
+  above the stack's row. The camera's fit box holds the frame. **On paper the line is carried by its ink**
   (`frameInk`, and the view's cached `_light` for `FLOW_FRAME_LOOK.opPaper` / `inkPaper`; user: "the frame line in light mode is
   too thin"): a GL line is one device pixel on every ground, so there it runs at full opacity, part-way from
   the words' ink to the foreground.
@@ -1005,9 +1004,9 @@ that crosses the tier (`_relayPlant`).
   (user, 2026-12-07: "transfer fees needs a curved element"; `elbowed`); a payer-less network's Community
   variant stands `FEE_COM_OFF` clear of it.
 - **The tall plant** is one ROW per container (user, 2026-12-05, option B): liquid tank left, staked tank
-  right, one level staking pipe between; Issued top left and Removed top right, level; the stack's rows last —
-  the Bridge, Exchanges, then Locked, all in the liquid column with no staked tank — nothing between them and
-  the flow's rows but the groups' gap (2026-12-11). The mint header runs
+  right, one level staking pipe between; Issued top left and Removed top right, level; the stack in ONE ROW
+  under them — the Bridge, Exchanges, then Locked, side by side across the plant (`TALL.stackDX`), no staked tank,
+  each named under its tag — `TALL.stackGap` under the flow's lowest row (2026-12-11). The mint header runs
   down outside the liquid column and each drop turns into its tank's side; the delegators' drop leaves
   Issued sideways and runs down a CHANNEL behind the plane just left of the staked column, a stub into each
   staked tank. Every network's fee line runs level from the Metagraphs tank's side straight across its row
@@ -1161,7 +1160,7 @@ that crosses the tier (`_relayPlant`).
   hovering around … only show text for focused sections"); `src/data/plantFigures.ts` is the one home that
   words them for the hover card and the callout.
 - **What the scene says at rest**, all of it scene text — `PlantSign` canvas planes in the plant's own
-  plane, in the HUD's muted ink (`wordInk`), never DOM off a phone (as DOM the names "look too detached and
+  plane, in the HUD's muted ink (`wordInk`), never DOM (as DOM the names "look too detached and
   attract too much attention", user 2026-12-04):
   - **each tank's TAG** under its base (`TAG`, `PlantLayout.tags`; user, 2026-12-06): its SHARE alone ("don't
     show size because its on the container measurement already"), or its reading state ("reading…",
@@ -1186,17 +1185,15 @@ that crosses the tier (`_relayPlant`).
     stand down onto the tanks (`TALL.portUp`) and its columns right of the axis with the names beside them
     (`TALL.off`).
   - **in the wide plant, each column's SIGN** under its staked tag — Team's four columns by their containers'
-    names, never "Team" (user, 2026-12-07: "mention the separate container names (like on phone)"). The tall
-    plant has no signs: each liquid tank's NAME stands beside it on the left, the plant's one DOM word
-    (`PlantLabels`).
+    names, never "Team" (user, 2026-12-07: "mention the separate container names (like on phone)"). On the tall
+    plant each flow row's NAME is a sign beside its liquid tank on the left, right-aligned to it, and each stack
+    tank's a sign under its tag (`PlantLayout.signs`, `plantFit.signHeight`; user, 2026-12-11: "Put the container
+    labels in the 3d scene" — they were DOM words projected per frame until then).
   - the circles' names and clocks, and the measuring marks' figures.
 - **A scene word names its tank, never the emphasis** (user, 2026-12-08: "Stardust becomes Stardust
   Collective" on a highlight → "structural fix"): the scene's names are `plantNames.plantSceneName` (Team's
-  short: "Stardust", "Foundation") and read no hover or selection channel (`components/PlantLabels.test.ts`);
+  short: "Stardust", "Foundation") and read no hover or selection channel;
   the full names are the cards', which name a subject.
-- **The phone's DOM names are the legend's words**: one per liquid tank of the roster (`HOLDER_TANKS`), never
-  from a reading's keys, shown only where the scene gives an anchor, and the layer fades on
-  `SupplyView.wordsAlpha` (user, 2026-12-08: a name drawn before the scene "points to bad code").
 
 ### Emphasis
 
@@ -1269,7 +1266,7 @@ Engine arms the begin/release pair (`entryBeatBoundary.test.ts` lists this view)
    side is laid and the choreography has released the beat — the Removed side lays while the first columns
    fill. The level is the measured one; every later reading lands whole.
 4. **The legend fades in** over `LEGEND_S` as the last column's contents start: every scene word, the marks
-   and their figures, the tags and the locks, and the phone's DOM names with them.
+   and their figures, the tags, the locks and the names.
 
 **The steps OVERLAP** (user, 2026-12-10: the entry "is just too slow, can we combine few things or speed it
 up?"): each starts as soon as the one before has shown what it is. Measured on the wide plant, layout landing
