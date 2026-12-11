@@ -232,7 +232,7 @@ const HOLD_SHADER = {
 };
 
 export const BACKDROP_LOOK: Readonly<{ pool: number; reach: number; subject: number; subjectPaper: number }> = {
-  pool: 0.7, // the pool's peak, as a fraction of the panel token's own display value
+  pool: 0.9, // the pool's peak, as a fraction of the panel token's own display value (0.7 until 2026-12-11, user: "increase it just slightly")
   reach: 0.95, // its radius, in canvas heights
   // THE SUBJECT'S AIR (user, 2026-11-22: use the Hypergraph's blur more, "maybe combine it with a
   // subtle background color change"). While one network is the subject and the rest of the
