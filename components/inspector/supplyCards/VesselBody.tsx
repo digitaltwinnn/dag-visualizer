@@ -163,7 +163,7 @@ export function HolderAmount({ id }: { id: PlantId }) {
 /** The share of the supply, then the split bar and its legend (Liquid, Staked); a side not read draws no
  *  segment. THE SAME FOR EVERY HOLDER (user, 2026-12-10: "share of supply should be re-used, same for all
  *  holders card"): no holder adds a fact here — Community's addresses stand in its Liquid section. */
-function HoldingTop({ h, first = "Liquid" }: { h: Holding; first?: string }) {
+function HoldingTop({ h, first = "Liquid", liquidStated }: { h: Holding; first?: string; liquidStated: boolean }) {
   const words = unreadWordsOf(h.unread);
   return (
     <>
@@ -172,8 +172,9 @@ function HoldingTop({ h, first = "Liquid" }: { h: Holding; first?: string }) {
       </FactGroup>
       <SplitBar
         parts={[
-          { label: first, amount: h.liquid.amount, words: h.liquid.words },
-          ...(h.staked.words != null ? [{ label: "Staked", amount: h.staked.amount ?? 0, words: h.staked.words }] : []),
+          // An amount the card heads a section with is not said again here; a side not read keeps its words.
+          { label: first, amount: h.liquid.amount, words: h.liquid.words, stated: liquidStated && h.liquid.amount != null },
+          ...(h.staked.words != null ? [{ label: "Staked", amount: h.staked.amount ?? 0, words: h.staked.words, stated: h.staked.amount != null }] : []),
         ]}
       />
       {words && (
@@ -236,7 +237,7 @@ export default function VesselBody({ id }: { id: PlantId }) {
           does not receive a mint, mention that instead"): what this holder is paid of each mint, or that
           it is paid nothing — `holderCards.mintShareOf`. */}
       <MintReceipt holder={locked ? "locked" : group ?? tank!} />
-      <HoldingTop h={h} first={locked ? "Locked" : "Liquid"} />
+      <HoldingTop h={h} first={locked ? "Locked" : "Liquid"} liquidStated={own != null} />
       {/* STACKED, NO TABS (user, 2026-12-07, over the counted tabs: Transfers "remove the tab", and the
           list and the staking "are unrelated to be both tabs next to each other"): the holder's own list
           under its own heading, then its staking. */}

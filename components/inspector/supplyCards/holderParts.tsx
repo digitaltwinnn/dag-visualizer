@@ -147,8 +147,10 @@ export function HolderSourceFact({ sources }: { sources: readonly HolderSource[]
 
 /** ONE SPLIT BAR with its legend: two parts of one whole, the first in the accent, the second dim — a
  *  holding's Liquid and Staked. The bar is drawn only for two
- *  or more parts, every one read, over a whole above zero; the legend always states what is read. */
-export function SplitBar({ parts }: { parts: readonly { label: string; amount: number | null; words: ReactNode }[] }) {
+ *  or more parts, every one read, over a whole above zero; the legend states what is read — its words, or
+ *  its label alone where the card states the amount under its own heading (`stated`; user, 2026-12-11, of
+ *  the review's "the Holders card states 1.8B liquid and 997M staked twice"). */
+export function SplitBar({ parts }: { parts: readonly { label: string; amount: number | null; words: ReactNode; stated?: boolean }[] }) {
   const tone = (i: number) => (i === 0 ? "bg-[var(--primary)]" : "bg-foreground-dim");
   const total = parts.reduce((t, p) => t + (p.amount ?? 0), 0);
   const bar = parts.length > 1 && parts.every((p) => p.amount != null) && total > 0;
@@ -164,7 +166,7 @@ export function SplitBar({ parts }: { parts: readonly { label: string; amount: n
           p.words == null ? null : (
             <span key={p.label} className="inline-flex items-baseline gap-1.5 text-muted-foreground">
               <span aria-hidden className={cn("inline-block size-1.5 flex-none self-center rounded-full", tone(i))} />
-              {p.label} <span className="font-semibold text-foreground">{p.words}</span>
+              {p.label}{!p.stated && <> <span className="font-semibold text-foreground">{p.words}</span></>}
             </span>
           ),
         )}
