@@ -65,6 +65,9 @@ export type PlantLayout = {
    *  the tank's mouth, `at` the line's end on the rim, standing with the tank it `serves` (wide plant
    *  only: the phone's lines meet the tanks' sides). */
   funnels: { pipe: PipeId; serves: PlantId[]; at: Vec3 }[];
+  /** THE OUTLETS' COLLARS (`INTAKE`): where a fee line opens inside its tank, a short thicker section of
+   *  its own tube at `at`, running up the line (wide plant only, beside the funnels). */
+  intakes: { pipe: PipeId; at: Vec3 }[];
   /** THE PATH A PIPE'S BEADS RIDE, where it is longer than the pipe drawn (user, 2026-12-05: "the
    *  mint element does not traverse these corners"): a mint drop's bead leaves the Input terminal,
    *  runs the header and turns down its own drop; a fee line's bead runs its lane and on through the
@@ -281,10 +284,18 @@ const FEE_COM_OFF = 0.6, FEE_COM_SPREAD = 0.14;
 /** IN AND OUT READ APART AT THE TANK (user, 2026-12-11: "just make the output tubes go in a bit deeper
  *  than the input tubes and give those inputs a funnel of some sorts"): on the wide plant a mint line
  *  POURS IN through a FUNNEL standing over its tank's mouth — `r` its mouth's radius, `h` its height,
- *  its neck `up` over the rim (user, same evening: "a bit more subtle, and moved up slightly so they are
- *  not hidden by the rim but sit above it"), its neck a fitting's width, in the pipe's plain glass — and
- *  a fee line STARTS `FEE_DIP` under the rim, so its bead rises out of the tank. */
-export const FUNNEL = { r: 0.24, h: 0.3, up: 0.06 } as const;
+ *  its neck `up` clear over the rim, its neck a fitting's width, in the pipe's plain glass (user, same
+ *  evening: "a bit more subtle … sit above it", then "funnel overlaps with pipes; both transparent so that
+ *  looks messy. The pipe and funnel should sit clearly above the container"): the line ENDS at the
+ *  funnel's mouth (`POUR` over the rim), so no glass stands inside other glass, and its bead falls on
+ *  through the funnel to the rim. A fee line STARTS `FEE_DIP` under the rim, so its bead rises out of the
+ *  tank. */
+export const FUNNEL = { r: 0.24, h: 0.3, up: 0.14 } as const;
+/** How far over its tank's rim a funnelled mint line ends: the funnel's mouth. */
+export const POUR = FUNNEL.up + FUNNEL.h;
+/** A FEE LINE'S OPEN END WEARS A COLLAR (user, 2026-12-11: "give the outer of the output pipes a subtle
+  *  rim / thick section?"): `len` of its tube from where it opens inside the tank, a fitting's radius (`FITTING_R`). */
+export const INTAKE = { r: 0.16, len: 0.14 } as const;
 export const FEE_DIP = 0.8;
 
 /** EVERY FITTING'S RADIUS (world units): a tee's and an elbow's sleeve, and the fee collector's. */
@@ -928,6 +939,7 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   const pieces: PlantLayout["pieces"] = [];
   const stubs: PlantLayout["stubs"] = [];
   const funnels: PlantLayout["funnels"] = [];
+  const intakes: PlantLayout["intakes"] = [];
 
   // Every liquid tank, then one staked tank for each tank that stakes (`STAKING_TANKS`: Team's three
   // containers in the flow each have their own; the Bridge and Exchanges none).
@@ -967,7 +979,9 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   if (mint.headerFirst) pipes.set("mint.header", header);
   for (const q of mint.drops) {
     pipes.set(`drop.${q.c}`, q.end ? [headEnd, q.at, ...q.down] : [q.at, ...q.down]);
-    beadPaths.set(`drop.${q.c}`, [mint.from, q.at, ...q.down]);
+    // A funnelled line's bead falls on through its funnel to the rim.
+    const end = q.down.at(-1)!, rim: Vec3[] = P.funnelled && q.c !== "delegators" ? [[end[0], end[1] - POUR, end[2]]] : [];
+    beadPaths.set(`drop.${q.c}`, [mint.from, q.at, ...q.down, ...rim]);
     if (!q.end) tees.push({ pipe: `drop.${q.c}`, at: q.at, run: mint.run, branch: mint.branch });
   }
   if (!mint.headerFirst) pipes.set("mint.header", header);
@@ -993,7 +1007,7 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   const branches: PlantLayout["branches"] = new Map();
   branches.set("drop.delegators", ch.rows.map((t) => ({
     ride: `drop.delegators>stk.${t}` as RideId, to: `stk.${t}` as PartId,
-    path: [...ride, ...(samePoint(ride.at(-1)!, ch.junction(t)) ? [] : [ch.junction(t)]), ch.end(t)],
+    path: [...ride, ...(samePoint(ride.at(-1)!, ch.junction(t)) ? [] : [ch.junction(t)]), ch.end(t), ...(P.funnelled ? [[ch.end(t)[0], ch.end(t)[1] - POUR, ch.end(t)[2]] as Vec3] : [])],
   })));
   const segment = (i: number) => {
     const a = i === 0 ? ch.start : ch.junction(ch.rows[i - 1]), b = ch.junction(ch.rows[i]);
@@ -1029,6 +1043,8 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
   line("fee.transfers", transfers);
   anchors.set("fee.transfers", transfers.pipe[0]);
   pipes.set("burn.header", fees.neck);
+  // Every fee line's open end inside its tank wears its collar, where its mint lines wear funnels.
+  if (P.funnelled) for (const [id, run] of pipes) if (familyOf(id) === "fee") intakes.push({ pipe: id, at: run[0] });
 
   const terminals: Terminal[] = [{ id: "io.in", at: P.terminals.in }, { id: "io.out", at: P.terminals.out }];
   brackets.push({ id: "deck", side: "in", ...P.deck.in }, { id: "deck", side: "out", ...P.deck.out });
@@ -1050,7 +1066,7 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
     tags: new Map(tanks.map((t): [PlantId, Vec3] => { const at = baseFront(t); return [t.id, [at[0], at[1] - tag.gap, at[2]]]; })),
     tagH: tag.h, tagW: tag.w, tagType: tag.type,
     locks: locksOf(tanks, lock.size, lock.gap), lockSize: lock.size,
-    tanks, brackets, pipes, beadPaths, branches, tees, stubs, funnels, pieces, terminals, anchors,
+    tanks, brackets, pipes, beadPaths, branches, tees, stubs, funnels, intakes, pieces, terminals, anchors,
   };
 }
 
@@ -1059,6 +1075,8 @@ function assemblePlant(feeNets: readonly string[], P: Placement): PlantLayout {
 function placeWide(feeNets: readonly string[]): Placement {
   const { w, h, d } = TANK_SIZE, r = IO_PORT.r;
   const liqTop = (t: LiquidTank): Vec3 => [LIQ_X[t], LIQ_Y + h, PLANT_Z];
+  // A mint line ends at its funnel's mouth, `POUR` over the rim.
+  const pourAt = (p: Vec3): Vec3 => [p[0], p[1] + POUR, p[2]];
   // ISSUED AND REMOVED STAND ON ONE LINE, AND THE FLOW RUNS ACROSS (user, 2026-12-07: "I still prefer
   // the horizontal issued -> removed flow where the pipes exit/enter horizontally"): the mint header and
   // the fees' collector run on one line `COLLECT_UP` over `DECK_Y`; the header leaves Issued's right
@@ -1150,9 +1168,9 @@ function placeWide(feeNets: readonly string[]): Placement {
     mint: {
       from: onHeader(xIn), run: [1, 0, 0], branch: [0, -1, 0], headerFirst: true,
       drops: [
-        { c: "protocol", at: onHeader(DROP_X.protocol), down: [liqTop("treasury")] },
-        { c: "stardust", at: onHeader(DROP_X.stardust), down: [liqTop("stardust")] },
-        { c: "validators", at: onHeader(comIn[0]), down: [comIn], end: true },
+        { c: "protocol", at: onHeader(DROP_X.protocol), down: [pourAt(liqTop("treasury"))] },
+        { c: "stardust", at: onHeader(DROP_X.stardust), down: [pourAt(liqTop("stardust"))] },
+        { c: "validators", at: onHeader(comIn[0]), down: [pourAt(comIn)], end: true },
         { c: "delegators", at: onHeader(dx), down: [[dx, STAKED_HEADER_Y, DECK_Z], [dx, STAKED_HEADER_Y, hz]] },
       ],
     },
@@ -1160,7 +1178,7 @@ function placeWide(feeNets: readonly string[]): Placement {
       rows: [...STAKING_TANKS].sort((a, b) => LIQ_X[a] - LIQ_X[b]),
       start: [dx, STAKED_HEADER_Y, hz],
       junction: (t) => [stubX(t), STAKED_HEADER_Y, hz],
-      end: (t) => [stubX(t), STK_Y + h, hz],
+      end: (t) => [stubX(t), STK_Y + h + POUR, hz],
       run: [1, 0, 0], branch: [0, -1, 0], meet: [0, 0, Math.sign(DECK_Z - hz) || 1], stubsFirst: true,
     },
     fees: {

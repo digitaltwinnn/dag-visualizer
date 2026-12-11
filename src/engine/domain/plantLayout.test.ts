@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, tankBase, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, nearPoint, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX, inStack, signTank, rideHeader, FUNNEL, FEE_DIP,
+  FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, tankBase, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, nearPoint, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX, inStack, signTank, rideHeader, FUNNEL, FEE_DIP, POUR, INTAKE,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 import { MINT_CLASSES, STAKING_TANKS } from "@/src/data/supplyFacts";
@@ -125,7 +125,8 @@ describe("plantLayout", () => {
     const com = L.anchors.get("liq.community")!, out = L.pipes.get("fee.transfers")![0], inn = L.pipes.get("drop.validators")!.at(-1)!;
     expect(out[0]).toBeGreaterThan(com[0]); expect(inn[0]).toBeLessThan(com[0]);
     expect(out[0] - com[0]).toBeCloseTo(com[0] - inn[0]); expect(out[0] - com[0]).toBeLessThan(TANK_SIZE.w / 2);
-    expect([out[1], out[2], inn[1], inn[2]]).toEqual([com[1] - FEE_DIP, com[2], com[1], com[2]]);
+    // The mint ends at its funnel's mouth, `POUR` over the rim; the fee starts `FEE_DIP` under it.
+    expect([out[1], out[2], inn[1], inn[2]]).toEqual([com[1] - FEE_DIP, com[2], com[1] + POUR, com[2]]);
     // Community stands LEFT of Metagraphs; every line rises straight from its port into the
     // collector, all of them ending at one height.
     const met = L.anchors.get("liq.metagraphs")!;
@@ -171,7 +172,7 @@ describe("plantLayout", () => {
       expect(st.serves).toEqual([t.id]);
       // Left of the column's middle, where the staking pipe stands (`STAKED_STUB_DX`), inside the rim.
       expect(st.run[0]).toEqual([t.x - STAKED_STUB_DX, end[1], end[2]]);
-      expect(st.run[1][1]).toBe(t.y + t.h);
+      expect(st.run[1][1]).toBe(t.y + t.h + POUR);
       const lock = L.pipes.get(`lock.${t.id.slice(4)}` as never)!;
       expect(Math.abs(st.run[0][0] - lock[0][0])).toBeGreaterThan(2 * FITTING_R);
       expect(Math.hypot(STAKED_STUB_DX, end[2] - t.z)).toBeLessThan(t.w / 2);
@@ -363,8 +364,10 @@ describe("plantLayout", () => {
       const t = L.tanks.find((k: TankSlot) => k.id === r.to)!;
       const end = r.path[r.path.length - 1];
       expect(end[0]).toBe(t.x - STAKED_STUB_DX);
+      // On through the stub's funnel to the rim.
       expect(end[1]).toBeCloseTo(t.y + t.h);
-      expect(r.path[r.path.length - 2][1]).toBe(STAKED_HEADER_Y);
+      expect(r.path[r.path.length - 2][1]).toBeCloseTo(t.y + t.h + POUR);
+      expect(r.path[r.path.length - 3][1]).toBe(STAKED_HEADER_Y);
     }
     expect([...L.branches.keys()]).toEqual(["drop.delegators"]);
   });
@@ -434,14 +437,21 @@ describe("plantLayout", () => {
     for (const f of L.funnels) {
       const tank = L.tanks.find((t) => t.id === f.serves[0])!;
       expect(f.serves).toHaveLength(1);
-      // At the line's end on the rim, the funnel standing OVER it (not hidden by the rim), its mouth
-      // inside the vessel's round wall.
-      expect(f.at[1]).toBe(tank.y + tank.h);
+      // At the line's end, the funnel's mouth, `POUR` over the rim: hung from it, its neck clear of the
+      // rim; its mouth inside the vessel's round wall.
+      expect(f.at[1]).toBeCloseTo(tank.y + tank.h + POUR);
+      expect(POUR - FUNNEL.h).toBe(FUNNEL.up);
       expect(FUNNEL.up).toBeGreaterThan(0);
       expect(Math.hypot(f.at[0] - tank.x, f.at[2] - tank.z) + FUNNEL.r).toBeLessThan(tank.w / 2);
       if (f.pipe !== "drop.delegators") expect(f.at).toEqual(L.pipes.get(f.pipe)!.at(-1));
     }
     expect(layoutPlant(["dor"], "tall").funnels).toEqual([]);
+    // Every fee line's open end inside its tank wears a collar a little wider than its tube, the phone's none.
+    const fees = [...L.pipes.keys()].filter((id) => id.startsWith("fee."));
+    expect(L.intakes.map((i) => i.pipe).sort()).toEqual(fees.sort());
+    for (const i of L.intakes) expect(i.at).toEqual(L.pipes.get(i.pipe)![0]);
+    expect(INTAKE.r).toBe(FITTING_R);
+    expect(layoutPlant(["dor"], "tall").intakes).toEqual([]);
   });
   it("the WIDE plant's collector is ONE level piece, from its first riser's elbow into Removed's side — no tee", () => {
     const L = layoutPlant(["dor", "ded"]);
@@ -535,7 +545,9 @@ describe("plantLayout", () => {
     for (const c of ["protocol", "stardust", "validators", "delegators"] as const) {
       const ride = L.beadPaths.get(`drop.${c}`)!, own = L.pipes.get(`drop.${c}`)!;
       expect(ride[0]).toEqual(header[0]);
-      expect(ride.at(-1)).toEqual(own.at(-1));
+      // A drop into a liquid tank falls on through its funnel to the rim (the delegators' drop parts first).
+      const o = own.at(-1)!;
+      expect(ride.at(-1)).toEqual(c === "delegators" ? o : [o[0], o[1] - POUR, o[2]]);
     }
     // The header stops where its last drop's bend begins: the validators' drop curves out of it.
     const last = L.pipes.get("drop.validators")!;

@@ -1004,9 +1004,14 @@ that crosses the tier (`_relayPlant`).
   (`FEE_DY` apart, inside `FEE_RISE`), the transfers' from Community's out port. **In and out read apart at
   the tank** (user, 2026-12-11, over a draw tube from the tank's floor built and rejected the same evening:
   "just make the output tubes go in a bit deeper than the input tubes and give those inputs a funnel of some
-  sorts"): every mint line ends in a small FUNNEL standing just over its tank's mouth, clear of the rim (`FUNNEL`, `PlantLayout.funnels`, a stub's
-  piece that stands and lights with its tank — the delegators' staked stubs included), and every fee line
-  starts `FEE_DIP` under the rim. The phone's lines meet the sides: no funnels. The transfers' riser is the
+  sorts"): every mint line ends `POUR` over its tank's rim in a small FUNNEL hung from its end, its neck `FUNNEL.up`
+  clear of the rim, so pipe and funnel stand wholly above the vessel and never overlap through the glass
+  (user, same evening: "The pipe and funnel should sit clearly above the container"; `FUNNEL`,
+  `PlantLayout.funnels`, a stub's piece that stands and lights with its tank — the delegators' staked stubs
+  included); its beads ride on through the funnel to the rim. Every fee line starts `FEE_DIP` under the rim,
+  its open end wearing a COLLAR (`INTAKE`, a fitting-wide sleeve in the pipe's own tubes, so it lights, fades
+  and stands with its line; user: "give the outer of the output pipes a subtle rim / thick section"). The
+  phone's lines meet the sides: no funnels, no collars. The transfers' riser is the
   collector's leftmost, so it TURNS in through an ELBOW and the collector starts where that elbow ends
   (user, 2026-12-07: "transfer fees needs a curved element"; `elbowed`); a payer-less network's Community
   variant stands `FEE_COM_OFF` clear of it.

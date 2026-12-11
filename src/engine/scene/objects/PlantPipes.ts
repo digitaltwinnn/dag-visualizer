@@ -18,7 +18,7 @@
 // view's invisible pick material (`slabMat`), which the view disposes.
 import * as THREE from "three";
 import {
-  rideHeader, ELBOW_REACH, FITTING_R, FUNNEL, PIPE_BEND, bracketOf, elbowSplit, feeNetOf, isBracketId, isCommunityLine, nearPoint, pipeSide, pipeSubject, roundPath, trimAtTees, valveTankOf,
+  rideHeader, ELBOW_REACH, FITTING_R, FUNNEL, INTAKE, PIPE_BEND, bracketOf, elbowSplit, feeNetOf, isBracketId, isCommunityLine, nearPoint, pipeSide, pipeSubject, roundPath, trimAtTees, valveTankOf,
   type PipeId, type PlantId, type PlantLayout, type PlantSide, type RideId, type Vec3,
 } from "../../domain/plantLayout";
 import { pointAt, polyline, reversed, type Polyline } from "../../domain/polyline";
@@ -386,8 +386,15 @@ export class PlantPipes<E> {
       const proxy = this._proxy(st.run[0], st.run[1], id) ?? undefined;
       this.pieces.push({ serves: st.serves, tube, mat: sm, of: pipe, lit: true, proxy, run: st.run });
     }
+    // THE COLLAR (`INTAKE`): a fee line's open end inside its tank, a short thicker section of its own
+    // tube, in the pipe's glass with a fitting's fill, so it lights, fades and toggles with the line.
+    for (const f of this._layout?.intakes ?? []) {
+      if (f.pipe !== pipe || path.length < 2) continue;
+      const a = new THREE.Vector3(...f.at), dir = new THREE.Vector3(...path[1]).sub(a).normalize(); // event-time
+      tubes.push(this._fitting(this._tube(a, a.clone().addScaledVector(dir, INTAKE.len), tubeMat, INTAKE.r, false, false))); // event-time
+    }
     // THE FUNNELS (`FUNNEL`): where this pipe pours into a tank from above, an open cone standing over the
-    // tank's mouth, its neck `up` over the rim and a fitting wide, in its own plain glass (no fitting's
+    // tank's mouth, hung from the line's end, its neck `up` clear over the rim and a fitting wide, in its own plain glass (no fitting's
     // extra fill: it is quiet), standing and lighting with the tank it serves like a stub.
     for (const f of this._layout?.funnels ?? []) {
       if (f.pipe !== pipe) continue;
@@ -395,7 +402,8 @@ export class PlantPipes<E> {
       this._geo.push(fg);
       const fm = vesselGlass(this._keyDir);
       const cone = new THREE.Mesh(fg, fm); // event-time
-      cone.position.set(f.at[0], f.at[1] + FUNNEL.up + FUNNEL.h / 2, f.at[2]);
+      // Hung from the line's end (its mouth), its neck `up` clear over the rim.
+      cone.position.set(f.at[0], f.at[1] - FUNNEL.h / 2, f.at[2]);
       cone.renderOrder = 2;
       cone.visible = false;
       this._group.add(cone);
