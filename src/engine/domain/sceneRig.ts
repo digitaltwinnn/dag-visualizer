@@ -101,8 +101,12 @@ export const SCENE_RIG: Readonly<Record<View3D, Readonly<RigRow>>> = {
   // frozen"). Neutral white on every channel: what is cold in the plant is the staked vessels' own
   // material, never the lamp. The key stands high and to the side so every vessel takes one glint
   // down the same flank (the vessels' glass reads this row's key direction for it — `SupplyView`).
+  // CAMERA-LEFT, well round to the side (user, 2026-12-11: "move the light source a bit so that it
+  // lights it from the side (now the white light sits right on top of the subtle but small measurement
+  // section of the container"): at +0.7 the streak, halfway between the eye and the key, ran down the
+  // vessel's right front, through the scale marks; at −1.2 it runs down the left flank, clear of them.
   supply: {
-    keyAz: 0.7, keyEl: 0.7, keyInt: 1.5, keyTemp: 0,
+    keyAz: -1.2, keyEl: 0.7, keyInt: 1.5, keyTemp: 0,
     fillAz: 0.3, fillEl: 0.1, fillInt: 0.45, fillTemp: 0,
     rimAz: 2.9, rimEl: 0.35, rimInt: 0.8, rimTemp: 0,
     ambInt: 0.36, ambTemp: 0,
