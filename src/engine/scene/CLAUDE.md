@@ -1050,7 +1050,8 @@ that crosses the tier (`_relayPlant`).
   order is depth — painted last it stood in front of the liquid once the focus lit its trim, user 2026-12-10).
   The glass is `vesselGlass` — unlit, a
   Fresnel that firms toward the sides, its own numbers per ground (`PLANT_LOOK.glass*` / `glass*Paper`) —
-  with a GLINT down the near wall from the rig's key (the one `keyDir` vector, by reference). LIQUID is the
+  with a GLINT down the near wall from the rig's key (the one `keyDir` vector, by reference) — on dark at half
+  its first strength (`glint`; user, 2026-12-11), on paper unchanged (`glintPaper`). LIQUID is the
   accent, translucent, under a surface disc (opaque on paper, user 2026-12-08: a thin film showed "too much
   of the dark bottom"). A STAKED tank holds the same $DAG FROZEN — pale (`frozen` / `frozenPaper`), denser,
   under a clear coat, wearing a RIND — so the rows differ by substance. Its UNBONDING band at the top of the
@@ -1119,15 +1120,14 @@ that crosses the tier (`_relayPlant`).
 - **Every bead is $DAG, so every bead is one colour** (user, 2026-12-06): the accent — on dark. **On paper a
   FEE bead wears its network's hue** (user, 2026-12-11: "it should also have the metagraph color for the
   fees"), the mint's and the staking beads the accent. **On
-  paper a bead is VIVID and its tube PALES while it rides** (user, 2026-12-11: "the beads are difficult to
-  see because the tubes are dark; when a bead animates can we lighten the pipes a bit and make the beads
-  vibrant color"): the bead and its trail's head keep their hue at full saturation and a set lightness
-  (`BEAD_LOOK.vividSatPaper` / `vividLightPaper`, toned down the same day: "the bead front in light mode is
-  too bright" — it was the accent deepened toward the foreground ink,
-  2026-12-08), and every tube a bead is in, with the header it runs along (`plantLayout.rideHeader`), gives
+  paper a bead is the SCENE'S OWN COLOUR and its tube PALES while it rides** (user, 2026-12-11: "the beads
+  are difficult to see because the tubes are dark; when a bead animates can we lighten the pipes a bit",
+  then "cyan still too bright and not like the rest of the scene cyan colors" — a VIVID bead, its hue at a
+  set HSL saturation and lightness, stood that morning and went): the bead is a solid mark in the pipes'
+  own colour, and every tube a bead is in, with the header it runs along (`plantLayout.rideHeader`), gives
   up `PLANT_LOOK.rideLightPaper` of its body and rim, eased in and out (`PlantPipe.ride`). Its TRAIL wears
-  the pipe's colour — a fee line's network (user, 2026-12-06) — and on paper fades into the pipe, never the
-  page. **A fee line does NOT glow while a bead rides it** (user, 2026-12-07: "its too much"): the bead is
+  the pipe's colour — a fee line's network (user, 2026-12-06) — at full presence on paper (a fade there
+  went pastel), shrinking behind the bead, never fading toward the page. **A fee line does NOT glow while a bead rides it** (user, 2026-12-07: "its too much"): the bead is
   the event, and a tube lights only for emphasis.
 - **An arrival lights what it enters.** A fee reaching Removed lights its wide rim whole in that network's
   hue for `PORT.flashS`, held and cut out with no fade (user, 2026-12-06: "drop the fade to make it more
@@ -1160,7 +1160,10 @@ that crosses the tier (`_relayPlant`).
   seconds ago", one line each, centred OVER each circle's name on both plants (`plantFit.portWords`): on the
   wide plant a size down (`PORT_WORDS.clockH`), on a phone at the name's own size (`clockHTall`; user,
   2026-12-08: "the 'epoch' and 'seconds ago' text is very small on phone" — beside the circle it had no room
-  to grow). No "Next unstake" line and no snapshot tick stands
+  to grow). The names stand a little clear of the circles and the wide clock is the larger size (user,
+  2026-12-11: "issue & removed text sits a bit too close to the circle. Make the epoch and x seconds ago a bit
+  larger?" — `PORT_WORDS.signGap` / `clockH`), and a clock's half-width scales with its height
+  (`FIT_WORDS.clockHalf`), so the flow's frame and the fit grow with it. No "Next unstake" line and no snapshot tick stands
   in the scene (user, 2026-12-05: the unbonding queue is the cards'; a snapshot is the whole network's
   event, not the plant's).
 
@@ -1195,7 +1198,11 @@ that crosses the tier (`_relayPlant`).
     stand down onto the tanks (`TALL.portUp`) and its columns right of the axis with the names beside them
     (`TALL.off`).
   - **in the wide plant, each column's SIGN** under its staked tag — Team's four columns by their containers'
-    names, never "Team" (user, 2026-12-07: "mention the separate container names (like on phone)"). On the tall
+    names, never "Team" (user, 2026-12-07: "mention the separate container names (like on phone)"). A column
+    whose staked tank is off the stage (Treasury's and Stardust's while their stake reads zero, Metagraphs')
+    hangs its sign just under the staked header instead (`PlantSign.bare`, `SIGN_PLACE.bare`; user, 2026-12-11:
+    the names sat far below their tanks), moved by `setLevels` with the cast; the frame and the fit keep the
+    low place, so the camera never moves with a sign. On the tall
     plant each flow row's NAME is a sign beside its liquid tank on the left, right-aligned to it, and each stack
     tank's a sign under its tag (`PlantLayout.signs`, `plantFit.signHeight`; user, 2026-12-11: "Put the container
     labels in the 3d scene" — they were DOM words projected per frame until then).

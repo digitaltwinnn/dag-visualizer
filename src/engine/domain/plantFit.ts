@@ -9,7 +9,10 @@ import { IO_PORT, TANK_BASE, inStack, pipeSubject, signTank, tankOfSubject, type
  *  sign height (`clockH`, `clockHTall` on a phone) and its gap over the name (`clockOver`). A sign's
  *  letters stand about half its plane. */
 export const PORT_WORDS: Readonly<{ signH: number; signGap: number; clockH: number; clockHTall: number; clockOver: number }> =
-  { signH: 2.1, signGap: -0.35, clockH: 1.6, clockHTall: 2.1, clockOver: 0.35 };
+  // The name a little clear of its circle and the wide plant's clock a size up (user, 2026-12-11: "issue &
+  // removed text sits a bit too close to the circle. Make the epoch and x seconds ago a bit larger"):
+  // signGap -0.35 to -0.05, clockH 1.6 to 1.9. The phone's clock stays at the name's own size.
+  { signH: 2.1, signGap: -0.05, clockH: 1.9, clockHTall: 2.1, clockOver: 0.35 };
 /** A group sign's plane height (the capitals stand about half of it). Where each stands is the layout's
  *  (`PlantLayout.signs`). */
 export const SIGN_H = 1.5;
@@ -17,10 +20,11 @@ export const SIGN_H = 1.5;
  *  own (`PORT_WORDS.signH`), so every name in the tall plant is one size. */
 export const signHeight = (a: PlantArrangement): number => (a === "tall" ? PORT_WORDS.signH : SIGN_H);
 /** The widest reading of the words the camera fits (`plantFitBox`, `holderFitBox`), world units: half a
- *  clock's line ("epoch 2,988,112", centred over its circle), the widest phone name set against its
+ *  clock's line ("epoch 2,988,112", centred over its circle) PER UNIT OF ITS SIGN'S HEIGHT (3.2 at 1.6
+ *  measured; it grows with the clock, 2026-12-11), the widest phone name set against its
  *  sign's right edge (`nameTall`, "FOUNDATION" at `signHeight("tall")`), and half the widest centred
  *  name under a stack tank there (`stackHalf`, "EXCHANGES"). */
-export const FIT_WORDS: Readonly<{ clockHalf: number; nameTall: number; stackHalf: number }> = { clockHalf: 3.2, nameTall: 6.4, stackHalf: 3 };
+export const FIT_WORDS: Readonly<{ clockHalf: number; nameTall: number; stackHalf: number }> = { clockHalf: 2, nameTall: 6.4, stackHalf: 3 };
 
 export type FitBox = { min: Vec3; max: Vec3 };
 
@@ -88,8 +92,8 @@ export function flowFrameBox(L: PlantLayout): FitBox | null {
   }
   const r = IO_PORT.r;
   for (const t of L.terminals) {
-    const { top } = portWords(t.at, L.arrangement);
-    const half = Math.max(r, FIT_WORDS.clockHalf);
+    const { top, clockH } = portWords(t.at, L.arrangement);
+    const half = Math.max(r, FIT_WORDS.clockHalf * clockH);
     g.take(t.at[0] - half, t.at[1] - r, t.at[2]);
     g.take(t.at[0] + half, top, t.at[2]);
   }
@@ -126,8 +130,8 @@ export function plantFitBox(L: PlantLayout): FitBox | null {
   }
   const r = IO_PORT.r;
   for (const t of L.terminals) {
-    const { top } = portWords(t.at, L.arrangement);
-    const half = Math.max(r, FIT_WORDS.clockHalf);
+    const { top, clockH } = portWords(t.at, L.arrangement);
+    const half = Math.max(r, FIT_WORDS.clockHalf * clockH);
     g.take(t.at[0] - half, t.at[1] - r, t.at[2]);
     g.take(t.at[0] + half, top, t.at[2]);
   }
