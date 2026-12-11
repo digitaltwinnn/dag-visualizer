@@ -24,6 +24,7 @@ import type { BeadFlow } from "../../domain/beads";
 import type { RideId } from "../../domain/plantLayout";
 import { inkMix, isLightGround, type SceneColors } from "../../sceneColors";
 import { joinBloom } from "../SceneContext";
+import { uploadInstances } from "./rangedUpload";
 
 /** THE BEADS' LOOK — the pool and the motion (`capacity`, `pitch` and `speed` in world units and
  *  seconds, one for every pipe), every bead's `radius` and `opacity`, its trail, and on paper its vivid
@@ -188,12 +189,8 @@ export class BeadPool {
     const up = Math.max(hi, this._drawn);
     this._drawn = hi;
     if (up === 0) return;
-    const m = this.mesh.instanceMatrix, c = this.mesh.instanceColor!;
-    m.clearUpdateRanges(); m.addUpdateRange(0, up * 16); m.needsUpdate = true;
-    c.clearUpdateRanges(); c.addUpdateRange(0, up * 3); c.needsUpdate = true;
-    const tm = this.trail.instanceMatrix, tc = this.trail.instanceColor!;
-    tm.clearUpdateRanges(); tm.addUpdateRange(0, up * K * 16); tm.needsUpdate = true;
-    tc.clearUpdateRanges(); tc.addUpdateRange(0, up * K * 3); tc.needsUpdate = true;
+    uploadInstances(this.mesh, up);
+    uploadInstances(this.trail, up * K);
   }
 
   /** The ground the beads are painted on: presence is a multiply on dark, a lerp toward the page on

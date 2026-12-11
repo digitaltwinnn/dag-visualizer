@@ -112,6 +112,7 @@ import { faceShade } from "../objects/faceShade";
 import { FloorMirror, joinMirror } from "../objects/FloorMirror";
 import { Glint } from "../objects/Glint";
 import { LiftMist } from "../objects/LiftMist";
+import { uploadInstances } from "../objects/rangedUpload";
 
 /** The lane-tile instance budget.
  *
@@ -2545,14 +2546,7 @@ export class LedgerView implements SceneView {
     const metaUp = Math.max(mi, prevMeta);
     this._metaLastDrawn = mi;
     if (metaUp > 0) {
-      this._metaTrailMesh.instanceMatrix.clearUpdateRanges();
-      this._metaTrailMesh.instanceMatrix.addUpdateRange(0, metaUp * 16);
-      this._metaTrailMesh.instanceMatrix.needsUpdate = true;
-      if (this._metaTrailMesh.instanceColor) {
-        this._metaTrailMesh.instanceColor.clearUpdateRanges();
-        this._metaTrailMesh.instanceColor.addUpdateRange(0, metaUp * 3);
-        this._metaTrailMesh.instanceColor.needsUpdate = true;
-      }
+      uploadInstances(this._metaTrailMesh, metaUp);
     }
     // The marks DRAW `count` instances — the tiles drawn in the Data blocks register, none elsewhere
     // (the review found the pool's 6,000 zero-scaled boxes submitted every frame in every register,
@@ -2563,14 +2557,7 @@ export class LedgerView implements SceneView {
     const markTo = dataMarks ? si : 0;
     this._dataMarkMesh.count = markTo;
     if (markTo > 0) {
-      this._dataMarkMesh.instanceMatrix.clearUpdateRanges();
-      this._dataMarkMesh.instanceMatrix.addUpdateRange(0, markTo * 16);
-      this._dataMarkMesh.instanceMatrix.needsUpdate = true;
-      if (this._dataMarkMesh.instanceColor) {
-        this._dataMarkMesh.instanceColor.clearUpdateRanges();
-        this._dataMarkMesh.instanceColor.addUpdateRange(0, markTo * 3);
-        this._dataMarkMesh.instanceColor.needsUpdate = true;
-      }
+      uploadInstances(this._dataMarkMesh, markTo);
     }
     // The mist is packed too, ranged to the columns drawn; 0 draws none. Its band holds still with
     // the hover.
