@@ -32,6 +32,11 @@ describe("PLANT_LOOK — the plant's two grounds", () => {
     expect(PLANT_LOOK.frozenPaper).toBeLessThan(PLANT_LOOK.frozen);
   });
 
+  it("on paper a tube a bead rides lightens, never to nothing", () => {
+    expect(PLANT_LOOK.rideLightPaper).toBeGreaterThan(0);
+    expect(PLANT_LOOK.rideLightPaper).toBeLessThan(1);
+  });
+
   it("an idle valve stands dim but drawn, and a fitting holds a little more fill than its pipe", () => {
     expect(PLANT_LOOK.idle).toBeGreaterThan(0);
     expect(PLANT_LOOK.idle).toBeLessThan(1);

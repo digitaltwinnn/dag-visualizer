@@ -18,7 +18,7 @@
 // view's invisible pick material (`slabMat`), which the view disposes.
 import * as THREE from "three";
 import {
-  ELBOW_REACH, FITTING_R, PIPE_BEND, bracketOf, elbowSplit, feeNetOf, isBracketId, isCommunityLine, nearPoint, pipeSide, pipeSubject, roundPath, trimAtTees, valveTankOf,
+  rideHeader, ELBOW_REACH, FITTING_R, PIPE_BEND, bracketOf, elbowSplit, feeNetOf, isBracketId, isCommunityLine, nearPoint, pipeSide, pipeSubject, roundPath, trimAtTees, valveTankOf,
   type PipeId, type PlantId, type PlantLayout, type PlantSide, type RideId, type Vec3,
 } from "../../domain/plantLayout";
 import { pointAt, polyline, reversed, type Polyline } from "../../domain/polyline";
@@ -72,6 +72,11 @@ export interface PlantPipe<E> extends EmphasisPipe {
   /** A valve's eased wake (0 idle … 1 full), its target, the seconds left of its last release's
    *  hold, and whether beads ride it this frame. */
   wake: number; wakeT: number; hold: number; live: boolean;
+  /** ON PAPER A TUBE A BEAD RIDES LIGHTENS (user, 2026-12-11: "the beads are difficult to see because the
+   *  tubes are dark; when a bead animates can we lighten the pipes a bit"): its eased weight (0 … 1),
+   *  whether a bead is in it this frame, and the header its beads also run along (`rideHeader`), resolved
+   *  once per layout. */
+  ride: number; riding: boolean; through: PlantPipe<E> | null;
   /** The bead and line colour (event-time: a theme flip, the identity map). */
   hue: number;
   /** No network hue of its own: rests in the plant's neutral ink and turns to the accent as it is lit. */
@@ -134,6 +139,7 @@ export class PlantPipes<E> {
   build(L: PlantLayout, endOf: (ride: RideId) => E | null): void {
     this._layout = L;
     for (const [id, path] of L.pipes) this._buildPipe(id, path, endOf);
+    for (const p of this.pipes) { const h = rideHeader(p.pipe); p.through = h ? this.pipeBy.get(h) ?? null : null; }
   }
 
   /** Draw a pipe or take it off the stage (its tubes; its proxies leave the view's pick list with it).
@@ -384,7 +390,7 @@ export class PlantPipes<E> {
     const unit: PlantPipe<E> = {
       id, bracket, pipe, op: 0, tubes, tubeMat, proxies, path: ride, end: endOf(pipe),
       fee: feeNetOf(id) != null, filterMul: 1, hue: 0, plain: true, on: !isCommunityLine(pipe),
-      valve: valveTankOf(id) != null, wake: 0, wakeT: 0, hold: 0, live: false,
+      valve: valveTankOf(id) != null, wake: 0, wakeT: 0, hold: 0, live: false, ride: 0, riding: false, through: null,
       presence: 1, presenceT: 1, focus: 0, focusT: 0,
     };
     for (const t of tubes) t.visible = unit.on;

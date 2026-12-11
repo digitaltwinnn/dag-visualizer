@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, tankBase, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, nearPoint, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX, inStack, signTank,
+  FILM_MIN, IO_PORT, LOCK_MARK, familyOf, tailOf, SIDE_PORT, SCALE_MARKS_MAX, SCALE_MARK_TOP, TANK_BASE, PARTS_OF, STAKED_HEADER_Y, TANK_SIZE, bracketOf, tankBase, cardPartOf, cardPartsOf, cardSubjectOf, containerStakeOf, communityLine, isCommunityLine, feeLineOfNet, feeLineDimmed, feeNetOf, pipeSubject, cardKindOf, valveTankOf, tankOnStage, stubStands, isBracketId, isPlantSubject, holderOf, layoutPlant, levelOf, partsOf, nearPoint, pipeLit, pipeTanks, tankOfSubject, roundPath, PIPE_BEND, scaleMarks, plantArrangement, SIGN_PLACE, TAG, pipeSide, sideTanks, litTerminals, trimAtTees, isHolderSide, rideEnd, elbowSplit, ELBOW_TURN, ELBOW_REACH, FITTING_R, entryStarts, PLANT_ENTRY_STAG, STAKED_STUB_DX, inStack, signTank, rideHeader,
   type BracketId, type PartId, type PipeId, type PlantId, type PlantLayout, type TankSlot, type BracketFrame, type Vec3,
 } from "./plantLayout";
 import { MINT_CLASSES, STAKING_TANKS } from "@/src/data/supplyFacts";
@@ -1023,6 +1023,17 @@ describe("the deck's two sides", () => {
       const want = pipe === "mint.header" || pipe.startsWith("drop.") ? "in" : pipe === "burn.header" || pipe.startsWith("fee.") ? "out" : null;
       expect(pipeSide(pipe), pipe).toBe(want);
     }
+  });
+  it("a bead on a drop also runs the mint header, one on a fee line the collector; a header or a valve run names none", () => {
+    for (const pipe of L.pipes.keys()) {
+      const side = pipeSide(pipe);
+      const want = pipe === "mint.header" || pipe === "burn.header" ? null : side === "in" ? "mint.header" : side === "out" ? "burn.header" : null;
+      expect(rideHeader(pipe), pipe).toBe(want);
+      if (want) expect(L.pipes.has(want), want).toBe(true);
+    }
+    expect(rideHeader("drop.delegators")).toBe("mint.header");
+    expect(rideHeader("fee.transfers")).toBe("burn.header");
+    expect(rideHeader("lock.community")).toBeNull();
   });
   it("a subject lights the circles its lit pipes reach: a line its own end, a holder each side it touches", () => {
     const ids = [...L.pipes.keys()];

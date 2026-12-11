@@ -31,7 +31,7 @@ export const PLANT_LOOK: Readonly<{
   backPaper: number; cap: number; capPaper: number; capLift: number; capLiftPaper: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
   edge: number; scale: number; inset: number; plate: number;
   fit: number; fitPaper: number;
-  pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
+  pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; rideLightPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
   ring: number; shine: number; ringPaper: number; shinePaper: number; arrive: number;
   inkTint: number; inkTintPaper: number; pipeTint: number;
@@ -68,7 +68,7 @@ export const PLANT_LOOK: Readonly<{
   // (user, 2026-12-07: "give the connecting elements subtle bit of extra fill"), so a joint reads as
   // a part of the line, not more of the same tube.
   fit: 0.07, fitPaper: 0.07,
-  pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.48, tubeRimPaper: 0.78, tubeR: 0.13, machine: 0.16, pick: 0.45,
+  pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.48, tubeRimPaper: 0.78, rideLightPaper: 0.45, tubeR: 0.13, machine: 0.16, pick: 0.45,
   // `idle` the gain an idle valve pair's lines take (no beads on it, no release for `wakeS` seconds).
   idle: 0.6,
   // `unbonding` the unbonding compartment's opacity (over the frost tone), `wakeS` how long a valve
@@ -91,4 +91,9 @@ export const PLANT_LOOK: Readonly<{
   // pipes "more lighter still" (2026-12-10: 0.4 / 0.7), then "slightly increase pipes again" (same day:
   // 0.48 / 0.78) — the same cyan, less of it, a bead still deeper than its pipe.
   pipeTint: 0.5,
+  // `rideLightPaper`: ON PAPER A TUBE A BEAD RIDES GIVES UP this share of its body and rim (user,
+  // 2026-12-11: "On light mode, the beads are difficult to see because the tubes are dark; can when a bead
+  // animates can we lighten the pipes a bit and make the beads vibrant color?"), eased in and out with the
+  // emphasis rate, so the vivid bead (`BEAD_LOOK.vividPaper`) runs through pale glass. The header its bead
+  // runs along lightens with it (`plantLayout.rideHeader`). Dark keeps its tubes: there a bead is light.
 };

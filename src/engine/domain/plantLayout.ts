@@ -554,6 +554,14 @@ export function pipeSide(pipe: PipeId): DeckSide | null {
   const family = familyOf(pipe);
   return family === "drop" ? "in" : family === "fee" ? "out" : null;
 }
+/** THE HEADER A BEAD ON THIS PIPE ALSO RUNS IN: a mint drop's bead leaves Issued along the mint header, a
+ *  fee line's runs the collector into Removed (`beadPaths`), so a bead lightens both tubes on paper
+ *  (`PLANT_LOOK.rideLightPaper`). Null for a valve run and for a header itself. */
+export function rideHeader(pipe: PipeId): PipeId | null {
+  if (pipe === "mint.header" || pipe === "burn.header") return null;
+  const side = pipeSide(pipe);
+  return side === "in" ? "mint.header" : side === "out" ? "burn.header" : null;
+}
 /** THE CIRCLES A SUBJECT REACHES (user, 2026-12-07, of a line: "light the terminal too"; 2026-12-08:
  *  "When you highlight the pipe and container, also highlight the circle(s) it connects to"): a side's
  *  terminal is lit when the subject lights any of that side's pipes (`pipeLit`) — Issued under a mint

@@ -346,6 +346,7 @@ export class SupplyView implements SceneView {
       // The ride and the tube it runs in: an unstake's ride is its staking pipe's unit, ridden backwards.
       const r = this._pipework.rideOf(pipe);
       const p = r?.p;
+      if (p) { p.riding = true; if (p.through) p.through.riding = true; }
       if (p && p.valve) p.live = true;
       // A FEE REACHING THE PORT LIGHTS IT IN ITS NETWORK'S COLOUR (user, 2026-12-06): the bead is
       // $DAG, one colour everywhere; whose fee it is is the pipe's colour and then the port's.
@@ -648,7 +649,7 @@ export class SupplyView implements SceneView {
     this._flow.clear();
     this._tankPulse.fill(0);
     this._unbPulse.fill(0);
-    for (const p of this._pipework.pipes) { p.hold = 0; p.live = false; p.wakeT = 0; }
+    for (const p of this._pipework.pipes) { p.hold = 0; p.live = false; p.wakeT = 0; p.riding = false; }
     for (const t of this._tanks) t.arrive = 0;
     this._ports.resetArrivals();
     this._dirty = true;
@@ -1016,10 +1017,18 @@ export class SupplyView implements SceneView {
     }
     // The beads move every frame they exist; an empty flow writes an empty pool once and rests.
     this._flow.step(dt);
-    // The valves: awake while beads ride them or within `wakeS` of a release, eased like emphasis.
-    for (const p of this._pipework.pipes) if (p.valve) p.live = false;
+    // The valves: awake while beads ride them or within `wakeS` of a release, eased like emphasis. And
+    // every tube a bead is in, with the header it runs along, eases toward its ridden look (on paper a
+    // paler glass, `PLANT_LOOK.rideLightPaper`).
+    for (const p of this._pipework.pipes) { p.riding = false; if (p.valve) p.live = false; }
     this._flow.forEachLive(this._markLive);
     for (const p of this._pipework.pipes) {
+      const rideT = p.riding ? 1 : 0;
+      if (p.ride !== rideT) {
+        p.ride += (rideT - p.ride) * k;
+        if (Math.abs(rideT - p.ride) < EASE_EPS) p.ride = rideT;
+        moving = true;
+      }
       if (!p.valve) continue;
       if (p.hold > 0) p.hold = Math.max(0, p.hold - dt);
       p.wakeT = p.live || p.hold > 0 ? 1 : 0;
@@ -1100,13 +1109,17 @@ export class SupplyView implements SceneView {
     const idle = PLANT_LOOK.idle;
     const tubeBody = g ? PLANT_LOOK.tubeBodyPaper : PLANT_LOOK.tubeBody;
     const tubeLit = PLANT_LOOK.tubeLit;
+    const tubeRim = g ? PLANT_LOOK.tubeRimPaper : PLANT_LOOK.tubeRim;
+    const rideLight = g ? PLANT_LOOK.rideLightPaper : 0;
     for (const p of this._pipework.pipes) {
       // A valve run is awake while beads ride it, and while it is the subject's (its focus).
       p.op = Math.min(1, PLANT_LOOK.pipe * (p.presence * p.filterMul + boost * p.focus)) * pa * (p.valve ? idle + (1 - idle) * Math.max(p.wake, p.focus) : 1);
       p.tubeMat.uniforms.uOp.value = p.op;
       // The highlight: a lit pipe's glass fills with its colour — a plain pipe's turning to the accent.
-      const lit = p.focus;
-      p.tubeMat.uniforms.uBody.value = tubeBody + tubeLit * lit;
+      // A tube a bead rides gives up `rideLight` of its glass (body and rim), so the bead stands out.
+      const lit = p.focus, ridden = 1 - rideLight * p.ride;
+      p.tubeMat.uniforms.uBody.value = (tubeBody + tubeLit * lit) * ridden;
+      p.tubeMat.uniforms.uRim.value = tubeRim * ridden;
       if (p.plain) p.tubeMat.uniforms.uColor.value.copy(this._pipeInkC).lerp(this._pipeLitC, Math.min(1, lit));
     }
     // A header piece follows its pipe while it is lit with the subject, else it stands back.
@@ -1117,7 +1130,10 @@ export class SupplyView implements SceneView {
       const p = st.lit ? st.viaPipe ?? own : own;
       st.mat.uniforms.uOp.value = st.lit ? p.op : PLANT_LOOK.pipe * stepBack * pa;
       st.mat.uniforms.uColor.value.copy(p.tubeMat.uniforms.uColor.value);
-      st.mat.uniforms.uBody.value = st.lit ? p.tubeMat.uniforms.uBody.value : tubeBody;
+      // A piece is ridden with its own pipe (a header piece with its header) or the line lighting it.
+      const ridden = 1 - rideLight * Math.max(own.ride, st.lit ? p.ride : 0);
+      st.mat.uniforms.uBody.value = (st.lit ? tubeBody + tubeLit * p.focus : tubeBody) * ridden;
+      st.mat.uniforms.uRim.value = tubeRim * ridden;
     }
     // Each circle arrives with its own side's pipes (`PlantEntry.portIn`), on the furniture's alpha; under a
     // fee line as the subject Removed wears its colour.
