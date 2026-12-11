@@ -219,13 +219,16 @@ const DECK_Z = PLANT_Z;
 const WIDE_SHIFT = 4.2;
 const shifted = <K extends string>(xs: Record<K, number>): Record<K, number> =>
   Object.fromEntries(Object.entries<number>(xs).map(([k, v]) => [k, v + WIDE_SHIFT])) as Record<K, number>;
-const COL_X: Record<HolderGroup, number> = shifted({ team: -15, community: -0.5, metagraphs: 6.5, exchanges: 18 });
+const COL_X: Record<HolderGroup, number> = shifted({ team: -15, community: -0.5, metagraphs: 6.5, exchanges: 19.4 });
 // Exchanges stands well past the flow's frame (`plantFit.FLOW_FRAME`), which ends past Removed's words:
 // at 15.5 the frame's edge met its tank, at 16.6 its slab still touched the line on screen (user,
-// 2026-12-11: "Move exchanges & locked to the right (it touches the line)").
+// 2026-12-11: "Move exchanges & locked to the right (it touches the line)"), and at 18 again once the
+// clocks grew a size and the frame with them (user, the same evening: "right containers are touching the
+// dotted square again") — so 19.4: the clock's growth (`plantFit.FIT_WORDS.clockHalf`) added back, and a
+// clear gap past the slab's near corner, which perspective carries toward the line.
 const LIQ_X: Record<LiquidTank, number> = shifted({
   treasury: -22.5, stardust: -17.5, foundation: -12.5,
-  community: -0.5, metagraphs: 6.5, exchanges: 18, bridge: 18,
+  community: -0.5, metagraphs: 6.5, exchanges: 19.4, bridge: 19.4,
 });
 /** THE STACK — THE TANKS NO PIPE REACHES, ONE COLUMN RIGHT OF THE FLOW'S FRAME, top to bottom (user,
  *  2026-12-11, design option B reversed: "Exchanges & locked stacked (no frame, they are also unrelated)"

@@ -960,7 +960,7 @@ words, so a ruling that moves a pipe gets a test that says so.
   fading on the legend's alpha with the signs — a five-point `Line`, its first corner repeated, never a `LineLoop`:
   a loop's closing edge takes dash distances running from the whole perimeter back to 0 and draws near-solid,
   user 2026-12-11: "left dotted line looks different") and never picks or emphasises it: furniture. Exchanges
-  stands well past the frame's right edge (`LIQ_X.exchanges`, 22.2 world — at 15.5 the edge met its tank, at
+  stands well past the frame's right edge (`LIQ_X.exchanges`, 23.6 world since the clocks grew, 22.2 before — at 15.5 the edge met its tank, at
   16.6 its slab still touched the line on screen, user: "it touches the line"); on the phone the frame ends
   above the stack's row. The camera's fit box holds the frame. **The line is carried by its ink** (`frameInk`; user: "the frame
   line in light mode is too thin", then 2026-12-11 "Make the dotted square a bit more visible"): a GL line is

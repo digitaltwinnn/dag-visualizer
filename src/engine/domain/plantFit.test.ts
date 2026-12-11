@@ -52,10 +52,11 @@ describe("plantFitBox — the plant's box for the camera", () => {
     };
     // The flow's frame pads the plant's left, bottom and top (2026-12-11; the top 0.45 higher wide, 0.3 tall,
     // with the circles' names clear of them and the clocks a size up, the same day — the clock's half-width scales with
-    // its height, so the wide frame's left edge and the tall plant's right edge moved out with it); the wide plant's right end is
+    // its height, so the wide frame's left edge and the tall plant's right edge moved out with it, and the stack 1.4 right,
+    // clear of the grown frame); the wide plant's right end is
     // Exchanges' slab; the tall plant's lowest words are the stack row's names, its left edge the frame
     // round the flow's names.
-    near(plantFitBox(layoutPlant(["dor", "ded"], "wide")), [-28.85, -5.71, -1.925], [24.125, 24.175, 1.925]);
+    near(plantFitBox(layoutPlant(["dor", "ded"], "wide")), [-28.85, -5.71, -1.925], [25.525, 24.175, 1.925]);
     near(plantFitBox(layoutPlant(["dor", "ded"], "tall")), [-15, -4.055, -1.925], [14.5, 55.175, 1.925]);
   });
   it("wide: the stack — the Bridge, Exchanges, Locked — stands inside the frame's height (user, 2026-12-11)", () => {
