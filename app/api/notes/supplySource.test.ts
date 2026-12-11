@@ -78,10 +78,10 @@ describe("the Supply note's source", () => {
     expect(said).toEqual(expect.arrayContaining([
       "$DAG issued in the last 30 days: 7.11",
       "$DAG removed in fees in the last 30 days: 2",
-      `${NET.name} fees in the last 30 days, in $DAG: 2`,
       "The supply, in $DAG: 4K",
       "Span length: 30 days",
     ]));
+    expect(said.some((l) => l.includes(`${NET.name} fees`))).toBe(false);
     // No holder pass, no locked set read: the cut is not stated (Locked is the locked set's balances).
     expect(said.some((l) => l.startsWith("Liquid share"))).toBe(false);
     expect(out.spanTo).toBe(END);
@@ -99,17 +99,18 @@ describe("the Supply note's source", () => {
   });
   // FOUR SENTENCES FAILED THE GATE ON EVERY PRODUCTION PASS (2026-12-11, the view's first day live):
   // the prompt asked the 30 days, the fee lines, the supply and the holders each as a sentence, and
-  // the gate caps a note at three. The fee lines fold into the 30 days' sentence; a note in the asked
+  // the gate caps a note at three. Then the 30 days' sentence lost its fee lines (user, the same day:
+  // "the 1st bullet is much too long; keep it simple, skip who removed the fees"); a note in the asked
   // shape, worded from the facts' own texts, passes at the cap.
-  it("asks three sentences, the gate's cap, the two fee lines inside the 30 days' sentence", async () => {
+  it("asks three sentences, the gate's cap, the 30 days' sentence short and naming no payer", async () => {
     const q = PROMPTS.supply.question;
     expect(q).toMatch(/Three sentences/);
-    expect(q).toContain("$DAG of it by");
-    expect(q).not.toMatch(/Then, in one sentence, the two fee lines/);
+    expect(q).not.toContain("$DAG of it by");
+    expect(q).toMatch(/never say who paid the fees/);
     const out = (await factsFor("supply", "all", "hours", NOW, reads({ supply: async () => ({ stocks: STOCKS, holders: HOLDERS, month: MONTH }) })))!;
     const t = (label: RegExp) => out.facts.find((f) => label.test(f.label))!.text;
     const note =
-      `Over the last 30 days the network issued ${t(/^\$DAG issued in/)} $DAG and ${t(/^\$DAG removed/)} $DAG was removed in fees, ${t(/fees in the last 30 days, in \$DAG$/)} $DAG of it by ${NET.name}, a net inflation of ${t(/^Net inflation/)} a year. ` +
+      `Over the last 30 days the network issued ${t(/^\$DAG issued in/)} $DAG and removed ${t(/^\$DAG removed/)} $DAG in fees, a net inflation of ${t(/^Net inflation/)} a year. ` +
       `The supply stands at ${t(/^The supply/)} $DAG: ${t(/^Liquid/)} liquid, ${t(/^Staked/)} staked and ${t(/^Locked/)} locked. ` +
       `The community holds ${t(/^Community/)} of the supply and the labelled exchanges hold ${t(/^Exchanges/)}.`;
     expect(sentences(note)).toHaveLength(3);

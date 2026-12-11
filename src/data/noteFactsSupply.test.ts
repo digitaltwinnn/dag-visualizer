@@ -56,7 +56,7 @@ const input = (over: Partial<SupplyNoteInput> = {}): SupplyNoteInput => ({
 const lines = (facts: { label: string; text: string }[]) => facts.map((f) => `${f.label}: ${f.text}`);
 
 describe("supplyNoteFacts", () => {
-  it("states the 30 days' issue and its split, the fees by line, the net inflation, the cut and each holder's whole share", () => {
+  it("states the 30 days' issue and its split, the fees removed (never who paid them), the net inflation, the cut and each holder's whole share", () => {
     const out = supplyNoteFacts(input())!;
     expect(lines(out.facts)).toEqual([
       "$DAG issued in the last 30 days: 7.11",
@@ -65,9 +65,6 @@ describe("supplyNoteFacts", () => {
       "$DAG issued to validators in the last 30 days: 0.96",
       "$DAG issued to delegators in the last 30 days: 2.24",
       "$DAG removed in fees in the last 30 days: 3.05",
-      "Dor Technologies fees in the last 30 days, in $DAG: 2",
-      "Digital Evidence fees in the last 30 days, in $DAG: 0.8",
-      "Transfer fees in the last 30 days, in $DAG: 0.05",
       "Net inflation a year, from the last 30 days: 1.2%",
       "The supply, in $DAG: 4K",
       "Liquid share of the supply: 72.5%",
@@ -120,7 +117,6 @@ describe("supplyNoteFacts", () => {
       "Hours whose fees were read: 700",
       "Hours in the span: 720",
       "$DAG removed in fees in the last 30 days, at least: 3.05",
-      "Dor Technologies fees in the last 30 days, in $DAG, at least: 2",
     ]));
   });
   it("is null with no stocks reading, no ledger or no 30-day reading", () => {
