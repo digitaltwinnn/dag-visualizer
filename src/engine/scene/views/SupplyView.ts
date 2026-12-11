@@ -134,11 +134,12 @@ const SLAB_H = 0.25;
  *  The stack — the Bridge, Exchanges, Locked — stands outside it, unframed: unrelated to the flow and to each other.
  *  Furniture — never picked, never emphasised, and never animated (a moving frame would compete with the
  *  beads, the plant's one moving reading). */
-const FLOW_FRAME_LOOK: Readonly<{ op: number; ink: number; inkPaper: number; dash: number; gap: number }> = { op: 1, ink: 0.35, inkPaper: 0.65, dash: 0.22, gap: 0.26 };
+const FLOW_FRAME_LOOK: Readonly<{ op: number; opPaper: number; ink: number; inkPaper: number; dash: number; gap: number }> = { op: 0.8, opPaper: 1, ink: 0.15, inkPaper: 0.55, dash: 0.19, gap: 0.3 };
 /** THE FRAME IS CARRIED BY ITS INK (user, 2026-12-11: "the frame line in light mode is too thin, make it a
  *  bit more visible", then "Make the dotted square a bit more visible"): a GL line is one device pixel on
- *  every ground, so opacity has nothing left to give — the line runs at full opacity, `ink` (dark) or
- *  `inkPaper` of the way from the words' ink to the foreground, its dots longer than its gaps. */
+ *  every ground, so its ink carries it: `ink` (dark) or `inkPaper` of the way from the words' ink to the
+ *  foreground, at `op` / `opPaper`. Then "dotted frame is too strong now" (same day): set halfway back
+ *  toward the first look (dark 0.55 in the words' ink, paper ink 0.45, dashes 0.16 over 0.34 gaps). */
 const frameInk = (colors: SceneColors): number =>
   _frameC.setHex(wordInk(colors)).lerp(_frameFg.setHex(colors.fg), isLightGround(colors) ? FLOW_FRAME_LOOK.inkPaper : FLOW_FRAME_LOOK.ink).getHex();
 const _frameC = new THREE.Color(), _frameFg = new THREE.Color();
@@ -246,6 +247,8 @@ export class SupplyView implements SceneView {
   /** The look on the ground in hand (`plantGround`, resolved by `_restyle` at event time): the frame
    *  reads its numbers and never asks which ground it is on. */
   private readonly _G = plantGround(false, {} as PlantGround);
+  /** The frame's opacity on the ground in hand (`FLOW_FRAME_LOOK.op` / `opPaper`, `_restyle`). */
+  private _frameOp: number = FLOW_FRAME_LOOK.op;
   /** The emphasis or the alpha changed since the last material write. */
   private _dirty = true;
   private _alphaSeen = -1;
@@ -930,7 +933,7 @@ export class SupplyView implements SceneView {
     this._dirty = false;
     const a = this._furnA, la = this._fades.alpha, pa = this._pipeA;
     for (const sg of this._signs) (sg.material as THREE.MeshBasicMaterial).opacity = SIGN.op * la;
-    if (this._frameLine) (this._frameLine.material as THREE.LineDashedMaterial).opacity = FLOW_FRAME_LOOK.op * la;
+    if (this._frameLine) (this._frameLine.material as THREE.LineDashedMaterial).opacity = this._frameOp * la;
     // A STAKED TANK'S LOCK ANSWERS ITS TANK (user, 2026-12-08: "dim/highlight the lock icon as well"):
     // it steps back with the vessel's presence and turns from the words' ink to the accent with its
     // eased focus, the vessel's own two channels — so a lit holder's lock lights with it.
@@ -1015,6 +1018,7 @@ export class SupplyView implements SceneView {
     // and never asks `isLightGround` again.
     const light = isLightGround(this._colors);
     const G = plantGround(light, this._G);
+    this._frameOp = light ? FLOW_FRAME_LOOK.opPaper : FLOW_FRAME_LOOK.op;
     this._pipework.fitFill = G.fit;
     this._accentC.setHex(structureInk(this._colors));
     this._wordC.setHex(wordInk(this._colors));
