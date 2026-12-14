@@ -166,6 +166,10 @@ export interface SnapshotExact {
   /** The rewards this global PAYS OUT to unstaking wallets (minted when they accrued, so no mint):
    *  the `rewards` entries that are neither reserved nor a validator's. Absent when it pays none. */
   payouts?: { address: string; amount: number }[];
+  /** The protocol's CONFIGURED one-time rewards this global pays (new supply by configuration, neither
+   *  the epoch's mint nor a payout — `decodeRewards.ONE_TIME_REWARDS`). Absent when it pays none, and
+   *  on entries cached before v18. */
+  oneTime?: { address: string; amount: number }[];
   rewardsDatum: number; // total rewards distributed by this snapshot, in datum (0 if absent/unverified)
   listedFee: number; // datum from metagraphs we track
   unlistedFee: number; // datum from metagraphs outside the public catalog

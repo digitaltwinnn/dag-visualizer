@@ -426,13 +426,14 @@ The Supply view's reads, each a pure module with its colocated test (the server 
   a peer id by the protocol's key → address rule. The gate it passed: 32 of the mint fixture's 35 validator
   recipients are derived addresses of registry nodes (in the review report, not a repo test). The route
   ships the result (`wallets`); the client matches recipients through `manifoldRows.ts`.
-- **The exact read's cache key** is `snapshot-exact-v17` (`app/api/snapshot/cachedExact.ts` carries the
+- **The exact read's cache key** is `snapshot-exact-v18` (`app/api/snapshot/cachedExact.ts` carries the
   literal and the history): v13 added the mint, v14 the staking events and the global's epoch, v15 the
   validators rewarded by address, v16 an unstake's accrued rewards — paid through the same `rewards` list
   when its waiting period ends, minted when they accrued — left out of the mint, v17 the protocol's own rule: the validators an epoch's mint rewards are the signers of the
   PREVIOUS snapshot (one more read, for a snapshot that carries a mint), every other non-reserved entry is an
-  unstake's reward payment (`payouts`), and the $DAG unlocks are listed (`staking.unlocks`) (`decodeRewards.ts`'s
-  header has the protocol reading and the two stated limits). Each bump also moves `exactRow.test.ts`'s pin.
+  unstake's reward payment (`payouts`), and the $DAG unlocks are listed (`staking.unlocks`), v18 the protocol's
+  configured one-time rewards matched exactly and listed in `oneTime` (`decodeRewards.ts`'s header has the
+  protocol reading and its stated limit). Each bump also moves `exactRow.test.ts`'s pin.
 
 ## Who submits the data
 
