@@ -645,7 +645,9 @@ in the UI actually consumes it.
 `scripts/bake-brand-hues.ts` (run manually whenever the metagraph set changes) — it extracts each
 metagraph's hue from its real brand, snapped into the palette's allowed zones, with
 `brand-hue-overrides.json` as the manual escape hatch. `country-codes.json` is baked by
-`scripts/bake-country-codes.ts` and effectively never needs re-running.
+`scripts/bake-country-codes.ts` and effectively never needs re-running. `bridge-sources.json` is the Bridge card's dated study (its backing and where its $DAG came
+from), baked by hand by `scripts/bake-bridge-sources.ts` at one global snapshot (cache `.bridge-sources/<ordinal>/`, gitignored;
+never `/delegated-stakes/*`); re-bake to re-date it, never hand-edit it.
 
 ### Metagraph reality worth knowing
 

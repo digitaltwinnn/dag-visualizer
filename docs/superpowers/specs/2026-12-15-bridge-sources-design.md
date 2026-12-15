@@ -41,21 +41,29 @@ fact would repeat it.
 **WHERE IT CAME FROM** — 455.6M
 - A `SplitBar` over the five rows, then the table:
 
-| Source | $DAG |
+| Source | Share |
 |---|---|
-| Cross-chain traders | 276.3M |
-| Regular holders | 128.5M |
-| Team | 28.0M |
-| One-time mint | 17.7M |
-| Not traced | 5.1M |
+| Cross-chain traders | 61% |
+| Regular holders | 28% |
+| Team | 6% |
+| One-time mint | 4% |
+| Not traced | 1% |
 
 - Note: "Cross-chain traders move $DAG back and forth between exchanges and the bridge, hundreds of
-  times. This may be arbitrage or market making; who they are is not known. Traced up to 5 transfers
-  back, shared pro rata."
-- Fact: **Traced** 14 Dec 2026.
+  times. This may be arbitrage or market making; who they are is not known." Then: "Traced up to 5
+  transfers back and shared pro rata, so the shares are approximate."
+- Fact: **Traced** Dec 14, 2026 (a UTC day).
 
-The rows sort by size with **Not traced always last** (it is the remainder, not a source). Rounded,
-the rows sum to the total (455.6M) and the chains to the issued figure (452.7M).
+The rows sort by size with **Not traced always last** (it is the remainder, not a source).
+
+**Rounding (user, 2026-12-15: "can we round the figures (not to give a false sense of detail)? They are
+approximations so the figures should also show that accordingly").** The sources are shown as
+WHOLE-PERCENT SHARES of the total (largest remainder, so they add to 100; a real amount that rounds to
+none reads "<1%"), never as amounts. The reason is measured: the five rows rest on an attribution rule,
+and the second rule (first in, first out, below) moves rows by up to 3.5M — so a figure to 0.1M claimed
+detail no rule supports, while whole percentages come out the SAME under both rules (61 / 28 / 6 / 4 /
+1). The section's total (455.6M) and the Backing figures are exact readings at the study's instant and
+keep the card's amount form. The amounts below stay in this document and in the baked file.
 
 Both sections are ONE dated study, read at one instant: the bridge's balances at global snapshot
 7572678 (2026-12-14 17:08:41.580 UTC) and the three EVM chains at the block nearest that second. The
@@ -94,6 +102,16 @@ reaches a source it can name. Every wallet's history is read up to the study ins
   depositors.
 - **Not traced** (5.1M): beyond the 5th hop 2.9M, histories over 30,000 transfers that could not be
   read whole 1.4M, paths below 1,000 $DAG 0.9M, and −0.1M with no counterparty outside the bridge.
+
+**The baked figures (2026-12-15, `scripts/bake-bridge-sources.ts` at global 7572678).** Cross-chain
+traders 276,270,830.11, Regular holders 128,541,836.70, Team 28,014,035.85, One-time mint
+17,706,573.35, Not traced 5,091,194.86; held 455,624,461.86 (the balance identity passed); Ink
+367,825,770.07, Base 76,374,807.64, Ethereum 8,535,573.99. Against the analysis (the figures above) the
+traders are 14,108 $DAG lower: the bake reads every candidate exchange deposit address a trader pays
+into (49 found; the analysis had read 15 of them and skipped 50 unread candidates). Run with the
+analysis's own trader list, the bake's trace reproduces the analysis's five figures to the cent, so the
+port is faithful and the difference is the classification's completeness alone. Three histories read
+fresh matched the cache row for row.
 
 **Backing:** issued = each chain's total supply, less the bridge Safe's balance (0x38Ec515F…, the
 same Safe on every chain: tokens in flight) and the reserve wallet

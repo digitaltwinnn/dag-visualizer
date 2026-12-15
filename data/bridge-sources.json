@@ -1,0 +1,92 @@
+{
+  "study": {
+    "ordinal": 7572678,
+    "at": "2026-12-14T17:08:41.580Z",
+    "hops": 5,
+    "prune": 1000,
+    "cap": 30000
+  },
+  "held": 455624461.86,
+  "chains": [
+    {
+      "name": "Base",
+      "block": 70388731,
+      "issued": 76374807.64
+    },
+    {
+      "name": "Ink",
+      "block": 63769710,
+      "issued": 367825770.07
+    },
+    {
+      "name": "Ethereum",
+      "block": 26629914,
+      "issued": 8535573.99
+    }
+  ],
+  "sources": {
+    "traders": 276270830.11,
+    "regular": 128541836.7,
+    "team": 28014035.85,
+    "mint": 17706573.35,
+    "untraced": 5091194.86
+  },
+  "parts": {
+    "regular": {
+      "exchanges": 123021103.84,
+      "genesis": 25162428.15,
+      "pacaswap": 19946041.7,
+      "outside": 7174633.03,
+      "bridgedBack": -46762370.02
+    },
+    "team": {
+      "team": 23355969.86,
+      "payouts": 4658066
+    },
+    "untraced": {
+      "beyondHops": 2858532.45,
+      "tooLong": 1405154.65,
+      "pruned": 944363.37,
+      "noCounterparty": -116855.62
+    }
+  },
+  "traders": {
+    "wallets": 22,
+    "depositAddresses": 49
+  },
+  "bridge": [
+    "DAG3pBTP4AKQQa6Vpbk59Np7MVa7ogToqujCKa1B",
+    "DAG471pakWWz3ZAFvX5uhA7uyufSkv7E41Lh77Ge",
+    "DAG4Ad2AWHwAJgHHtqma2NNXPkGkXVQfcCKykYbc",
+    "DAG7R9cHuBgWS7w2tybcJHrTHFxtMdNB6523JAMQ"
+  ],
+  "labels": {
+    "DAG1nw5WkZdQf96Df3PkrjLxeHj2EV3oLkWPZQcD": "Treasury",
+    "DAG1pLpkyX7aTtFZtbF98kgA9QTZRzrsGaFmf4BT": "Uphold Exchange",
+    "DAG1ZieMRm7ALEbSjmvwztvtZYu7srPaXwxbC14U": "Team Foundation",
+    "DAG2eFDjZ2CMA3M4KMfLw6Vnn7kaJPJqcSCpHU25": "Team Foundation",
+    "DAG2Evedeb9cS7d28bxF4wwgeryiEqfDo8diZMZg": "Kucoin Exchange",
+    "DAG2rMPHX4w1cMMjowmewRMjD1in53yRURt6Eijh": "Kucoin Exchange",
+    "DAG2ttEXvYHsMP5qu7ejoBTbuCPmHoDhU5fZi3YL": "Team Foundation",
+    "DAG3pBTP4AKQQa6Vpbk59Np7MVa7ogToqujCKa1B": "Bridge Hot Wallet",
+    "DAG3Sycgyv3UHQM3JDuGguoF5776ceR8GiwpdFJ9": "Team Foundation",
+    "DAG3WnpWbwnnKBLtu8FvBp3VUkmxJgdcs41dTHg5": "Kucoin Exchange",
+    "DAG3yzY9252n8Fkxix7pZo5TH6F9paxSVLsDARK4": "Team Foundation",
+    "DAG471pakWWz3ZAFvX5uhA7uyufSkv7E41Lh77Ge": "Bridge Cold Wallet",
+    "DAG4nBMH7KwFAnpfB6VaFRaKEwACNSidzeMuPtgV": "Lattice Treasury",
+    "DAG4TETUwraLYX1mYdC8ymUxxWsoNZPffUpDf4Ar": "Gate Exchange",
+    "DAG5yqn4JRkW5oAMthhBayBtkZzfAvRQnkH1dCG4": "Kucoin Exchange",
+    "DAG6cStT1VYZdUhpoME23U5zbTveYq78tj7EihFV": "Kucoin Exchange",
+    "DAG6LvxLSdWoC9uJZPgXtcmkcWBaGYypF6smaPyH": "BitForex Exchange",
+    "DAG6stSuh8C46VVHvFybyCjdC4UPu42xXq2Si9Z3": "Softnode Reward Distribution",
+    "DAG6Yxge8Tzd8DJDJeL4hMLntnhheHGR4DYSPQvf": "MEXC Exchange",
+    "DAG7R9cHuBgWS7w2tybcJHrTHFxtMdNB6523JAMQ": "Bridge Hot Wallet",
+    "DAG7uFTujXArFTuTqELGYGcthacpfQykBX7wsgFv": "Team Foundation",
+    "DAG86Joz5S7hkL8N9yqTuVs5vo1bzQLwF3MUTUMX": "Treasury",
+    "DAG8BSw4tGn269vbF9wor4FGd4yt9XGdJuiMb6uS": "Data Pool Distribution",
+    "DAG8MWCDLPxjufRE2tkg3qpWSd7iJKFfsg9H5nCE": "Team Foundation",
+    "DAG8vD8BUhCpTnYXEadQVGhHjgxEZZiafbzwmKKh": "Stardust Collective",
+    "DAG8VT7bxjs1XXBAzJGYJDaeyNxuThikHeUTp9XY": "Stardust Collective",
+    "DAG8xxL12vUzgeiCXkH8uC76spbRuVofaAkovyL2": "Kucoin Exchange"
+  }
+}
