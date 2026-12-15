@@ -2549,8 +2549,13 @@ unread wallet last — `holderCards.bySize`, user 2026-12-10: "Sort the table in
 sorted on size" — user, 2026-12-10: "'wallets' and
 'staking' is inconsistent; all is related to wallets, and it's liquid vs staking"; Community lists none — "ignore the lattice treasury" — and counts its
 ADDRESSES in the table's place, "Held by N addresses", `communityAddresses` — user, 2026-12-10: the share-of-supply head is the SAME
-for every holder, "show the addresses count if the individual addresses are too much to show in table"); the Bridge's wallets are followed by its CHAINS, "Base, Ink, Ethereum" (Ethereum back 2026-12-15: its WDAG is paid out by the same bridge Safe), as
-Constellation's bridge docs list them (`config.BRIDGE_CHAINS`, with each chain's $DAG contract; user, 2026-12-07), then STAKED, headed by the amount staked (ONE component for a group's staked tank and a container's own
+for every holder, "show the addresses count if the individual addresses are too much to show in table"); the Bridge's wallets are followed by its STUDY (2026-12-15, `BridgeSources`,
+`docs/superpowers/specs/2026-12-15-bridge-sources-design.md`): BACKING — held here against the wrapped $DAG issued on Ink, Base and
+Ethereum (`config.BRIDGE_CHAINS`; Ethereum back 2026-12-15, its WDAG paid out by the same bridge Safe), one split bar by chain — and
+WHERE IT CAME FROM, five sources as WHOLE-PERCENT SHARES (user, 2026-12-15: "round the figures … they are approximations": they rest
+on an attribution rule, so no amount is stated), Not traced last, one note on the traders and the approximation, and the Traced
+date; both read at one global snapshot from `data/bridge-sources.json`, baked by hand (`scripts/bake-bridge-sources.ts`). The
+"Chains" fact it replaced said what the Backing legend says. Then STAKED, headed by the amount staked (ONE component for a group's staked tank and a container's own
 wallets' stake, `StakeSection` — user, 2026-12-10: "Standard component for the staking section, if 0 just show a simple text, if not
 0 show the principal/accruing/unstaking section but without the 'stake read'": a measured zero is the one line "Nothing staked", else
 Principal, Accruing, Unstaking, "at least" with wallets unread; no read time, no wallet count. **STAKED STANDS ON EVERY HOLDERS CARD**
