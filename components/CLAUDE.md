@@ -2549,7 +2549,7 @@ unread wallet last — `holderCards.bySize`, user 2026-12-10: "Sort the table in
 sorted on size" — user, 2026-12-10: "'wallets' and
 'staking' is inconsistent; all is related to wallets, and it's liquid vs staking"; Community lists none — "ignore the lattice treasury" — and counts its
 ADDRESSES in the table's place, "Held by N addresses", `communityAddresses` — user, 2026-12-10: the share-of-supply head is the SAME
-for every holder, "show the addresses count if the individual addresses are too much to show in table"); the Bridge's wallets are followed by its CHAINS, "Base, Ink" (Constellation's bridge docs, Ethereum's community wDAG left out), as
+for every holder, "show the addresses count if the individual addresses are too much to show in table"); the Bridge's wallets are followed by its CHAINS, "Base, Ink, Ethereum" (Ethereum back 2026-12-15: its WDAG is paid out by the same bridge Safe), as
 Constellation's bridge docs list them (`config.BRIDGE_CHAINS`, with each chain's $DAG contract; user, 2026-12-07), then STAKED, headed by the amount staked (ONE component for a group's staked tank and a container's own
 wallets' stake, `StakeSection` — user, 2026-12-10: "Standard component for the staking section, if 0 just show a simple text, if not
 0 show the principal/accruing/unstaking section but without the 'stake read'": a measured zero is the one line "Nothing staked", else
