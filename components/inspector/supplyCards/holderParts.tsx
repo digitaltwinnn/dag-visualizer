@@ -2,11 +2,11 @@
 
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
-import { CARD_TABLE, CUT_ROW, Empty, Fact, FactGroup, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth, shareWords } from "@/components/inspector/parts";
+import { CARD_TABLE, CUT_ROW, Empty, Fact, SectionLabel, TABLE_FIG, TABLE_ROW, TableHead, figWidth, nameWidth, shareWords } from "@/components/inspector/parts";
 import { networkMark } from "@/components/explorer/nodeRow";
 import { cn } from "@/lib/utils";
 import type { Figure, HolderSource, LabelRow, MetagraphRow, WalletRow } from "@/src/data/holderCards";
-import { BRIDGE_CHAINS, DAGSCAN_SITE, TESSELLATION_SOURCE } from "@/src/engine/config";
+import { DAGSCAN_SITE, TESSELLATION_SOURCE } from "@/src/engine/config";
 import { compactDag, midHash, dagAmount } from "@/src/util/format";
 
 // THE HOLDER CARDS' PARTS (2026-12-02): the tables and the credit the Vessel card's holder sections
@@ -150,8 +150,8 @@ export function HolderSourceFact({ sources }: { sources: readonly HolderSource[]
  *  or more parts, every one read, over a whole above zero; the legend states what is read — its words, or
  *  its label alone where the card states the amount under its own heading (`stated`; user, 2026-12-11, of
  *  the review's "the Holders card states 1.8B liquid and 997M staked twice"). */
-export function SplitBar({ parts }: { parts: readonly { label: string; amount: number | null; words: ReactNode; stated?: boolean }[] }) {
-  const tone = (i: number) => (i === 0 ? "bg-[var(--primary)]" : "bg-foreground-dim");
+export function SplitBar({ parts, tones }: { parts: readonly { label: string; amount: number | null; words: ReactNode; stated?: boolean }[]; /** One background class per part; default the accent then the dim ink. */ tones?: readonly string[] }) {
+  const tone = (i: number) => tones?.[i] ?? (i === 0 ? "bg-[var(--primary)]" : "bg-foreground-dim");
   const total = parts.reduce((t, p) => t + (p.amount ?? 0), 0);
   const bar = parts.length > 1 && parts.every((p) => p.amount != null) && total > 0;
   return (
@@ -175,12 +175,7 @@ export function SplitBar({ parts }: { parts: readonly { label: string; amount: n
   );
 }
 
-/** The chains the Bridge carries $DAG to (user, 2026-12-07: "mention which bridges it actually offers"
- *  → "Add the chains line"), as Constellation's bridge docs list them (`config.BRIDGE_CHAINS`). */
-export function BridgeChains() {
-  return (
-    <FactGroup className="mt-2.5">
-      <Fact label="Chains">{BRIDGE_CHAINS.map((c) => c.name).join(", ")}</Fact>
-    </FactGroup>
-  );
+/** One plain sentence under a card's facts. */
+export function Note({ children }: { children: ReactNode }) {
+  return <p className="m-0 mt-2 text-body leading-snug text-foreground-dim">{children}</p>;
 }

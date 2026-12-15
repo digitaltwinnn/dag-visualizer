@@ -6,7 +6,8 @@ import { NodeStars } from "@/components/state/StateAtoms";
 import Stamp from "@/components/Stamp";
 import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { CommunityStakeSection } from "@/components/inspector/supplyCards/StakingParts";
-import { BridgeChains, HolderSourceFact, LabelTable, SplitBar, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
+import { BridgeSources } from "@/components/inspector/supplyCards/BridgeSources";
+import { HolderSourceFact, LabelTable, SplitBar, MetagraphTable, WalletTable, figureWords } from "@/components/inspector/supplyCards/holderParts";
 import { bracketHoldings, bracketTanks, groupStaked, exchangeRows, holderSources, lockedWallets, metagraphRows, mintShareOf, stakeFacts, tankStakeFacts, tankWallets, unreadOf, unreadWords, type StakeFacts, type Unread } from "@/src/data/holderCards";
 import { communityAddresses, type HolderPartition } from "@/src/data/holderGroups";
 import type { HolderGroup, LiquidTank } from "@/src/data/supplyFacts";
@@ -307,7 +308,7 @@ function ownTable(
   return (
     <>
       <WalletTable rows={rows} total={total} />
-      {tank === "bridge" && <BridgeChains />}
+      {tank === "bridge" && <BridgeSources />}
     </>
   );
 }

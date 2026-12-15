@@ -39,11 +39,15 @@ export const TESSELLATION_SOURCE = "https://github.com/Constellation-Labs/tessel
 /** The chains Constellation's own bridge carries $DAG to, as its docs list them
  *  (docs.constellationnetwork.io/bridge/tokens-and-wallets, read 2026-12-07): one row per chain, the
  *  $DAG token's contract there. The Bridge's DAG wallets are DAGScan's "Bridge" labels. Ethereum is
- *  left out (user, 2026-12-07: "Drop eth"): the docs list its wDAG, issued by a community bridge, while
- *  their overview describes the Base bridge alone. */
+ *  back (user, 2026-12-15, over 2026-12-07's "Drop eth"): its WDAG is paid out by the same Safe as on
+ *  Ink and Base (0x38Ec515F…), from the same reserve wallet, with the same 0.5% fee — a 43,437.72828
+ *  $DAG deposit into the hot wallet on 2026-12-13 left that Safe on Ethereum as 43,220.5396386 WDAG
+ *  plus a 217.1886414 fee — and without it the bridge's native $DAG and the wrapped $DAG it issued do
+ *  not reconcile (`docs/superpowers/specs/2026-12-15-bridge-sources-design.md`). */
 export const BRIDGE_CHAINS: readonly { readonly name: string; readonly token: string }[] = [
   { name: "Base", token: "0xEcFf4D80f54CF55c626E52F304a8891645961e72" },
   { name: "Ink", token: "0x1467d31ab00F986d0e0e764365d999972289CD03" },
+  { name: "Ethereum", token: "0x2E3CFE45E3EE7C017277f22e35d2f29edC99d570" },
 ];
 
 // The STATIC mirror of the structural colour tokens in app/globals.css (`:root`). These three values
