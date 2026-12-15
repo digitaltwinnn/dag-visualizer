@@ -17,12 +17,12 @@ import { useStore } from "@/src/store/store";
 //     the three gestures under it in the pointer's own words (`useTouch`: tap and pinch on touch);
 //   · D — each surface plays the card EDGE PULSE it already plays on a change (the `.edge-pulse`
 //     recipe, `PulseEdge`), in turn, on its scene-facing edge: the explore card, the card rail and
-//     the band on desktop, the open sheet and the dock on the phone;
+//     the band on desktop, the dock bar on the phone;
 //   · C — one drag traced across the scene by a hand, where the scene's framing centre stands.
 // The reader's first gesture (a press, the wheel, a key) ends it at once, so it never stands over
 // what they are doing; otherwise it leaves after `HANDOVER_MS`. Reduced motion keeps the caption alone.
 // It overlays the HUD and takes no pointer events. Measured once per beat from the live layout
-// (`#leftcol`, `#rightcol`, `#vitalsband`, the phone sheet), because the HUD is still settling when
+// (`#leftcol`, `#rightcol`, `#vitalsband`, the phone dock), because the HUD is still settling when
 // the tour ends, and each beat reads the box as it then stands.
 
 const CAPTION = "Your turn. This is the live network.";
@@ -55,11 +55,6 @@ function targetBox(t: HandoverTarget): { box: Box; edge: "left" | "right" | "top
     }
     case "band": {
       const box = boxOf(document.getElementById("vitalsband"));
-      return box && { box, edge: "top" };
-    }
-    case "sheet": {
-      const sheets = [...document.querySelectorAll('[data-slot="sheet-content"]')].map(boxOf).filter((b): b is Box => b != null);
-      const box = sheets.sort((a, b) => b.height - a.height)[0] ?? null;
       return box && { box, edge: "top" };
     }
     case "dock": {
@@ -164,10 +159,10 @@ export default function TourHandover() {
       const h = handoverHand(phone);
       timers.push(window.setTimeout(() => {
         // The scene's framing centre: midway across, and midway down the room the HUD leaves it —
-        // under the command bar, over the band (desktop) or the open sheet (phone). The Engine
+        // under the command bar, over the band (desktop) or the dock bar (phone). The Engine
         // frames the view on that same room (`chromeShiftPx`, `sheetShift`).
         const top = boxOf(document.getElementById("topbar"));
-        const floor = phone ? targetBox("sheet")?.box.top : boxOf(document.getElementById("vitalsband"))?.top;
+        const floor = phone ? targetBox("dock")?.box.top : boxOf(document.getElementById("vitalsband"))?.top;
         const y0 = top ? top.top + top.height : 0;
         const y1 = floor ?? window.innerHeight;
         setHand({ x: window.innerWidth / 2, y: (y0 + y1) / 2 });
@@ -201,8 +196,8 @@ export default function TourHandover() {
   const words = touch
     ? [<Gesture key="d" icon={Hand}>drag to turn</Gesture>, <Gesture key="z" icon={ZoomIn}>pinch to zoom</Gesture>, <Gesture key="c" icon={Pointer}>tap a country or a row</Gesture>]
     : [<Gesture key="d" icon={Hand}>drag to turn</Gesture>, <Gesture key="z" icon={ZoomIn}>scroll to zoom</Gesture>, <Gesture key="c" icon={MousePointerClick}>click a country or a row</Gesture>];
-  // Desktop: a fixed gap over the vitals band's measured top edge. Phone: a fixed gap over the open sheet's
-  // top edge (its published height over the dock bar), never on it.
+  // Desktop: a fixed gap over the vitals band's measured top edge. Phone: a fixed gap over the dock bar,
+  // and over a sheet the reader opens meanwhile (its published height), never on it.
   const bottom = phone
     ? `calc(var(--phone-dock-h) + ${sheetPx}px + ${SHEET_GAP_PX}px)`
     : bandRise != null ? `${bandRise + BAND_GAP_PX}px` : `calc(var(--bottom-reserve) + ${BAND_GAP_PX}px)`;

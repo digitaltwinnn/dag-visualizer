@@ -1,6 +1,7 @@
 import type { Fact, FactPair } from "@/src/data/noteTypes";
 import { trimCounterEdges } from "@/src/data/trendSeries";
 import { UNLISTED_ID } from "@/src/data/unlistedId";
+import { plural } from "@/src/util/format";
 
 // THE SHARED HELPERS OF EVERY VIEW'S FACTS BUILDER — one home. A builder (History's is
 // `noteFactsTrend.ts`) turns measured data into a short list of labelled `Fact`s with the ratios
@@ -53,7 +54,7 @@ export function spellDurations(text: string): string {
  *  2.02) — never "1.5 minutes". The chart's `formatSeconds` keeps its decimal: an axis is read, not said. */
 export function durationWords(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "—";
-  const unit = (n: number, word: string) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
+  const unit = (n: number, word: string) => `${n.toLocaleString("en-US")} ${plural(n, word)}`;
   const said = (v: number, word: string) => {
     const n = Math.max(1, Math.round(v));
     return `${Math.abs(n - v) / v > 0.05 ? "about " : ""}${unit(n, word)}`;

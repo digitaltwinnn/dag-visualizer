@@ -12,7 +12,7 @@ import { ledgerLens } from "@/src/data/ledgerStory";
 import { metaSnapHoverKey, type GlobalSnapshot } from "@/src/data/types";
 import { globalPick, metaSnapArrivalActions, metaSnapSelectActions, snapshotSelectActions, tickContextOf } from "@/src/engine/domain/pickActions";
 import { applyClickActions } from "@/src/store/applyClickActions";
-import { fmtDag, fmtKB } from "@/src/util/format";
+import { plural, fmtDag, fmtKB } from "@/src/util/format";
 import { relativeAge } from "@/src/util/relativeAge";
 import { Empty, IdentityDot } from "@/components/inspector/parts";
 import { selectionHue } from "@/components/selection";
@@ -916,14 +916,13 @@ export default function AnchorLogTable({ onOpen }: { /** PHONE: a row tap opens 
         setGlobalUnlisted(unlistedLens ? 0 : otherN);
         if (!spans.size) {
           const g = n.toLocaleString();
-          const s = otherN === 1 ? "" : "s";
           setJumpMiss(
             unlistedLens
               ? otherN
-                ? `no unlisted chain anchored into global snapshot ${g} — it carried ${otherN} listed snapshot${s}, under All`
+                ? `no unlisted chain anchored into global snapshot ${g} — it carried ${otherN} listed ${plural(otherN, "snapshot")}, under All`
                 : `nothing anchored into global snapshot ${g}`
               : otherN
-                ? `global snapshot ${g} carried only ${otherN} unlisted snapshot${s} — the Unlisted filter lists them`
+                ? `global snapshot ${g} carried only ${otherN} unlisted ${plural(otherN, "snapshot")} — the Unlisted filter lists them`
                 : `no listed network anchored into global snapshot ${g}`,
           );
           return;
@@ -1772,7 +1771,7 @@ export default function AnchorLogTable({ onOpen }: { /** PHONE: a row tap opens 
       {/* THE UNLISTED REMAINDER OF A GLOBAL SNAPSHOT, said rather than dropped. */}
       {mergedMode && globalSpans && globalUnlisted > 0 && (
         <p className="flex-none m-0 pb-2 text-label text-muted-foreground">
-          This global snapshot also carried {globalUnlisted} snapshot{globalUnlisted === 1 ? "" : "s"} from unlisted channels — the Unlisted filter lists them.
+          This global snapshot also carried {globalUnlisted} {plural(globalUnlisted, "snapshot")} from unlisted channels — the Unlisted filter lists them.
         </p>
       )}
       {/* A PAGE BEING READ keeps the previous page on screen, dimmed — a page turn never blanks the

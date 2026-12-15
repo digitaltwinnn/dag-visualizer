@@ -18,7 +18,7 @@
 // view's invisible pick material (`slabMat`), which the view disposes.
 import * as THREE from "three";
 import {
-  ELBOW_REACH, FITTING_R, PIPE_BEND, bracketOf, elbowSplit, feeNetOf, isBracketId, isCommunityLine, nearPoint, pipeSide, pipeSubject, roundPath, trimAtTees, valveTankOf,
+  rideHeader, ELBOW_REACH, FITTING_R, FUNNEL, INTAKE, PIPE_BEND, bracketOf, elbowSplit, feeNetOf, isBracketId, isCommunityLine, nearPoint, pipeSide, pipeSubject, roundPath, trimAtTees, valveTankOf,
   type PipeId, type PlantId, type PlantLayout, type PlantSide, type RideId, type Vec3,
 } from "../../domain/plantLayout";
 import { pointAt, polyline, reversed, type Polyline } from "../../domain/polyline";
@@ -72,6 +72,11 @@ export interface PlantPipe<E> extends EmphasisPipe {
   /** A valve's eased wake (0 idle … 1 full), its target, the seconds left of its last release's
    *  hold, and whether beads ride it this frame. */
   wake: number; wakeT: number; hold: number; live: boolean;
+  /** ON PAPER A TUBE A BEAD RIDES LIGHTENS (user, 2026-12-11: "the beads are difficult to see because the
+   *  tubes are dark; when a bead animates can we lighten the pipes a bit"): its eased weight (0 … 1),
+   *  whether a bead is in it this frame, and the header its beads also run along (`rideHeader`), resolved
+   *  once per layout. */
+  ride: number; riding: boolean; through: PlantPipe<E> | null;
   /** The bead and line colour (event-time: a theme flip, the identity map). */
   hue: number;
   /** No network hue of its own: rests in the plant's neutral ink and turns to the accent as it is lit. */
@@ -134,6 +139,7 @@ export class PlantPipes<E> {
   build(L: PlantLayout, endOf: (ride: RideId) => E | null): void {
     this._layout = L;
     for (const [id, path] of L.pipes) this._buildPipe(id, path, endOf);
+    for (const p of this.pipes) { const h = rideHeader(p.pipe, L.beadPaths); p.through = h ? this.pipeBy.get(h) ?? null : null; }
   }
 
   /** Draw a pipe or take it off the stage (its tubes; its proxies leave the view's pick list with it).
@@ -227,12 +233,14 @@ export class PlantPipes<E> {
 
   /** A straight piece of pipe, STOPPED AT EVERY FITTING it meets (`trimAtTees`): the glass is
    *  see-through, so a pipe inside a tee's sleeve showed through it. */
-  private _pieceTube(run: readonly Vec3[], mat: THREE.Material, R: number = PLANT_LOOK.tubeR, capped = false, elbowed = false): THREE.Mesh {
+  private _pieceTube(run: readonly Vec3[], mat: THREE.Material, R: number = PLANT_LOOK.tubeR, capped = false, elbowed = false, funnelled = false): THREE.Mesh {
     const c = trimAtTees(run[0], run[1], this._layout?.tees ?? [], TEE.run, TEE.branch);
     const a = new THREE.Vector3(...c.a), b = new THREE.Vector3(...c.b); // event-time
     // A CAPPED piece ends AT its end, closed by a disc of the same glass, a child so it stands, fades
-    // and lights with the tube; an end cut at a fitting stays open inside the sleeve.
-    const tube = this._tube(a, b, mat, R, !capped && !c.cutA, !capped && !c.cutB);
+    // and lights with the tube; an end cut at a fitting stays open inside the sleeve. A FUNNELLED piece
+    // (a staked stub) ends flush at its funnel's mouth: overrun, it stood a radius down inside the funnel
+    // (user, 2026-12-11: "the bottom tube still goes a bit into the funnel").
+    const tube = this._tube(a, b, mat, R, !capped && !c.cutA, !capped && !c.cutB && !funnelled);
     if (capped) {
       const len = a.distanceTo(b);
       // An ELBOWED first end meets an elbow fitting (the wide collector's start): open there.
@@ -373,18 +381,49 @@ export class PlantPipes<E> {
     for (const st of this._layout?.stubs ?? []) {
       if (st.pipe !== pipe) continue;
       const sm = vesselGlass(this._keyDir);
-      const tube = this._pieceTube(st.run, sm);
+      const end = st.run[st.run.length - 1];
+      const funnelled = (this._layout?.funnels ?? []).some((f) => f.pipe === pipe && nearPoint(f.at, end));
+      const tube = this._pieceTube(st.run, sm, PLANT_LOOK.tubeR, false, false, funnelled);
       tube.visible = false;
       // The whole line picks as its pipe (user, 2026-12-06: the mint-to-staking line "has no hover
       // effect" along the staked row's header): a piece's proxy is in the pick list while it stands.
       const proxy = this._proxy(st.run[0], st.run[1], id) ?? undefined;
       this.pieces.push({ serves: st.serves, tube, mat: sm, of: pipe, lit: true, proxy, run: st.run });
     }
+    // THE COLLAR (`INTAKE`): a fee line's open end inside its tank, a short thicker section of its own
+    // tube, in the pipe's glass with a fitting's fill, so it lights, fades and toggles with the line.
+    for (const f of this._layout?.intakes ?? []) {
+      if (f.pipe !== pipe || path.length < 2) continue;
+      const a = new THREE.Vector3(...f.at), dir = new THREE.Vector3(...path[1]).sub(a).normalize(); // event-time
+      tubes.push(this._fitting(this._tube(a, a.clone().addScaledVector(dir, INTAKE.len), tubeMat, INTAKE.r, false, false))); // event-time
+    }
+    // THE FUNNELS (`FUNNEL`): where this pipe pours into a tank from above, an open cone standing over the
+    // tank's mouth, hung from the line's end, its neck `up` clear over the rim and a fitting wide, in its own plain glass (no fitting's
+    // extra fill: it is quiet), standing and lighting with the tank it serves like a stub.
+    for (const f of this._layout?.funnels ?? []) {
+      if (f.pipe !== pipe) continue;
+      const fg = new THREE.CylinderGeometry(FUNNEL.r, FITTING_R, FUNNEL.h, 24, 1, true); // event-time
+      this._geo.push(fg);
+      // A pipe's glass (it lays with its line), but an OPEN cone: both its walls drawn, so no doubled
+      // alpha standing in for a far wall (`ONE_WALL` is a closed tube's).
+      const fm = vesselGlass(this._keyDir);
+      delete fm.defines.ONE_WALL;
+      fm.side = THREE.DoubleSide;
+      const cone = new THREE.Mesh(fg, fm); // event-time
+      // Hung from the line's end (its mouth), its neck `up` clear over the rim.
+      cone.position.set(f.at[0], f.at[1] - FUNNEL.h / 2, f.at[2]);
+      cone.renderOrder = 2;
+      cone.visible = false;
+      this._group.add(cone);
+      // It picks as its line, like every piece of it (user, 2026-12-06: "the whole line picks as its pipe").
+      const proxy = this._proxy(f.at, [f.at[0], f.at[1] - FUNNEL.h, f.at[2]], id) ?? undefined;
+      this.pieces.push({ serves: f.serves, tube: cone, mat: fm, of: pipe, lit: true, proxy });
+    }
     const bracket = isBracketId(id) ? id : bracketOf(id);
     const unit: PlantPipe<E> = {
       id, bracket, pipe, op: 0, tubes, tubeMat, proxies, path: ride, end: endOf(pipe),
       fee: feeNetOf(id) != null, filterMul: 1, hue: 0, plain: true, on: !isCommunityLine(pipe),
-      valve: valveTankOf(id) != null, wake: 0, wakeT: 0, hold: 0, live: false,
+      valve: valveTankOf(id) != null, wake: 0, wakeT: 0, hold: 0, live: false, ride: 0, riding: false, through: null,
       presence: 1, presenceT: 1, focus: 0, focusT: 0,
     };
     for (const t of tubes) t.visible = unit.on;

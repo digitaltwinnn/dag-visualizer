@@ -28,6 +28,7 @@ import * as THREE from "three";
 import { frontAt, frontRunAt, horizonAt } from "../../domain/ledgerModel";
 import { inkPresence, isLightGround, labelInk, type SceneColors } from "../../sceneColors";
 import { makeEdgeLabel, retintEdgeLabel } from "./SnapshotPlane";
+import { uploadFirst } from "./rangedUpload";
 
 /** One stretch, chamber-local before the rewind offset: the dash from `x0` to `x1` at `y`, and the
  *  words for its length (null: too short to state). `key` names the pair of ticks it joins, so a
@@ -128,12 +129,8 @@ export class SilentStretch {
       dist[i * 2 + 1] = Math.abs(s.x1 - s.x0);
     }
     if (n > 0) {
-      this._pos.clearUpdateRanges();
-      this._pos.addUpdateRange(0, n * 6);
-      this._pos.needsUpdate = true;
-      this._dist.clearUpdateRanges();
-      this._dist.addUpdateRange(0, n * 2);
-      this._dist.needsUpdate = true;
+      uploadFirst(this._pos, n * 2);
+      uploadFirst(this._dist, n * 2);
     }
     this._geo.setDrawRange(0, n * 2);
     const seen = new Set<string>(); // event-time
@@ -200,9 +197,7 @@ export class SilentStretch {
       col[i * 8 + 7] = d * a1 * alpha;
     }
     if (this._items.length > 0) {
-      this._col.clearUpdateRanges();
-      this._col.addUpdateRange(0, this._items.length * 8);
-      this._col.needsUpdate = true;
+      uploadFirst(this._col, this._items.length * 2);
     }
     for (const l of this._labels.values()) {
       const x = l.xMid + this._off;

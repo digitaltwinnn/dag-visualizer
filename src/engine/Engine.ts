@@ -32,12 +32,13 @@ import { readSceneColors, type SceneColors, LIGHT_LOOK } from "./sceneColors";
 import { setNodeDimTarget, setNodeEnv } from "./scene/objects/NodeFabric";
 import { THEME_KEY, parseThemePref, resolveTheme, type Theme } from "@/src/theme/resolve";
 import { PITCH_PLAY, VIEW_POLICIES, type ViewPolicy } from "./domain/viewPolicy";
+import { glassFirm } from "./domain/glassFirm";
 import { sceneFeeds } from "./domain/sceneFeeds";
 import { liveArrivals } from "./domain/arrivals";
 import { BRIEFING_COVER, BRIEFING_PACE, BRIEFING_RELEASE_MS, BRIEFING_SETTLE_MS, liftSettling } from "./domain/briefing";
 import { SHEET_SHIFT_K, chromeShiftPx, sheetShiftPx, stripShiftPx } from "./domain/sheetShift";
 import { ChromeBounds } from "./ChromeBounds";
-import { FOCI, HOLDER_FIT, HOLDER_FIT_TALL, PLANT_FIT, nodeFraming, cohortFraming, trendFocusPush, trendFit, panRise, plantFit } from "./domain/cameraRig";
+import { FOCI, restOrbit, HOLDER_FIT, HOLDER_FIT_TALL, PLANT_FIT, nodeFraming, cohortFraming, trendFocusPush, trendFit, panRise, plantFit } from "./domain/cameraRig";
 import { elevationCap, isDrag, orbitAbout, orbitAllowed, orbitAngles } from "./domain/subjectOrbit";
 import { countryFraming } from "./domain/countryShape";
 import { R as GEO_R, LAND_H } from "./domain/geoLayout";
@@ -56,21 +57,21 @@ import { snapsAtTick } from "@/src/data/anchorLog";
 // CameraDirector's (see its header).
 import { type Tap, DOUBLE_TAP_SLOP, LONG_PRESS_MS, LONG_PRESS_LINGER_MS, isDoubleTap } from "./domain/tapZoom";
 import { auditInstances, findingKey, type InstanceFinding } from "./scene/instanceAudit";
-import { CalloutSync, type CalloutState } from "./CalloutSync";
+import { CalloutSync, type CalloutState, type CanvasBox } from "./CalloutSync";
 import { Picking } from "./Picking";
 import { TrendStackSync, type TrendStackState } from "./TrendStackSync";
-import { PlantLabelSync, type PlantLabelRect } from "./PlantLabelSync";
-import { feeLineOfNet, holderOf, plantArrangement, type LabelId, type PlantArrangement, type PlantId } from "./domain/plantLayout";
-import { HOLDER_TANKS, tankReadings } from "@/src/data/supplyStocks";
+import { feeLineOfNet, holderOf, plantArrangement, type PlantArrangement, type PlantId } from "./domain/plantLayout";
+import { plantShares, plantUnbonding } from "@/src/data/plantReadings";
+import { tankReadings } from "@/src/data/supplyStocks";
 import type { SupplyReading } from "@/src/data/holderGroups";
 import { payerlessNets, supplyEvents } from "@/src/data/supplyEvents";
 import { epochClock } from "@/src/data/supplyStaking";
 import { lastFeeAt, settledWindow } from "@/src/data/supplyWindow";
-import { sentPlacement, tankPlacement, unbondingFractions } from "@/src/data/holderCards";
+import { sentPlacement, tankPlacement } from "@/src/data/holderCards";
 import type { Unbonding } from "@/src/data/unbonding";
 import type { PlaceOf } from "@/src/data/supplyTransfers";
 import type { HolderPartition, MetagraphWallet } from "@/src/data/holderGroups";
-import { STAKING_TANKS, type HolderGroup, type LiquidTank, type StakingTank } from "@/src/data/supplyFacts";
+import type { HolderGroup } from "@/src/data/supplyFacts";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { fitDistance, focusDepth, stackPoses, windowCount } from "./domain/trendStack";
 import { stackRoster } from "@/src/data/trendScope";
@@ -130,6 +131,7 @@ const resolveGeo = resolveMissing;
 // Camera presets + framing math + the global CAM_ZOOM dolly all live in ./domain/cameraRig —
 // pure, allocation-free (writes into caller-provided out structs); the Engine only orchestrates.
 
+
 // Imperative engine: owns the scene, the Hypergraph + globe, the render loop, the
 // camera-focus tweens, and the command surface React drives via the store. Ports
 // main.js's render loop + ui.js's camera focus, decoupled from any DOM/panels.
@@ -154,8 +156,6 @@ export class Engine {
   private trends: TrendsView;
   /** The Supply view's plant — tanks, bracket frames, scale lines (scene/views/SupplyView). */
   private plant: SupplyView;
-  /** The plant's DOM readouts, projected per frame — see PlantLabelSync. */
-  private readonly plantLabels = new PlantLabelSync();
   // THE stage light — one shared SpotLight the focused view CLAIMS per frame (scene/objects/
   // StageLight). Constructed after the scene exists, so it is assigned in the constructor.
   private _stageLight!: StageLight;
@@ -466,6 +466,15 @@ export class Engine {
   // The running flight moves the camera but not the subject (the rails toggle's lean, the
   // aspect re-frame) — CalloutSync keeps the label up through it instead of the flight blackout.
   private _sameSubjectFlight = false;
+  // THE CARD GLASS FIRMS AS THE CAMERA CLOSES IN (user, 2026-12-11; `domain/glassFirm`): each view's
+  // resting distance as its rest pose was last FLOWN (every lever composed in), recorded by
+  // `_resolveFocus` when the walk lands on the `all` rung; and the last value written to the page.
+  // ⚠️ Known limit (review, 2026-12-11): a lever that moves the rest while a deeper rung is held (the
+  // rails, a resize, the plant's re-lay) re-flies that rung, not the rest, so the reference holds its
+  // last flown value until the reader steps back to `all`; solving the rest pose without flying it is
+  // the fix, and the cost is the firming's threshold, not its direction.
+  private readonly _restDist: Partial<Record<View3D, number>> = {};
+  private _glassNear = -1;
   private _onControlsStart = () => {
     // A user gesture CLAIMS the camera (2026-09-11): any orbit/dolly marks the pose as freely
     // held, and the SCENE⇄HUD toggle then leaves the camera alone (see the railsHidden branch)
@@ -731,7 +740,7 @@ export class Engine {
     this._plantArrangement = plantArrangement(breakpointOf(window.innerWidth));
     this.plant.setLayout(PLANT_FEE_NETS, this._plantArrangement);
     this.plant.setSceneColors(this._sceneColorMap);
-    this.plant.setLevels(Engine._plantShares(null));
+    this.plant.setLevels(plantShares(null));
 
     const engineSelf = this;
     // Bound ONCE (rule 5: nothing per frame). The host carries the stable view refs plus getters
@@ -764,6 +773,7 @@ export class Engine {
       flyingNow: () => useStore.getState().cameraFlying,
       sameSubjectFlight: () => this._sameSubjectFlight,
       calloutAllowed: () => this._policy.callout,
+      canvasRect: () => this._canvasRect(),
       dofMeta: () => this._dofMeta,
     });
     // The trend stack's projector — CalloutSync's sibling, bound the same way (rule 5: the host is
@@ -1212,7 +1222,7 @@ export class Engine {
           // The deck's side is the hover's while the plant is hovered, else the commit's.
           // THE BOXED SUPPLY CARD LIGHTS EVERY CONTAINER, and only those (user, same day: "Likewise, supply
           // should (only) highlight all containers").
-          this.plant.setEmphasis(sel, st.hoverPlant ?? Engine._feeLineHover(st.hoverFilter), viewNetwork(st), st.hoverPlant != null ? st.hoverPlantSide : selSide, st.boxedCard === "supply" && sel == null);
+          this.plant.setEmphasis(sel, st.hoverPlant ?? (feeLineOfNet(st.hoverFilter, PLANT_FEE_NETS) as PlantId | null), viewNetwork(st), st.hoverPlant != null ? st.hoverPlantSide : selSide, st.boxedCard === "supply" && sel == null);
           if ((st.plantBracket !== prev.plantBracket || st.plantPart !== prev.plantPart) && VIEW_POLICIES[st.mode].show.supplyPlant) {
             this._resolveFocus();
           }
@@ -1406,16 +1416,16 @@ export class Engine {
     // THE SUPPLY STOCKS → the plant's levels. Event-time: a level moves only when a reading lands
     // (rule 10). Seeded from the singleton, which may already hold a reading this Engine missed.
     const onSupply = (supply: SupplyReading) => {
-      this.plant.setLevels(Engine._plantShares(supply), supply.stocks && supply.stocks.ledger > 0 ? supply.stocks.ledger : null, true);
+      this.plant.setLevels(plantShares(supply), supply.stocks && supply.stocks.ledger > 0 ? supply.stocks.ledger : null, true);
       this.plant.setReadings(tankReadings(supply.stocks ?? null, supply.holders ?? null));
       this._feePayers(supply);
-      this.plant.setUnbonding(Engine._plantUnbonding(supply, net?.unstakes() ?? null));
+      this.plant.setUnbonding(plantUnbonding(supply, net?.unstakes() ?? null));
     };
     net?.on("supply", onSupply);
     this.unsub.push(() => net?.off("supply", onSupply));
     // THE UNBONDING QUEUE → each staked tank's unbonding compartment (event-time: the queue landed).
     const onUnstakes = (queue: Unbonding[]) => {
-      this.plant.setUnbonding(Engine._plantUnbonding(net?.supply() ?? null, queue));
+      this.plant.setUnbonding(plantUnbonding(net?.supply() ?? null, queue));
     };
     net?.on("unstakes", onUnstakes);
     this.unsub.push(() => net?.off("unstakes", onUnstakes));
@@ -2250,9 +2260,14 @@ export class Engine {
     };
     const rungs = LADDERS[this.mode];
     const start = from ? rungs.findIndex((r) => r.level === from) : 0;
+    const seq = this.cam.seq;
     for (let i = Math.max(start, 0); i < rungs.length; i++) {
       const rung = rungs[i];
-      if (rung.active(sel) && this._resolvers[rung.resolver]()) return;
+      if (rung.active(sel) && this._resolvers[rung.resolver]()) {
+        // The rest pose flew: its destination is the view's resting distance from now on.
+        if (rung.level === "all" && this.cam.seq !== seq) this._restDist[this.mode] = this.cam.destDistance;
+        return;
+      }
     }
   }
 
@@ -2415,6 +2430,7 @@ export class Engine {
       this._deriveFrames();        // staging plane from the SETTLED camera + rotation
       this._writeScene(dt, zoomedIn); // morph/alphas/visibility/view updates/DoF — reads only settled state
       this._publishMotion();       // one boolean for the HUD: is anything above still moving?
+      this._publishGlass();        // the card glass firms as the camera closes in
       this.ctx.renderFrame();
       if (this._onReady) {
         const cb = this._onReady;
@@ -2594,6 +2610,23 @@ export class Engine {
    *  structural move), the controls' drag, and the trend stack's ease (the re-deal, a page, a
    *  re-rank) where the view has a stack. Written on EDGES only, so the steady state costs a
    *  boolean compare. */
+  /** Writes `--glass-near` (0…1, `domain/glassFirm`) to the page when it moves by a step, so the
+   *  card glass firms as the camera closes in on the subject. Zero allocation; a DOM write only on
+   *  a change. Views with no canvas, and a view whose rest pose has not flown yet, rest at the
+   *  stock resting orbit's reference (FOCI) — 0 at rest either way. */
+  private _publishGlass(): void {
+    const m = this.mode;
+    let near = 0;
+    if (is3D(m) && VIEW_POLICIES[m].canvas) {
+      const dist = this.ctx.camera.position.distanceTo(this.ctx.controls.target);
+      near = glassFirm(dist, this._restDist[m] ?? restOrbit(m));
+    }
+    const q = Math.round(near * 50) / 50;
+    if (q === this._glassNear) return;
+    this._glassNear = q;
+    document.documentElement.style.setProperty("--glass-near", String(q));
+  }
+
   private _publishMotion(): void {
     const st = useStore.getState();
     const moving =
@@ -2881,8 +2914,8 @@ export class Engine {
     // The chart planes ride the SETTLED camera, so they are placed here in the scene-write phase —
     // last, beside the callout, for the same reason: both project this frame's final pose.
     this._syncTrendStack();
-    // The plant's readouts ride the same settled camera.
-    this._syncPlantLabels();
+    // The plant's hover card rides the same settled camera.
+    this._syncPlantHover();
     this._syncBraidHint();
     if (AUDIT_ON) this._auditPass();
   }
@@ -3115,60 +3148,15 @@ export class Engine {
     this.plant.setPayerless(payerlessNets(PLANT_FEE_NETS, this._metaWallets));
   }
 
-  /** A hovered NETWORK's fee line, for the plant's hover — the one rule the filter's lit line reads
-   *  (`feeLineOfNet`). */
-  private static _feeLineHover(net: string | null): PlantId | null {
-    return feeLineOfNet(net, PLANT_FEE_NETS) as PlantId | null;
-  }
-
-  // ---- the plant's readouts ---------------------------------------------------------------------
-  /** The read tanks' shares of the ledger supply, for `SupplyView.setLevels` — the one reading
-   *  (`tankReadings`) the HUD's readouts state as numbers. Event-time. */
-  private static _plantShares(supply: SupplyReading | null): Map<PlantId, number | null> {
-    const out = new Map<PlantId, number | null>();
-    // A remainder the readings drove below zero has no level to draw: its shell stands, as unread.
-    for (const [id, r] of tankReadings(supply?.stocks ?? null, supply?.holders ?? null)) {
-      // BEFORE ANY READING no staked tank stands — Community's included (user, 2026-12-08: Foundation's
-      // staked tank "enters later than the rest, another implementation issue"): the unread fallback
-      // stood Community's as a shell from boot while every other staked tank waited for the reading,
-      // so the row arrived in two parts. Whether a staked tank stands is a reading's to say, for all
-      // of them alike.
-      if (!supply && id.slice(0, 4) === "stk.") continue;
-      out.set(id, r && !r.disagree ? r.share : null);
-    }
-    // A VESSEL IS FURNITURE (user, 2026-12-08: "does not need to wait on any data"): until the holders
-    // are read, every liquid tank stands as its empty shell, acquiring (rule 10). A staked tank stands
-    // only once a reading says it holds something, and falls in then.
-    if (!supply?.holders) for (const id of HOLDER_TANKS) if (id.slice(0, 4) === "liq." && !out.has(id)) out.set(id, null);
-    return out;
-  }
-  /** Each staked tank's unbonding share of its fill, for `SupplyView.setUnbonding` (`unbondingFractions`:
-   *  a named group's from its wallets, Community's from the queue). Event-time. No holders reading: none. */
-  private static _plantUnbonding(supply: SupplyReading | null, queue: readonly Unbonding[] | null): Map<PlantId, number | null> {
-    const out = new Map<PlantId, number | null>();
-    const h = supply?.holders;
-    if (!h) return out;
-    for (const [g, f] of Object.entries(unbondingFractions(h, queue)) as [LiquidTank, number | null][]) if ((STAKING_TANKS as readonly LiquidTank[]).includes(g)) out.set(`stk.${g as StakingTank}`, f);
-    return out;
-  }
-  /** The `#plant-labels` root and its labels by id, cached the `[data-plane]` way: re-resolved
-   *  (event-time) when the root leaves the document or its label count changes — React remounts the
-   *  layer with the view, and a new reading never adds a label, only a new tank set does. The map
-   *  is REPLACED on a rebuild, which is `PlantLabelSync`'s change signal. */
-  private _plantRootEl: HTMLElement | null = null;
-  private _plantEls: Map<LabelId, HTMLElement> = new Map();
-  private _plantElCount = -1;
-  /** The words' presence last written onto the layer (`SupplyView.wordsAlpha`). */
-  private _plantWordsA = -1;
-  /** THE CANVAS'S BOX ON THE PAGE, for the DOM placed over it late in the frame (the plant's labels and
-   *  hover card, the braid hint). The canvas is fixed at the viewport's corner and sized to it
+  /** THE CANVAS'S BOX ON THE PAGE, for the DOM placed over it late in the frame (the plant's hover card,
+   *  the braid hint). The canvas is fixed at the viewport's corner and sized to it
    *  (`.scene-canvas`), so its box moves only when the window resizes — the same assumption the camera's
    *  aspect and the render size rest on (`onResize`). Measured then, never per frame: a
    *  `getBoundingClientRect` after this frame's DOM writes forced a layout and allocated a DOMRect each
    *  frame (review, 2026-12-08). */
-  private readonly _canvasBox: PlantLabelRect = { left: 0, top: 0, width: 0, height: 0 };
+  private readonly _canvasBox: { left: number; top: number; width: number; height: number } = { left: 0, top: 0, width: 0, height: 0 };
   private _canvasBoxOk = false;
-  private _canvasRect(): PlantLabelRect {
+  private _canvasRect(): CanvasBox {
     if (!this._canvasBoxOk) {
       const r = this.ctx.renderer.domElement.getBoundingClientRect(); // event-time: the first ask after a resize
       const b = this._canvasBox;
@@ -3177,35 +3165,10 @@ export class Engine {
     }
     return this._canvasBox;
   }
-  private _syncPlantLabels(): void {
-    let root = this._plantRootEl;
-    // Outside the plant's view `PlantLabels` renders nothing: no per-frame lookup for an element
-    // that is not mounted (the braid hint's guard). A root still connected is let through once, so
-    // the leave writes its `data-on="0"`.
-    if (!this._policy.show.supplyPlant && (!root || !root.isConnected)) return;
-    if (!root || !root.isConnected) {
-      root = this._plantRootEl = document.getElementById("plant-labels"); // event-time: a cache miss only, in the plant's view
-      this._plantElCount = -1;
-      this._plantWordsA = -1;
-    }
-    if (!root) return;
-    // Convention 7: the policy flag. THE WORDS ARE THE LEGEND'S (`SupplyView.wordsAlpha`): the layer
-    // takes the same presence as every word the scene draws, so it arrives in the entry's last step
-    // with them and leaves with the furniture — never a clock of its own.
-    const a = this._policy.show.supplyPlant && is3D(this.mode) ? this.plant.wordsAlpha() : 0;
-    if (a !== this._plantWordsA) { this._plantWordsA = a; root.style.opacity = String(a); }
-    const flag = a > 0 ? "1" : "0";
-    if (root.dataset.on !== flag) root.dataset.on = flag;
-    if (a <= 0) return;
-    if (root.childElementCount !== this._plantElCount) {
-      const els = new Map<LabelId, HTMLElement>(); // event-time
-      for (const el of root.querySelectorAll<HTMLElement>("[data-plant-anchor]")) els.set(el.dataset.plantAnchor as LabelId, el);
-      this._plantEls = els;
-      this._plantElCount = root.childElementCount;
-    }
-    const rect = this._canvasRect();
-    this.plantLabels.write(this.ctx.camera, rect, this.plant.labelAnchors(), this._plantEls);
-    this._anchorHoverCard(rect);
+  /** The plant's hover card, in the plant's view; elsewhere only to release an anchored card once. */
+  private _syncPlantHover(): void {
+    // Convention 7: the policy flag.
+    if ((this._policy.show.supplyPlant && is3D(this.mode)) || this._hoverCardEl?.dataset.anchored === "1") this._anchorHoverCard(this._canvasRect());
   }
 
   /** THE HOVER CARD STANDS OVER ITS SUBJECT, NEVER ON IT (user, 2026-12-06: "the hover popup actually
@@ -3218,7 +3181,7 @@ export class Engine {
   /** Where the hover card was last written (px): an unchanged place writes no style (rule 5's idle skip). */
   private _hoverX = NaN;
   private _hoverY = NaN;
-  private _anchorHoverCard(r: PlantLabelRect): void {
+  private _anchorHoverCard(r: CanvasBox): void {
     const hov = useStore.getState().hover;
     const id = hov?.kind === "plant" ? hov.plant ?? null : null;
     let el = this._hoverCardEl;

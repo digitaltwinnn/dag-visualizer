@@ -100,14 +100,14 @@ export const FOCI = {
   // (`plantLayout.plantArrangement`), seen nearly flat-on so its rows keep one scale top to bottom.
   // LEVEL (user, 2026-12-06: "are the vertical lines 100% vertical?"): any pitch makes the plant's
   // verticals lean toward a vanishing point at the screen's edges, so the phone looks straight on.
-  // At the middle of the plant's height (`plantFit.plantFitBox`: −0.3–72.1 since the Bridge joined the
-  // stack's rows under the flow's, one group gap more, 2026-12-11 evening; −0.3–70.9 that morning, when
-  // Locked became the last row and the flow's frame padded the top; 0–55.4 from 2026-12-06 to then) and
+  // At the middle of the plant's height (`plantFit.plantFitBox`: −4.1–54.9 since the stack became ONE row
+  // under the flow's, its names under its tags, 2026-12-11 late; −0.3–72.1 while it was three rows, scaled
+  // from that pose by the height, its offset under the middle kept; 0–55.4 from 2026-12-06 to then) and
   // back far enough that Issued and Removed with their one-line clocks stand under the top bar and
   // Locked's tag above the dock (measured at 430×900: the bar ends at 76px, the dock takes 60).
   // ~7% closer than the plant's height alone asks, since the column heads left (2026-12-08: "so we can
   // zoom in the starting position a bit more").
-  supplyTall: { pos: new THREE.Vector3(0, 35.3, 42), target: new THREE.Vector3(0, 35.3, 0) },
+  supplyTall: { pos: new THREE.Vector3(0, 24.9, 34.2), target: new THREE.Vector3(0, 24.9, 0) },
 } satisfies Record<string, CameraFraming>;
 /** A pose that exists. Every caller of `focus()` names one of these, checked. */
 export type FocusName = keyof typeof FOCI;

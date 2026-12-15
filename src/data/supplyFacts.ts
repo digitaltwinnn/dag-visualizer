@@ -20,6 +20,14 @@ export type MintClass = "protocol" | "stardust" | "validators" | "delegators";
 /** The mint's classes in the deck's order: Treasury, Stardust, validators, delegators. */
 export const MINT_CLASSES: readonly MintClass[] = ["protocol", "stardust", "validators", "delegators"];
 
+/** Each mint class's name in the cards (the deck's Issued tab, the vitals' Minted cell): who it pays. */
+export const MINT_CLASS_NAME: Readonly<Record<MintClass, string>> = {
+  protocol: "Treasury",
+  stardust: "Stardust",
+  validators: "Validators",
+  delegators: "Delegators",
+};
+
 /** The holder groups the supply view reads. */
 export type HolderGroup = "team" | "exchanges" | "metagraphs" | "community";
 
@@ -48,6 +56,7 @@ export const STAKING_TANKS: readonly StakingTank[] = ["treasury", "stardust", "f
  *  the team … add it to the right on their shelf" — his statement; the wallets themselves are DAGScan's
  *  "Bridge" labels, which name what they are and not who runs them). */
 export type TeamTank = "treasury" | "stardust" | "foundation" | "bridge";
+export const TEAM_TANKS: readonly TeamTank[] = ["treasury", "stardust", "foundation", "bridge"];
 
 /** Share of each epoch's mint by class: protocol 0.30, Stardust 0.25, validators 0.135 (0.10 + 0.035 commission), delegators 0.315.
  *  Source: Constellation-Labs/tessellation v3.6.2,

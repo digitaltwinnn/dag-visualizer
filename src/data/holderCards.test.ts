@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { partitionHolders, type MetagraphWallet, type WalletReading } from "./holderGroups";
-import { STRANDED_NAME, bySize, communityStake, mintShareOf, groupStaked, bracketHoldings, bracketTanks, exchangeRows, feePayerFacts, lockedWallets, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
+import { STRANDED_NAME, bySize, communityStake, mintShareOf, groupStaked, bracketHoldings, bracketTanks, exchangeRows, feePayerFacts, holderSources, lockedWallets, metagraphRows, sentPlacement, stakeFacts, tankPlacement, tankStakeFacts, tankWallets, unbondingByGroup, unbondingFractions, unreadOf, unreadWords } from "./holderCards";
 import { LOCKED_ADDRESSES, STRANDED_STARDUST } from "./supplyFacts";
 import { tankReadings, type SupplyStocks } from "./supplyStocks";
 
@@ -258,5 +258,19 @@ describe("each staked tank's unbonding", () => {
     expect(f.exchanges).toBeNull(); // a plate: zero staked
     expect(f.community).toBeCloseTo(26.5e6 / H.staked.community, 12);
     expect(unbondingFractions(H, null).community).toBeNull();
+  });
+});
+
+describe("holderSources — what places a holder's wallets (user, 2026-12-11: a source on every Holders card)", () => {
+  it("names the protocol's lists, DAGScan's labels or the metagraphs' records, by holder", () => {
+    expect(holderSources("liq.treasury", true)).toEqual(["tessellation", "dagscan"]);
+    expect(holderSources("liq.stardust", true)).toEqual(["tessellation"]);
+    expect(holderSources("locked", true)).toEqual(["tessellation"]);
+    expect(holderSources("metagraphs", true)).toEqual(["records"]);
+    for (const id of ["liq.foundation", "liq.bridge", "exchanges", "community"] as const) expect(holderSources(id, true)).toEqual(["dagscan"]);
+  });
+  it("names no DAGScan while its labels are untrusted", () => {
+    expect(holderSources("liq.treasury", false)).toEqual(["tessellation"]);
+    expect(holderSources("community", false)).toEqual([]);
   });
 });

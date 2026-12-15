@@ -23,7 +23,7 @@ import { dagAmount } from "@/src/util/format";
 // this section) states that fold once for the whole card (review, 2026-12-09). The scene's unbonding band
 // on Community's staked tank reads the same sum (`holderCards.unbondingByGroup`).
 // Rule 10: a queue not read is NO SIGNAL, never an empty sum; before the holder pass lands the queue
-// cannot be placed, and says "reading…". The card names DAGScan once, at its foot (`SourceCredit`).
+// cannot be placed, and says "reading…". The card names DAGScan as its Source (`HolderSourceFact`).
 
 const NO_QUEUE = (
   <span className="inline-flex items-center gap-1.5 text-muted-foreground">

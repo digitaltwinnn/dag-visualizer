@@ -1,5 +1,6 @@
 import type { GlobalSnapshot } from "@/src/data/types";
 import { relativeAge } from "@/src/util/relativeAge";
+import { plural } from "@/src/util/format";
 
 // THE SNAPSHOTS VIEW'S SPAN WORDS — one home (D3, 2026-11-07). The explorer's foot states the span
 // its rows cover, and the register switch on the scene states each register's span on its own half
@@ -105,7 +106,7 @@ export function blockSpanWord(s: {
 export function countWord(n: number | null, unit: "snapshot" | "block" | "data block", floor = false): string | null {
   if (n == null || n <= 0) return null;
   // A FLOOR is labelled (rule 10): "31+ data blocks" while the window's reads are still landing.
-  return `${n.toLocaleString("en-US")}${floor ? "+" : ""} ${unit}${n === 1 ? "" : "s"}`;
+  return `${n.toLocaleString("en-US")}${floor ? "+" : ""} ${plural(n, unit)}`;
 }
 
 /** THE SWITCH'S BARE COUNT (user, 2026-11-08, design option A): the figure alone — "244", "1,234",

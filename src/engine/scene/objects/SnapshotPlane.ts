@@ -13,6 +13,7 @@
 // Two look channels (user, 2026-08-07): the GLOBAL plane and the METAGRAPH planes are tuned
 // separately — same blueprint, each caller passes its own PlaneLook.
 import * as THREE from "three";
+import { canvasPlane } from "./TextLabel";
 import { isLightGround, labelInk, type SceneColors } from "../../sceneColors";
 import { CONT_X } from "../../domain/ledgerLayout";
 import type { ContainerSpec } from "../../domain/ledgerRails";
@@ -85,10 +86,13 @@ export function makeEdgeLabel(
   align: "left" | "center" = "left",
   weight: "name" | "readout" = "name",
 ): THREE.Mesh {
-  const c = document.createElement("canvas");
   const SS = 2;
-  c.width = 512 * SS;
-  c.height = 64 * SS;
+  const h = height,
+    w = h * 8;
+  const { mesh, canvas: c } = canvasPlane(512 * SS, 64 * SS, w, h, {
+    color: new THREE.Color(labelInk(colors, weight)), // the label's tone — see `tone` below; retintEdgeLabel re-points it
+    depthTest: false,
+  });
   const ctx = c.getContext("2d")!;
   // THEME — the ink is drawn WHITE and tinted by the material's own `color` (map RGB × color, so
   // this is pixel-identical to baking the tone into the canvas). That is the whole reason: a flip
@@ -101,21 +105,6 @@ export function makeEdgeLabel(
   ctx.textBaseline = "middle";
   ctx.fillStyle = tone;
   ctx.fillText(text, align === "center" ? c.width / 2 : textX, c.height / 2 + 2 * SS);
-  const tex = new THREE.CanvasTexture(c);
-  tex.minFilter = THREE.LinearFilter;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const h = height,
-    w = h * (c.width / c.height);
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, h),
-    new THREE.MeshBasicMaterial({
-      map: tex,
-      color: new THREE.Color(labelInk(colors, weight)), // the label's tone — see `tone` above; retintEdgeLabel re-points it
-      transparent: true,
-      depthWrite: false,
-      depthTest: false,
-    }),
-  );
   mesh.quaternion.setFromRotationMatrix(
     new THREE.Matrix4().makeBasis(
       new THREE.Vector3(0, 0, -1),

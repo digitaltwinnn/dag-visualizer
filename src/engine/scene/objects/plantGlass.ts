@@ -20,12 +20,19 @@ export type GlassMaterial = THREE.ShaderMaterial & { uniforms: {
 } };
 /** The lay's tip's glow (its length is `pipeLay.LAY_TIP`). */
 const LAY_TIP_GLOW = 0.6;
-/** `lays`: a PIPE'S glass, drawn up to the lay front (`aLay`, baked per vertex at layout time); a
+/** `pipe`: a PIPE'S glass, drawn up to the lay front (`aLay`, baked per vertex at layout time); a
  *  vessel's glass passes `false` and compiles without the attribute, so it stands whole by construction
- *  rather than by WebGL's default 0 for a missing attribute. */
-export function vesselGlass(keyDir: THREE.Vector3, lays = true): GlassMaterial {
+ *  rather than by WebGL's default 0 for a missing attribute.
+ *  A PIPE IS ONE WALL (user, 2026-12-11: the fee lines "sometimes don't look very smooth, edgy and color
+ *  artifacts under certain angles especially on phone"): a pipe draws its FRONT faces only and counts that
+ *  wall as the two it stands for (`ONE_WALL`: 1 − (1 − a)², the near and far wall of the same glass
+ *  stacked), so its tuned density holds. Drawn double-sided, three paints each tube back then front, but
+ *  only within one object: between neighbouring tubes — the fee bundle's parallel lines, a tee and its
+ *  pipe — the order flips with the camera, and a tube's far wall painted over its neighbour's near wall
+ *  in another hue. A vessel keeps both walls: it is one object wide enough to show its far wall. */
+export function vesselGlass(keyDir: THREE.Vector3, pipe = true): GlassMaterial {
   return new THREE.ShaderMaterial({ // event-time
-    defines: lays ? { LAYS: "" } : {},
+    defines: pipe ? { LAYS: "", ONE_WALL: "" } : {},
     uniforms: {
       uColor: { value: new THREE.Color() }, uHi: { value: new THREE.Color() }, uKey: { value: keyDir }, // event-time
       uOp: { value: 1 }, uBody: { value: 0 }, uFill: { value: 0 }, uRim: { value: 0 }, uPow: { value: PLANT_LOOK.glassPow }, uSpec: { value: 0 }, uGloss: { value: PLANT_LOOK.gloss },
@@ -34,7 +41,7 @@ export function vesselGlass(keyDir: THREE.Vector3, lays = true): GlassMaterial {
       // to it along the flow (`aLay`, baked per vertex); every other glass stands whole.
       uLay: { value: LAID },
     },
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, side: pipe ? THREE.FrontSide : THREE.DoubleSide,
     vertexShader: `
       varying vec3 vN; varying vec3 vW;
       uniform vec2 uSlosh;
@@ -62,6 +69,9 @@ export function vesselGlass(keyDir: THREE.Vector3, lays = true): GlassMaterial {
         float front = dot(N, V) < 0.0 ? 0.0 : 1.0; // the glint lies on the near wall only
         if (front < 0.5) N = -N;
         float a = uBody + uFill + uRim * pow(1.0 - dot(N, V), uPow);
+        #ifdef ONE_WALL
+        a = min(a, 1.0); a = 1.0 - (1.0 - a) * (1.0 - a);
+        #endif
         // A tube's highlight is a STREAK: the half vector is read across the vessel's axis only, so the
         // key's height slides the glint along the wall and never takes it off it.
         vec3 H = normalize(uKey) + V;
@@ -74,6 +84,14 @@ export function vesselGlass(keyDir: THREE.Vector3, lays = true): GlassMaterial {
         #endif
         col = mix(col, uHi, tip);
         float al = a + s + tip;
+        #ifdef ONE_WALL
+        // THE SILHOUETTE IS FADED, NOT CUT (fix 2 of the same report): a tube is a few pixels wide on a phone,
+        // and its outline — where the rim term peaks — is a polygon edge the scene target's two samples
+        // leave stepped. N·V falls to 0 there, so fading the alpha over ~1.5 of its own screen-space
+        // changes (fwidth) antialiases the outline analytically, the SoftLines way, at any zoom.
+        float ndv = max(dot(N, V), 0.0);
+        al *= smoothstep(0.0, 1.5 * fwidth(ndv) + 1e-4, ndv);
+        #endif
         gl_FragColor = vec4(col, min(1.0, al) * uOp);
       }`,
   }) as GlassMaterial;

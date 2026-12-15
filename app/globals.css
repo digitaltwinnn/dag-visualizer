@@ -87,6 +87,12 @@
    `--entry-wash`, and every one of the three — opacity, brightness, wash — eases on one clock. */
 .rail-entry {
   box-shadow: inset 0 0 0 100vmax var(--entry-wash, transparent);
+  /* THE DISTANCE-DIM YIELDS TO THE ZOOM (user, 2026-12-11: "yes, firm the folded right cards too").
+     An entry steps back by OPACITY with its distance from the box (`--entry-dim`, down to 0.55), and
+     opacity takes its glass with its words — so close in, where the scene runs under the rail, a far
+     entry read the scene through itself whatever its fill. `--glass-near` (the Engine's, 0 at a
+     view's resting distance, 1 well inside it — see `.ig-panel`) eases the dim back to whole. */
+  --entry-op: calc(var(--entry-dim, 1) + (1 - var(--entry-dim, 1)) * var(--glass-near, 0));
 }
 .rail-entry.subject-paired {
   --entry-wash: color-mix(in oklch, var(--row-hue, var(--primary)) 12%, transparent);
@@ -782,7 +788,7 @@
 .rail-ladder[data-stepping] .rail-entry:hover,
 .rail-ladder:has([data-arriving]) .rail-entry,
 .rail-ladder:has([data-arriving]) .rail-entry:hover {
-  opacity: var(--entry-dim, 1);
+  opacity: var(--entry-op, 1);
   filter: none;
 }
 .rail-ladder[data-stepping] > [data-tier="entry"] + [data-tier="entry"]:has(.rail-entry:hover)::before,
@@ -1101,13 +1107,13 @@
      cards in light and dark mode is too faint"): a fuller fill than the dock glass below and a
      dashed edge that shows FOLDED too — a ghost is an invitation, and an invitation nobody can
      see is none. The open ghost keeps `--border`. */
-  --ghost-fill: light-dark(rgba(246, 247, 250, 0.90), rgba(12, 16, 32, 0.62));
+  --ghost-fill: light-dark(rgba(246, 247, 250, calc(0.90 + 0.08 * var(--glass-near, 0))), rgba(12, 16, 32, calc(0.62 + 0.35 * var(--glass-near, 0)))); /* firms with the zoom like every card (user, 2026-12-11: "firm the folded right cards too"; `.ig-panel` has the rule) */
   --ghost-edge: light-dark(rgba(22, 30, 60, 0.30), rgba(90, 140, 255, 0.32));
   --panel-light: light-dark(rgba(246, 247, 250, 0.72), rgba(12, 16, 32, 0.35)); /* light: the ghost card's fill (Print, 2026-10-09) — a FOLDED ghost has no outline by design, so on the sheet its fill is what says it is there: the sheet tone at 0.72, a step below --panel-solid's 0.96 (was white at 0.40, which on the 0.955 plate was nothing) */
   /* THE CARD TABLE'S BAND (2026-11-29, `parts.tsx` CARD_TABLE / TABLE_ROW): every other row of a card
      table, a step of ink on paper and of light on dark — the rows' separation, in place of hairlines. */
   --table-band: light-dark(rgba(15, 23, 42, 0.045), rgba(255, 255, 255, 0.04));
-  --panel-solid: light-dark(rgba(246, 247, 250, 0.96), rgba(8, 12, 26, 0.92)); /* light: the Print sheet — one step above the 0.955 plate, never white (user, 2026-10-09) */
+  --panel-solid: light-dark(rgba(246, 247, 250, calc(0.96 + 0.02 * var(--glass-near, 0))), rgba(8, 12, 26, calc(0.92 + 0.05 * var(--glass-near, 0)))); /* firms with the zoom to the boxes' 0.98 / 0.97 (user, 2026-12-11: "firm the folded right cards too" — `.ig-panel` has the rule). light: the Print sheet — one step above the 0.955 plate, never white (user, 2026-10-09) */
   /* --panel-plate is the BASE PLATE a card's FOOT sits on (user, 2026-08-10: the foot's tier
      change "is only the font", asked for more). A NEUTRAL WHITE lift, and the mechanism is the
      whole point — measured live against both grounds: a dark scrim (tried first, at black 40%)
@@ -1839,9 +1845,14 @@
        family: `--panel`'s white glass ink (252, 253, 255) at THIS recipe's own raised alphas
        (0.88/0.82), not `--panel`'s own (lower) alphas — the raise here was for legibility over a
        busy scene and applies to both grounds equally. */
+    /* THE GLASS FIRMS AS THE CAMERA CLOSES IN (user, 2026-12-11: "decrease the transparency when we
+       zoom", "zoom-based"): `--glass-near` (0 at a view's resting distance, 1 well inside it) is the
+       Engine's (`domain/glassFirm`), and lifts each stop toward 0.97 dark / 0.98 paper, so busy scene
+       detail spreading under a card on a zoom never runs behind its text. At rest it is 0 and the
+       recipe below is unchanged. */
     background: linear-gradient(180deg,
-      light-dark(rgba(246, 247, 250, 0.94), rgba(20, 26, 46, 0.88)),
-      light-dark(rgba(246, 247, 250, 0.94), rgba(10, 14, 28, 0.82))); /* light: Print — a near-opaque SHEET one step above the plate (0.97 against 0.955), never white: a white card on the plate read as a cut-out floating over the page (user, 2026-10-09). The glass idiom is dark's */
+      light-dark(rgba(246, 247, 250, calc(0.94 + 0.04 * var(--glass-near, 0))), rgba(20, 26, 46, calc(0.88 + 0.09 * var(--glass-near, 0)))),
+      light-dark(rgba(246, 247, 250, calc(0.94 + 0.04 * var(--glass-near, 0))), rgba(10, 14, 28, calc(0.82 + 0.15 * var(--glass-near, 0))))); /* light: Print — a near-opaque SHEET one step above the plate (0.97 against 0.955), never white: a white card on the plate read as a cut-out floating over the page (user, 2026-10-09). The glass idiom is dark's */
     border: 1px solid var(--border);
     border-radius: var(--radius);
     backdrop-filter: blur(14px);

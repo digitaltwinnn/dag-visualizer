@@ -7,6 +7,10 @@ const toDag = (datum: number) => datum / DATUM_PER_DAG;
 export const fmtDag = (datum: number) => toDag(datum).toFixed(4);
 
 
+/** A count's NOUN, singular at exactly one: "1 snapshot", "2 snapshots", "0 snapshots". The word
+ *  only — each caller formats its own number. `many` for a plural that is not the noun plus "s". */
+export const plural = (n: number, one: string, many = `${one}s`): string => (n === 1 ? one : many);
+
 // Data size in KB → readable string (KB up to ~1 MB, then MB). One decimal under 10 KB so a
 // small tick doesn't collapse to "0 KB".
 export const fmtKB = (kb: number) =>

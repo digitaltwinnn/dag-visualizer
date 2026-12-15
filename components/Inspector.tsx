@@ -876,7 +876,7 @@ export default function Inspector() {
         );
         return (
           // The distance-dim rides a VAR, not wrapper opacity (2026-08-08): the entry itself
-          // applies `opacity-[var(--entry-dim,1)]` and RELEASES it on hover (the materialize
+          // applies `opacity-(--entry-op)` (the dim, eased back to whole by the zoom) and RELEASES it on hover (the materialize
           // preview) — a wrapper opacity would clamp the hover lift from outside.
           // ⚠️ `data-rung` + `tabIndex={-1}` make the wrapper the RUNG'S FOCUS HOME (2026-09-14).
           // React keys it by slot id, so it is the one node that is the same object across a

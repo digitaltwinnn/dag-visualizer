@@ -12,7 +12,7 @@ import { getBlockWindow, onBlockWindow } from "@/src/data/pastWindow";
 import { anchoredBlocks } from "@/src/data/blockWindow";
 import { UNLISTED_ID } from "@/src/data/unlisted";
 import { identityHudCss } from "@/src/palette/identity";
-import { shortBlockHash } from "@/src/util/format";
+import { plural, shortBlockHash } from "@/src/util/format";
 import { blockMeasureText } from "@/src/data/blockMeasure";
 import { useFeedRead } from "@/components/useFeedRead";
 import { tickerOf } from "@/components/explorer/nodeRow";
@@ -66,15 +66,15 @@ export function dataBlocksIn(rows: readonly { dataBlocks?: number; dataTxCount?:
   return n;
 }
 
-const plural = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
+const counted = (n: number, noun: string) => `${n.toLocaleString()} ${plural(n, noun)}`;
 
 /** WHERE THE BLOCKS CAME FROM (user, 2026-11-29: "mention also from how many metagraph snapshots, like
  *  the Snapshots tab does"): the DAG's own blocks ride the global snapshot directly, a token chain's
  *  arrive inside its metagraph snapshots, so the sentence counts those snapshots. */
 function acceptedLead(c: { dag: number; token: number; snaps: number }): string {
-  if (c.token === 0) return `Accepted ${plural(c.dag, "block")} from the DAG`;
-  if (c.dag === 0) return `Accepted ${plural(c.token, "block")} from ${plural(c.snaps, "metagraph snapshot")}`;
-  return `Accepted ${plural(c.dag + c.token, "block")}: ${c.dag.toLocaleString()} from the DAG, ${c.token.toLocaleString()} from ${plural(c.snaps, "metagraph snapshot")}`;
+  if (c.token === 0) return `Accepted ${counted(c.dag, "block")} from the DAG`;
+  if (c.dag === 0) return `Accepted ${counted(c.token, "block")} from ${counted(c.snaps, "metagraph snapshot")}`;
+  return `Accepted ${counted(c.dag + c.token, "block")}: ${c.dag.toLocaleString()} from the DAG, ${c.token.toLocaleString()} from ${counted(c.snaps, "metagraph snapshot")}`;
 }
 
 /** Transaction blocks: the tick's blocks, one reading per row. */
@@ -159,7 +159,7 @@ export function DataAnchored({ ordinal }: { ordinal: number }) {
     ? missed ? "Read failed" : <Resolving /> // the read in flight: the shared atom, not a sentence (2026-11-09)
     : blocks === 0
       ? "No data block in this snapshot"
-      : `Carried ${plural(blocks, "data block")}${updates != null ? ` with ${plural(updates, "update")}` : ""} from ${plural(carrying, "metagraph snapshot")}`;
+      : `Carried ${counted(blocks, "data block")}${updates != null ? ` with ${counted(updates, "update")}` : ""} from ${counted(carrying, "metagraph snapshot")}`;
   return (
     <div className="mt-1">
       <Lead>{lead}</Lead>

@@ -16,6 +16,7 @@
 // answers): added light on dark, a thin wash of the ink on paper.
 
 import * as THREE from "three";
+import { uploadInstances } from "./rangedUpload";
 
 /** `dark` and `paper` are the mist's level where it leaves the tile; `reach` the share of the lift
  *  it has faded out by (the block hangs clear above it); `drift` how much of the level the rising
@@ -118,14 +119,7 @@ export class LiftMist {
     this._mat.uniforms.uOp.value = alpha * (this._paper ? MIST_LOOK.paper : MIST_LOOK.dark);
     this._mat.uniforms.uTime.value = (this._mat.uniforms.uTime.value + dt / MIST_LOOK.seconds) % 1000;
     if (n <= 0) return;
-    this.mesh.instanceMatrix.clearUpdateRanges();
-    this.mesh.instanceMatrix.addUpdateRange(0, n * 16);
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) {
-      this.mesh.instanceColor.clearUpdateRanges();
-      this.mesh.instanceColor.addUpdateRange(0, n * 3);
-      this.mesh.instanceColor.needsUpdate = true;
-    }
+    uploadInstances(this.mesh, n);
   }
 
   /** THEME FLIP (and construction). Event-time — three caches the program per blend mode. */

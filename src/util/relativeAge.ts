@@ -1,3 +1,4 @@
+import { plural } from "./format";
 // Coarse relative recency — freshness, not a ticking clock. Guarded against NaN/future.
 // The d/mo/y tiers exist for the anchor log's history mode (2026-08-14): a genesis-era row is
 // years old, and "24118h ago" states a subtraction, not an age. Single rounded unit throughout
@@ -35,7 +36,7 @@ export function relativeAge(ageMs: number, bare = false): string {
  *  measurement where this is a characterisation, and the archive card says "~" for that reason. */
 export function ageWords(ageMs: number): string {
   if (Number.isNaN(ageMs) || ageMs < 0) return "";
-  const unit = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const unit = (n: number, word: string) => `${n} ${plural(n, word)}`;
   // Seconds under a minute, `relativeAge`'s own first tier spelled out (D6 carry: LAST BLOCK and LAST
   // DATA BLOCK read "1 minute" for a block seconds old).
   if (ageMs < 59_500) return unit(Math.max(1, Math.round(ageMs / 1000)), "second");

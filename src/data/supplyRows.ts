@@ -14,6 +14,7 @@ import { communityAddresses, type HolderPartition } from "./holderGroups";
 import { PLANT_BRACKETS, plantPartsLevel } from "./ladderLevels";
 import type { LiquidTank } from "./supplyFacts";
 import type { TankReading } from "./supplyStocks";
+import { plural } from "@/src/util/format";
 
 /** A row's share of the ledger supply (0..1, null: none) and whether it is a floor or a ceiling. */
 export type PlantRow = { id: PlantId; share: number | null; floor?: true; ceiling?: true };
@@ -85,7 +86,7 @@ export function insideRows(holder: PlantId, holders: HolderPartition | null, rea
     case "exchanges":
       if (!holders.labelsOk) return [];
       return exchangeRows(holders).map((r) => ({
-        key: r.name, name: r.name, tag: `${r.wallets.toLocaleString()} ${r.wallets === 1 ? "wallet" : "wallets"}`,
+        key: r.name, name: r.name, tag: `${r.wallets.toLocaleString()} ${plural(r.wallets, "wallet")}`,
         amount: r.balance, ...(r.unread > 0 ? { floor: true as const } : {}),
       }));
     case "metagraphs":

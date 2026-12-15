@@ -31,13 +31,15 @@ export const PLANT_LOOK: Readonly<{
   backPaper: number; cap: number; capPaper: number; capLift: number; capLiftPaper: number; frozen: number; frozenPaper: number; thaw: number; trim: number;
   edge: number; scale: number; inset: number; plate: number;
   fit: number; fitPaper: number;
-  pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; tubeR: number; machine: number; pick: number; idle: number;
+  pipe: number; tubeLit: number; tubeBody: number; tubeRim: number; tubeBodyPaper: number; tubeRimPaper: number; rideLightPaper: number; tubeR: number; machine: number; pick: number; idle: number;
   unbonding: number; wakeS: number; pulseS: number; pulse: number;
   ring: number; shine: number; ringPaper: number; shinePaper: number; arrive: number;
   inkTint: number; inkTintPaper: number; pipeTint: number;
 }> = {
   glassBody: 0.01, glassRim: 0.18, glassBodyPaper: 0.03, glassRimPaper: 0.5, glassPow: 3,
-  glint: 0.6, glintPaper: 0.8, gloss: 260,
+  // The glint on dark halved (user, 2026-12-11, of the review's "the glint reads as a white rod down every
+  // vessel, the brightest thing in an empty tank"): 0.6 to 0.3. Paper's is a pale stroke on a pale page.
+  glint: 0.3, glintPaper: 0.8, gloss: 260,
   rindFrozen: 0.75, rindPow: 3,
   rough: 0.16, roughFrozen: 0.38, coat: 1, env: 0.2, envPaper: 0.15, metal: 0.4, trimRough: 0.65,
   fill: 0.6, frost: 0.8, paperFill: 1.6, diffuse: 0.3, emissive: 0.5,
@@ -68,7 +70,7 @@ export const PLANT_LOOK: Readonly<{
   // (user, 2026-12-07: "give the connecting elements subtle bit of extra fill"), so a joint reads as
   // a part of the line, not more of the same tube.
   fit: 0.07, fitPaper: 0.07,
-  pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.48, tubeRimPaper: 0.78, tubeR: 0.13, machine: 0.16, pick: 0.45,
+  pipe: 0.8, tubeLit: 0.3, tubeBody: 0.05, tubeRim: 0.75, tubeBodyPaper: 0.48, tubeRimPaper: 0.78, rideLightPaper: 0.45, tubeR: 0.13, machine: 0.16, pick: 0.45,
   // `idle` the gain an idle valve pair's lines take (no beads on it, no release for `wakeS` seconds).
   idle: 0.6,
   // `unbonding` the unbonding compartment's opacity (over the frost tone), `wakeS` how long a valve
@@ -91,4 +93,43 @@ export const PLANT_LOOK: Readonly<{
   // pipes "more lighter still" (2026-12-10: 0.4 / 0.7), then "slightly increase pipes again" (same day:
   // 0.48 / 0.78) — the same cyan, less of it, a bead still deeper than its pipe.
   pipeTint: 0.5,
+  // `rideLightPaper`: ON PAPER A TUBE A BEAD RIDES GIVES UP this share of its body and rim (user,
+  // 2026-12-11: "On light mode, the beads are difficult to see because the tubes are dark; can when a bead
+  // animates can we lighten the pipes a bit and make the beads vibrant color?"), eased in and out with the
+  // emphasis rate, so the bead, solid in the scene's own colour, runs through pale glass. The header its bead
+  // runs along lightens with it (`plantLayout.rideHeader`). Dark keeps its tubes: there a bead is light.
 };
+
+/** THE LOOK ON ONE GROUND: every number of `PLANT_LOOK` that has a paper twin, resolved for the ground in
+ *  hand — the dark number, or its `…Paper` twin. The view resolves it once per theme flip
+ *  (`SupplyView._restyle`, event-time) into the one row it keeps, so no frame asks which ground it is on.
+ *  `body` is the contents' gain (`paperFill` on paper), `back` the share of the focus row's step back
+ *  (`backPaper` on paper), `rideLight` what a ridden tube gives up (none on dark). */
+export interface PlantGround {
+  glassBody: number; glassRim: number; glint: number; env: number;
+  body: number; cap: number; capLift: number; frozen: number;
+  ring: number; shine: number; back: number; inkTint: number;
+  fit: number; tubeBody: number; tubeRim: number; rideLight: number;
+}
+
+/** Resolve `PLANT_LOOK` for the ground into `out` (reused: rule 5's habit, though this runs at event time). */
+export function plantGround(light: boolean, out: PlantGround): PlantGround {
+  const L = PLANT_LOOK;
+  out.glassBody = light ? L.glassBodyPaper : L.glassBody;
+  out.glassRim = light ? L.glassRimPaper : L.glassRim;
+  out.glint = light ? L.glintPaper : L.glint;
+  out.env = light ? L.envPaper : L.env;
+  out.body = light ? L.paperFill : 1;
+  out.cap = light ? L.capPaper : L.cap;
+  out.capLift = light ? L.capLiftPaper : L.capLift;
+  out.frozen = light ? L.frozenPaper : L.frozen;
+  out.ring = light ? L.ringPaper : L.ring;
+  out.shine = light ? L.shinePaper : L.shine;
+  out.back = light ? L.backPaper : 1;
+  out.inkTint = light ? L.inkTintPaper : L.inkTint;
+  out.fit = light ? L.fitPaper : L.fit;
+  out.tubeBody = light ? L.tubeBodyPaper : L.tubeBody;
+  out.tubeRim = light ? L.tubeRimPaper : L.tubeRim;
+  out.rideLight = light ? L.rideLightPaper : 0;
+  return out;
+}

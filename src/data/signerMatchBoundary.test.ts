@@ -27,6 +27,7 @@ const EXEMPT: Record<string, string> = {
   "app/api/notes/sources.ts": "series-name prefix matching (f.cc.) to pivot the tiers' daily country counts for the Geography note, not signer-matching",
   "src/data/trendBuckets.ts": "series-name prefix matching (g./m.{id}./f.layer.{id}.) to pick a scope's stored fields, not signer-matching",
   "app/api/trends/fillPlan.ts": "a chain ADDRESS prefix the operator typed (fill --chain=<prefix>) resolved against the chain list, not signer-matching",
+  "src/engine/domain/calloutSubjects.ts": "the callout's data-subject key prefix (plant|) to tell a plant subject from another view's, not signer-matching",
 };
 
 const walk = (dir: string): string[] =>

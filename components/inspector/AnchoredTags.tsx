@@ -11,6 +11,7 @@ import { useMinHold } from "@/components/useMinHold";
 import { CONTENT_EASE } from "@/components/RollSwap";
 import { CARD_TABLE, Lead, RecordLine, TableHead, TABLE_FIG, TABLE_ROW, UnitMarks, CUT_ROW, countable, figWidth, nameWidth } from "@/components/inspector/parts";
 import { useFeedRead } from "@/components/useFeedRead";
+import { plural } from "@/src/util/format";
 
 // The anchored block on the snapshot card: a ranked breakdown of the metagraph snapshots this
 // global tick anchored — the breakdown table's `name · count · squares` rows, sorted desc, ALL of
@@ -128,8 +129,8 @@ export default function AnchoredTags({
               // count the lead now carries — "remove the row … mention not only the metagraphs but also
               // how many they anchored").
               total != null
-              ? `Anchored ${total} snapshot${total === 1 ? "" : "s"} from ${channels} metagraph${channels === 1 ? "" : "s"}`
-              : `Anchored by ${channels} metagraph${channels === 1 ? "" : "s"}`
+              ? `Anchored ${total} ${plural(total, "snapshot")} from ${channels} ${plural(channels, "metagraph")}`
+              : `Anchored by ${channels} ${plural(channels, "metagraph")}`
             : missed && !resolveHold.show
               ? // Two words (user, 2026-10-04: "why so much text, just say 'read failed'"); the
                 // lead is the failure's one statement, so the line under the label is gone.

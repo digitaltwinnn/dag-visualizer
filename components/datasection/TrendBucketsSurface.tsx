@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { SELECTED_ROW } from "@/components/selection";
 import GroupPlate from "@/components/datasection/GroupToggle";
 import { useBreakpoint } from "@/components/useBreakpoint";
+import { plural } from "@/src/util/format";
 
 // HISTORY'S RAW IS THE STORED BUCKETS (user, 2026-10-08: "its raw page should just show upstash
 // records, not the raw page for snapshots, should work with the app filter as well"). The measured
@@ -285,7 +286,7 @@ export default function TrendBucketsSurface() {
               </TableBody>
             </Table>
           </ScrollArea>
-          <TablePager page={cur} pages={pages} from={pg.from} to={pg.to} total={units} unit={daily ? undefined : units === 1 ? "day" : "days"} exact onPage={setPage} />
+          <TablePager page={cur} pages={pages} from={pg.from} to={pg.to} total={units} unit={daily ? undefined : plural(units, "day")} exact onPage={setPage} />
         </>
       )}
     </div>

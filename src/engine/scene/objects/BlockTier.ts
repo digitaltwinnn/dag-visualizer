@@ -27,6 +27,7 @@ import { joinBloom } from "../SceneContext";
 import { SoftLines } from "./SoftLines";
 import { faceShade } from "./faceShade";
 import { joinMirror } from "./FloorMirror";
+import { uploadInstances } from "./rangedUpload";
 
 /** One block, placed by the view (chamber-local, before the rewind offset). */
 export interface BlockItem {
@@ -304,14 +305,7 @@ export class BlockTier {
     // The drawn instances' matrices and colours only (`count` is `n`); an empty tier that was empty
     // last frame uploads nothing at all (the token tier under All, the DAG tier under a filter).
     if (n > 0 || this._lastN > 0) {
-      this.mesh.instanceMatrix.clearUpdateRanges();
-      this.mesh.instanceMatrix.addUpdateRange(0, n * 16);
-      this.mesh.instanceMatrix.needsUpdate = true;
-      if (this.mesh.instanceColor) {
-        this.mesh.instanceColor.clearUpdateRanges();
-        this.mesh.instanceColor.addUpdateRange(0, n * 3);
-        this.mesh.instanceColor.needsUpdate = true;
-      }
+      uploadInstances(this.mesh, n);
     }
     this._lastN = n;
 

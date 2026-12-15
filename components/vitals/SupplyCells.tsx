@@ -1,6 +1,6 @@
 "use client";
 
-// THE SUPPLY VIEW'S BAND (2026-12-02): SUPPLY, INFLATION, MINTED and FEES. Since 2026-12-07 every flow
+// THE SUPPLY VIEW'S BAND (2026-12-02): INFLATION, MINTED, FEES and SUPPLY (that order since 2026-12-11). Since 2026-12-07 every flow
 // cell is THE LAST 30 DAYS, the Issued and removed card's own reading (`supplyMonth`; user: "Vitals's
 // minted and fees also based on the 30 days (use the live figures only for live animations)") — the
 // live window drives the scene's beads alone. Minted and Fees say "30 days" in their aside; Supply says
@@ -25,7 +25,7 @@ import { useSupplyStocks } from "@/components/useSupplyStocks";
 import { METAGRAPHS } from "@/src/engine/config";
 import { PLANT_FEE_NETS } from "@/src/data/ladderLevels";
 import { DISAGREE_WORDS, lockedHoldings, sharePercent, stockPlanes } from "@/src/data/supplyStocks";
-import type { MintClass } from "@/src/data/supplyFacts";
+import { MINT_CLASSES, MINT_CLASS_NAME } from "@/src/data/supplyFacts";
 import { INFLATION_BASIS, inflationFigure } from "@/src/data/supplyWindow";
 import { monthFeeLines, monthInflation, monthIssued, monthIssuedBy, monthRemoved } from "@/src/data/supplyMonth";
 import { identityHudCss } from "@/src/palette/identity";
@@ -33,12 +33,7 @@ import { compactDag } from "@/src/util/format";
 
 /** WHERE THE MINT GOES, in the deck's own order left to right (user, 2026-12-04, option A: "where it
  *  goes" over "when it happens" — the scene already shows when). */
-const MINT_ROWS: readonly { cls: MintClass; label: string }[] = [
-  { cls: "protocol", label: "Treasury" },
-  { cls: "stardust", label: "Stardust" },
-  { cls: "validators", label: "Validators" },
-  { cls: "delegators", label: "Delegators" },
-];
+const MINT_ROWS = MINT_CLASSES.map((cls) => ({ cls, label: MINT_CLASS_NAME[cls] }));
 /** The fee cell's rows: the busiest networks, the rest folded into one, then the transfers'. */
 const FEE_NET_ROWS = 3;
 /** The stock cut's three parts, in the plant's order top to bottom. */
@@ -94,21 +89,8 @@ export default function SupplyCells({ accent }: { accent: string }) {
 
   return (
     <>
-      {/* Supply, then Inflation, then Minted and Fees (user, 2026-12-07). */}
-      <BandCard
-        label="Supply"
-        lead={
-          <span className="flex items-center gap-2 flex-none">
-            {planeRows && <span className="contents min-[700px]:max-[1100px]:hidden"><Donut accent={accent} counts={Object.fromEntries(planeRows.map((r) => [r.key, r.count]))} /></span>}
-            <StackedLead figure={stocks ? compactDag(stocks.ledger) : null} unit="$DAG" empty={!stocks} />
-          </span>
-        }
-      >
-        {/* The ledger cut once, as the other bands' share cards say it: the ring beside the figure,
-            a row per part (user, 2026-12-05: "a bar/donut chart to save horizontal space"). */}
-        {planeRows ? <MicroBars accent={accent} labelW={48} rows={planeRows} fmt={sharePercent} /> : state(cut?.lockedOver != null ? DISAGREE_WORDS : READING)}
-      </BandCard>
-      {/* The large figure (user, same day: "Inflation 'approx' remove that text") with "a year" BESIDE it
+      {/* Inflation, then Minted and Fees, then Supply (user, 2026-12-11; Supply led from 2026-12-07). */}
+      {/* The large figure (user, 2026-12-07: "Inflation 'approx' remove that text") with "a year" BESIDE it
           (user, same day: "to avoid confusion", then "not under but next to it"); under it
           what it rests on (user, same day: "mention underneath based on 30 day issuance"), both lines
           centred as one block (user, same day: "add 'based on' to the same centered block"). */}
@@ -136,6 +118,20 @@ export default function SupplyCells({ accent }: { accent: string }) {
         lead={<StackedLead figure={removed != null ? compactDag(removed) : null} unit="$DAG" empty={removed == null} />}
       >
         {removed != null ? <MicroBars accent={accent} labelW={64} rows={feeRows} fmt={compactDag} /> : state(READING)}
+      </BandCard>
+      {/* SUPPLY CLOSES THE BAND (user, 2026-12-11: "Inflation as 1st vitals, supply as last"). */}
+      <BandCard
+        label="Supply"
+        lead={
+          <span className="flex items-center gap-2 flex-none">
+            {planeRows && <span className="contents min-[700px]:max-[1100px]:hidden"><Donut accent={accent} counts={Object.fromEntries(planeRows.map((r) => [r.key, r.count]))} /></span>}
+            <StackedLead figure={stocks ? compactDag(stocks.ledger) : null} unit="$DAG" empty={!stocks} />
+          </span>
+        }
+      >
+        {/* The ledger cut once, as the other bands' share cards say it: the ring beside the figure,
+            a row per part (user, 2026-12-05: "a bar/donut chart to save horizontal space"). */}
+        {planeRows ? <MicroBars accent={accent} labelW={48} rows={planeRows} fmt={sharePercent} /> : state(cut?.lockedOver != null ? DISAGREE_WORDS : READING)}
       </BandCard>
     </>
   );

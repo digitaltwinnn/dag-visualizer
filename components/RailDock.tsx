@@ -9,7 +9,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PulseEdge, useEdgePulse } from "@/components/EdgePulse";
 import { ListTree, ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { EXPLORE_ICON } from "@/components/icons";
-import { HANDOVER_SHEET_GROW_MS } from "@/src/engine/domain/briefing";
 import { useStore } from "@/src/store/store";
 import { useSceneYield } from "@/components/RailShade";
 
@@ -245,11 +244,8 @@ export default function RailDock({
   const briefing = useStore((s) => s.briefing != null);
   const [portalReady, setPortalReady] = useState(false);
   useEffect(() => setPortalReady(true), []);
-  // PHONE ONLY takes the commit-flight half of the yield (`flight`). The tablet edge-tab sheet is
-  // dismissed by the same tab that opened it and the scene keeps full width behind it, so that
-  // tier has its own step-aside exactly as desktop has SCENE mode; the phone sheet is 60vh of a
-  // small viewport over a persistent dock bar. Both tiers still dim under the user's own hand.
-  const yielding = useSceneYield({ flight: isBarHalf });
+  // Both tiers dim under the user's own hand, never for a commit flight (2026-12-11, `useSceneYield`).
+  const yielding = useSceneYield();
   // SCENE MODE ON A TABLET (user, 2026-10-31): the docks clear the stage with the rest of the
   // chrome. The tab slides off its edge on the slide clock it already rides, and an open sheet closes.
   const sceneOnly = useStore((s) => s.railsHidden) && !isBarHalf;
@@ -310,13 +306,9 @@ export default function RailDock({
   // from the dock (measured: 427 → 25 → 257). The render that flips `open` still saw the other
   // dock's height, and that is the value the entry starts from.
   const seedRef = useRef(0);
-  // The tour's hand-over opens the sheet on a slower grow (`HANDOVER_SHEET_GROW_MS`); read on the
-  // open flip like the seed, so a later tap on the dock keeps the usual 550ms.
-  const slowGrowRef = useRef(false);
   useLayoutEffect(() => {
     if (isBarHalf && open) {
       seedRef.current = seedPx ?? 0;
-      slowGrowRef.current = useStore.getState().handover;
       setEntry("pre");
     }
     // `seedPx` is read on the flip only, on purpose (the note above).
@@ -389,7 +381,7 @@ export default function RailDock({
     // run. The slower clock holds through the entry, then hands back to the snap tempo.
     let raf2 = 0;
     const raf1 = requestAnimationFrame(() => { raf2 = requestAnimationFrame(() => setEntry("grow")); });
-    const settle = setTimeout(() => setEntry(null), slowGrowRef.current ? HANDOVER_SHEET_GROW_MS + 200 : 750);
+    const settle = setTimeout(() => setEntry(null), 750);
     const ro = new ResizeObserver(apply);
     ro.observe(fitEl);
     return () => {
@@ -865,19 +857,12 @@ export default function RailDock({
                   ...style,
                   height: heightPx,
                   maxHeight: "none",
-                  // The hand-over's grow is slower AND even (a standard ease-in-out): the roll's
-                  // curve ran two thirds of the height in a quarter of the time.
-                  ...(entry === "grow" && slowGrowRef.current
-                    ? { transitionDuration: `${HANDOVER_SHEET_GROW_MS}ms`, transitionTimingFunction: "cubic-bezier(0.4, 0, 0.2, 1)" }
-                    : null),
                 }
               : style
           }
           overlay={false}
-          // The HUD's step-back while the camera moves (`useSceneYield`). Both tiers yield to the
-          // user's own hand; only the PHONE half also yields to a commit flight (see the call site
-          // above). The dock BAR and the edge tabs stay solid: they're the handles. The recipe is
-          // in globals.css.
+          // The HUD's step-back under the user's own hand (`useSceneYield`). The dock BAR and the
+          // edge tabs stay solid: they're the handles. The recipe is in globals.css.
           data-dim={yielding ? "" : undefined}
           // Phone bar-half variant: the sheet sits DIRECTLY ABOVE the persistent dock bar (never
           // covers it — the bar is its visible header/handle), so offset it up by the bar height.

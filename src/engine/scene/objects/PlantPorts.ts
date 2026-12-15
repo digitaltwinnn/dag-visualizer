@@ -131,15 +131,14 @@ export class PlantPorts {
       const sign = makeSign(colors, out ? "Removed" : "Issued", t.at[0], words.nameY, t.at[2], PORT_WORDS.signH, "center");
       signs.push(sign);
       group.add(sign);
-      // Its clock, where the layout stands its label.
-      const at = L.labels.get(t.id);
-      if (at) {
+      // Its clock, over its name.
+      {
         // The clock alone ("epoch N", "N seconds ago"): the mechanism's words ("by the mint" / "as
         // fees") left the scene (user, 2026-12-06: "we'll mention those details elsewhere"). OVER its
         // name, centred, on both plants: nothing but the name stands above a circle. On a phone at the
         // name's own size (`clockHTall`; user, 2026-12-08: "The 'epoch' and 'seconds ago' text is very
         // small on phone" — beside the circle it had no room to grow, Issued's ran to the screen's edge).
-        const live = makeLiveSign(colors, t.at[0], words.clockY, at[2], words.clockH, "center");
+        const live = makeLiveSign(colors, t.at[0], words.clockY, t.at[2], words.clockH, "center");
         signs.push(live);
         group.add(live);
         if (out) this._ageSign = live; else this._epochSign = live;

@@ -33,6 +33,9 @@ export const HOSTS: Hosts = {
 export const DAGSCAN_API = "https://api.dagscan.io";
 /** DAGScan's site, which the cards that credit its labels and queue link to. */
 export const DAGSCAN_SITE = "https://dagscan.io";
+/** The protocol's own source, where the team list and the locked set the Supply view reads are named
+ *  (`supplyFacts.TEAM_WALLETS`, `LOCKED_ADDRESSES`): the Holders cards credit it as their source. */
+export const TESSELLATION_SOURCE = "https://github.com/Constellation-Labs/tessellation";
 /** The chains Constellation's own bridge carries $DAG to, as its docs list them
  *  (docs.constellationnetwork.io/bridge/tokens-and-wallets, read 2026-12-07): one row per chain, the
  *  $DAG token's contract there. The Bridge's DAG wallets are DAGScan's "Bridge" labels. Ethereum is

@@ -38,7 +38,7 @@ import { useFeedRead } from "@/components/useFeedRead";
 import { getBlockWindow, onBlockWindow } from "@/src/data/pastWindow";
 import { blockScopeOf, blocksByNetwork, blocksInWindow, blocksPerHourBins, lastBlockAt, movedChainOf, movedInWindow, movedPerHourBins } from "@/src/data/blockStats";
 import { blockAbsence, blockSpanWord, snapshotSpanWord } from "@/src/data/ledgerSpan";
-import { compactDag } from "@/src/util/format";
+import { plural, compactDag } from "@/src/util/format";
 import { networkMark, unitOf } from "@/components/explorer/nodeRow";
 import { useNowTick } from "@/components/useNowTick";
 import { useLedgerSource } from "@/components/useLedgerSource";
@@ -911,7 +911,7 @@ function AnchoringNetworks({ windowed, snaps, filter, accent }: { windowed: Tren
   return (
     <BandCard
       label="Metagraphs anchoring"
-      lead={<StackedLead figure={total > 0 ? <Odometer int value={total} /> : null} unit={total === 1 ? "snapshot" : "snapshots"} empty={total === 0} />}
+      lead={<StackedLead figure={total > 0 ? <Odometer int value={total} /> : null} unit={plural(total, "snapshot")} empty={total === 0} />}
     >
       <MicroBars accent={accent} labelW={64} rows={rows} />
       {/* Identity is never colour-alone, and the counts reach the spoken form too. */}
@@ -1076,7 +1076,7 @@ export function BlocksCells({ accent }: { accent: string }) {
         // THE WINDOW'S REACH, as BLOCKS and MOVED state it (user, 2026-11-20: "can we add the range like
         // other vitals have?").
         aside={win ? span : undefined}
-        lead={win ? <StackedLead figure={netTotal > 0 ? <Odometer int value={netTotal} /> : null} unit={netTotal === 1 ? "block" : "blocks"} empty={netTotal === 0} /> : undefined}
+        lead={win ? <StackedLead figure={netTotal > 0 ? <Odometer int value={netTotal} /> : null} unit={plural(netTotal, "block")} empty={netTotal === 0} /> : undefined}
       >
         {/* A window read and holding no block says so — never MicroBars' "acquiring…" (review). */}
         {win ? (netRows.length ? <MicroBars accent={accent} labelW={64} rows={netRows} /> : stateLine("No block in the window")) : stateLine(absent)}
@@ -1143,7 +1143,7 @@ export function DataCells({ accent, filter }: { accent: string; filter: string }
         // The window's reach, as DATA UPDATES states it (2026-11-20); a past window names its own
         // stretch in the same words, and its rows carry no age (a claim about now).
         aside={!empty ? span : undefined}
-        lead={netRows.length ? <StackedLead figure={<Odometer int value={netTotal} />} prefix={blocksHeld.read < blocksHeld.total ? "at least" : undefined} unit={netTotal === 1 ? "data block" : "data blocks"} /> : undefined}
+        lead={netRows.length ? <StackedLead figure={<Odometer int value={netTotal} />} prefix={blocksHeld.read < blocksHeld.total ? "at least" : undefined} unit={plural(netTotal, "data block")} /> : undefined}
       >
         {netRows.length ? <MicroBars accent={accent} labelW={64} rows={netRows} /> : stateLine(held.read ? "No data block in the window" : "Reading the window…")}
       </BandCard>
