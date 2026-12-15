@@ -134,6 +134,39 @@ Tokens: Ink 0x1467d31ab00F986d0e0e764365d999972289CD03, Base
   3. Funders' histories were read whole, including transfers after the study instant; they are now
      cut at it, so a rerun returns the same figures (it moved nothing at 0.1M precision).
 
+## The second check, from other angles (2026-12-15)
+
+Each figure re-derived by a different method, and where possible from a different source:
+
+- **Native held, a second indexer:** DAGScan's balances for the cold and hot wallets are
+  445,188,746.45 and 15,226,871.19, the block explorer's to the cent. (DAGScan's public API cannot
+  list one wallet's transfers, so the transfer-level check stays the balance identity above: the
+  explorer's balance endpoint and the sum of its transfer list agree to the cent.)
+- **Wrapped issued, by holders instead of supply:** every holder Blockscout lists, each balance
+  read on-chain in one block. Ink: the holders sum to exactly 401,000,000.00 and users hold
+  372,816,966.86 by both methods (6 holders' indexed balances lagged the chain by 4,810.20 in all).
+  Ethereum: the listed holders miss 3,552.17 of small balances, so the supply method is the complete
+  one (8,535,573.99). Base: Blockscout and the public Base nodes refused this check on the day; Base
+  stands on the supply method alone.
+- **Is the wrapped $DAG really in users' hands?** Ink's largest holder (0x7DAFbA1d…, 260M of the
+  372.8M) received all of it from 0xcf9bdfb3…, which is fed by wallets that receive the Safe's
+  payouts (0x60cbca83…: 99,500 at a time from the Safe, a 100K bridge transfer less the 0.5% fee)
+  — user payouts consolidated, not a bridge-held reserve. It fits the Cross-chain traders row from
+  the EVM side (about 260M in one consolidation wallet against 276.3M native); not stated on the
+  card, since it is a fit, not a proof.
+- **Sources, a second attribution rule:** the trace re-run first-in-first-out and per path (each
+  wallet spends its oldest $DAG first — its genesis balance, then each incoming transfer in time
+  order, a reward at the moment it landed — and each hop follows the exact payments the next wallet
+  received; `relay/bin/trace_fifo.py`). Same total, same row order, no row moving more than 3.5M:
+
+  | Row | Pro rata (card) | First-in-first-out |
+  |---|---|---|
+  | Cross-chain traders | 276.3M | 279.8M |
+  | Regular holders | 128.5M | 126.3M |
+  | Team | 28.0M | 27.9M |
+  | One-time mint | 17.7M | 18.3M |
+  | Not traced | 5.1M | 3.4M |
+
 ## The attribution rule, stated
 
 Money is fungible, so where a wallet's outgoing $DAG "came from" is a convention, and the card names
